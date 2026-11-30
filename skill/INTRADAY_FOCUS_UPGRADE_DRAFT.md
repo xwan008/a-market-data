@@ -1,6 +1,6 @@
 # A股盘中深度研判｜当前唯一生效的 SHADOW 研判协议
 
-**适用范围与规则效力**：本文件（路径保留用于现有任务兼容）是当前 `A股盘中深度研判` 的唯一业务决策协议，适用于 `research/intraday_focus_snapshot.json`、`schema_version=2`、`result_kind=a_share_intraday_focus_shadow`、`mode=SHADOW`、`production_eligible=false`。影子研判已启用；正式交易信号尚未启用。旧版 `INTRADAY_MONITOR_CANONICAL.md`、`INTRADAY_CROSSDAY_CONTEXT.md`、旧快照与旧 state 仅作历史档案或历史数据生产说明，不提供当前动作规则、状态继承、旧七日指标或写入权限。旧聊天、旧任务提示词及历史验收记录不构成有效决策限制；用户明确的个人风险约束仍须遵守并与模型建议区分。版本或数据合同不匹配时报告并停止当前动作研判，不回退旧版。
+**适用范围与规则效力**：本文件（路径保留用于现有任务兼容）是当前 `A股盘中深度研判` 的唯一业务决策协议，适用于 `research/intraday_focus_snapshot.json`、`schema_version=2`、`result_kind=a_share_intraday_focus_shadow`、`mode=SHADOW`、`production_eligible=false`。影子研判已启用；正式交易信号尚未启用。旧版 `INTRADAY_MONITOR_CANONICAL.md` 与 `INTRADAY_CROSSDAY_CONTEXT.md` 已退役，原文仅保留在 Git 历史中；旧快照与旧 state 不是当前执行输入，均不提供当前动作规则、状态继承或写入权限。旧聊天、旧任务提示词及历史验收记录不构成有效决策限制；用户明确的个人风险约束仍须遵守并与模型建议区分。版本或数据合同不匹配时报告并停止当前动作研判，不回退旧版。
 
 **三种状态严禁混用**：
 - 上游研究状态 READY / WAIT：上一完成交易日正式 TOP1 的冻结来源标签，只用于选股范围与历史假设，不是今日动作、权限或风控指令。
