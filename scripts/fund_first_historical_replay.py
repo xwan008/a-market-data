@@ -13,7 +13,7 @@ import freeze_trend_buy_fund_flow as flow
 import trend_buy_prescreen_core as pre
 
 # Actual completed signal and outcome sessions in the fixed archive.
-SESSIONS = ["2026-11-25","2026-11-26","2026-11-27","2026-11-30"]
+SESSIONS = ["2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-30"]
 
 
 def tencent_history(code, days):
@@ -111,7 +111,7 @@ def eastmoney_historical(code, dates, frozen_price):
 
 def evaluate(entries, comparison, outcome_root, day):
     # Outcomes only read after A/B/C are fixed; never passed to selector.
-    expected=SESSIONS[SESSIONS.index(day)+1:]
+    expected=SESSIONS[SESSIONS.index(day)+1:][:5]
     cache={}
     out={}
     for e in entries:
@@ -161,7 +161,7 @@ def main():
     day=roster["trade_date"]
     flow.require(day in SESSIONS[:-1],"ASOF_DATE_NOT_IN_PILOT")
     original=flow.read(root/"research/trend_buy_candidates/latest.json")
-    frozen={g["industry_code"]:g for g in original["fund_flow"]["groups"]}
+    frozen={g["industry_code"]:g for g in (original.get("fund_flow") or {}).get("groups",[])}
     cache={}
     groups=[]
     start=time.monotonic()
@@ -170,8 +170,10 @@ def main():
     for g in baseline["industries"]:
         sector=g["industry_code"]
         es=captured[sector]
-        old=frozen[sector]
-        flow.require(old["status"]=="VERIFIED" and old["provider"]=="tencent","ASOF_FUND_SOURCE_NOT_COMPARABLE")
+        old=frozen.get(sector,{})
+        # Earlier Python intake predates frozen fund collection; recover uniformly
+        # from the retrospective vendor, explicitly record absent archival controls.
+        archived_stocks=old.get("stocks",{}) if old.get("status")=="VERIFIED" and old.get("provider")=="tencent" else {}
         dates_by={}
         for e in es:
             h=pre.history_for(root,e["code"],cache).get("history") or []
@@ -190,7 +192,7 @@ def main():
                 c=e["code"]
                 try:
                     if provider=="tencent":
-                        stock=historical_funds(c,dates_by[c],e["asof_price"],old["stocks"].get(c,{}),max_days)
+                        stock=historical_funds(c,dates_by[c],e["asof_price"],archived_stocks.get(c,{}),max_days)
                     else:
                         stock=eastmoney_historical(c,dates_by[c],e["asof_price"])
                     return c,stock,None
@@ -214,7 +216,9 @@ def main():
                 outcome=evaluate(es,comparison,a.outcome_root.resolve(),day)
             except Exception as exc:
                 outcome={"status":"BLOCKED_OUTCOME","error":str(exc)}
-        groups.append({"industry_code":sector,"eligible_count":len(es),"verified_count":len(stocks),
+        groups.append({"industry_code":sector,"industry_bucket":("DEFENSIVE_PROXY" if sector.startswith(("S48","S33")) else "TECH_PROXY" if sector.startswith("S27") or sector=="S730205" else "OTHER"),
+                       "has_selection_choice":len(es)>5,"archived_fund_control_count":len(archived_stocks),
+                       "eligible_count":len(es),"verified_count":len(stocks),
                        "errors":errors,"provider":chosen,"attempts":attempts,"comparison":comparison,"outcomes":outcome,
                        "funds":stocks})
     report={"trade_date":day,"mode":"RETROSPECTIVE_RECONSTRUCTION_NOT_POINT_IN_TIME_FUND_SNAPSHOT",
