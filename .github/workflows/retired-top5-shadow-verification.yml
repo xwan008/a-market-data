@@ -1,0 +1,57 @@
+name: Verify retired fixed-date TOP5 shadow removal
+on:
+  push:
+    branches: [research/retired-top5-shadow-verification-20261130]
+    paths: ['.github/workflows/retired-top5-shadow-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify deletion scope and all tracked references
+        run: |
+          set -euo pipefail
+          before=7a1188c45df646992cf4340828070bb86632144c
+          after=e94b00acd6ecf0bff41ebdf0db5b70fb9bb76123
+          git diff --name-status "$before" "$after"
+          python - <<'PY'
+          import subprocess
+          old='7a1188c45df646992cf4340828070bb86632144c'
+          new='e94b00acd6ecf0bff41ebdf0db5b70fb9bb76123'
+          expected={
+            'experiments/README_top5_recent_acceptance.md',
+            'experiments/top5_recent_acceptance_shadow.py',
+            'tests/test_top5_recent_acceptance_shadow.py',
+            '.github/workflows/validate-top5-recent-shadow.yml'}
+          changes=subprocess.check_output(['git','diff','--name-status',old,new],text=True).splitlines()
+          assert {s.split('\t')[1] for s in changes if s.startswith('D\t')}==expected
+          assert len(changes)==5
+          pattern='top5_recent_acceptance_shadow|README_top5_recent_acceptance|validate-top5-recent-shadow'
+          r=subprocess.run(['git','grep','-nI','-E',pattern,old,'--'],text=True,capture_output=True)
+          assert r.returncode in (0,1),r.stderr
+          for line in r.stdout.splitlines():
+              print(line[:400])
+              path=line.split(':',2)[1]
+              assert path in expected or path.startswith(('research/archive/','research/backtests/','validation/archive/')),path
+          r=subprocess.run(['git','grep','-nI','-E',pattern,new,'--'],text=True,capture_output=True)
+          assert r.returncode in (0,1),r.stderr
+          for line in r.stdout.splitlines():
+              print(line[:400])
+              path=line.split(':',2)[1]
+              assert path.startswith(('research/archive/','research/backtests/','validation/archive/')),path
+          print('NO_ACTIVE_REFERENCE_AND_SCOPE_EXACT')
+          PY
+      - name: Production TOP5 TOP1 risk and handoff regression
+        run: |
+          python -m pip install 'requests>=2.31,<3'
+          for name in test_trend_buy_admission test_trend_buy_prescreen test_trend_buy_engine test_research_model_top1 test_run_model_top1_formal test_trend_buy_top1_integration test_trend_buy_handoff test_trend_buy_full_pipeline test_trend_buy_dynamic_top5 test_trend_buy_entry_value_ranking test_trend_buy_snapshot_bridge test_intraday_focus_trial; do
+            python -m unittest discover -s tests -p "$name.py" -v
+          done
