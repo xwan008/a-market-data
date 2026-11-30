@@ -225,9 +225,9 @@ def rank_entry_first(entries, slots=MAX_RESEARCH_PER_INDUSTRY):
             return [],{"reason":"ENTRY_EVIDENCE_INVALID"}
         e["leader_channel_score"]=round(.80*continued+
                                         .20*e["fundamental_score"],6)
-        e["entry_channel_score"]=round(.65*entry+
-                                       .20*structure+
-                                       .15*e["fundamental_score"],6)
+        # Entry reference remains observable evidence, not a TOP5 ranking weight.
+        e["entry_channel_score"]=round(.57*structure+
+                                       .43*e["fundamental_score"],6)
     entry_order=sorted((e for e in entries if e["entry_channel_eligible"]),
                        key=lambda e:(-e["entry_channel_score"],
                                      -e["leader_channel_score"],e["code"]))
