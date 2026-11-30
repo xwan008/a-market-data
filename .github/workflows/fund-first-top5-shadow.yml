@@ -1,0 +1,36 @@
+name: Fund-first TOP5 isolated shadow
+on:
+  push:
+    branches: [research/fund-first-top5-shadow-20261130]
+    paths:
+      - 'scripts/fund_first_top5_shadow.py'
+      - 'tests/test_fund_first_top5_shadow.py'
+      - '.github/workflows/fund-first-top5-shadow.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fund-first-top5-shadow
+  cancel-in-progress: false
+jobs:
+  shadow:
+    if: github.ref == 'refs/heads/research/fund-first-top5-shadow-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p 'test_fund_first_top5_shadow.py'
+      - name: Same-session full-scope read-only pressure test
+        run: python scripts/fund_first_top5_shadow.py --output /tmp/fund-first-shadow.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fund-first-shadow
+          path: /tmp/fund-first-shadow.json
+          if-no-files-found: warn
+          retention-days: 30
