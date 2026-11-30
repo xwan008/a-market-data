@@ -4,6 +4,11 @@ import datetime as dt
 import json
 import re
 import urllib.parse
+import urllib.request
+import urllib.error
+import ssl
+import socket
+import time
 import on_demand_market_probe as p
 
 BASE="https://www.swsresearch.com/institute-sw/api/index_publish/"
@@ -60,7 +65,37 @@ def mappings(root, symbols, baseline, expected):
 
 def sw_get(path,params):
     # Normal HTTPS certificate validation; never disable TLS to obtain trading data.
-    text,received=p.get(BASE+path+"?"+urllib.parse.urlencode(params),referer=REF)
+    url=BASE+path+"?"+urllib.parse.urlencode(params)
+    req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Referer":REF,
+                                            "Cache-Control":"no-cache"})
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req,timeout=6) as response:
+                text=response.read(4_000_000).decode("utf-8")
+                received=p.now()
+            break
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError("SW3_HTTP_STATUS:"+str(exc.code)) from exc
+        except urllib.error.URLError as exc:
+            reason=exc.reason
+            if isinstance(reason,ssl.SSLCertVerificationError):
+                raise RuntimeError("SW3_TLS_CERT_VERIFY:"+str(reason.verify_code)) from exc
+            if isinstance(reason,ssl.SSLError):
+                raise RuntimeError("SW3_TLS_ERROR") from exc
+            if isinstance(reason,socket.gaierror):
+                code="SW3_DNS_ERROR"
+            elif isinstance(reason,TimeoutError):
+                code="SW3_TIMEOUT"
+            elif isinstance(reason,ConnectionRefusedError):
+                code="SW3_CONNECTION_REFUSED"
+            else:
+                code="SW3_NETWORK_"+type(reason).__name__
+            if attempt:
+                raise RuntimeError(code) from exc
+        except (TimeoutError,ConnectionError) as exc:
+            if attempt:
+                raise RuntimeError("SW3_NETWORK_"+type(exc).__name__) from exc
+        time.sleep(.5)
     obj=json.loads(text)
     if not isinstance(obj,dict) or not isinstance(obj.get("data"),list) or not obj["data"]:
         raise ValueError("SW3_EMPTY_OR_SCHEMA")
