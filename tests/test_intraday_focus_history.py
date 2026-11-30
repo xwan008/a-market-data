@@ -99,7 +99,7 @@ class FocusHistoryTests(unittest.TestCase):
         self.assertIsNotNone(h.cached_history(prev,"sz002815",DATES,"2026-11-09"))
         self.assertIsNone(h.cached_history(prev,"sz002815",DATES,"2026-11-10"))
 
-    def test_archive_keeps_legacy_and_only_public_valid_observation(self):
+    def test_archive_preserves_legacy_but_excludes_it_from_current_context(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); (root/"research").mkdir()
             path=root/"research/intraday_crossday_archive.json"
@@ -114,13 +114,14 @@ class FocusHistoryTests(unittest.TestCase):
             archive, context, status=h.archive_context(root,previous,"2026-11-09",["sz002815","sh600105"])
             self.assertEqual(status,"AVAILABLE")
             self.assertEqual(archive["days"][0],old["days"][0])
-            self.assertEqual(len(context["sz002815"]),2)
+            self.assertEqual(len(context["sz002815"]),1)
             self.assertEqual(context["sh600105"],[])
             observation=archive["days"][1]["focus_stocks"]["002815"]
             self.assertEqual(observation["basis"],"LAST_VALID_FOCUS_SCAN_NOT_OFFICIAL_CLOSE")
             self.assertNotIn("cost",observation)
             self.assertNotIn("position",observation)
-            self.assertNotIn("holding_action",context["sz002815"][0]["legacy_research"])
+            self.assertNotIn("legacy_research",context["sz002815"][0])
+            self.assertEqual(context["sz002815"][0]["trade_date"],"2026-11-06")
             self.assertEqual(json.loads(path.read_text()),old)
 
     def test_neutral_research_is_hypothesis_and_today_is_not_crossday(self):

@@ -98,21 +98,30 @@ def holdings():
 
 def baseline(expected):
     def load(name):
-        return json.loads((ROOT/"research"/name).read_text())
-    h=load("trend_buy_handoff.json")
-    fbytes=(ROOT/"research/trend_buy_formal_result.json").read_bytes()
-    f=json.loads(fbytes)
-    sha=hashlib.sha1(b"blob "+str(len(fbytes)).encode()+b"\0"+fbytes).hexdigest()
-    reg=load("trend_registry.json")
-    sector=load("trend_handoff.json")
-    if validate_pair(reg,sector) or project(f,sha,shadow=False)!=h:
-        raise ValueError("BASELINE_PAIR")
-    if h.get("trade_date")!=expected or sector.get("trade_date")!=expected or h.get("shadow") is not False:
-        raise ValueError("BASELINE_DATE")
-    if not sector.get("signals"):
-        raise ValueError("BASELINE_NO_ELIGIBLE_TREND")
+        raw=(ROOT/"research"/name).read_bytes()
+        sha=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+        return json.loads(raw),sha
+    reg,reg_sha=load("trend_registry.json")
+    sector,sector_sha=load("trend_handoff.json")
+    if validate_pair(reg,sector):
+        raise ValueError("BASELINE_SECTOR_PAIR")
+    if sector.get("trade_date")!=expected:
+        raise ValueError("BASELINE_SECTOR_DATE")
+    source={"trade_date":expected,"registry_blob_sha":reg_sha,"sector_handoff_blob_sha":sector_sha}
+    # A validated sector publication with no eligible trends legitimately does
+    # not publish a new buy handoff. Never read yesterday's file in that case.
+    if not sector["signals"]:
+        return {**source,"scope_status":"NO_ELIGIBLE_TREND","run_id":None,"symbols":[],"industries":{}}
+    h,h_sha=load("trend_buy_handoff.json")
+    f,formal_sha=load("trend_buy_formal_result.json")
+    if h.get("trade_date")!=expected or h.get("shadow") is not False:
+        raise ValueError("BASELINE_BUY_DATE_OR_MODE")
+    if project(f,formal_sha,shadow=False)!=h:
+        raise ValueError("BASELINE_BUY_PAIR")
     rows=validate_items(h)
-    return {"trade_date":expected,"run_id":h["source_run_id"],"symbols":[symbol(x["code"]) for x in rows],
+    return {**source,"scope_status":"TOP1_AVAILABLE" if rows else "NO_TOP1",
+            "run_id":h["source_run_id"],"buy_handoff_blob_sha":h_sha,"formal_result_blob_sha":formal_sha,
+            "symbols":[symbol(x["code"]) for x in rows],
             "industries":{symbol(x["code"]):x.get("industry_name") for x in rows}}
 
 def provider_stamp(value):
@@ -687,7 +696,8 @@ def main():
     for row in rows.values():
         row["core_gate"]=stock_gate(row,expected) if shadow else "CLOSE_TEST_ONLY"
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
-    status="CLOSE_TEST_ONLY" if not shadow else ("PARTIAL" if valid_count else "FAILED")
+    no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
+    status="CLOSE_TEST_ONLY" if not shadow else ("NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED"))
     if shadow and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and not data(row["components"],"fund_flow").get("missing_minutes") and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status="CORE_AND_CONTEXT_AVAILABLE_SHADOW"
     # The only portfolio metadata is source availability; never embed private records.
@@ -695,7 +705,7 @@ def main():
             "slot":slot.isoformat() if slot else None,"expected_baseline_date":expected,
             "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
             "started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
-            "baseline":b if b["status"]=="ok" else {"status":"failed","error":"BASELINE_UNAVAILABLE"},
+            "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
             "market_activity_candidate":activity,"board_direct_lookup_status":board_data.get("direct_status","failed"),
