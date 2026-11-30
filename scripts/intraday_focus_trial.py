@@ -197,11 +197,26 @@ def metrics(c):
             units=(v>0 and a>0 and abs(tv-v)/v<.02 and abs(mv-v)/v<.02 and abs(ma-a)/a<.02)
         except (ValueError,TypeError,KeyError,ZeroDivisionError):
             pass
-    result={"volume_units_crosschecked":units,"same_time_volume_ratio":None,"same_time_sample_count":0}
-    if not points or not units or m.get("missing_minutes"):
+    result={"volume_units_crosschecked":units,"same_time_volume_ratio":None,"same_time_sample_count":0,
+            "vwap_candidate":None,"window_volume_lots":{"5":None,"15":None},
+            "minute_missing_count":len(m.get("missing_minutes") or []),
+            "minute_future_excluded_count":len(m.get("excluded_future_times") or [])}
+    if not points or not units or m.get("quality")!="LIVE":
         return result
     last=points[-1]
+    # A verified cumulative endpoint is usable even when a local earlier point is missing.
     result["vwap_candidate"]=last["cumulative_amount_raw"]/(last["cumulative_volume_raw"]*100) if last["cumulative_volume_raw"] else None
+    # Only exact, contiguous windows inside a single trading session; no zero-fill or lunch bridging.
+    end=dt.datetime.strptime(last["time"],"%H%M")
+    by_time={x["time"]:x for x in points}
+    start_session=dt.time(9,30) if end.time()<=dt.time(11,30) else dt.time(13,0)
+    for n in (5,15):
+        start=end-dt.timedelta(minutes=n)
+        if start.time()<start_session:
+            continue
+        labels=[(start+dt.timedelta(minutes=i)).strftime("%H%M") for i in range(n+1)]
+        if all(label in by_time and label not in (m.get("missing_minutes") or []) for label in labels):
+            result["window_volume_lots"][str(n)]=last["cumulative_volume_raw"]-by_time[labels[0]]["cumulative_volume_raw"]
     # Historical cumulative lots are checked against the same provider's last-day daily volume.
     daily={x["date"]:x["volume_raw"] for x in data(c,"daily").get("bars",[])}
     samples=[]
@@ -233,7 +248,9 @@ def summary(row):
             "errors":{k:v.get("error") for k,v in cs.items() if v["status"]!="ok"},
             "quote_quality":[data(cs,k).get("quality") for k in ("tencent_quote","sina_quote")],
             "minute_points":len(data(cs,"minute").get("points",[])),
+            "minute_diagnostics":{k:data(cs,"minute").get(k) for k in ("received_at","last_minute_at","missing_minutes","excluded_future_times","excluded_invalid_times")},
             "flow_points":len(data(cs,"fund_flow").get("points",[])),
+            "flow_diagnostics":{k:data(cs,"fund_flow").get(k) for k in ("received_at","excluded_future_times","excluded_invalid_times")},
             "daily_bars":len(data(cs,"daily").get("bars",[])),
             "metrics":row["metrics"],"historical_fund_flow_status":row.get("historical_fund_flow",{}).get("status"),
             "historical_fund_flow_days":len(row.get("historical_fund_flow",{}).get("data",{}).get("daily",[])),
