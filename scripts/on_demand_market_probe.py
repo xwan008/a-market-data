@@ -97,6 +97,17 @@ def quote(provider, symbol=SYMBOL):
     row.update(received_at=received.isoformat(),age_seconds=(received-stamp).total_seconds(),quality=classify(stamp,received))
     return row
 
+def minute_boundary_tail(stamp, received, index, count):
+    """Exclude, never consume, a single adjacent future minute label at the tail."""
+    return (index == count - 1 and stamp > received
+            and stamp == received.replace(second=0, microsecond=0) + dt.timedelta(minutes=1))
+
+
+def timestamp_error(code, stamp, received):
+    # Only public timestamp metadata, never response bodies or credentials.
+    return ValueError(f"{code}:point={stamp.isoformat()},received={received.isoformat()}")
+
+
 def parse_minute(text, received, symbol):
     body=json.loads(text)
     block=body["data"][symbol]["data"]
@@ -105,7 +116,10 @@ def parse_minute(text, received, symbol):
         raise ValueError("MINUTE_DATE_MISMATCH")
     rows=[]
     excluded_postclose=[]
-    for s in block["data"]:
+    excluded_future=[]
+    excluded_invalid=[]
+    raw=block["data"]
+    for index,s in enumerate(raw):
         f=s.split()
         if len(f)<3 or not re.fullmatch(r"\d{4}",f[0]):
             raise ValueError("MINUTE_SCHEMA")
@@ -116,12 +130,19 @@ def parse_minute(text, received, symbol):
         if not (dt.time(9,30)<=hhmm<=dt.time(11,30) or dt.time(13,0)<=hhmm<=dt.time(15,0)):
             raise ValueError("MINUTE_SESSION_INVALID:" + f[0])
         stamp=dt.datetime.combine(date,hhmm,TZ)
-        if stamp>received+dt.timedelta(seconds=2):
-            raise ValueError("MINUTE_FUTURE")
-        p,v=number(f[1]),number(f[2])
-        a=number(f[3]) if len(f)>3 else None
-        if p<=0 or v<0 or (a is not None and a<0):
-            raise ValueError("MINUTE_VALUE_INVALID")
+        if stamp>received:
+            if minute_boundary_tail(stamp,received,index,len(raw)):
+                excluded_future.append(f[0])
+                continue
+            raise timestamp_error("MINUTE_FUTURE",stamp,received)
+        try:
+            p,v=number(f[1]),number(f[2])
+            a=number(f[3]) if len(f)>3 else None
+            if p<=0 or v<0 or (a is not None and a<0):
+                raise ValueError("MINUTE_VALUE_INVALID")
+        except (ValueError,TypeError,OverflowError):
+            excluded_invalid.append(f[0])
+            continue
         if rows and (f[0]<=rows[-1]["time"] or v<rows[-1]["cumulative_volume_raw"] or
                      (a is not None and rows[-1]["cumulative_amount_raw"] is not None and a<rows[-1]["cumulative_amount_raw"])):
             raise ValueError("MINUTE_SEQUENCE_INVALID")
@@ -136,15 +157,53 @@ def parse_minute(text, received, symbol):
             if t<=received.replace(second=0,microsecond=0)-dt.timedelta(minutes=1):
                 expected.append(t.strftime("%H%M"))
     present={r["time"] for r in rows}
-    missing=[t for t in expected if t not in present]
+    # Invalid completed points remain explicit gaps; never invent a point or fill with zero.
+    missing=sorted(set(t for t in expected if t not in present) | set(excluded_invalid))
     return {"source":"tencent","trade_date":str(date),"received_at":received.isoformat(),"last_minute_at":stamp.isoformat(),
             "quality":classify(stamp,received),"unit_conversion_verified":False,
             "expected_completed_minutes":len(expected),"missing_minutes":missing,
-            "excluded_postclose_times":excluded_postclose,"points":rows}
+            "excluded_postclose_times":excluded_postclose,"excluded_future_times":excluded_future,
+            "excluded_invalid_times":excluded_invalid,"points":rows}
 
 def minute(symbol=SYMBOL):
-    txt, received=get("https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+symbol)
-    return parse_minute(txt,received,symbol)
+    url="https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+symbol
+    return retry_session_component(lambda: get(url),lambda text,received:parse_minute(text,received,symbol))
+
+
+def retry_session_component(fetch, parse):
+    """At most one new request for a time-related rejection or stale live-session data."""
+    first_error=None
+    partial=None
+    for attempt in range(2):
+        try:
+            text,received=fetch()
+            result=parse(text,received)
+            if result["quality"]!="STALE_OR_INVALID" and not result.get("missing_minutes"):
+                return result
+            # Prefer a verified live partial result over a later invalid response.
+            if result["quality"]=="LIVE":
+                partial=result
+            if attempt:
+                return partial or result
+        except ValueError as exc:
+            if not str(exc).startswith(("MINUTE_FUTURE","MINUTE_DATE_MISMATCH","MINUTE_EMPTY",
+                                        "FLOW_FUTURE","FLOW_DATE_MISMATCH","FLOW_EMPTY")):
+                if partial is not None:
+                    return partial
+                raise
+            if attempt:
+                if partial is not None:
+                    return partial
+                raise
+            first_error=exc
+        except RuntimeError:
+            if partial is not None:
+                return partial
+            raise
+        time.sleep(.5)
+    if first_error is not None:
+        raise first_error
+    raise ValueError("SESSION_COMPONENT_UNAVAILABLE")
 
 def daily(symbol=SYMBOL):
     url="https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="+urllib.parse.quote(symbol+",day,,,40,qfq",safe=",")
@@ -167,7 +226,7 @@ def daily(symbol=SYMBOL):
     return {"source":"tencent","adjustment":"qfq","received_at":received.isoformat(),"bars":rows[-30:]}
 
 
-def eastmoney_flow(symbol=SYMBOL):
+def fetch_eastmoney_flow(symbol):
     params={"secid":("1." if symbol.startswith("sh") else "0.")+symbol[2:],"klt":"1","lmt":"300","fields1":"f1,f2,f3,f7","fields2":"f51,f52,f53,f54,f55,f56,f57"}
     try:
         txt,received=get("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
@@ -176,31 +235,55 @@ def eastmoney_flow(symbol=SYMBOL):
             raise
         # A separate published historical endpoint may return the current session; date gate below is mandatory.
         txt,received=get("https://push2his.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
+    return txt,received
+
+
+def eastmoney_flow(symbol=SYMBOL):
+    return retry_session_component(lambda:fetch_eastmoney_flow(symbol),
+                                   lambda text,received:parse_eastmoney_flow(text,received,symbol))
+
+
+def parse_eastmoney_flow(txt,received,symbol):
     body=json.loads(txt)
     block=body.get("data")
     if body.get("rc")!=0 or not isinstance(block,dict) or str(block.get("code"))!=symbol[2:]:
         raise ValueError("FLOW_SCHEMA_OR_SYMBOL")
     rows=[]
-    for line in block.get("klines") or []:
+    excluded_future=[]
+    excluded_invalid=[]
+    raw=block.get("klines") or []
+    for index,line in enumerate(raw):
         f=line.split(",")
         if len(f)<6:
             raise ValueError("FLOW_COLUMNS")
         stamp=dt.datetime.fromisoformat(f[0]).replace(tzinfo=TZ)
-        if stamp.date()!=received.date() or stamp>received+dt.timedelta(seconds=2):
-            raise ValueError("FLOW_DATE")
+        if stamp.date()!=received.date():
+            raise timestamp_error("FLOW_DATE_MISMATCH",stamp,received)
+        if stamp>received:
+            if minute_boundary_tail(stamp,received,index,len(raw)) and (
+                    dt.time(9,30)<=stamp.time()<=dt.time(11,30) or dt.time(13,0)<=stamp.time()<=dt.time(15,0)):
+                excluded_future.append(stamp.isoformat())
+                continue
+            raise timestamp_error("FLOW_FUTURE",stamp,received)
         if not (dt.time(9,30)<=stamp.time()<=dt.time(11,30) or dt.time(13,0)<=stamp.time()<=dt.time(15,0)):
             continue
         if rows and stamp<=dt.datetime.fromisoformat(rows[-1]["time"]):
             raise ValueError("FLOW_ORDER")
-        main,small,mid,large,superlarge=map(number,f[1:6])
-        if abs(main-large-superlarge)>max(100,abs(main)*.001):
-            raise ValueError("FLOW_MAIN_RECONCILIATION")
+        try:
+            main,small,mid,large,superlarge=map(number,f[1:6])
+            if abs(main-large-superlarge)>max(100,abs(main)*.001):
+                raise ValueError("FLOW_MAIN_RECONCILIATION")
+        except (ValueError,TypeError,OverflowError):
+            excluded_invalid.append(stamp.isoformat())
+            continue
         rows.append({"time":stamp.isoformat(),"main_net":main,"small_net":small,"mid_net":mid,"large_net":large,"super_net":superlarge})
     if not rows:
         raise ValueError("FLOW_EMPTY")
     stamp=dt.datetime.fromisoformat(rows[-1]["time"])
     return {"source":"eastmoney","received_at":received.isoformat(),"quality":classify(stamp,received),
-            "unit":"CNY_candidate","cumulative_semantics_verified":False,"points":rows}
+            "unit":"CNY_candidate","cumulative_semantics_verified":False,
+            "excluded_future_times":excluded_future,"excluded_invalid_times":excluded_invalid,
+            "points":rows}
 
 def five_day_history(symbol=SYMBOL):
     txt,received=get("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+symbol)
