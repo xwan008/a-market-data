@@ -465,7 +465,8 @@ def main():
         live=data(row["components"],"fund_flow")
         anchor=anchors.get("data",{}).get(sym,{})
         row["fund_flow_live_anchor"]=anchor
-        row["fund_flow_evidence"]=context_quality.flow_evidence(data(row["components"],"minute"),live,anchor,row["metrics"]["volume_units_crosschecked"])
+        evidence=wrapped(lambda:context_quality.flow_evidence(data(row["components"],"minute"),live,anchor,row["metrics"]["volume_units_crosschecked"]))
+        row["fund_flow_evidence"]=evidence.get("data",{"status":"UNVERIFIED","error":evidence.get("error")})
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
