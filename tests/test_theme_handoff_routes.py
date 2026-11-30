@@ -219,7 +219,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                 bad_sector = copy.deepcopy(sector)
                 bad_sector["signals"][0]["industry_codes"] = ["S999999"]
                 write("trend_handoff.json", bad_sector)
-                with self.assertRaisesRegex(ValueError, "BASELINE_PAIR"):
+                with self.assertRaisesRegex(ValueError, "BASELINE_SECTOR_PAIR"):
                     focus.baseline(day)
                 # Valid empty sector pair cannot resurrect the same-date old buy list.
                 empty_registry = copy.deepcopy(registry)
