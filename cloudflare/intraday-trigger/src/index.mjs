@@ -2,9 +2,9 @@ const DISPATCH_URL =
   "https://api.github.com/repos/xwan008/a-market-data/actions/workflows/update-intraday-snapshot.yml/dispatches";
 
 // Beijing is UTC+08:00 throughout the year. These are its 09:37, 10:37,
-// 13:37, and 14:37 weekday slots, expressed in UTC.
-const UTC_HOURS = new Set([1, 2, 5, 6]);
-const MAX_DELAY_MS = 4 * 60 * 1000;
+// 13:17, and 14:27 weekday slots, expressed in UTC.
+const SLOT_CRONS = new Map([["01:37", "37 1,2 * * MON-FRI"], ["02:37", "37 1,2 * * MON-FRI"], ["05:17", "17 5 * * MON-FRI"], ["06:27", "27 6 * * MON-FRI"]]);
+const MAX_DELAY_MS = 150 * 1000;
 
 export default {
   async scheduled(controller, env) {
@@ -13,11 +13,9 @@ export default {
     const weekday = scheduledAt.getUTCDay();
 
     if (
-      controller.cron !== "37 1,2,5,6 * * MON-FRI" ||
+      SLOT_CRONS.get(scheduledAt.toISOString().slice(11, 16)) !== controller.cron ||
       weekday < 1 ||
       weekday > 5 ||
-      scheduledAt.getUTCMinutes() !== 37 ||
-      !UTC_HOURS.has(scheduledAt.getUTCHours()) ||
       now < controller.scheduledTime ||
       now - controller.scheduledTime >= MAX_DELAY_MS
     ) {
