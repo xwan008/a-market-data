@@ -16,9 +16,8 @@ import trend_buy_prescreen_core as pre
 SESSIONS = ["2026-11-25","2026-11-26","2026-11-27","2026-11-30"]
 
 
-def historical_funds(code, dates, frozen_price, archived):
-    # Recovered later from the same vendor, not a point-in-time snapshot for non-A names.
-    url = flow.QQ+"?"+urlencode({"code":flow.symbol(code),"type":"historyFundFlow","klineNeedDay":60})
+def tencent_history(code, days):
+    url = flow.QQ+"?"+urlencode({"code":flow.symbol(code),"type":"historyFundFlow","klineNeedDay":days})
     obj = json.loads(flow.get(url,"https://gu.qq.com/"))
     flow.require(obj.get("code")==0,"HISTORY_RESPONSE")
     data=(obj.get("data") or {}).get("historyFundFlow")
@@ -27,7 +26,27 @@ def historical_funds(code, dates, frozen_price, archived):
         flow.require(data["stockCode"]==flow.symbol(code),"HISTORY_IDENTITY")
     raw=data.get("oneDayKlineList") or []
     returned=[r["date"] for r in raw]
-    flow.require(returned==sorted(set(returned)),"HISTORY_DUPLICATE_OR_UNSORTED")
+    flow.require(returned and returned==sorted(set(returned)),"HISTORY_EMPTY_OR_UNSORTED")
+    return url, raw
+
+
+def probe(code):
+    results={}
+    for n in (20,25,30,60):
+        try:
+            _, rows=tencent_history(code,n)
+            results[str(n)]={"status":"OK","count":len(rows),"first":rows[0]["date"],"last":rows[-1]["date"]}
+        except Exception as exc:
+            results[str(n)]={"status":"FAILED","error":str(exc)[:350]}
+    print("TENCENT_RANGE_PROBE",json.dumps({"code":code,"results":results},ensure_ascii=False),flush=True)
+    valid=[int(n) for n,v in results.items() if v["status"]=="OK"]
+    return max(valid,key=lambda n:(results[str(n)]["count"],-n)) if valid else None
+
+
+def historical_funds(code, dates, frozen_price, archived, days):
+    # Recovered later from the same vendor, not a point-in-time snapshot for non-A names.
+    url, raw = tencent_history(code, days)
+    returned=[r["date"] for r in raw]
     mapping={r["date"]:r for r in raw if r["date"] in dates}
     frozen={r["date"]:r for r in archived.get("daily",[])}
     missing=sorted(set(dates)-set(mapping)-set(frozen))
@@ -57,6 +76,36 @@ def historical_funds(code, dates, frozen_price, archived):
     return {"code":code,"provider":"tencent","daily":rows,"windows":flow.metrics(rows),
             "recovered_sessions":sum(d not in frozen for d in dates),
             "archive_overlap_sessions":len(set(frozen)&set(mapping)&set(dates)),
+            "sources":[url,quotes.tencent_url(code,dates)]}
+
+
+def eastmoney_historical(code, dates, frozen_price):
+    secid=("1." if flow.symbol(code).startswith("sh") else "0.")+code
+    url=flow.EM+"?"+urlencode({"secid":secid,"fields1":"f1,f2,f3,f7",
+         "fields2":"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63",
+         "lmt":120,"klt":101,"ut":"b2884a393a59ad64002292a3e90d46a5"})
+    obj=json.loads(flow.get(url,"https://data.eastmoney.com/"))
+    flow.require(obj.get("rc")==0,"EM_HIST_RESPONSE")
+    data=obj.get("data") or {}
+    flow.require(data.get("code")==code and data.get("market")==int(secid[0]),"EM_HIST_IDENTITY")
+    raw=[r.split(",") for r in data.get("klines") or []]
+    returned=[r[0] for r in raw]
+    flow.require(returned and returned==sorted(set(returned)),"EM_HIST_EMPTY_OR_UNSORTED")
+    mapping={r[0]:r for r in raw if r[0] in dates}
+    flow.require(set(mapping)==set(dates),"EM_HIST_COVERAGE:missing="+str(sorted(set(dates)-set(mapping)))+";available="+str([returned[0],returned[-1]]))
+    q=quotes.parse_tencent(flow.get(quotes.tencent_url(code,dates),"https://gu.qq.com/"),code,dates)
+    flow.require(abs(q[dates[-1]]["close"]-frozen_price)<.005,"EM_HIST_SIGNAL_PRICE")
+    rows=[]
+    for d in dates:
+        net,small,mid,big,xl,pct,sp,mp,bp,xp,close,change=map(flow.numeric,mapping[d][1:])
+        amount=q[d]["amount"]
+        flow.require(amount>0 and abs(net)<=amount and abs(net-big-xl)<=1
+            and abs(net+small+mid)<=max(64,amount*1e-7)
+            and abs(pct-net/amount*100)<=.0051 and abs(close-q[d]["close"])<.005,
+            "EM_HIST_FUND_OR_QUOTE_CONFLICT:"+d)
+        rows.append({"date":d,"main_net_cny":net,"amount_cny":amount})
+    return {"code":code,"provider":"eastmoney","daily":rows,"windows":flow.metrics(rows),
+            "recovered_sessions":len(rows),"archive_overlap_sessions":0,
             "sources":[url,quotes.tencent_url(code,dates)]}
 
 
@@ -116,6 +165,8 @@ def main():
     cache={}
     groups=[]
     start=time.monotonic()
+    probe_code=roster["industries"][0]["selected_codes"][0]
+    max_days=probe(probe_code)
     for g in baseline["industries"]:
         sector=g["industry_code"]
         es=captured[sector]
@@ -127,16 +178,35 @@ def main():
             dates=sorted({r["date"] for r in h if r["date"]<=day})[-20:]
             flow.require(len(dates)==20 and dates[-1]==day,"ASOF_SESSION_COVERAGE")
             dates_by[e["code"]]=dates
-        def job(e):
-            c=e["code"]
-            try:
-                return c,historical_funds(c,dates_by[c],e["asof_price"],old["stocks"].get(c,{})),None
-            except Exception as exc:
-                return c,None,str(exc)[:650]
-        with ThreadPoolExecutor(max_workers=3) as ex:
-            results=list(ex.map(job,es))
-        stocks={c:s for c,s,error in results if s is not None}
-        errors={c:error for c,s,error in results if error}
+        attempts=[]
+        stocks={}
+        errors={}
+        chosen=None
+        for provider in ("tencent","eastmoney"):
+            if provider=="tencent" and max_days is None:
+                attempts.append({"provider":provider,"status":"NO_VALID_RANGE"})
+                continue
+            def job(e):
+                c=e["code"]
+                try:
+                    if provider=="tencent":
+                        stock=historical_funds(c,dates_by[c],e["asof_price"],old["stocks"].get(c,{}),max_days)
+                    else:
+                        stock=eastmoney_historical(c,dates_by[c],e["asof_price"])
+                    return c,stock,None
+                except Exception as exc:
+                    return c,None,str(exc)[:650]
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                results=list(ex.map(job,es))
+            stocks={c:s for c,s,error in results if s is not None}
+            errors={c:error for c,s,error in results if error}
+            attempts.append({"provider":provider,"verified":len(stocks),"errors":errors})
+            if not errors and len(stocks)==len(es):
+                chosen=provider
+                break
+        if chosen is None:
+            # No cross-source splicing. Preserve attempts; refuse incomplete comparison.
+            stocks={}
         comparison=shadow.compare(es,stocks,g["selected_codes"])
         outcome={}
         if comparison["status"]=="OBSERVATION_ONLY":
@@ -145,7 +215,7 @@ def main():
             except Exception as exc:
                 outcome={"status":"BLOCKED_OUTCOME","error":str(exc)}
         groups.append({"industry_code":sector,"eligible_count":len(es),"verified_count":len(stocks),
-                       "errors":errors,"comparison":comparison,"outcomes":outcome,
+                       "errors":errors,"provider":chosen,"attempts":attempts,"comparison":comparison,"outcomes":outcome,
                        "funds":stocks})
     report={"trade_date":day,"mode":"RETROSPECTIVE_RECONSTRUCTION_NOT_POINT_IN_TIME_FUND_SNAPSHOT",
             "source":baseline["source"],"elapsed_seconds":time.monotonic()-start,
