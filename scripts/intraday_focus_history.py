@@ -304,16 +304,13 @@ def archive_context(root, previous, today, symbols):
         records = []
         for day in completed:
             focus = (day.get("focus_stocks") or {}).get(code)
-            legacy = (day.get("stocks") or {}).get(code)
             research = checked_research((day.get("focus_research") or {}).get(code), day["trade_date"])
             if isinstance(focus, dict) and focus.get("basis") != "LAST_VALID_FOCUS_SCAN_NOT_OFFICIAL_CLOSE":
                 focus = None
             # Public market observations and model hypotheses are different evidence types.
-            if isinstance(focus, dict) or isinstance(legacy, dict) or research:
+            if isinstance(focus, dict) or research:
                 records.append({"trade_date": day["trade_date"],
                                 "focus_observation": focus if isinstance(focus, dict) else None,
-                                "focus_research": research,
-                                "legacy_research": ({k: legacy.get(k) for k in ("scan_at", "relative_strength", "price_behavior")}
-                                                    if isinstance(legacy, dict) else None)})
+                                "focus_research": research})
         context[sym] = records
     return archive, context, "AVAILABLE" if any(context.values()) else "NO_MATCHING_HISTORY"
