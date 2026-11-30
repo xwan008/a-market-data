@@ -1,0 +1,53 @@
+name: Fund-first TOP5 historical replay pilot
+on:
+  push:
+    branches: [research/fund-first-top5-shadow-20261130]
+    paths:
+      - 'scripts/fund_first_historical_replay.py'
+      - '.github/workflows/fund-first-historical-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fund-first-historical-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/research/fund-first-top5-shadow-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - date: '2026-11-25'
+            ref: bfe9b1d51da5797c02882ea658e143a5d11b7a5c
+          - date: '2026-11-26'
+            ref: 953b79b15febec9059ec989f6f04e84e7fdf11c3
+          - date: '2026-11-27'
+            ref: ff85f32920ece56a18c705f8e3065e2d8cc4e795
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: asof
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r asof/requirements.txt
+      - name: Replay frozen as-of peer universe and recover historical funds
+        run: |
+          set -euo pipefail
+          cp current/scripts/fund_first_top5_shadow.py current/scripts/fund_first_tencent_quote_shadow.py current/scripts/fund_first_historical_replay.py asof/scripts/
+          python asof/scripts/fund_first_historical_replay.py --outcome-root "$PWD/current" --output /tmp/replay.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-${{ matrix.date }}
+          path: /tmp/replay.json
+          if-no-files-found: warn
+          retention-days: 30

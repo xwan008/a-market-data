@@ -1,0 +1,159 @@
+"""Historical full-universe fund-first replay, research only. No publication."""
+import argparse
+import json
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode
+from statistics import mean
+import time
+
+import fund_first_top5_shadow as shadow
+import fund_first_tencent_quote_shadow as quotes
+import freeze_trend_buy_fund_flow as flow
+import trend_buy_prescreen_core as pre
+
+# Actual completed signal and outcome sessions in the fixed archive.
+SESSIONS = ["2026-11-25","2026-11-26","2026-11-27","2026-11-30"]
+
+
+def historical_funds(code, dates, frozen_price, archived):
+    # Recovered later from the same vendor, not a point-in-time snapshot for non-A names.
+    url = flow.QQ+"?"+urlencode({"code":flow.symbol(code),"type":"historyFundFlow","klineNeedDay":60})
+    obj = json.loads(flow.get(url,"https://gu.qq.com/"))
+    flow.require(obj.get("code")==0,"HISTORY_RESPONSE")
+    data=(obj.get("data") or {}).get("historyFundFlow")
+    flow.require(isinstance(data,dict),"HISTORY_PAYLOAD")
+    if data.get("stockCode") is not None:
+        flow.require(data["stockCode"]==flow.symbol(code),"HISTORY_IDENTITY")
+    raw=data.get("oneDayKlineList") or []
+    returned=[r["date"] for r in raw]
+    flow.require(returned==sorted(set(returned)),"HISTORY_DUPLICATE_OR_UNSORTED")
+    mapping={r["date"]:r for r in raw if r["date"] in dates}
+    frozen={r["date"]:r for r in archived.get("daily",[])}
+    missing=sorted(set(dates)-set(mapping)-set(frozen))
+    if missing:
+        raise ValueError("HISTORY_COVERAGE:missing="+str(missing)+";returned="+str(returned))
+    q=quotes.parse_tencent(flow.get(quotes.tencent_url(code,dates),"https://gu.qq.com/"),code,dates)
+    flow.require(abs(q[dates[-1]]["close"]-frozen_price)<.005,"HISTORY_SIGNAL_PRICE_CONFLICT")
+    rows=[]
+    for d in dates:
+        r=mapping.get(d)
+        old=frozen.get(d)
+        if r:
+            flow.require(abs(flow.numeric(r["price"])-q[d]["close"])<.005,"HISTORY_PRICE_CONFLICT:"+d)
+            net=flow.numeric(r["mainNetIn"])
+        else:
+            flow.require(old is not None,"HISTORY_MISSING")
+            net=old["main_net_cny"]
+        amount=q[d]["amount"]
+        if old:
+            flow.require(abs(net-old["main_net_cny"])<=2,"HISTORICAL_FROZEN_NET_REVISION:"+d)
+            flow.require(abs(amount/old["amount_cny"]-1)<=.001,"HISTORICAL_FROZEN_AMOUNT_CONFLICT:"+d)
+            # Preserve original observed data when available.
+            amount=old["amount_cny"]
+            net=old["main_net_cny"]
+        flow.require(amount>0 and abs(net)<=amount,"HISTORY_AMOUNT_INVALID")
+        rows.append({"date":d,"main_net_cny":net,"amount_cny":amount})
+    return {"code":code,"provider":"tencent","daily":rows,"windows":flow.metrics(rows),
+            "recovered_sessions":sum(d not in frozen for d in dates),
+            "archive_overlap_sessions":len(set(frozen)&set(mapping)&set(dates)),
+            "sources":[url,quotes.tencent_url(code,dates)]}
+
+
+def evaluate(entries, comparison, outcome_root, day):
+    # Outcomes only read after A/B/C are fixed; never passed to selector.
+    expected=SESSIONS[SESSIONS.index(day)+1:]
+    cache={}
+    out={}
+    for e in entries:
+        code=e["code"]
+        h=pre.history_for(outcome_root,code,cache).get("history") or []
+        by={r["date"]:r for r in h}
+        if day not in by or abs(by[day]["close"]-e["asof_price"])>=.005:
+            raise ValueError("OUTCOME_SIGNAL_PRICE_BASIS:"+code)
+        if any(d not in by or not pre.positive(by[d].get("close")) for d in expected):
+            raise ValueError("OUTCOME_MISSING_SESSION:"+code)
+        out[code]=[by[d]["close"]/by[day]["close"]-1 for d in expected]
+    result={}
+    for n in (1,3,5):
+        if len(expected)<n:
+            result[str(n)]={"status":"NOT_MATURE"}
+            continue
+        ret={c:100*seq[n-1] for c,seq in out.items()}
+        bench=mean(ret.values())
+        best=max(ret.values())
+        def mdd(c):
+            path=[1]+[1+x for x in out[c][:n]]
+            peak=1
+            worst=0
+            for p in path:
+                peak=max(p,peak)
+                worst=min(worst,p/peak-1)
+            return 100*worst
+        result[str(n)]={"status":"OBSERVED","peer_mean_pct":bench,
+            "schemes":{k:{"mean_pct":mean(ret[c] for c in comparison[k]),
+                "alpha_pp":mean(ret[c] for c in comparison[k])-bench,
+                "best_peer_covered":any(abs(ret[c]-best)<1e-9 for c in comparison[k]),
+                "mean_stock_close_mdd_pct":mean(mdd(c) for c in comparison[k])}
+                for k in ("A","B","C")},
+            "peer_returns_pct":ret}
+    return result
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--outcome-root",required=True,type=Path)
+    p.add_argument("--output",required=True,type=Path)
+    a=p.parse_args()
+    root=shadow.ROOT
+    if root==a.output.resolve() or root in a.output.resolve().parents:
+        raise ValueError("RESEARCH_OUTPUT_MUST_BE_OUTSIDE_ASOF_REPO")
+    baseline,captured,roster=shadow.full_scope(root)
+    day=roster["trade_date"]
+    flow.require(day in SESSIONS[:-1],"ASOF_DATE_NOT_IN_PILOT")
+    original=flow.read(root/"research/trend_buy_candidates/latest.json")
+    frozen={g["industry_code"]:g for g in original["fund_flow"]["groups"]}
+    cache={}
+    groups=[]
+    start=time.monotonic()
+    for g in baseline["industries"]:
+        sector=g["industry_code"]
+        es=captured[sector]
+        old=frozen[sector]
+        flow.require(old["status"]=="VERIFIED" and old["provider"]=="tencent","ASOF_FUND_SOURCE_NOT_COMPARABLE")
+        dates_by={}
+        for e in es:
+            h=pre.history_for(root,e["code"],cache).get("history") or []
+            dates=sorted({r["date"] for r in h if r["date"]<=day})[-20:]
+            flow.require(len(dates)==20 and dates[-1]==day,"ASOF_SESSION_COVERAGE")
+            dates_by[e["code"]]=dates
+        def job(e):
+            c=e["code"]
+            try:
+                return c,historical_funds(c,dates_by[c],e["asof_price"],old["stocks"].get(c,{})),None
+            except Exception as exc:
+                return c,None,str(exc)[:650]
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            results=list(ex.map(job,es))
+        stocks={c:s for c,s,error in results if s is not None}
+        errors={c:error for c,s,error in results if error}
+        comparison=shadow.compare(es,stocks,g["selected_codes"])
+        outcome={}
+        if comparison["status"]=="OBSERVATION_ONLY":
+            try:
+                outcome=evaluate(es,comparison,a.outcome_root.resolve(),day)
+            except Exception as exc:
+                outcome={"status":"BLOCKED_OUTCOME","error":str(exc)}
+        groups.append({"industry_code":sector,"eligible_count":len(es),"verified_count":len(stocks),
+                       "errors":errors,"comparison":comparison,"outcomes":outcome,
+                       "funds":stocks})
+    report={"trade_date":day,"mode":"RETROSPECTIVE_RECONSTRUCTION_NOT_POINT_IN_TIME_FUND_SNAPSHOT",
+            "source":baseline["source"],"elapsed_seconds":time.monotonic()-start,
+            "groups":groups}
+    a.output.write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False)+"\n")
+    print("HISTORICAL_REPLAY",json.dumps({**report,"groups":[{k:v for k,v in g.items() if k!="funds"} for g in groups]},ensure_ascii=False),flush=True)
+    return 0 if all(g["comparison"]["status"]=="OBSERVATION_ONLY" and g["outcomes"].get("1",{}).get("status")=="OBSERVED" for g in groups) else 2
+
+
+if __name__=="__main__":
+    raise SystemExit(main())
