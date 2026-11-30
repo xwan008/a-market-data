@@ -165,6 +165,7 @@ def prepare(root=ROOT):
         "checks":{
             "only_confirmed_industries":True,
             "all_hard_eligible_python_scanned":True,
+            "financial_hard_filter_policy":scanner.FINANCIAL_HARD_FILTER_POLICY,
             "model_invocations":0,
             "five_company_max_per_sw3":True,
             "ready_wait_unmodified":True,
@@ -185,6 +186,8 @@ def validate_admission(root,admission):
             or src.get("confirmed_handoff_sha256")!=digest(root/"research/trend_handoff.json")
             or src.get("frozen_company_index_sha256")!=digest(root/"data/low_risk/index.json")
             or src.get("finance_evidence_sha256")!=digest(root/"data/research/core_profit_refresh_latest.json")
+            or (admission.get("checks") or {}).get("financial_hard_filter_policy")
+                !=scanner.FINANCIAL_HARD_FILTER_POLICY
             or not admission.get("industries")):
         raise ValueError("ADMISSION_SOURCE_STALE_OR_UNVERIFIED")
     finance=read(root/"data/research/core_profit_refresh_latest.json")

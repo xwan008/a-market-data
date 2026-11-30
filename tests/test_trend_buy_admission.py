@@ -43,6 +43,42 @@ class CanonicalAdmissionTests(unittest.TestCase):
             self.skipTest("no_current_confirmed_sw3_to_run_positive_admission_cases")
         return handoff["trade_date"]
 
+    def test_financial_hard_filter_boundaries(self):
+        base={"name":"普通公司","price":10,"ma20":10,"ma60":10,
+              "pe_ttm":20,"net_profit_yoy":0}
+        cases=[
+            (-30,0,None),(-30.01,0,"REVENUE_SEVERE"),
+            (0,-70,None),(0,-70.01,"CORE_PROFIT_SEVERE"),
+            (-15,-40,None),(-16,-30,None),
+            (-15.01,-30.01,"JOINT_DETERIORATION"),
+            (0,None,None),(-31,None,"REVENUE_SEVERE"),(-20,None,None),
+            (30,-100,"CORE_PROFIT_SEVERE"),(0,float("nan"),None),
+            (0,False,None)]
+        for revenue,core,expected in cases:
+            with self.subTest(revenue=revenue,core=core):
+                self.assertEqual(builder.hard_reason({**base,"revenue_yoy":revenue,
+                    "deduct_net_profit_yoy":core}),expected)
+        self.assertEqual(builder.hard_reason({**base,"revenue_yoy":-21,
+            "net_profit_yoy":-51}),"REVENUE_AND_PROFIT_COLLAPSE")
+        self.assertEqual(builder.hard_reason({**base,"name":"ST测试",
+            "revenue_yoy":10}),"ST_OR_DELISTING")
+
+    def test_verified_core_overlay_precedes_filter(self):
+        base={"name":"普通公司","price":10,"ma20":10,"ma60":10,
+              "pe_ttm":20,"net_profit_yoy":0,"revenue_yoy":0,
+              "report_date":"2026-09-30"}
+        record={"source_report":intake.F10_SOURCE,"report_date":"2026-09-30",
+                "notice_date":"2026-10-30","update_date":"2026-10-30",
+                "deduct_net_profit_yoy":-90}
+        overlay,_=intake.validated_core_patch(base,record,"2026-11-30")
+        self.assertEqual(builder.hard_reason({**base,**overlay}),"CORE_PROFIT_SEVERE")
+        overlay,_=intake.validated_core_patch(base,
+            {**record,"update_date":"2026-12-01"},"2026-11-30")
+        self.assertIsNone(builder.hard_reason({**base,**overlay}))
+        overlay,_=intake.validated_core_patch({**base,"deduct_net_profit_yoy":10},
+            record,"2026-11-30")
+        self.assertNotIn("deduct_net_profit_yoy",overlay)
+
     def test_empty_handoff_correctly_closes_stock_admission(self):
         handoff=json.loads((ROOT/"research/trend_handoff.json").read_text())
         idx=json.loads((ROOT/"data/low_risk/index.json").read_text())
@@ -62,6 +98,8 @@ class CanonicalAdmissionTests(unittest.TestCase):
         self.assertGreaterEqual(len(mapping),1)
         self.assertEqual(a["selected_company_count"],sum(map(len,mapping.values())))
         self.assertEqual(a["selection_policy"],"ENTRY_FIRST_NO_QUOTAS")
+        self.assertEqual(a["checks"]["financial_hard_filter_policy"],
+                         builder.FINANCIAL_HARD_FILTER_POLICY)
         self.assertTrue(all(len(codes)<=5 for codes in mapping.values()))
         self.assertTrue(all(g["selection_policy"]=="ENTRY_FIRST_NO_QUOTAS"
                             for g in a["industries"]))
@@ -152,6 +190,10 @@ class CanonicalAdmissionTests(unittest.TestCase):
     def test_admission_mutation_fails_closed(self):
         self.require_current_paired_working_set()
         a=intake.prepare(ROOT)
+        tampered=deepcopy(a)
+        tampered["checks"].pop("financial_hard_filter_policy")
+        with self.assertRaisesRegex(ValueError,"ADMISSION"):
+            intake.validate_admission(ROOT,tampered)
         tampered=deepcopy(a)
         tampered["selection_policy"]="LEADERS_3_ENTRY_2"
         with self.assertRaisesRegex(ValueError,"ADMISSION"):
