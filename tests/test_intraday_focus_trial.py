@@ -195,4 +195,60 @@ class IntradayBoundaryTests(unittest.TestCase):
         self.assertFalse(metric["volume_units_crosschecked"])
         self.assertIsNone(metric["vwap_candidate"])
 
+
+class AuxiliaryEvidenceTests(unittest.TestCase):
+    def test_flow_semantics_crosscheck_and_windows(self):
+        start=dt.datetime(2026,11,30,9,31,tzinfo=f.p.TZ)
+        times=[start+dt.timedelta(minutes=i) for i in range(31)]
+        minute={"quality":"LIVE","missing_minutes":[],"points":[
+            {"time":t.strftime("%H%M"),"cumulative_amount_raw":1000000*(i+1)} for i,t in enumerate(times)]}
+        flow={"quality":"LIVE","missing_minutes":[],"points":[
+            {"time":t.isoformat(),"main_net":200000*(i+1),"large_net":100000*(i+1),
+             "super_net":100000*(i+1),"mid_net":-100000*(i+1),"small_net":-100000*(i+1)}
+            for i,t in enumerate(times)]}
+        anchor={**flow["points"][-1],"quote_at":times[-1].isoformat(),"amount_cny":31000000,"quality":"LIVE"}
+        x=f.context_quality.flow_evidence(minute,flow,anchor,True)
+        self.assertEqual(x["status"],"LIVE_CROSSCHECKED_CANDIDATE")
+        self.assertEqual(x["windows"]["5"]["net_cny_candidate"]["main_net"],1000000)
+        self.assertAlmostEqual(x["windows"]["15"]["main_net_pct_candidate"],20)
+        self.assertEqual(f.context_quality.flow_evidence(minute,flow,{},True)["status"],"CUMULATIVE_SUPPORTED")
+        self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,False)["status"],"UNVERIFIED")
+        anchor["main_net"]=99999999
+        self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,True)["windows"],{})
+        flow["missing_minutes"]=["0940"]
+        self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,True)["status"],"UNVERIFIED")
+
+    def test_direct_board_checks_code_and_name(self):
+        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
+        data={"diff":[{"f12":"BK0448","f14":"通信设备","f124":20261130131745},
+                      {"f12":"BK0459","f14":"其他行业","f124":20261130131745}]}
+        rows={"sh600105":{"components":{"east_quote":{"data":{"provider_industry":"通信设备"}}}},
+              "sz002815":{"components":{"east_quote":{"data":{"provider_industry":"元件"}}}}}
+        with patch.object(f,"east_request",return_value=(data,received)):
+            actual=f.missing_board_quotes(rows,{})
+        self.assertEqual(set(actual),{"通信设备"})
+        self.assertEqual(actual["通信设备"]["board_code"],"BK0448")
+
+    def test_board_pagination_uses_actual_progress(self):
+        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
+        pages=[({"total":3,"diff":[{"f14":name,"f12":code,"f124":20261130131745}]},received)
+               for name,code in (("通信设备","BK0448"),("元件","BK0459"),("工业金属","BK1287"))]
+        with patch.object(f,"east_request",side_effect=pages) as request:
+            self.assertEqual(len(f.board_quotes()),3)
+        self.assertEqual(request.call_count,3)
+
+    def test_activity_scope_and_timestamp(self):
+        html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>
+        <tr><td>涨停</td><td>50</td><td>跌停</td><td>10</td><td>停牌</td><td>10</td></tr></table>
+        <div class="market-activity-meta">统计日期 2026-11-30 13:17:45</div>"""
+        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
+        x=f.context_quality.parse_activity(html,received)
+        self.assertEqual(x["quality"],"LIVE")
+        self.assertFalse(x["coverage_verified"])
+        self.assertEqual(x["counts"]["up"],3000)
+        self.assertNotEqual(x["scope"],"all_A_verified")
+        self.assertEqual(f.context_quality.parse_activity(html.replace("2026-11-30","2026-11-27"),received)["quality"],"STALE_OR_INVALID")
+        with self.assertRaisesRegex(ValueError,"ACTIVITY_TIME_UNVERIFIED"):
+            f.context_quality.parse_activity(html.replace("2026-11-30 13:17:45","unknown"),received)
+
 if __name__=="__main__": unittest.main()
