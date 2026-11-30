@@ -231,21 +231,46 @@ def daily(symbol=SYMBOL):
     return {"source":"tencent","adjustment":"qfq","received_at":received.isoformat(),"bars":rows[-30:]}
 
 
-def fetch_eastmoney_flow(symbol):
+def fetch_eastmoney_flow(symbol, host="push2"):
+    if host not in ("push2","push2his"):
+        raise ValueError("FLOW_HOST_INVALID")
     params={"secid":("1." if symbol.startswith("sh") else "0.")+symbol[2:],"klt":"1","lmt":"300","fields1":"f1,f2,f3,f7","fields2":"f51,f52,f53,f54,f55,f56,f57"}
-    try:
-        txt,received=get("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
-    except RuntimeError as exc:
-        if any(":"+str(code) in str(exc) for code in (401,403,429)):
-            raise
-        # A separate published historical endpoint may return the current session; date gate below is mandatory.
-        txt,received=get("https://push2his.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
-    return txt,received
+    return get("https://"+host+".eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
 
 
 def eastmoney_flow(symbol=SYMBOL):
-    return retry_session_component(lambda:fetch_eastmoney_flow(symbol),
-                                   lambda text,received:parse_eastmoney_flow(text,received,symbol))
+    # Two bounded logical attempts. Real intraday probes found push2his
+    # frequently empty; prefer a fresh primary retry on empty/time/coverage errors,
+    # and reserve the alternate host for a primary transport failure.
+    partial=None
+    errors=[]
+    host="push2"
+    for attempt in range(2):
+        try:
+            text,received=fetch_eastmoney_flow(symbol,host)
+            result=parse_eastmoney_flow(text,received,symbol)
+            result["endpoint"]=host
+            if result["quality"] in ("LIVE","CLOSE_TEST","LUNCH_LAST_QUOTE") and not result["missing_minutes"]:
+                result["endpoint_errors"]=errors
+                return result
+            if result["quality"] in ("LIVE","CLOSE_TEST","LUNCH_LAST_QUOTE") and (partial is None or len(result["missing_minutes"])<len(partial["missing_minutes"])):
+                partial=result
+            errors.append(host+":INCOMPLETE_OR_STALE")
+        except RuntimeError as exc:
+            errors.append(host+":"+str(exc))
+            if any(":"+str(code) in str(exc) for code in (401,403,429)):
+                break
+            host="push2his"
+        except ValueError as exc:
+            errors.append(host+":"+str(exc)[:100])
+            if not str(exc).startswith(("FLOW_EMPTY","FLOW_DATE_MISMATCH","FLOW_FUTURE")):
+                break
+        if not attempt:
+            time.sleep(.5)
+    if partial is not None:
+        partial["endpoint_errors"]=errors
+        return partial
+    raise ValueError("FLOW_ENDPOINTS_UNAVAILABLE:"+";".join(errors))
 
 
 def parse_eastmoney_flow(txt,received,symbol):

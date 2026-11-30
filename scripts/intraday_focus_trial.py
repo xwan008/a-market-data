@@ -362,6 +362,26 @@ def missing_board_quotes(rows,boards):
                    "quote_at":stamp.isoformat(),"quality":"LIVE","lookup":"direct_code_identity_checked"}
     return out
 
+def parse_flow_anchor(x,received,fields,stamp_field,source):
+    stamp=provider_stamp(x[stamp_field])
+    row={"quote_at":stamp.isoformat(),"quality":p.classify(stamp,received),
+         "received_at":received.isoformat(),"source":source}
+    for key,field in fields.items():
+        row[key]=p.number(x[field])
+    if row["quality"]!="LIVE" or row["amount_cny"]<=0:
+        raise ValueError("FLOW_ANCHOR_NOT_LIVE")
+    if abs(row["main_net"]-row["large_net"]-row["super_net"])>max(100,abs(row["main_net"])*.001):
+        raise ValueError("FLOW_ANCHOR_CLASSIFICATION")
+    # Live category totals can update asynchronously (observed in matching batch/single samples).
+    # Retain the residual for audit, reject material imbalance; do not apply this
+    # live tolerance to completed-day reconciliation.
+    row["balance_residual_cny"]=row["main_net"]+row["mid_net"]+row["small_net"]
+    if abs(row["balance_residual_cny"])>max(100,row["amount_cny"]*.0001):
+        raise ValueError("FLOW_ANCHOR_BALANCE")
+    if any(abs(row[k])>row["amount_cny"] for k in context_quality.FLOW_KEYS):
+        raise ValueError("FLOW_ANCHOR_AMOUNT")
+    return row
+
 def live_flow_anchors(symbols):
     if not symbols:
         return {}
@@ -377,17 +397,57 @@ def live_flow_anchors(symbols):
             sym={0:"sz",1:"sh"}[int(x["f13"])]+str(x["f12"])
             if sym not in symbols:
                 continue
-            stamp=provider_stamp(x["f124"])
-            row={"quote_at":stamp.isoformat(),"quality":p.classify(stamp,received),
-                 "received_at":received.isoformat(),"source":"eastmoney_ulist"}
-            for key,field in {"amount_cny":"f6","main_net":"f62","super_net":"f66",
-                              "large_net":"f72","mid_net":"f78","small_net":"f84"}.items():
-                row[key]=p.number(x[field])
-            if abs(row["main_net"]-row["large_net"]-row["super_net"])>max(100,abs(row["main_net"])*.001):
-                continue
-            out[sym]=row
+            out[sym]=parse_flow_anchor(x,received,{"amount_cny":"f6","main_net":"f62","super_net":"f66",
+                "large_net":"f72","mid_net":"f78","small_net":"f84"},"f124","eastmoney_ulist")
         except (ValueError,KeyError,TypeError,OverflowError,OSError):
             continue
+    return out
+
+def single_flow_anchor(sym):
+    d,received=east_request("stock/get",{"secid":("1." if sym.startswith("sh") else "0.")+sym[2:],
+        "fields":"f57,f86,f48,f137,f140,f143,f146,f149","fltt":"2","invt":"2"})
+    if str(d.get("f57"))!=sym[2:]:
+        raise ValueError("FLOW_ANCHOR_IDENTITY")
+    return parse_flow_anchor(d,received,{"amount_cny":"f48","main_net":"f137","super_net":"f140",
+        "large_net":"f143","mid_net":"f146","small_net":"f149"},"f86","eastmoney_stock_get")
+
+def anchor_alignment(row,anchor):
+    try:
+        cs=row["components"]
+        flow=data(cs,"fund_flow")
+        minute=data(cs,"minute")
+        if flow.get("quality")!="LIVE" or minute.get("quality")!="LIVE":
+            return False
+        end=min(dt.datetime.fromisoformat(flow["last_minute_at"]),dt.datetime.fromisoformat(minute["last_minute_at"]))
+        stamp=dt.datetime.fromisoformat(anchor["quote_at"])
+        return anchor.get("quality")=="LIVE" and 0<=(stamp-end).total_seconds()<=60
+    except (KeyError,TypeError,ValueError):
+        return False
+
+def resolve_flow_anchors(rows):
+    # Query after live components, then only supplement missing/misaligned names.
+    # An expired common endpoint cannot be rescued by a later quote.
+    batch=wrapped(lambda:live_flow_anchors(sorted(rows)))
+    candidates=batch.get("data",{})
+    out={sym:anchor for sym,anchor in candidates.items() if anchor_alignment(rows[sym],anchor)}
+    missing=[]
+    for sym,row in rows.items():
+        if sym in out:
+            continue
+        try:
+            cs=row["components"]
+            end=min(dt.datetime.fromisoformat(data(cs,"fund_flow")["last_minute_at"]),
+                    dt.datetime.fromisoformat(data(cs,"minute")["last_minute_at"]))
+            if 0<=(p.now()-end).total_seconds()<=60:
+                missing.append(sym)
+        except (KeyError,TypeError,ValueError):
+            continue
+    with cf.ThreadPoolExecutor(max_workers=2) as pool:
+        jobs={sym:pool.submit(wrapped,lambda sym=sym:single_flow_anchor(sym)) for sym in missing}
+        for sym,job in jobs.items():
+            anchor=job.result().get("data",{})
+            if anchor_alignment(rows[sym],anchor):
+                out[sym]=anchor
     return out
 
 def related_board(sym,row,boards,indexes,industries):
@@ -448,8 +508,8 @@ def main():
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
         histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
-        anchorf=pool.submit(wrapped,lambda:live_flow_anchors(targets))
         rows=collect(targets)
+        anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         board=boardf.result()
         activity=activityf.result()
         anchors=anchorf.result()
@@ -495,7 +555,7 @@ def main():
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
             "market_activity_candidate":activity,"board_direct_lookup_status":board_extra["status"],
-            "flow_anchor_status":anchors["status"],
+            "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "board_source_status":board["status"],"board_source_error":board.get("error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
