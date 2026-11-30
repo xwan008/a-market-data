@@ -55,7 +55,12 @@ def official(host,ctx,label,code,name):
         data=json.loads(txt)
         if not isinstance(data.get("data"),list):
             raise ValueError("NO_TIMELINE_LIST")
-        row=sw.parse_timeline(data["data"],received,code,name)
+        records=data["data"]
+        samples=[{k:x.get(k) for k in ("l1","l2","l8","trading_date","trading_time")}
+                 for x in (records[:1]+records[-1:] if len(records)>1 else records) if isinstance(x,dict)]
+        emit(probe="timeline_raw",host=host,transport=label,code=code,rows=len(records),samples=samples,
+             received_at=received.isoformat(),provider_code=data.get("code"),provider_success=data.get("success"))
+        row=sw.parse_timeline(records,received,code,name)
         emit(probe=label,host=host,code=code,status="RECEIVED",quality=row["quality"],
              points=len(row["points"]),quote_at=row["quote_at"],received_at=row["received_at"])
     except Exception as exc:
@@ -90,6 +95,29 @@ def alternate(provider,code,name):
     except Exception as exc:
         emit(probe=provider,code=code,status="FAILED",error=error(exc))
 
+def official_metadata(ctx,code,name):
+    try:
+        url=sw.BASE+"trend/?"+urllib.parse.urlencode({"swindexcode":code,"period":"DAY"})
+        text,received=request(url,ctx)
+        data=json.loads(text).get("data")
+        rows=data if isinstance(data,list) else []
+        tail=[{k:x.get(k) for k in ("swindexcode","bargaindate","closeindex")} for x in rows[-2:] if isinstance(x,dict)]
+        emit(probe="official_daily",code=code,rows=len(rows),samples=tail,received_at=received.isoformat())
+    except Exception as exc:
+        emit(probe="official_daily",code=code,status="FAILED",error=error(exc))
+
+def official_level3_list(ctx):
+    try:
+        url=sw.BASE+"current/?"+urllib.parse.urlencode({"page":1,"page_size":10,"indextype":"三级行业"})
+        text,received=request(url,ctx)
+        data=json.loads(text).get("data") or {}
+        rows=data.get("results") or []
+        emit(probe="official_level3_current",count=data.get("count"),rows=len(rows),
+             samples=[{k:x.get(k) for k in ("swindexcode","swindexname","l3","l8")} for x in rows[:3]],
+             received_at=received.isoformat())
+    except Exception as exc:
+        emit(probe="official_level3_current",status="FAILED",error=error(exc))
+
 def main():
     specs=[("850822","印制电路板"),("851025","通信线缆及配套")]
     ctx=context_with_intermediate()
@@ -102,6 +130,11 @@ def main():
                     tasks.append(pool.submit(official,host,ctx,"completed_chain",code,name))
             for provider in ("sina","tencent","eastmoney"):
                 tasks.append(pool.submit(alternate,provider,code,name))
+        if ctx:
+            tasks.append(pool.submit(official,"www.swsresearch.com",ctx,"positive_control", "801010","农林牧渔"))
+            tasks.append(pool.submit(official_level3_list,ctx))
+            for code,name in specs+[("801010","农林牧渔")]:
+                tasks.append(pool.submit(official_metadata,ctx,code,name))
         for future in tasks:
             future.result()
 
