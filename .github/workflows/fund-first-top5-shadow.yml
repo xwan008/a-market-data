@@ -4,7 +4,9 @@ on:
     branches: [research/fund-first-top5-shadow-20261130]
     paths:
       - 'scripts/fund_first_top5_shadow.py'
+      - 'scripts/fund_first_tencent_quote_shadow.py'
       - 'tests/test_fund_first_top5_shadow.py'
+      - 'tests/test_fund_first_tencent_quote_shadow.py'
       - '.github/workflows/fund-first-top5-shadow.yml'
   workflow_dispatch:
 permissions:
@@ -24,9 +26,9 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - name: Unit tests
-        run: python -m unittest discover -s tests -p 'test_fund_first_top5_shadow.py'
-      - name: Same-session full-scope read-only pressure test
-        run: python scripts/fund_first_top5_shadow.py --output /tmp/fund-first-shadow.json
+        run: python -m unittest discover -s tests -p 'test_fund_first*shadow.py'
+      - name: Tencent direct unadjusted full-scope pressure test
+        run: python scripts/fund_first_tencent_quote_shadow.py --output /tmp/fund-first-shadow.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
