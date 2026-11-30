@@ -1,5 +1,6 @@
 """Shadow-only Tencent unadjusted quotation replacement, with independent controls."""
 import argparse
+from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
 import json
 import re
@@ -18,8 +19,10 @@ PREVIOUS_TIMEOUTS = {"002134", "002579", "002938", "600601", "603920", "600522"}
 
 
 def tencent_url(code, dates):
+    start = (date.fromisoformat(dates[0])-timedelta(days=7)).isoformat()
+    end = (date.fromisoformat(dates[-1])+timedelta(days=1)).isoformat()
     return TX + "?" + urlencode({"_var": "kline_day",
-            "param": f"{flow.symbol(code)},day,{dates[0]},{dates[-1]},64,",
+            "param": f"{flow.symbol(code)},day,{start},{end},64,",
             "r": "0.8205512681390605"})
 
 
@@ -37,10 +40,15 @@ def parse_tencent(raw, code, dates):
                  "TX_KLINE_SECURITY_OR_UNADJUSTED_MISSING")
     rows = data["day"]
     days = [r[0] for r in rows]
-    flow.require(days == sorted(set(days)) and set(days) == set(dates),
-                 "TX_KLINE_SESSION_COVERAGE")
+    flow.require(days == sorted(set(days)), "TX_KLINE_DUPLICATE_OR_UNSORTED")
+    missing = sorted(set(dates)-set(days))
+    flow.require(not missing, "TX_KLINE_SESSION_COVERAGE:missing="+str(missing)
+                 +";received="+str(days))
+    # Tencent can return a wider window; only frozen requested sessions enter calculations.
     output = {}
     for r in rows:
+        if r[0] not in dates:
+            continue
         flow.require(len(r) >= 9, "TX_KLINE_SCHEMA")
         o, c, h, l, lots = map(flow.numeric, r[1:6])
         amount = flow.numeric(r[8]) * 10000

@@ -21,6 +21,19 @@ class TencentQuoteTests(unittest.TestCase):
         self.assertEqual(data[self.dates[0]]["amount"],1000000)
         self.assertEqual(data[self.dates[1]]["close"],11)
 
+    def test_wider_window_only_requested_sessions_used(self):
+        obj=self.response()
+        rows=obj["data"]["sh600522"]["day"]
+        rows.insert(0,["2026-11-26","10","10","10.5","9.5","1000","",1,"100"])
+        rows.append(["2026-12-01","10","10","10.5","9.5","1000","",1,"100"])
+        self.assertEqual(list(probe.parse_tencent(json.dumps(obj),"600522",self.dates)),self.dates)
+
+    def test_duplicate_sessions_rejected(self):
+        obj=self.response()
+        obj["data"]["sh600522"]["day"].append(obj["data"]["sh600522"]["day"][-1])
+        with self.assertRaisesRegex(ValueError,"DUPLICATE"):
+            probe.parse_tencent(json.dumps(obj),"600522",self.dates)
+
     def test_adjusted_data_rejected(self):
         obj=self.response()
         obj["data"]["sh600522"]["qfqday"]=obj["data"]["sh600522"].pop("day")
