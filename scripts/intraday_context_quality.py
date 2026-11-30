@@ -84,6 +84,45 @@ def flow_evidence(minute, flow, anchor, units):
                                 "start":fp[start]["time"],"end":fp[end]["time"]}
     return out
 
+def reconcile_close_flow(flow, daily, close_quote, day):
+    """Exact completed-session comparison, not a promotion of prior intraday snapshots."""
+    out={"status":"UNVERIFIED","trade_date":day,"reason":None}
+    try:
+        expected=dt.date.fromisoformat(day)
+        if flow.get("source")!="eastmoney" or flow.get("quality")!="CLOSE_TEST" or flow.get("missing_minutes") or flow.get("excluded_invalid_times") or flow.get("excluded_future_times"):
+            raise ValueError("CLOSE_FLOW_INCOMPLETE")
+        if dt.datetime.fromisoformat(flow["received_at"]).date()!=expected or dt.datetime.fromisoformat(flow["received_at"]).time()<dt.time(15,0):
+            raise ValueError("CLOSE_FLOW_NOT_COMPLETED")
+        points=flow["points"]
+        stamps=[dt.datetime.fromisoformat(x["time"]) for x in points]
+        required={f"{h:02d}{m:02d}" for h,m in [(9,i) for i in range(31,60)]+[(10,i) for i in range(60)]+[(11,i) for i in range(31)]+[(13,i) for i in range(1,60)]+[(14,i) for i in range(60)]+[(15,0)]}
+        if not stamps or any(t.date()!=expected for t in stamps) or stamps!=sorted(set(stamps)) or not required.issubset({t.strftime("%H%M") for t in stamps}) or stamps[-1].time()!=dt.time(15):
+            raise ValueError("CLOSE_FLOW_SESSION_MISMATCH")
+        if daily.get("date")!=day or close_quote.get("date")!=day:
+            raise ValueError("CLOSE_DAILY_DATE_MISMATCH")
+        amount=p.number(close_quote["amount"])
+        if amount<=0 or abs(p.number(daily["close"])-p.number(close_quote["close"]))>=.005:
+            raise ValueError("CLOSE_QUOTE_MISMATCH")
+        totals={k:p.number(daily[k]) for k in FLOW_KEYS}
+        if abs(totals["main_net"]-totals["large_net"]-totals["super_net"])>1 or abs(totals["main_net"]+totals["small_net"]+totals["mid_net"])>max(64,amount*1e-7):
+            raise ValueError("CLOSE_DAILY_CLASSIFICATION")
+        if abs(p.number(daily["main_pct"])-100*totals["main_net"]/amount)>.0051:
+            raise ValueError("CLOSE_DAILY_RATIO")
+        if any(abs(v)>amount for v in totals.values()):
+            raise ValueError("CLOSE_DAILY_AMOUNT")
+        delta={k:p.number(points[-1][k])-totals[k] for k in FLOW_KEYS}
+        # Tight rounding tolerance only, not a percent of full daily turnover.
+        tolerances={k:max(100,abs(totals[k])*0.0001) for k in FLOW_KEYS}
+        out.update(differences_cny=delta,tolerances_cny=tolerances,close_amount_cny=amount,
+                   endpoint_main_net_cny=points[-1]["main_net"],daily_main_net_cny=totals["main_net"])
+        if any(abs(delta[k])>tolerances[k] for k in FLOW_KEYS):
+            raise ValueError("CLOSE_FUND_TOTAL_MISMATCH")
+        out["status"]="CLOSE_RECONCILED"
+    except (ValueError,KeyError,TypeError,OverflowError) as exc:
+        out["reason"]=str(exc)[:100]
+    return out
+
+
 class _ActivityHTML(HTMLParser):
     """Extract the first table and the dedicated timestamp element without optional libraries."""
     def __init__(self):
