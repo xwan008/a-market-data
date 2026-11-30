@@ -52,6 +52,12 @@ jobs:
           x=prepare()
           assert x['trade_date']=='2026-11-05'
           assert x['selection_policy']=='ENTRY_FIRST_NO_QUOTAS'
+          by={g['industry_code']:g for g in x['industries']}
+          assert set(by)=={'S720401','S421001','S240401'}
+          assert by['S421001']['selected_codes']==[]
+          assert by['S421001']['admission_status']=='NO_CANDIDATES'
+          assert by['S421001']['comparable_peer_count']==2
+          assert len(by['S720401']['selected_codes'])==5 and len(by['S240401']['selected_codes'])==5
           assert all(g['entry_selected_count']+g['watch_fallback_count']==len(g['selected_codes']) for g in x['industries'])
           print('ENTRY_FIRST_FROZEN_NOV05_REGRESSION',json.dumps({
             'date':x['trade_date'],
