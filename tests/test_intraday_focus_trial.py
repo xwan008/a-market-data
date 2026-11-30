@@ -87,4 +87,112 @@ class FocusTests(unittest.TestCase):
         with patch.dict(f.os.environ,{"AIRTABLE_TOKEN":"test","AIRTABLE_BASE_ID":"appTest","FOCUS_HOLDINGS_TABLE_ID":"tblTest"}), patch.object(f.urllib.request,"urlopen",return_value=response) as request:
             self.assertEqual(f.holdings()["symbols"],[])
             self.assertEqual(request.call_args.args[0].get_method(),"GET")
+
+class IntradayBoundaryTests(unittest.TestCase):
+    symbol="sh601328"
+    received=dt.datetime(2026,11,30,9,37,49,tzinfo=f.p.TZ)
+
+    def minute(self, rows, day="20261130", received=None):
+        import json
+        return f.p.parse_minute(json.dumps({"data":{self.symbol:{"data":{"date":day,"data":rows}}}}),
+                                received or self.received,self.symbol)
+
+    def flow(self, rows, received=None):
+        import json
+        return f.p.parse_eastmoney_flow(json.dumps({"rc":0,"data":{"code":"601328","klines":rows}}),
+                                        received or self.received,self.symbol)
+
+    def minute_rows(self):
+        return [f"09{30+i} 10 {100*(i+1)} {100000*(i+1)}" for i in range(8)]
+
+    def flow_rows(self):
+        return [f"2026-11-30 09:{31+i}:00,1000,-100,0,600,400" for i in range(7)]
+
+    def test_adjacent_minute_tail_excluded_and_core_preserved(self):
+        m=self.minute(self.minute_rows()+["0938 99 999999 999999999"])
+        self.assertEqual(m["excluded_future_times"],["0938"])
+        self.assertEqual(m["points"][-1]["time"],"0937")
+        self.assertEqual(m["points"][-1]["price"],10)
+        self.assertEqual(m["quality"],"LIVE")
+        self.assertFalse(m["missing_minutes"])
+        components={"minute":{"data":m},
+                    "tencent_quote":{"data":{"quality":"LIVE","prev_close":10,"price":10}},
+                    "daily":{"data":{"bars":[{"date":"2026-11-27"}]*30}}}
+        self.assertEqual(f.stock_gate({"components":components},"2026-11-27"),"CORE_VALID")
+
+    def test_far_future_and_wrong_date_rejected(self):
+        with self.assertRaisesRegex(ValueError,"MINUTE_FUTURE:point="):
+            self.minute(self.minute_rows()+["0942 10 900 900000"])
+        with self.assertRaisesRegex(ValueError,"MINUTE_DATE_MISMATCH"):
+            self.minute(self.minute_rows(),day="20261127")
+        with self.assertRaisesRegex(ValueError,"MINUTE_FUTURE"):
+            self.minute(self.minute_rows()[:3]+["0938 10 900 900000"]+self.minute_rows()[3:])
+
+    def test_boundary_does_not_accept_two_second_future(self):
+        received=self.received.replace(second=59)
+        m=self.minute(self.minute_rows()+["0938 10 900 900000"],received=received)
+        self.assertEqual(m["points"][-1]["time"],"0937")
+        self.assertEqual(m["excluded_future_times"],["0938"])
+
+    def test_invalid_point_retained_as_explicit_gap(self):
+        rows=self.minute_rows()
+        rows[3]="0933 nan 400 400000"
+        m=self.minute(rows)
+        self.assertEqual(m["excluded_invalid_times"],["0933"])
+        self.assertIn("0933",m["missing_minutes"])
+        self.assertEqual(len(m["points"]),7)
+        components={"minute":{"data":m},
+                    "tencent_quote":{"data":{"quality":"LIVE","prev_close":10,"price":10}}}
+        self.assertEqual(f.stock_gate({"components":components},"2026-11-27"),"MINUTE_UNAVAILABLE")
+
+    def test_flow_tail_and_date_are_distinct(self):
+        rows=self.flow_rows()
+        data=self.flow(rows+["2026-11-30 09:38:00,9000,0,0,6000,3000"])
+        self.assertEqual(len(data["points"]),7)
+        self.assertEqual(len(data["excluded_future_times"]),1)
+        self.assertEqual(data["points"][-1]["main_net"],1000)
+        with self.assertRaisesRegex(ValueError,"FLOW_DATE_MISMATCH"):
+            self.flow(["2026-11-27 09:31:00,1000,0,0,600,400"])
+        with self.assertRaisesRegex(ValueError,"FLOW_FUTURE"):
+            self.flow(rows+["2026-11-30 09:40:00,1000,0,0,600,400"])
+
+    def test_flow_local_reconciliation_error_isolated(self):
+        rows=self.flow_rows()
+        rows[2]="2026-11-30 09:33:00,5000,0,0,600,400"
+        data=self.flow(rows)
+        self.assertEqual(len(data["points"]),6)
+        self.assertIn("2026-11-30T09:33:00+08:00",data["excluded_invalid_times"])
+
+    def test_time_error_bounded_retry(self):
+        from unittest.mock import Mock
+        fetch=Mock(return_value=("payload",self.received))
+        parse=Mock(side_effect=[ValueError("FLOW_DATE_MISMATCH"),{"quality":"LIVE","points":[1]}])
+        with patch.object(f.p.time,"sleep"):
+            self.assertEqual(f.p.retry_session_component(fetch,parse)["points"],[1])
+        self.assertEqual(fetch.call_count,2)
+        fetch.reset_mock()
+        parse=Mock(side_effect=ValueError("FLOW_FUTURE"))
+        with patch.object(f.p.time,"sleep"), self.assertRaisesRegex(ValueError,"FLOW_FUTURE"):
+            f.p.retry_session_component(fetch,parse)
+        self.assertEqual(fetch.call_count,2)
+
+    def test_independent_windows_no_early_fifteen_minute_or_gap_fill(self):
+        m=self.minute(self.minute_rows())
+        c={"minute":{"data":m},
+           "sina_quote":{"data":{"volume_raw":"80000","amount_raw":"800000"}},
+           "tencent_quote":{"data":{"volume_raw":"800"}}}
+        metric=f.metrics(c)
+        self.assertTrue(metric["volume_units_crosschecked"])
+        self.assertEqual(metric["vwap_candidate"],10)
+        self.assertEqual(metric["window_volume_lots"],{"5":500,"15":None})
+        m["missing_minutes"]=["0933"]
+        m["points"]=[x for x in m["points"] if x["time"]!="0933"]
+        metric=f.metrics(c)
+        self.assertEqual(metric["vwap_candidate"],10)
+        self.assertIsNone(metric["window_volume_lots"]["5"])
+        c["sina_quote"]["data"]["volume_raw"]="999999"
+        metric=f.metrics(c)
+        self.assertFalse(metric["volume_units_crosschecked"])
+        self.assertIsNone(metric["vwap_candidate"])
+
 if __name__=="__main__": unittest.main()
