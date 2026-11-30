@@ -238,8 +238,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         # No model may provide an arbitrary look-alike file to force preferred
         # tickers into formal publication: reproduce Python research selection.
         expected=prepare(ROOT)
-        if ([x["selected_codes"] for x in expected["industries"]]
-                != [x["selected_codes"] for x in admission_contract["industries"]]
+        if (expected["industries"] != admission_contract["industries"]
                 or expected["trade_date"]!=admission_contract["trade_date"]):
             raise ValueError("PRESCREEN_ADMISSION_REPLAY_NOT_IDENTICAL")
     structure=read(Path(structure_path)) if structure_path else None

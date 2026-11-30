@@ -243,6 +243,11 @@ def build(root, admission, prior=None):
     cache={}
     for g in admission["industries"]:
         industry=g["industry_code"]; codes=g["selected_codes"]
+        if not codes:
+            require(g.get("admission_status")=="NO_CANDIDATES","FUND_EMPTY_ROSTER_INVALID")
+            all_groups.append({"industry_code":industry,"candidate_codes":[],
+                "status":"SKIPPED_NO_CANDIDATES","provider":None,"stocks":{},"attempts":[]})
+            continue
         if industry in preserved:
             all_groups.append(preserved[industry])
             continue
@@ -300,6 +305,12 @@ def validate(admission, snapshot):
         codes=expected["selected_codes"]
         require(g["industry_code"]==expected["industry_code"] and g["candidate_codes"]==codes,
                 "FUND_ROSTER_MISMATCH")
+        if not codes:
+            require(expected.get("admission_status")=="NO_CANDIDATES"
+                    and g.get("status")=="SKIPPED_NO_CANDIDATES"
+                    and g.get("provider") is None and g.get("stocks")=={}
+                    and g.get("attempts")==[],"FUND_EMPTY_ROSTER_INVALID")
+            continue
         require(isinstance(g.get("attempts"),list) and g["attempts"],"FUND_ATTEMPT_MISSING")
         if g["status"]=="INCOMPLETE":
             require(g["provider"] is None and not g["stocks"]
@@ -350,6 +361,10 @@ def validate_selections(admission, selections):
     require("fund_flow" in admission,"FUND_SNAPSHOT_REQUIRED")
     statuses=validate(admission,admission["fund_flow"])
     for p in complete:
+        if statuses.get(p["industry_code"])=="SKIPPED_NO_CANDIDATES":
+            require(p["status"]=="NO_SELECTION" and p.get("candidate_codes")==[]
+                    and p.get("top1_code") is None,"FUND_EMPTY_GROUP_MUST_ABSTAIN")
+            continue
         require(statuses.get(p["industry_code"])=="VERIFIED","FUND_GROUP_NOT_VERIFIED:"+p["industry_code"])
         if p["status"]=="COMPLETE":
             for code in p["candidate_codes"]:

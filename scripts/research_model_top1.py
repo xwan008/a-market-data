@@ -98,9 +98,16 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
     groups = admission["industries"]
     by_industry = {g["industry_code"]: g["selected_codes"] for g in groups}
     require(len(groups) == len(by_industry), "DUPLICATE_INDUSTRY")
-    require(all(isinstance(c, list) and 1 <= len(c) <= 5 and
+    require(all(isinstance(c, list) and 0 <= len(c) <= 5 and
                 all(valid_code(x) for x in c) and len(set(c)) == len(c)
                 for c in by_industry.values()), "INVALID_FROZEN_ROSTER")
+    for g in groups:
+        if not g["selected_codes"]:
+            require(g.get("admission_status")=="NO_CANDIDATES" and
+                    g.get("reason")=="INSUFFICIENT_QUALIFIED_PEERS" and
+                    type(g.get("comparable_peer_count")) is int and
+                    0<=g["comparable_peer_count"]<3 and nonempty(g.get("trend_name")),
+                    "INVALID_EMPTY_FROZEN_ROSTER")
     expected = {c: i for i, codes in by_industry.items() for c in codes}
     require(len(expected) == sum(map(len, by_industry.values())), "DUPLICATE_FROZEN_CODE")
     require(admission.get("selected_company_count") == len(expected), "ADMISSION_COUNT_MISMATCH")
@@ -117,6 +124,10 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
     # Validate every selection before calculating any plan.
     for industry, roster in by_industry.items():
         validate_pick(lookup[industry], roster)
+        if not roster:
+            require(lookup[industry]["status"]=="NO_SELECTION" and
+                    lookup[industry]["reason"]=="INSUFFICIENT_QUALIFIED_PEERS",
+                    "EMPTY_ROSTER_MUST_ABSTAIN")
     protected_decisions = protected_decisions or {}
     require(set(protected_decisions) <= set(by_industry), "PROTECTED_GROUP_SCOPE_MISMATCH")
     items = []
