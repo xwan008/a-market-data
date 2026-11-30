@@ -66,6 +66,49 @@ class FocusTests(unittest.TestCase):
                     f.exchange_sessions()
         finally:
             f.exchange_sessions.cache_clear()
+    def test_baseline_verified_empty_never_reads_old_buy_files(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"research").mkdir()
+            (root/"research/trend_registry.json").write_text(json.dumps({"trade_date":"2026-11-27"}))
+            (root/"research/trend_handoff.json").write_text(json.dumps({"trade_date":"2026-11-27","signals":[]}))
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]):
+                result=f.baseline("2026-11-27")
+                self.assertEqual(result["scope_status"],"NO_ELIGIBLE_TREND")
+                self.assertEqual(result["symbols"],[])
+                self.assertIsNone(result["run_id"])
+                self.assertEqual(len(result["sector_handoff_blob_sha"]),40)
+                with self.assertRaisesRegex(ValueError,"BASELINE_SECTOR_DATE"):
+                    f.baseline("2026-11-26")
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=["bad"]):
+                with self.assertRaisesRegex(ValueError,"BASELINE_SECTOR_PAIR"):
+                    f.baseline("2026-11-27")
+
+    def test_baseline_pins_buy_blob_and_distinguishes_no_top1(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"research").mkdir()
+            day="2026-11-27"
+            handoff={"trade_date":day,"shadow":False,"source_run_id":"run","items":[]}
+            for name,value in {"trend_registry.json":{"trade_date":day},"trend_handoff.json":{"trade_date":day,"signals":[{}]},
+                               "trend_buy_handoff.json":handoff,"trend_buy_formal_result.json":{"trade_date":day}}.items():
+                (root/"research"/name).write_text(json.dumps(value))
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value=handoff), patch.object(f,"validate_items",return_value=[]):
+                result=f.baseline(day)
+                self.assertEqual(result["scope_status"],"NO_TOP1")
+                self.assertEqual(result["run_id"],"run")
+                self.assertEqual(result["buy_handoff_blob_sha"],f.history.blob_sha((root/"research/trend_buy_handoff.json").read_bytes()))
+                self.assertEqual(result["formal_result_blob_sha"],f.history.blob_sha((root/"research/trend_buy_formal_result.json").read_bytes()))
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value={}):
+                with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
+                    f.baseline(day)
+
     def test_no_live_quote(self):
         self.assertEqual(f.stock_gate({"components":{}},"2026-11-27"),"QUOTE_UNAVAILABLE")
     def test_board_normalized_provider_and_bank_fallback(self):
