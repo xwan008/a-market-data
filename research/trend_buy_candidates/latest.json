@@ -3,18 +3,33 @@
   "prescreen_version": "CANONICAL",
   "mode": "PROGRAM_VERIFIED_MODEL_RESEARCH_PENDING",
   "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
-  "trade_date": "2026-11-27",
-  "industry_count": 2,
-  "selected_company_count": 10,
+  "trade_date": "2026-11-30",
+  "industry_count": 3,
+  "selected_company_count": 14,
   "industries": [
+    {
+      "industry_code": "S270102",
+      "selected_codes": [
+        "600460",
+        "605111",
+        "603290",
+        "600360"
+      ],
+      "source_hard_eligible_count": 4,
+      "source_financial_provenance_verified_count": 4,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 4,
+      "watch_fallback_count": 0
+    },
     {
       "industry_code": "S270202",
       "selected_codes": [
-        "603920",
-        "603386",
-        "000823",
+        "002579",
         "002913",
-        "002815"
+        "603920",
+        "002815",
+        "002463"
       ],
       "source_hard_eligible_count": 24,
       "source_financial_provenance_verified_count": 24,
@@ -26,11 +41,11 @@
     {
       "industry_code": "S730205",
       "selected_codes": [
-        "601869",
         "600487",
         "000070",
-        "002491",
-        "600105"
+        "601869",
+        "600522",
+        "002491"
       ],
       "source_hard_eligible_count": 8,
       "source_financial_provenance_verified_count": 8,
@@ -41,10 +56,10 @@
     }
   ],
   "source": {
-    "confirmed_handoff_sha256": "019b59cbbba1bb333429f1da895557a15030ee5b88efe3c3d6fd709cf77298ab",
-    "frozen_company_index_sha256": "775ff320fe41406949515d29fe4a0dcf549e41b8457d20b525824a1821a76eb7",
-    "finance_evidence_sha256": "103a9d32424065fc166d415ea2f6018fc3e9d6998d5aa2b92526ca4eb06a968b",
-    "finance_report_asof_date": "2026-11-20",
+    "confirmed_handoff_sha256": "70e69e72f1f37827d89b06d8ec873e4d5029a4836af2633b2101ae7b1ca63730",
+    "frozen_company_index_sha256": "252b70cd1eb766478d01503a2525e96b51517a785ea0f324806a3e26bdaf0ffe",
+    "finance_evidence_sha256": "71866c9edf910947c8e5d6789262689190ac47d49854cca8a156545163e2763b",
+    "finance_report_asof_date": "2026-11-27",
     "finance_report_source": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
   },
   "checks": {
@@ -55,464 +70,780 @@
     "ready_wait_unmodified": true,
     "new_same_day_model_review_required": true
   },
-  "manual_rerun_request_id": "manual-20261127-entry-v1-114136",
   "fund_flow": {
-    "trade_date": "2026-11-27",
-    "collected_at": "2026-11-27T19:42:33+08:00",
+    "trade_date": "2026-11-30",
+    "collected_at": "2026-11-30T18:40:19+08:00",
     "groups": [
       {
-        "industry_code": "S270202",
+        "industry_code": "S270102",
         "candidate_codes": [
-          "603920",
-          "603386",
-          "000823",
-          "002913",
-          "002815"
+          "600460",
+          "605111",
+          "603290",
+          "600360"
         ],
         "status": "VERIFIED",
         "provider": "tencent",
         "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
         "stocks": {
-          "603920": {
-            "code": "603920",
+          "600460": {
+            "code": "600460",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:22+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:39:56+08:00",
             "sources": [
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=todayFundFlow&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=todayFundTrend&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=historyFundFlow&klineNeedDay=20",
-              "https://qt.gtimg.cn/q=sh603920",
-              "https://finance.sina.com.cn/realstock/company/sh603920/"
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh600460",
+              "https://finance.sina.com.cn/realstock/company/sh600460/"
             ],
             "daily": [
               {
-                "date": "2026-11-02",
-                "main_net_cny": 37516515.0,
-                "amount_cny": 859081543.0
-              },
-              {
                 "date": "2026-11-03",
-                "main_net_cny": -31481186.0,
-                "amount_cny": 770210392.0
+                "main_net_cny": -113150659.0,
+                "amount_cny": 1141515078.0
               },
               {
                 "date": "2026-11-04",
-                "main_net_cny": 37686205.0,
-                "amount_cny": 987934695.0
+                "main_net_cny": 155483810.0,
+                "amount_cny": 1655252702.0
               },
               {
                 "date": "2026-11-05",
-                "main_net_cny": -14219642.0,
-                "amount_cny": 801101982.0
+                "main_net_cny": -4826615.0,
+                "amount_cny": 1732289782.0
               },
               {
                 "date": "2026-11-06",
-                "main_net_cny": -72608713.0,
-                "amount_cny": 797061825.0
+                "main_net_cny": -89346925.0,
+                "amount_cny": 1075601960.0
               },
               {
                 "date": "2026-11-09",
-                "main_net_cny": 224061899.0,
-                "amount_cny": 671740430.0
+                "main_net_cny": -81495060.0,
+                "amount_cny": 793275537.0
               },
               {
                 "date": "2026-11-10",
-                "main_net_cny": 223241536.0,
-                "amount_cny": 2118377100.0
+                "main_net_cny": 58817076.0,
+                "amount_cny": 865751612.0
               },
               {
                 "date": "2026-11-11",
-                "main_net_cny": 30803141.0,
-                "amount_cny": 1862251478.0
+                "main_net_cny": 49179366.0,
+                "amount_cny": 1031347435.0
               },
               {
                 "date": "2026-11-12",
-                "main_net_cny": -107232165.0,
-                "amount_cny": 1931572307.0
+                "main_net_cny": -116725105.0,
+                "amount_cny": 1435251976.0
               },
               {
                 "date": "2026-11-13",
-                "main_net_cny": -2841032.0,
-                "amount_cny": 1259191494.0
+                "main_net_cny": -87320562.0,
+                "amount_cny": 1023527553.0
               },
               {
                 "date": "2026-11-16",
-                "main_net_cny": -21028563.0,
-                "amount_cny": 982680482.0
+                "main_net_cny": -88840046.0,
+                "amount_cny": 802353501.0
               },
               {
                 "date": "2026-11-17",
-                "main_net_cny": -35307185.0,
-                "amount_cny": 916100973.0
+                "main_net_cny": 4195374.0,
+                "amount_cny": 948993614.0
               },
               {
                 "date": "2026-11-18",
-                "main_net_cny": -3305700.0,
-                "amount_cny": 904341082.0
+                "main_net_cny": -35289397.0,
+                "amount_cny": 849198992.0
               },
               {
                 "date": "2026-11-19",
-                "main_net_cny": 17074287.0,
-                "amount_cny": 663539219.0
+                "main_net_cny": 10323252.0,
+                "amount_cny": 910073369.0
               },
               {
                 "date": "2026-11-20",
-                "main_net_cny": -8985863.0,
-                "amount_cny": 878972662.0
+                "main_net_cny": -94721921.0,
+                "amount_cny": 905053674.0
               },
               {
                 "date": "2026-11-23",
-                "main_net_cny": 123678755.0,
-                "amount_cny": 844786032.0
+                "main_net_cny": -39713626.0,
+                "amount_cny": 913385800.0
               },
               {
                 "date": "2026-11-24",
-                "main_net_cny": -3750788.0,
-                "amount_cny": 1477445479.0
+                "main_net_cny": -6424676.0,
+                "amount_cny": 1001719874.0
               },
               {
                 "date": "2026-11-25",
-                "main_net_cny": -4590155.0,
-                "amount_cny": 937162632.0
+                "main_net_cny": -103244504.0,
+                "amount_cny": 817319745.0
               },
               {
                 "date": "2026-11-26",
-                "main_net_cny": 76955829.0,
-                "amount_cny": 1120977863.0
+                "main_net_cny": -28180174.0,
+                "amount_cny": 659307259.0
               },
               {
                 "date": "2026-11-27",
-                "main_net_cny": 155145169.0,
-                "amount_cny": 1845457641.0,
-                "super_net_cny": 96386712.0,
-                "big_net_cny": 58758457.0
+                "main_net_cny": 125893201.0,
+                "amount_cny": 1454787218.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 33373643.0,
+                "amount_cny": 2060382067.0,
+                "super_net_cny": 8417800.0,
+                "big_net_cny": 24955843.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 155145169.0,
-                "amount_cny": 1845457641.0,
-                "net_pct": 8.406866977230175,
+                "net_cny": 33373643.0,
+                "amount_cny": 2060382067.0,
+                "net_pct": 1.6197793377513414,
                 "positive_days": 1
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": 347438810.0,
-                "amount_cny": 6225829647.0,
-                "net_pct": 5.580602581495594,
-                "positive_days": 3
+                "net_cny": 21417490.0,
+                "amount_cny": 5993516163.0,
+                "net_pct": 0.35734432706159036,
+                "positive_days": 2
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": 295885786.0,
-                "amount_cny": 10571464065.0,
-                "net_pct": 2.798910199956301,
+                "net_cny": -133788828.0,
+                "amount_cny": 10520221612.0,
+                "net_pct": -1.2717301301656267,
                 "positive_days": 4
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": 620812344.0,
-                "amount_cny": 22629987311.0,
-                "net_pct": 2.743317243038113,
-                "positive_days": 9
+                "net_cny": -452013548.0,
+                "amount_cny": 22076388748.0,
+                "net_pct": -2.0474976825226903,
+                "positive_days": 7
               }
             },
             "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
           },
-          "603386": {
-            "code": "603386",
+          "605111": {
+            "code": "605111",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:22+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:39:56+08:00",
             "sources": [
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=todayFundFlow&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=todayFundTrend&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=historyFundFlow&klineNeedDay=20",
-              "https://qt.gtimg.cn/q=sh603386",
-              "https://finance.sina.com.cn/realstock/company/sh603386/"
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh605111",
+              "https://finance.sina.com.cn/realstock/company/sh605111/"
             ],
             "daily": [
               {
-                "date": "2026-11-02",
-                "main_net_cny": 1957740.0,
-                "amount_cny": 306111545.0
-              },
-              {
                 "date": "2026-11-03",
-                "main_net_cny": -627558.0,
-                "amount_cny": 236867881.0
+                "main_net_cny": 5213466.0,
+                "amount_cny": 610376912.0
               },
               {
                 "date": "2026-11-04",
-                "main_net_cny": -4000321.0,
-                "amount_cny": 272208310.0
+                "main_net_cny": 293266670.0,
+                "amount_cny": 1309194400.0
               },
               {
                 "date": "2026-11-05",
-                "main_net_cny": 2055147.0,
-                "amount_cny": 243978676.0
+                "main_net_cny": 78652674.0,
+                "amount_cny": 1950477120.0
               },
               {
                 "date": "2026-11-06",
-                "main_net_cny": -4812458.0,
-                "amount_cny": 168844058.0
+                "main_net_cny": -14684510.0,
+                "amount_cny": 1176423958.0
               },
               {
                 "date": "2026-11-09",
-                "main_net_cny": 9393192.0,
-                "amount_cny": 234750798.0
+                "main_net_cny": 11909342.0,
+                "amount_cny": 746280259.0
               },
               {
                 "date": "2026-11-10",
-                "main_net_cny": -6767845.0,
-                "amount_cny": 176531252.0
+                "main_net_cny": 32752139.0,
+                "amount_cny": 761638101.0
               },
               {
                 "date": "2026-11-11",
-                "main_net_cny": -567514.0,
-                "amount_cny": 218921145.0
+                "main_net_cny": 32059469.0,
+                "amount_cny": 830047298.0
               },
               {
                 "date": "2026-11-12",
-                "main_net_cny": -9236249.0,
-                "amount_cny": 195564750.0
+                "main_net_cny": -10845304.0,
+                "amount_cny": 1047608277.0
               },
               {
                 "date": "2026-11-13",
-                "main_net_cny": -9861780.0,
-                "amount_cny": 147800593.0
+                "main_net_cny": -49778132.0,
+                "amount_cny": 729236026.0
               },
               {
                 "date": "2026-11-16",
-                "main_net_cny": -1077687.0,
-                "amount_cny": 119361714.0
+                "main_net_cny": -47701545.0,
+                "amount_cny": 715454195.0
               },
               {
                 "date": "2026-11-17",
-                "main_net_cny": -4498865.0,
-                "amount_cny": 117625477.0
+                "main_net_cny": 19623575.0,
+                "amount_cny": 786966964.0
               },
               {
                 "date": "2026-11-18",
-                "main_net_cny": 5392339.0,
-                "amount_cny": 121671664.0
+                "main_net_cny": -6091596.0,
+                "amount_cny": 579031113.0
               },
               {
                 "date": "2026-11-19",
-                "main_net_cny": 17946465.0,
-                "amount_cny": 237827177.0
+                "main_net_cny": 2774264.0,
+                "amount_cny": 555574650.0
               },
               {
                 "date": "2026-11-20",
-                "main_net_cny": 80557611.0,
-                "amount_cny": 392535963.0
+                "main_net_cny": -38965082.0,
+                "amount_cny": 540710931.0
               },
               {
                 "date": "2026-11-23",
-                "main_net_cny": 8572010.0,
-                "amount_cny": 632616767.0
+                "main_net_cny": 1002914.0,
+                "amount_cny": 621483365.0
               },
               {
                 "date": "2026-11-24",
-                "main_net_cny": -10518312.0,
-                "amount_cny": 600455866.0
+                "main_net_cny": -25643812.0,
+                "amount_cny": 607555493.0
               },
               {
                 "date": "2026-11-25",
-                "main_net_cny": -1000849.0,
-                "amount_cny": 366646331.0
+                "main_net_cny": -12610923.0,
+                "amount_cny": 529018222.0
               },
               {
                 "date": "2026-11-26",
-                "main_net_cny": 107159190.0,
-                "amount_cny": 182361105.0
+                "main_net_cny": -16322846.0,
+                "amount_cny": 479360558.0
               },
               {
                 "date": "2026-11-27",
-                "main_net_cny": 41094225.0,
-                "amount_cny": 584042481.0,
-                "super_net_cny": 55225192.0,
-                "big_net_cny": -14130967.0
+                "main_net_cny": 72479926.0,
+                "amount_cny": 601070845.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -1943922.0,
+                "amount_cny": 1077550838.0,
+                "super_net_cny": -7587472.0,
+                "big_net_cny": 5643551.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 41094225.0,
-                "amount_cny": 584042481.0,
-                "net_pct": 7.036170541847965,
-                "positive_days": 1
-              },
-              "5": {
-                "status": "VERIFIED",
-                "net_cny": 145306264.0,
-                "amount_cny": 2366122550.0,
-                "net_pct": 6.141113189593667,
-                "positive_days": 3
-              },
-              "10": {
-                "status": "VERIFIED",
-                "net_cny": 243626127.0,
-                "amount_cny": 3355144545.0,
-                "net_pct": 7.261270676491823,
-                "positive_days": 6
-              },
-              "20": {
-                "status": "VERIFIED",
-                "net_cny": 221158481.0,
-                "amount_cny": 5556723553.0,
-                "net_pct": 3.9800159012877208,
-                "positive_days": 9
-              }
-            },
-            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
-          },
-          "000823": {
-            "code": "000823",
-            "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:22+08:00",
-            "sources": [
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundFlow&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundTrend&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=historyFundFlow&klineNeedDay=20",
-              "https://qt.gtimg.cn/q=sz000823",
-              "https://finance.sina.com.cn/realstock/company/sz000823/"
-            ],
-            "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 2846174.0,
-                "amount_cny": 2148753949.0
-              },
-              {
-                "date": "2026-11-03",
-                "main_net_cny": 864663.0,
-                "amount_cny": 1618182287.0
-              },
-              {
-                "date": "2026-11-04",
-                "main_net_cny": 122452437.0,
-                "amount_cny": 2436223779.0
-              },
-              {
-                "date": "2026-11-05",
-                "main_net_cny": -162438358.0,
-                "amount_cny": 2250805537.0
-              },
-              {
-                "date": "2026-11-06",
-                "main_net_cny": -75332473.0,
-                "amount_cny": 1410739645.0
-              },
-              {
-                "date": "2026-11-09",
-                "main_net_cny": 565456784.0,
-                "amount_cny": 1527101195.0
-              },
-              {
-                "date": "2026-11-10",
-                "main_net_cny": -148074709.0,
-                "amount_cny": 2824108893.0
-              },
-              {
-                "date": "2026-11-11",
-                "main_net_cny": 33736650.0,
-                "amount_cny": 2963779184.0
-              },
-              {
-                "date": "2026-11-12",
-                "main_net_cny": -27667388.0,
-                "amount_cny": 3232861929.0
-              },
-              {
-                "date": "2026-11-13",
-                "main_net_cny": -183389181.0,
-                "amount_cny": 1958494172.0
-              },
-              {
-                "date": "2026-11-16",
-                "main_net_cny": -12657541.0,
-                "amount_cny": 1464847263.0
-              },
-              {
-                "date": "2026-11-17",
-                "main_net_cny": -38112800.0,
-                "amount_cny": 1302791678.0
-              },
-              {
-                "date": "2026-11-18",
-                "main_net_cny": 110650974.0,
-                "amount_cny": 1824437404.0
-              },
-              {
-                "date": "2026-11-19",
-                "main_net_cny": -109122450.0,
-                "amount_cny": 1285701989.0
-              },
-              {
-                "date": "2026-11-20",
-                "main_net_cny": 802099445.0,
-                "amount_cny": 2135377922.0
-              },
-              {
-                "date": "2026-11-23",
-                "main_net_cny": -240498031.0,
-                "amount_cny": 3889509143.0
-              },
-              {
-                "date": "2026-11-24",
-                "main_net_cny": -461365719.0,
-                "amount_cny": 3859495385.0
-              },
-              {
-                "date": "2026-11-25",
-                "main_net_cny": -62809959.0,
-                "amount_cny": 2449384237.0
-              },
-              {
-                "date": "2026-11-26",
-                "main_net_cny": 74485087.0,
-                "amount_cny": 3655240836.0
-              },
-              {
-                "date": "2026-11-27",
-                "main_net_cny": -76622828.0,
-                "amount_cny": 3801657860.0,
-                "super_net_cny": -78860945.0,
-                "big_net_cny": 2238117.0
-              }
-            ],
-            "windows": {
-              "1": {
-                "status": "VERIFIED",
-                "net_cny": -76622828.0,
-                "amount_cny": 3801657860.0,
-                "net_pct": -2.0155108855587547,
+                "net_cny": -1943922.0,
+                "amount_cny": 1077550838.0,
+                "net_pct": -0.18040188281121267,
                 "positive_days": 0
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": -766811450.0,
-                "amount_cny": 17655287461.0,
-                "net_pct": -4.343239676464422,
+                "net_cny": 15958423.0,
+                "amount_cny": 3294555956.0,
+                "net_pct": 0.48438767509584224,
                 "positive_days": 1
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": -13953822.0,
-                "amount_cny": 25668443717.0,
-                "net_pct": -0.05436177648260965,
+                "net_cny": -5697502.0,
+                "amount_cny": 6378322979.0,
+                "net_pct": -0.08932601906109904,
+                "positive_days": 4
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": 325146767.0,
+                "amount_cny": 16255059525.0,
+                "net_pct": 2.0002803834703275,
+                "positive_days": 10
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "603290": {
+            "code": "603290",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:39:56+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh603290",
+              "https://finance.sina.com.cn/realstock/company/sh603290/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -15251464.0,
+                "amount_cny": 207661037.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": -14158170.0,
+                "amount_cny": 401086528.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -113826.0,
+                "amount_cny": 292160762.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -8938974.0,
+                "amount_cny": 193360050.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": 23059864.0,
+                "amount_cny": 173868266.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": 5761570.0,
+                "amount_cny": 159115364.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": -11397562.0,
+                "amount_cny": 214284060.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": 959385.0,
+                "amount_cny": 272264336.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -6688177.0,
+                "amount_cny": 215829352.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -12205096.0,
+                "amount_cny": 191316942.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -12657926.0,
+                "amount_cny": 224193026.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": -1801121.0,
+                "amount_cny": 141607273.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": -5699118.0,
+                "amount_cny": 187614064.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": -15385974.0,
+                "amount_cny": 253249806.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": -11972155.0,
+                "amount_cny": 248042927.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": -5569525.0,
+                "amount_cny": 216922169.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -13711311.0,
+                "amount_cny": 217025846.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": -10739243.0,
+                "amount_cny": 188522353.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 9955806.0,
+                "amount_cny": 336846076.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -5876125.0,
+                "amount_cny": 397439840.0,
+                "super_net_cny": -4996175.0,
+                "big_net_cny": -879950.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": -5876125.0,
+                "amount_cny": 397439840.0,
+                "net_pct": -1.4784942043052351,
+                "positive_days": 0
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": -25940398.0,
+                "amount_cny": 1356756284.0,
+                "net_pct": -1.91194235146804,
+                "positive_days": 1
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": -73456692.0,
+                "amount_cny": 2411463380.0,
+                "net_pct": -3.046145863512968,
+                "positive_days": 1
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": -112429142.0,
+                "amount_cny": 4732410077.0,
+                "net_pct": -2.375726958794573,
+                "positive_days": 4
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "600360": {
+            "code": "600360",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:39:59+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh600360",
+              "https://finance.sina.com.cn/realstock/company/sh600360/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -17800841.0,
+                "amount_cny": 203921065.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 39116232.0,
+                "amount_cny": 319845471.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -8429446.0,
+                "amount_cny": 327301442.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -8142993.0,
+                "amount_cny": 205135880.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": -10526945.0,
+                "amount_cny": 129666766.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": -5988791.0,
+                "amount_cny": 157902383.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 4127908.0,
+                "amount_cny": 210918941.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": -7931848.0,
+                "amount_cny": 275287549.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -27366296.0,
+                "amount_cny": 188909142.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -25666470.0,
+                "amount_cny": 171167360.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -1213167.0,
+                "amount_cny": 145404624.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": 46945663.0,
+                "amount_cny": 295275932.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": -11669571.0,
+                "amount_cny": 291341962.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": 395344824.0,
+                "amount_cny": 1229042006.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": -214223799.0,
+                "amount_cny": 1175211759.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": -88696931.0,
+                "amount_cny": 944901154.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -73391928.0,
+                "amount_cny": 578198010.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": 60305796.0,
+                "amount_cny": 673089155.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": -6992730.0,
+                "amount_cny": 952182770.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -25961211.0,
+                "amount_cny": 1036238594.0,
+                "super_net_cny": -3648249.0,
+                "big_net_cny": -22312962.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": -25961211.0,
+                "amount_cny": 1036238594.0,
+                "net_pct": -2.505331412120711,
+                "positive_days": 0
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": -134737004.0,
+                "amount_cny": 4184609683.0,
+                "net_pct": -3.2198224973614584,
+                "positive_days": 1
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 80446946.0,
+                "amount_cny": 7320885966.0,
+                "net_pct": 1.0988689944579857,
                 "positive_days": 3
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": 114500777.0,
-                "amount_cny": 48039494287.0,
-                "net_pct": 0.23834717392307173,
+                "net_cny": 11837456.0,
+                "amount_cny": 9510941965.0,
+                "net_pct": 0.12446144707392293,
+                "positive_days": 5
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          }
+        },
+        "attempts": [
+          {
+            "provider": "tencent",
+            "queried_at": "2026-11-30T18:39:59+08:00",
+            "errors": {}
+          }
+        ]
+      },
+      {
+        "industry_code": "S270202",
+        "candidate_codes": [
+          "002579",
+          "002913",
+          "603920",
+          "002815",
+          "002463"
+        ],
+        "status": "VERIFIED",
+        "provider": "tencent",
+        "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+        "stocks": {
+          "002579": {
+            "code": "002579",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:07+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sz002579",
+              "https://finance.sina.com.cn/realstock/company/sz002579/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -25973150.0,
+                "amount_cny": 621987817.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 39782026.0,
+                "amount_cny": 801099656.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": 5551759.0,
+                "amount_cny": 812719961.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -37912068.0,
+                "amount_cny": 500869507.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": 42378857.0,
+                "amount_cny": 712617177.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": -29269505.0,
+                "amount_cny": 614168031.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 11786101.0,
+                "amount_cny": 701744506.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": -41680472.0,
+                "amount_cny": 693993730.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -27964131.0,
+                "amount_cny": 543599023.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -29217686.0,
+                "amount_cny": 373047794.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": 2439580.0,
+                "amount_cny": 381716099.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": 18940015.0,
+                "amount_cny": 416792870.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": 306046512.0,
+                "amount_cny": 915331536.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": 237064613.0,
+                "amount_cny": 990093649.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": 288237071.0,
+                "amount_cny": 2586709508.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": 136568997.0,
+                "amount_cny": 833115294.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -208651051.0,
+                "amount_cny": 4187107926.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": 91858920.0,
+                "amount_cny": 4343534432.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 375679717.0,
+                "amount_cny": 4439341916.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -5654140.0,
+                "amount_cny": 4127665500.0,
+                "super_net_cny": 44919277.0,
+                "big_net_cny": -50573417.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": -5654140.0,
+                "amount_cny": 4127665500.0,
+                "net_pct": -0.13698154562185333,
+                "positive_days": 0
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": 389802443.0,
+                "amount_cny": 17930765068.0,
+                "net_pct": 2.1739309032365712,
+                "positive_days": 3
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 1242530234.0,
+                "amount_cny": 23221408730.0,
+                "net_pct": 5.350796105641779,
                 "positive_days": 8
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": 1150011965.0,
+                "amount_cny": 29597255932.0,
+                "net_pct": 3.885535766025622,
+                "positive_days": 12
               }
             },
             "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
@@ -520,8 +851,8 @@
           "002913": {
             "code": "002913",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:24+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:07+08:00",
             "sources": [
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002913&type=todayFundFlow&klineNeedDay=20",
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002913&type=todayFundTrend&klineNeedDay=20",
@@ -530,11 +861,6 @@
               "https://finance.sina.com.cn/realstock/company/sz002913/"
             ],
             "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 90837947.0,
-                "amount_cny": 835155762.0
-              },
               {
                 "date": "2026-11-03",
                 "main_net_cny": 7235137.0,
@@ -628,39 +954,192 @@
               {
                 "date": "2026-11-27",
                 "main_net_cny": 148547659.0,
-                "amount_cny": 1210027863.0,
-                "super_net_cny": 160269529.0,
-                "big_net_cny": -11721870.0
+                "amount_cny": 1210027863.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 60392782.0,
+                "amount_cny": 1143817314.0,
+                "super_net_cny": 59749785.0,
+                "big_net_cny": 642998.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 148547659.0,
-                "amount_cny": 1210027863.0,
-                "net_pct": 12.276383341430543,
+                "net_cny": 60392782.0,
+                "amount_cny": 1143817314.0,
+                "net_pct": 5.279932491037638,
                 "positive_days": 1
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": 402666444.0,
-                "amount_cny": 4513689984.0,
-                "net_pct": 8.921003556455153,
+                "net_cny": 404516685.0,
+                "amount_cny": 4989322230.0,
+                "net_pct": 8.107648020160045,
                 "positive_days": 4
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": 519537371.0,
-                "amount_cny": 7300946268.0,
-                "net_pct": 7.116027867197556,
+                "net_cny": 574878984.0,
+                "amount_cny": 7777893547.0,
+                "net_pct": 7.391191207826902,
                 "positive_days": 8
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": 886083522.0,
-                "amount_cny": 14834904949.0,
-                "net_pct": 5.972963932335338,
+                "net_cny": 855638357.0,
+                "amount_cny": 15143566501.0,
+                "net_pct": 5.650177300991139,
                 "positive_days": 15
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "603920": {
+            "code": "603920",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:07+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603920&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh603920",
+              "https://finance.sina.com.cn/realstock/company/sh603920/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -31481186.0,
+                "amount_cny": 770210392.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 37686205.0,
+                "amount_cny": 987934695.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -14219642.0,
+                "amount_cny": 801101982.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -72608713.0,
+                "amount_cny": 797061825.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": 224061899.0,
+                "amount_cny": 671740430.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": 223241536.0,
+                "amount_cny": 2118377100.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 30803141.0,
+                "amount_cny": 1862251478.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": -107232165.0,
+                "amount_cny": 1931572307.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -2841032.0,
+                "amount_cny": 1259191494.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -21028563.0,
+                "amount_cny": 982680482.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -35307185.0,
+                "amount_cny": 916100973.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": -3305700.0,
+                "amount_cny": 904341082.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": 17074287.0,
+                "amount_cny": 663539219.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": -8985863.0,
+                "amount_cny": 878972662.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": 123678755.0,
+                "amount_cny": 844786032.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": -3750788.0,
+                "amount_cny": 1477445479.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -4590155.0,
+                "amount_cny": 937162632.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": 76955829.0,
+                "amount_cny": 1120977863.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 155145169.0,
+                "amount_cny": 1845457641.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 70247049.0,
+                "amount_cny": 1968700793.0,
+                "super_net_cny": 49062339.0,
+                "big_net_cny": 21184711.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": 70247049.0,
+                "amount_cny": 1968700793.0,
+                "net_pct": 3.568193259726086,
+                "positive_days": 1
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": 294007104.0,
+                "amount_cny": 7349744408.0,
+                "net_pct": 4.000235758946681,
+                "positive_days": 3
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 387161398.0,
+                "amount_cny": 11557484376.0,
+                "net_pct": 3.3498760232284654,
+                "positive_days": 5
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": 653542878.0,
+                "amount_cny": 23739606561.0,
+                "net_pct": 2.752964234351112,
+                "positive_days": 9
               }
             },
             "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
@@ -668,8 +1147,8 @@
           "002815": {
             "code": "002815",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:24+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:09+08:00",
             "sources": [
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundFlow&klineNeedDay=20",
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundTrend&klineNeedDay=20",
@@ -678,11 +1157,6 @@
               "https://finance.sina.com.cn/realstock/company/sz002815/"
             ],
             "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 56839682.0,
-                "amount_cny": 1176927029.0
-              },
               {
                 "date": "2026-11-03",
                 "main_net_cny": -39515932.0,
@@ -776,39 +1250,192 @@
               {
                 "date": "2026-11-27",
                 "main_net_cny": 165288923.0,
-                "amount_cny": 3512078127.0,
-                "super_net_cny": 206632047.0,
-                "big_net_cny": -41343124.0
+                "amount_cny": 3512078127.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -115670258.0,
+                "amount_cny": 3701989056.0,
+                "super_net_cny": -58657102.0,
+                "big_net_cny": -57013156.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 165288923.0,
-                "amount_cny": 3512078127.0,
-                "net_pct": 4.70629971837184,
-                "positive_days": 1
+                "net_cny": -115670258.0,
+                "amount_cny": 3701989056.0,
+                "net_pct": -3.1245434886558456,
+                "positive_days": 0
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": 1227684863.0,
-                "amount_cny": 11977139571.0,
-                "net_pct": 10.250234254367111,
-                "positive_days": 4
+                "net_cny": 713994011.0,
+                "amount_cny": 13814206463.0,
+                "net_pct": 5.168548862450862,
+                "positive_days": 3
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": 1344556068.0,
-                "amount_cny": 16439555396.0,
-                "net_pct": 8.178786077920035,
+                "net_cny": 1273856136.0,
+                "amount_cny": 19231318977.0,
+                "net_pct": 6.623862552139499,
                 "positive_days": 8
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": 1679515070.0,
-                "amount_cny": 28898683228.0,
-                "net_pct": 5.811735630821802,
-                "positive_days": 14
+                "net_cny": 1507005130.0,
+                "amount_cny": 31423745255.0,
+                "net_pct": 4.795752758847905,
+                "positive_days": 13
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "002463": {
+            "code": "002463",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:09+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sz002463",
+              "https://finance.sina.com.cn/realstock/company/sz002463/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -724883976.0,
+                "amount_cny": 6334647485.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 601036438.0,
+                "amount_cny": 6209134592.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -1126028778.0,
+                "amount_cny": 8511763351.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -391654357.0,
+                "amount_cny": 5856098704.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": 428455871.0,
+                "amount_cny": 6468686462.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": 304216897.0,
+                "amount_cny": 5664218994.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 1090375854.0,
+                "amount_cny": 6939139958.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": -139246234.0,
+                "amount_cny": 8404499155.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -898080162.0,
+                "amount_cny": 7588717536.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -514705177.0,
+                "amount_cny": 6444396567.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -39506714.0,
+                "amount_cny": 5857683057.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": 1319385545.0,
+                "amount_cny": 8186049499.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": 298815564.0,
+                "amount_cny": 6339863272.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": 328231916.0,
+                "amount_cny": 6483530484.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": 348600614.0,
+                "amount_cny": 7920207132.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": 605691464.0,
+                "amount_cny": 8911578022.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -317627660.0,
+                "amount_cny": 5350824502.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": 147469541.0,
+                "amount_cny": 5524178424.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 953632366.0,
+                "amount_cny": 9088458376.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -32337917.0,
+                "amount_cny": 9746701118.0,
+                "super_net_cny": -8864675.0,
+                "big_net_cny": -23473242.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": -32337917.0,
+                "amount_cny": 9746701118.0,
+                "net_pct": -0.33178320139805073,
+                "positive_days": 0
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": 1356827794.0,
+                "amount_cny": 38621740442.0,
+                "net_pct": 3.513119239247152,
+                "positive_days": 3
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 3612354719.0,
+                "amount_cny": 73409073886.0,
+                "net_pct": 4.920855866687238,
+                "positive_days": 7
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": 2241841095.0,
+                "amount_cny": 141830376690.0,
+                "net_pct": 1.580649468272945,
+                "positive_days": 11
               }
             },
             "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
@@ -817,7 +1444,7 @@
         "attempts": [
           {
             "provider": "tencent",
-            "queried_at": "2026-11-27T19:42:24+08:00",
+            "queried_at": "2026-11-30T18:40:09+08:00",
             "errors": {}
           }
         ]
@@ -825,169 +1452,21 @@
       {
         "industry_code": "S730205",
         "candidate_codes": [
-          "601869",
           "600487",
           "000070",
-          "002491",
-          "600105"
+          "601869",
+          "600522",
+          "002491"
         ],
         "status": "VERIFIED",
         "provider": "tencent",
         "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
         "stocks": {
-          "601869": {
-            "code": "601869",
-            "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:31+08:00",
-            "sources": [
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundFlow&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundTrend&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=historyFundFlow&klineNeedDay=20",
-              "https://qt.gtimg.cn/q=sh601869",
-              "https://finance.sina.com.cn/realstock/company/sh601869/"
-            ],
-            "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 554106352.0,
-                "amount_cny": 4170462934.0
-              },
-              {
-                "date": "2026-11-03",
-                "main_net_cny": -234367578.0,
-                "amount_cny": 3264844408.0
-              },
-              {
-                "date": "2026-11-04",
-                "main_net_cny": 319214617.0,
-                "amount_cny": 4287106586.0
-              },
-              {
-                "date": "2026-11-05",
-                "main_net_cny": -100506076.0,
-                "amount_cny": 4440422036.0
-              },
-              {
-                "date": "2026-11-06",
-                "main_net_cny": -308323318.0,
-                "amount_cny": 3003193816.0
-              },
-              {
-                "date": "2026-11-09",
-                "main_net_cny": 183139288.0,
-                "amount_cny": 3322571696.0
-              },
-              {
-                "date": "2026-11-10",
-                "main_net_cny": -73741348.0,
-                "amount_cny": 2466854500.0
-              },
-              {
-                "date": "2026-11-11",
-                "main_net_cny": 488068357.0,
-                "amount_cny": 3657420988.0
-              },
-              {
-                "date": "2026-11-12",
-                "main_net_cny": 24018025.0,
-                "amount_cny": 5188570003.0
-              },
-              {
-                "date": "2026-11-13",
-                "main_net_cny": -174498282.0,
-                "amount_cny": 3269798638.0
-              },
-              {
-                "date": "2026-11-16",
-                "main_net_cny": -166869863.0,
-                "amount_cny": 2543022490.0
-              },
-              {
-                "date": "2026-11-17",
-                "main_net_cny": -190973191.0,
-                "amount_cny": 2504366185.0
-              },
-              {
-                "date": "2026-11-18",
-                "main_net_cny": 168338446.0,
-                "amount_cny": 2162659120.0
-              },
-              {
-                "date": "2026-11-19",
-                "main_net_cny": -99120289.0,
-                "amount_cny": 1511791368.0
-              },
-              {
-                "date": "2026-11-20",
-                "main_net_cny": -203891823.0,
-                "amount_cny": 1647081789.0
-              },
-              {
-                "date": "2026-11-23",
-                "main_net_cny": 85086540.0,
-                "amount_cny": 2244682123.0
-              },
-              {
-                "date": "2026-11-24",
-                "main_net_cny": 21498707.0,
-                "amount_cny": 2427603080.0
-              },
-              {
-                "date": "2026-11-25",
-                "main_net_cny": -170988541.0,
-                "amount_cny": 1644394331.0
-              },
-              {
-                "date": "2026-11-26",
-                "main_net_cny": -3926987.0,
-                "amount_cny": 1709605427.0
-              },
-              {
-                "date": "2026-11-27",
-                "main_net_cny": 374437480.0,
-                "amount_cny": 2568154366.0,
-                "super_net_cny": 382660664.0,
-                "big_net_cny": -8223184.0
-              }
-            ],
-            "windows": {
-              "1": {
-                "status": "VERIFIED",
-                "net_cny": 374437480.0,
-                "amount_cny": 2568154366.0,
-                "net_pct": 14.580022328766821,
-                "positive_days": 1
-              },
-              "5": {
-                "status": "VERIFIED",
-                "net_cny": 306107199.0,
-                "amount_cny": 10594439327.0,
-                "net_pct": 2.88931947743458,
-                "positive_days": 3
-              },
-              "10": {
-                "status": "VERIFIED",
-                "net_cny": -186409521.0,
-                "amount_cny": 20963360279.0,
-                "net_pct": -0.8892158438298431,
-                "positive_days": 4
-              },
-              "20": {
-                "status": "VERIFIED",
-                "net_cny": 490700516.0,
-                "amount_cny": 58034605884.0,
-                "net_pct": 0.845530883729642,
-                "positive_days": 9
-              }
-            },
-            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
-          },
           "600487": {
             "code": "600487",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:31+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:17+08:00",
             "sources": [
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600487&type=todayFundFlow&klineNeedDay=20",
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600487&type=todayFundTrend&klineNeedDay=20",
@@ -996,11 +1475,6 @@
               "https://finance.sina.com.cn/realstock/company/sh600487/"
             ],
             "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 327035924.0,
-                "amount_cny": 5701191767.0
-              },
               {
                 "date": "2026-11-03",
                 "main_net_cny": -715948028.0,
@@ -1094,38 +1568,43 @@
               {
                 "date": "2026-11-27",
                 "main_net_cny": 1074100255.0,
-                "amount_cny": 5856226924.0,
-                "super_net_cny": 1072639805.0,
-                "big_net_cny": 1460450.0
+                "amount_cny": 5856226924.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 246984605.0,
+                "amount_cny": 8718418514.0,
+                "super_net_cny": 282027132.0,
+                "big_net_cny": -35042527.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 1074100255.0,
-                "amount_cny": 5856226924.0,
-                "net_pct": 18.34116520652778,
+                "net_cny": 246984605.0,
+                "amount_cny": 8718418514.0,
+                "net_pct": 2.832906043721039,
                 "positive_days": 1
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": 134006789.0,
-                "amount_cny": 21620124063.0,
-                "net_pct": 0.6198243294511663,
+                "net_cny": 298815119.0,
+                "amount_cny": 26287606479.0,
+                "net_pct": 1.136714821255066,
                 "positive_days": 2
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": -1070714787.0,
-                "amount_cny": 39984099768.0,
-                "net_pct": -2.677851428974556,
-                "positive_days": 3
+                "net_cny": -279426342.0,
+                "amount_cny": 44290254188.0,
+                "net_pct": -0.630898031909936,
+                "positive_days": 4
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": -2352902636.0,
-                "amount_cny": 102790437056.0,
-                "net_pct": -2.2890287300929986,
+                "net_cny": -2432953955.0,
+                "amount_cny": 105807663803.0,
+                "net_pct": -2.2994118455633243,
                 "positive_days": 7
               }
             },
@@ -1134,8 +1613,8 @@
           "000070": {
             "code": "000070",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:31+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:17+08:00",
             "sources": [
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundFlow&klineNeedDay=20",
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundTrend&klineNeedDay=20",
@@ -1144,11 +1623,6 @@
               "https://finance.sina.com.cn/realstock/company/sz000070/"
             ],
             "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 38066522.0,
-                "amount_cny": 426873288.0
-              },
               {
                 "date": "2026-11-03",
                 "main_net_cny": -46680272.0,
@@ -1242,38 +1716,339 @@
               {
                 "date": "2026-11-27",
                 "main_net_cny": 67149404.0,
-                "amount_cny": 574601747.0,
-                "super_net_cny": 55392743.0,
-                "big_net_cny": 11756661.0
+                "amount_cny": 574601747.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -25551312.0,
+                "amount_cny": 688998726.0,
+                "super_net_cny": -11998058.0,
+                "big_net_cny": -13553255.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 67149404.0,
-                "amount_cny": 574601747.0,
-                "net_pct": 11.686251277617504,
-                "positive_days": 1
+                "net_cny": -25551312.0,
+                "amount_cny": 688998726.0,
+                "net_pct": -3.7084701372873075,
+                "positive_days": 0
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": -9684950.0,
-                "amount_cny": 1872407276.0,
-                "net_pct": -0.5172459071345757,
+                "net_cny": -31649121.0,
+                "amount_cny": 2210200845.0,
+                "net_pct": -1.4319567867145575,
                 "positive_days": 1
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": -78942120.0,
-                "amount_cny": 3777868446.0,
-                "net_pct": -2.089594201819912,
+                "net_cny": -63495294.0,
+                "amount_cny": 4145729708.0,
+                "net_pct": -1.5315830619027901,
                 "positive_days": 2
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": -102895400.0,
-                "amount_cny": 8644069332.0,
-                "net_pct": -1.1903583375839586,
+                "net_cny": -166513234.0,
+                "amount_cny": 8906194770.0,
+                "net_pct": -1.8696338705828686,
+                "positive_days": 5
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "601869": {
+            "code": "601869",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:17+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh601869",
+              "https://finance.sina.com.cn/realstock/company/sh601869/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -234367578.0,
+                "amount_cny": 3264844408.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 319214617.0,
+                "amount_cny": 4287106586.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -100506076.0,
+                "amount_cny": 4440422036.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -308323318.0,
+                "amount_cny": 3003193816.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": 183139288.0,
+                "amount_cny": 3322571696.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": -73741348.0,
+                "amount_cny": 2466854500.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 488068357.0,
+                "amount_cny": 3657420988.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": 24018025.0,
+                "amount_cny": 5188570003.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -174498282.0,
+                "amount_cny": 3269798638.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -166869863.0,
+                "amount_cny": 2543022490.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -190973191.0,
+                "amount_cny": 2504366185.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": 168338446.0,
+                "amount_cny": 2162659120.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": -99120289.0,
+                "amount_cny": 1511791368.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": -203891823.0,
+                "amount_cny": 1647081789.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": 85086540.0,
+                "amount_cny": 2244682123.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": 21498707.0,
+                "amount_cny": 2427603080.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -170988541.0,
+                "amount_cny": 1644394331.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": -3926987.0,
+                "amount_cny": 1709605427.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 374437480.0,
+                "amount_cny": 2568154366.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 262892627.0,
+                "amount_cny": 2689139401.0,
+                "super_net_cny": 282569815.0,
+                "big_net_cny": -19677188.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": 262892627.0,
+                "amount_cny": 2689139401.0,
+                "net_pct": 9.776087729116576,
+                "positive_days": 1
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": 483913286.0,
+                "amount_cny": 11038896605.0,
+                "net_pct": 4.383710648950317,
+                "positive_days": 3
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 243352969.0,
+                "amount_cny": 21109477190.0,
+                "net_pct": 1.1528138134812802,
+                "positive_days": 5
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": 199486791.0,
+                "amount_cny": 56553282351.0,
+                "net_pct": 0.35274131351364896,
+                "positive_days": 9
+              }
+            },
+            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
+          },
+          "600522": {
+            "code": "600522",
+            "provider": "tencent",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:19+08:00",
+            "sources": [
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundFlow&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundTrend&klineNeedDay=20",
+              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=historyFundFlow&klineNeedDay=20",
+              "https://qt.gtimg.cn/q=sh600522",
+              "https://finance.sina.com.cn/realstock/company/sh600522/"
+            ],
+            "daily": [
+              {
+                "date": "2026-11-03",
+                "main_net_cny": -521723675.0,
+                "amount_cny": 2888624982.0
+              },
+              {
+                "date": "2026-11-04",
+                "main_net_cny": 268808284.0,
+                "amount_cny": 4354265400.0
+              },
+              {
+                "date": "2026-11-05",
+                "main_net_cny": -175312520.0,
+                "amount_cny": 3928835895.0
+              },
+              {
+                "date": "2026-11-06",
+                "main_net_cny": -269248406.0,
+                "amount_cny": 2696199094.0
+              },
+              {
+                "date": "2026-11-09",
+                "main_net_cny": -7878427.0,
+                "amount_cny": 2817110802.0
+              },
+              {
+                "date": "2026-11-10",
+                "main_net_cny": -310883657.0,
+                "amount_cny": 2393509197.0
+              },
+              {
+                "date": "2026-11-11",
+                "main_net_cny": 363987530.0,
+                "amount_cny": 3944182355.0
+              },
+              {
+                "date": "2026-11-12",
+                "main_net_cny": -460393789.0,
+                "amount_cny": 4407138181.0
+              },
+              {
+                "date": "2026-11-13",
+                "main_net_cny": -231035694.0,
+                "amount_cny": 2813302574.0
+              },
+              {
+                "date": "2026-11-16",
+                "main_net_cny": -305675603.0,
+                "amount_cny": 2479618861.0
+              },
+              {
+                "date": "2026-11-17",
+                "main_net_cny": -11130869.0,
+                "amount_cny": 1999364627.0
+              },
+              {
+                "date": "2026-11-18",
+                "main_net_cny": 152908896.0,
+                "amount_cny": 2066582149.0
+              },
+              {
+                "date": "2026-11-19",
+                "main_net_cny": -66779946.0,
+                "amount_cny": 1687878779.0
+              },
+              {
+                "date": "2026-11-20",
+                "main_net_cny": -182333406.0,
+                "amount_cny": 1656754930.0
+              },
+              {
+                "date": "2026-11-23",
+                "main_net_cny": 52819653.0,
+                "amount_cny": 2244814887.0
+              },
+              {
+                "date": "2026-11-24",
+                "main_net_cny": -110917066.0,
+                "amount_cny": 2691759552.0
+              },
+              {
+                "date": "2026-11-25",
+                "main_net_cny": -249712691.0,
+                "amount_cny": 1729337072.0
+              },
+              {
+                "date": "2026-11-26",
+                "main_net_cny": -26224446.0,
+                "amount_cny": 1639750581.0
+              },
+              {
+                "date": "2026-11-27",
+                "main_net_cny": 442325344.0,
+                "amount_cny": 3759870265.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": 493001216.0,
+                "amount_cny": 5866308426.0,
+                "super_net_cny": 318576777.0,
+                "big_net_cny": 174424439.0
+              }
+            ],
+            "windows": {
+              "1": {
+                "status": "VERIFIED",
+                "net_cny": 493001216.0,
+                "amount_cny": 5866308426.0,
+                "net_pct": 8.403942994455846,
+                "positive_days": 1
+              },
+              "5": {
+                "status": "VERIFIED",
+                "net_cny": 548472357.0,
+                "amount_cny": 15687025896.0,
+                "net_pct": 3.4963437979652583,
+                "positive_days": 2
+              },
+              "10": {
+                "status": "VERIFIED",
+                "net_cny": 493956685.0,
+                "amount_cny": 25342421268.0,
+                "net_pct": 1.949129800094206,
+                "positive_days": 4
+              },
+              "20": {
+                "status": "VERIFIED",
+                "net_cny": -1155399272.0,
+                "amount_cny": 58065208609.0,
+                "net_pct": -1.9898305709710569,
                 "positive_days": 6
               }
             },
@@ -1282,8 +2057,8 @@
           "002491": {
             "code": "002491",
             "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:33+08:00",
+            "trade_date": "2026-11-30",
+            "queried_at": "2026-11-30T18:40:19+08:00",
             "sources": [
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundFlow&klineNeedDay=20",
               "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundTrend&klineNeedDay=20",
@@ -1292,11 +2067,6 @@
               "https://finance.sina.com.cn/realstock/company/sz002491/"
             ],
             "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 79004897.0,
-                "amount_cny": 1155842542.0
-              },
               {
                 "date": "2026-11-03",
                 "main_net_cny": -117481721.0,
@@ -1390,187 +2160,44 @@
               {
                 "date": "2026-11-27",
                 "main_net_cny": 103701613.0,
-                "amount_cny": 1261377144.0,
-                "super_net_cny": 79504174.0,
-                "big_net_cny": 24197440.0
+                "amount_cny": 1261377144.0
+              },
+              {
+                "date": "2026-11-30",
+                "main_net_cny": -1707231.0,
+                "amount_cny": 1665518947.0,
+                "super_net_cny": 37293793.0,
+                "big_net_cny": -39001024.0
               }
             ],
             "windows": {
               "1": {
                 "status": "VERIFIED",
-                "net_cny": 103701613.0,
-                "amount_cny": 1261377144.0,
-                "net_pct": 8.221301098825048,
-                "positive_days": 1
+                "net_cny": -1707231.0,
+                "amount_cny": 1665518947.0,
+                "net_pct": -0.10250444782241196,
+                "positive_days": 0
               },
               "5": {
                 "status": "VERIFIED",
-                "net_cny": -73253890.0,
-                "amount_cny": 4669771280.0,
-                "net_pct": -1.568682610082779,
-                "positive_days": 2
+                "net_cny": -88231155.0,
+                "amount_cny": 5356675199.0,
+                "net_pct": -1.6471253477618215,
+                "positive_days": 1
               },
               "10": {
                 "status": "VERIFIED",
-                "net_cny": -283504558.0,
-                "amount_cny": 8534793422.0,
-                "net_pct": -3.3217506737680944,
+                "net_cny": -192343579.0,
+                "amount_cny": 9329817901.0,
+                "net_pct": -2.0616005697108406,
                 "positive_days": 3
               },
               "20": {
                 "status": "VERIFIED",
-                "net_cny": -386388344.0,
-                "amount_cny": 22252070906.0,
-                "net_pct": -1.736415211115542,
-                "positive_days": 7
-              }
-            },
-            "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
-          },
-          "600105": {
-            "code": "600105",
-            "provider": "tencent",
-            "trade_date": "2026-11-27",
-            "queried_at": "2026-11-27T19:42:33+08:00",
-            "sources": [
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=todayFundFlow&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=todayFundTrend&klineNeedDay=20",
-              "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=historyFundFlow&klineNeedDay=20",
-              "https://qt.gtimg.cn/q=sh600105",
-              "https://finance.sina.com.cn/realstock/company/sh600105/"
-            ],
-            "daily": [
-              {
-                "date": "2026-11-02",
-                "main_net_cny": 85791874.0,
-                "amount_cny": 2507271999.0
-              },
-              {
-                "date": "2026-11-03",
-                "main_net_cny": -248538645.0,
-                "amount_cny": 2118320266.0
-              },
-              {
-                "date": "2026-11-04",
-                "main_net_cny": 213383464.0,
-                "amount_cny": 2722755408.0
-              },
-              {
-                "date": "2026-11-05",
-                "main_net_cny": -89467102.0,
-                "amount_cny": 2772322106.0
-              },
-              {
-                "date": "2026-11-06",
-                "main_net_cny": -88162580.0,
-                "amount_cny": 1919605488.0
-              },
-              {
-                "date": "2026-11-09",
-                "main_net_cny": 73229148.0,
-                "amount_cny": 1784423775.0
-              },
-              {
-                "date": "2026-11-10",
-                "main_net_cny": -20689426.0,
-                "amount_cny": 1524703623.0
-              },
-              {
-                "date": "2026-11-11",
-                "main_net_cny": 278249267.0,
-                "amount_cny": 3173208925.0
-              },
-              {
-                "date": "2026-11-12",
-                "main_net_cny": -222507752.0,
-                "amount_cny": 3176215068.0
-              },
-              {
-                "date": "2026-11-13",
-                "main_net_cny": -202187029.0,
-                "amount_cny": 2192758196.0
-              },
-              {
-                "date": "2026-11-16",
-                "main_net_cny": -162242201.0,
-                "amount_cny": 1661751943.0
-              },
-              {
-                "date": "2026-11-17",
-                "main_net_cny": 2635504.0,
-                "amount_cny": 1599313202.0
-              },
-              {
-                "date": "2026-11-18",
-                "main_net_cny": 51808592.0,
-                "amount_cny": 1540760082.0
-              },
-              {
-                "date": "2026-11-19",
-                "main_net_cny": -60632309.0,
-                "amount_cny": 1126402118.0
-              },
-              {
-                "date": "2026-11-20",
-                "main_net_cny": -114137011.0,
-                "amount_cny": 1223398468.0
-              },
-              {
-                "date": "2026-11-23",
-                "main_net_cny": 91517987.0,
-                "amount_cny": 1738941700.0
-              },
-              {
-                "date": "2026-11-24",
-                "main_net_cny": -130039515.0,
-                "amount_cny": 1875805775.0
-              },
-              {
-                "date": "2026-11-25",
-                "main_net_cny": -62192171.0,
-                "amount_cny": 1268212424.0
-              },
-              {
-                "date": "2026-11-26",
-                "main_net_cny": -1746656.0,
-                "amount_cny": 1298048665.0
-              },
-              {
-                "date": "2026-11-27",
-                "main_net_cny": 369277195.0,
-                "amount_cny": 2238287947.0,
-                "super_net_cny": 323829112.0,
-                "big_net_cny": 45448083.0
-              }
-            ],
-            "windows": {
-              "1": {
-                "status": "VERIFIED",
-                "net_cny": 369277195.0,
-                "amount_cny": 2238287947.0,
-                "net_pct": 16.498198790506198,
-                "positive_days": 1
-              },
-              "5": {
-                "status": "VERIFIED",
-                "net_cny": 266816840.0,
-                "amount_cny": 8419296511.0,
-                "net_pct": 3.169110859219625,
-                "positive_days": 2
-              },
-              "10": {
-                "status": "VERIFIED",
-                "net_cny": -15750585.0,
-                "amount_cny": 15570922324.0,
-                "net_pct": -0.1011538345144981,
-                "positive_days": 4
-              },
-              "20": {
-                "status": "VERIFIED",
-                "net_cny": -236649366.0,
-                "amount_cny": 39462507178.0,
-                "net_pct": -0.5996815279185554,
-                "positive_days": 8
+                "net_cny": -467100472.0,
+                "amount_cny": 22761747311.0,
+                "net_pct": -2.0521292395433357,
+                "positive_days": 6
               }
             },
             "turnover_amount_source": "sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"
@@ -1579,7 +2206,7 @@
         "attempts": [
           {
             "provider": "tencent",
-            "queried_at": "2026-11-27T19:42:33+08:00",
+            "queried_at": "2026-11-30T18:40:19+08:00",
             "errors": {}
           }
         ]
