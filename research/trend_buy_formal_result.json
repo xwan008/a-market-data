@@ -6,9 +6,9 @@
   "production_eligible": true,
   "selection_policy": "MODEL_TOP1_V1_6_R1",
   "prescreen_version": "CANONICAL",
-  "run_id": "trend-buy-formal-main-45994752348",
-  "trade_date": "2026-11-27",
-  "structure_trade_date": "2026-11-27",
+  "run_id": "trend-buy-formal-main-46406099522",
+  "trade_date": "2026-11-30",
+  "structure_trade_date": "2026-11-30",
   "structure_contract": "a-share-low-risk-price-structure",
   "publication_audit": {
     "fresh_company_research": true,
@@ -20,16 +20,16 @@
     "json_schema_valid": true
   },
   "coverage": {
-    "selected": 10,
-    "judged": 2,
+    "selected": 14,
+    "judged": 3,
     "complete": true,
-    "groups": 2
+    "groups": 3
   },
   "summary": {
+    "ready": 0,
     "uncertain": 0,
-    "wait": 2,
     "drop": 0,
-    "ready": 0
+    "wait": 3
   },
   "model_thresholds": {
     "max_entry_risk_pct": 6.0,
@@ -39,13 +39,28 @@
   },
   "python_top5_by_industry": [
     {
+      "industry_code": "S270102",
+      "selected_codes": [
+        "600460",
+        "605111",
+        "603290",
+        "600360"
+      ],
+      "source_hard_eligible_count": 4,
+      "source_financial_provenance_verified_count": 4,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 4,
+      "watch_fallback_count": 0
+    },
+    {
       "industry_code": "S270202",
       "selected_codes": [
-        "603920",
-        "603386",
-        "000823",
+        "002579",
         "002913",
-        "002815"
+        "603920",
+        "002815",
+        "002463"
       ],
       "source_hard_eligible_count": 24,
       "source_financial_provenance_verified_count": 24,
@@ -57,11 +72,11 @@
     {
       "industry_code": "S730205",
       "selected_codes": [
-        "601869",
         "600487",
         "000070",
-        "002491",
-        "600105"
+        "601869",
+        "600522",
+        "002491"
       ],
       "source_hard_eligible_count": 8,
       "source_financial_provenance_verified_count": 8,
@@ -72,22 +87,25 @@
     }
   ],
   "model_top1_selection": {
-    "trade_date": "2026-11-27",
-    "source_blob": "844c385c76d04d23c6b69af7e265e2507521cb25",
+    "trade_date": "2026-11-30",
+    "source_blob": "e5e06dcd23aec01a3b040186719b45aad15cddf7",
     "prompt_version": "V1.6-R1",
+    "model_version": "gpt-6.2-astra",
+    "research_started_at": "2026-11-30T18:56:00+08:00",
+    "research_finished_at": "2026-11-30T19:08:00+08:00",
     "items": [
       {
-        "industry_code": "S270202",
+        "industry_code": "S270102",
         "candidate_codes": [
-          "603920",
-          "603386",
-          "000823",
-          "002913",
-          "002815"
+          "600460",
+          "605111",
+          "603290",
+          "600360"
         ],
         "status": "COMPLETE",
-        "top1_code": "002815",
-        "reason": "奥士康价格延续和20日资金更强；崇达5/10日资金占比居组内首位、放量突破且收于高位，核心接近时国内服务器批量供货及Q3扣非改善更具可核验支撑，奥士康异常公告明确AI服务器收入占比不足1%。选择崇达，仍属修复而非买入确认。",
+        "top1_code": "600460",
+        "reason": "士兰微当日收盘越过11月19日23.33元近端高点，1日资金+1.62%、5日资金+0.36%，价格和边际资金同向。新洁能5日资金略高但当日转负且仅1/5日净流入；华微电子20日价格更强但1/5日资金显著流出，斯达半导资金与盈利均弱。选择士兰微，仍属结构修复而非买入授权。",
+        "confidence": "MEDIUM",
         "completion_gate": {
           "input_verified": true,
           "five_categories_searched": true,
@@ -97,58 +115,308 @@
           "counterevidence_checked": true
         },
         "research_matrix": {
-          "603386": {
+          "600360": {
             "A": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=todayFundFlow&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=todayFundTrend&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603386&type=historyFundFlow&klineNeedDay=20",
-                "https://qt.gtimg.cn/q=sh603386",
-                "https://finance.sina.com.cn/realstock/company/sh603386/"
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600360&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh600360",
+                "https://finance.sina.com.cn/realstock/company/sh600360/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/603386",
-              "queried_at": "2026-11-27T19:42:22+08:00",
-              "facts": "1日7.04%（1日净流入）；5日6.14%（3日净流入）；10日7.26%（6日净流入）；20日3.98%（9日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-2.51%（0日净流入）；5日-3.22%（1日净流入）；10日1.1%；20日0.12%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270102/stocks/600360"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12702652&stockid=603386"
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600360"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月13日子公司增资公告，增资1.5亿元，项目经营、市场及管理存在风险。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "10月29日三季报后，11月26日披露投资者关系记录；未发现近5交易日新增重大订单公告。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://finance.eastmoney.com/a/202611073925245663.html",
-                "https://basic.10jqka.com.cn/603386/event.html"
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "PCB行业需求支持，6月披露高多层及HDI规划属项目方向，尚不能视为已兑现订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；分立器件利润改善与国产替代构成背景；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "NO_NEW_VERIFIED_EVENT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/search/index.phtml?symbol=sh603386&t1=all"
+                "https://data.eastmoney.com/stockcalendar/600360.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "查阅公开研报列表，未找到本轮可核验的近期定量机构预测；不以缺失作利空。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索个股日历及研报入口，未发现近期可核验定量机构预测。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12702652&stockid=603386"
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600360",
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "增资公告的市场、经营管理风险；估值与低基数盈利放大风险。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "价格距MA20约13.08%，1/5日资金为负，短线价格与资金背离。"
             }
           },
+          "600460": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600460&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh600460",
+                "https://finance.sina.com.cn/realstock/company/sh600460/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日1.62%（1日净流入）；5日0.36%（2日净流入）；10日-1.27%；20日-2.05%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270102/stocks/600460"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600460",
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334715923"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月21日披露变更部分募投项目暨关联交易；三季报显示累计扣非利润同比增长28.00%，扩产投入仍需观察兑现。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；分立器件利润改善与国产替代构成背景；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/600460.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索东方财富个股研报与11月半导体行业报告；未找到本轮可核验的新定量一致预期，行业复苏观点仅作背景。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600460",
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334715923",
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。"
+            }
+          },
+          "603290": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603290&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh603290",
+                "https://finance.sina.com.cn/realstock/company/sh603290/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-1.48%（0日净流入）；5日-1.91%（1日净流入）；10日-3.05%；20日-2.38%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270102/stocks/603290"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676377&stockid=603290"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "10月30日三季报显示累计扣非利润同比下降81.54%，产线爬坡成本、汇率与研发投入继续压制利润。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；分立器件利润改善与国产替代构成背景；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202609011828887561.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "9月研报与三季报均提示盈利承压；11月未发现可核验的新一致预期上修。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676377&stockid=603290",
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "1/5/10/20日资金均为负，累计扣非同比下降81.54%，盈利与资金形成重大反证。"
+            }
+          },
+          "605111": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605111&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh605111",
+                "https://finance.sina.com.cn/realstock/company/sh605111/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-0.18%（0日净流入）；5日0.48%（1日净流入）；10日-0.09%；20日2%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270102/stocks/605111"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/605111.phtml?ftype=0"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月5日披露回购方案、11月14日首次回购；回购是股东回报信号，不等同新增经营订单。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；分立器件利润改善与国产替代构成背景；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202609021828915278.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "可核验个股研报主要为9月报告，11月未发现新的定量一致预期；不把缺少新研报作为利空。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/605111.phtml?ftype=0",
+                "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+                "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "当日资金略流出、近5日仅1天净流入，结构仍属修复；回购不能替代需求兑现。"
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600360": {
+            "trend_structure": "收盘9.7元，当日3.41%，5日7.3%，20日18.58%；MA20 8.578、MA60 9.525，距MA20 13.08%；结构bullish/intact，近端高点9.4。",
+            "fund_flow": "1日-2.51%（0日净流入）；5日-3.22%（1日净流入）；10日1.1%；20日0.12%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比11.69%，累计扣非净利润同比10.93%，经营现金流/股0.1419；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          },
+          "600460": {
+            "trend_structure": "收盘24元，当日7.67%，5日8.65%，20日7.19%；MA20 22.904、MA60 26.972，距MA20 4.79%；结构bearish/bearish_structure_under_threat，近端高点23.33。",
+            "fund_flow": "1日1.62%（1日净流入）；5日0.36%（2日净流入）；10日-1.27%；20日-2.05%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比12.61%，累计扣非净利润同比28%，经营现金流/股0.5263；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          },
+          "603290": {
+            "trend_structure": "收盘67.3元，当日6.12%，5日5.22%，20日1.51%；MA20 66.777、MA60 75，距MA20 0.78%；结构transition/transition，近端高点73.18。",
+            "fund_flow": "1日-1.48%（0日净流入）；5日-1.91%（1日净流入）；10日-3.05%；20日-2.38%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比3.17%，累计扣非净利润同比-81.54%，经营现金流/股2.1818；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          },
+          "605111": {
+            "trend_structure": "收盘38.08元，当日9.11%，5日10.34%，20日8.4%；MA20 36.521、MA60 45.579，距MA20 4.27%；结构bearish/bearish_structure_under_threat，近端高点36.12。",
+            "fund_flow": "1日-0.18%（0日净流入）；5日0.48%（1日净流入）；10日-0.09%；20日2%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比36.44%，累计扣非净利润同比19.83%，经营现金流/股0.7097；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          }
+        },
+        "comparison_reasons": {
+          "600360": "价格距MA20约13.08%，1/5日资金为负，短线价格与资金背离。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "603290": "1/5/10/20日资金均为负，累计扣非同比下降81.54%，盈利与资金形成重大反证。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "605111": "当日资金略流出、近5日仅1天净流入，结构仍属修复；回购不能替代需求兑现。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。"
+        },
+        "strongest_counter": "新洁能5日资金+0.48%且累计扣非增长19.83%，价格涨幅略强；士兰微10/20日资金仍负、结构低于MA60。",
+        "falsifier": "若士兰微突破23.33后资金转负、价格失去承接，或新产能爬坡继续压低利润，则本轮相对优势失效。",
+        "material_conflicts": [],
+        "entry_assessment": {
+          "code": "600460",
+          "as_of_date": "2026-11-30",
+          "phase": "REPAIRING",
+          "mode": "PULLBACK",
+          "confirmation": "PENDING",
+          "anchor_source": "phase_evidence.prior_5d_high",
+          "anchor_price": 23.33,
+          "entry_basis": "收盘越过近端高点但仍低于MA60，优先等待突破位附近的真实回踩承接。",
+          "failure_basis": "后续回踩放量跌破原突破结构且无法收复。",
+          "confirmation_condition": "需要缩量回踩、低点抬升并收盘重新站稳，由程序再核验失效位和赔率。",
+          "avoid_condition": "直接加速远离均线、回踩放量无承接或资金转负时暂缓。",
+          "alternate": {
+            "code": "600460",
+            "as_of_date": "2026-11-30",
+            "phase": "REPAIRING",
+            "mode": "BREAKOUT",
+            "confirmation": "PENDING",
+            "anchor_source": "first_effective_resistance.price",
+            "anchor_price": 25.085,
+            "entry_basis": "备选观察近端有效阻力能否被真实放量突破。",
+            "failure_basis": "突破后重新跌回关口下方。",
+            "confirmation_condition": "必须有收盘确认及次级承接，并通过独立风险收益核验。",
+            "avoid_condition": "触及观察价不等于买点，跳空或阻力不足时不执行。"
+          }
+        }
+      },
+      {
+        "industry_code": "S270202",
+        "candidate_codes": [
+          "002579",
+          "002913",
+          "603920",
+          "002815",
+          "002463"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "002913",
+        "reason": "奥士康在组内形成最完整的价格与资金联合优势：当日/5日价格+7.54%/+24.59%，1/5/10/20日资金均为正且分别+5.28%/+8.11%/+7.39%/+5.65%。沪电股份基本面最强但资金持续性较弱；中京电子涨幅更高却严重偏离MA20且盈利恶化。选择奥士康，过热与直接订单贡献不足是核心反证。",
+        "confidence": "MEDIUM",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
           "603920": {
             "A": {
               "status": "VERIFIED_FACT",
@@ -159,100 +427,100 @@
                 "https://qt.gtimg.cn/q=sh603920",
                 "https://finance.sina.com.cn/realstock/company/sh603920/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/603920",
-              "queried_at": "2026-11-27T19:42:22+08:00",
-              "facts": "1日8.41%（1日净流入）；5日5.58%（3日净流入）；10日2.80%（4日净流入）；20日2.74%（9日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日3.57%（1日净流入）；5日4%（3日净流入）；10日3.35%；20日2.75%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/603920"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12716290&stockid=603920",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12650521&stockid=603920"
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603920"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月21日回购进展，11月20日前累计回购约321万股、1.057亿元；三季报披露高价值产品及价格调整。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月17日回购报告书，11月12日异常波动公告；回购支持与高端PCB需求并存，累计扣非同比仍下降47.23%。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://finance.eastmoney.com/a/202611073925245663.html",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12650521&stockid=603920"
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "PCB订单增长与上游材料涨价并存，公司高价值产品有产业传导，成本和汇率影响不可忽略。"
-            },
-            "D": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847009651635/index.phtml"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "国盛证券11月3日预计2026-28年归母净利润7.64/10.54/13.94亿元，为单家预测非一致预期。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12650521&stockid=603920"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "原料、汇率和累计扣非利润下滑构成反证。"
-            }
-          },
-          "000823": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundFlow&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundTrend&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=historyFundFlow&klineNeedDay=20",
-                "https://qt.gtimg.cn/q=sz000823",
-                "https://finance.sina.com.cn/realstock/company/sz000823/"
-              ],
-              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/000823",
-              "queried_at": "2026-11-27T19:42:22+08:00",
-              "facts": "1日-2.02%（0日净流入）；5日-4.34%（1日净流入）；10日-0.05%（3日净流入）；20日0.24%（8日净流入）"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12664433&stockid=000823",
-                "https://finance.eastmoney.com/a/202611233937383994.html"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "三季报及11月23日互动信息，涉及PCB和通信产品方向；未把技术应用等同新增大单。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://finance.eastmoney.com/a/202611073925245663.html",
-                "https://finance.eastmoney.com/a/202611233937383994.html"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "PCB与通信升级存在需求传导；6G等方向仍须验证订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；AI服务器及高速交换机带动高端PCB需求，但材料和扩产风险并存；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "NO_NEW_VERIFIED_EVENT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/search/index.phtml?symbol=sz000823&t1=all"
+                "https://data.eastmoney.com/stockcalendar/603920.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "实际查阅公开研报列表，未发现近期可核验定量机构预测。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12664433&stockid=000823"
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603920",
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "前三季度经营现金流同比下降约25.02%；强价格表现与负主力净流形成反证。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "价格距MA20约14.80%，累计扣非同比下降；回购与股价上涨不能替代经营改善。"
+            }
+          },
+          "002579": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002579&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002579",
+                "https://finance.sina.com.cn/realstock/company/sz002579/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-0.14%（0日净流入）；5日2.17%（3日净流入）；10日5.35%；20日3.89%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002579"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002579"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月20日股票异常波动公告；此前募投实施主体与募集资金安排调整，累计扣非仍为亏损且同比大幅恶化。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；AI服务器及高速交换机带动高端PCB需求，但材料和扩产风险并存；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/stockcalendar/002579.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索个股日历及研报入口，未发现近期可核验定量机构预测。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002579",
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "价格距MA20约53.92%，累计扣非大幅亏损，异常波动与追高风险突出。"
             }
           },
           "002913": {
@@ -265,47 +533,47 @@
                 "https://qt.gtimg.cn/q=sz002913",
                 "https://finance.sina.com.cn/realstock/company/sz002913/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002913",
-              "queried_at": "2026-11-27T19:42:24+08:00",
-              "facts": "1日12.28%（1日净流入）；5日8.92%（4日净流入）；10日7.12%（8日净流入）；20日5.97%（15日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日5.28%（1日净流入）；5日8.11%（4日净流入）；10日7.39%；20日5.65%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002913"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12724119&stockid=002913",
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12701965&stockid=002913"
+                "https://www.cninfo.com.cn/new/commonUrl/pageOfSearch?code=002913&endDate=2026-11-06&name=%E5%A5%A5%E5%A3%AB%E5%BA%B7&orgId=9900033854&startDate=2026-11-06&url=disclosure%2Flist%2Fsearch"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月25日交流披露产品需求和高价值产品方向；11月12日异常波动公告明确2025年及2026年上半年AI服务器收入占比不足1%，未获得英伟达、谷歌订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月初股东会公告；近期研报关注算力PCB，但公司既有披露显示AI服务器直接收入贡献仍需持续核验。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://finance.eastmoney.com/a/202611073925245663.html",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12724119&stockid=002913"
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "PCB主业实际受益于产品升级，但AI服务器主题的直接收入贡献仍小。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；AI服务器及高速交换机带动高端PCB需求，但材料和扩产风险并存；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "VERIFIED_FACT",
               "sources": [
                 "https://data.eastmoney.com/report/info/AP202611101831585103.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "中邮证券11月10日预测2026-28年利润9.5/15.9/23.2亿元，单家预测非一致预期。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "中邮证券11月10日给出2026—2028年单家盈利预测；属于单家观点，不作为一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12701965&stockid=002913"
+                "https://www.cninfo.com.cn/new/commonUrl/pageOfSearch?code=002913&endDate=2026-11-06&name=%E5%A5%A5%E5%A3%AB%E5%BA%B7&orgId=9900033854&startDate=2026-11-06&url=disclosure%2Flist%2Fsearch",
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "异常波动公告提示AI订单与收入占比限制及项目实施风险；短期涨幅较大。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。"
             }
           },
           "002815": {
@@ -318,127 +586,168 @@
                 "https://qt.gtimg.cn/q=sz002815",
                 "https://finance.sina.com.cn/realstock/company/sz002815/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002815",
-              "queried_at": "2026-11-27T19:42:24+08:00",
-              "facts": "1日4.71%（1日净流入）；5日10.25%（4日净流入）；10日8.18%（8日净流入）；20日5.81%（14日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-3.12%（0日净流入）；5日5.17%（3日净流入）；10日6.62%；20日4.8%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002815"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726017&stockid=002815",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675744&stockid=002815",
-                "https://m.10jqka.com.cn/20261125/c682190337.shtml"
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002815"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月5日控股子公司撤回北交所上市申请、11月11日担保进展；三季报盈利改善但项目和产能兑现仍有风险。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://finance.eastmoney.com/a/202611073925245663.html",
-                "https://m.10jqka.com.cn/20261125/c682190337.shtml"
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "国内服务器批量供货是较明确的高端PCB业务验证，客户及订单金额未披露，不能外推收入规模。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；AI服务器及高速交换机带动高端PCB需求，但材料和扩产风险并存；公司传导仍以主营和公告为准。"
             },
             "D": {
-              "status": "VERIFIED_FACT",
+              "status": "NO_NEW_VERIFIED_EVENT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726017&stockid=002815",
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/search/index.phtml?symbol=sz002815&t1=all"
+                "https://data.eastmoney.com/stockcalendar/002815.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "最新公司交流表示订单总体稳定；公开研报列表未找到近期可验证新一致预期，属于经营展望而非机构共识。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726017&stockid=002815"
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002815",
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "存货相关会计事项仍待审计、尚无新增回购计划；高端产能及认证兑现不确定。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "当日资金转负且价格距MA20约17.99%，子公司撤回上市与扩产兑现需观察。"
+            }
+          },
+          "002463": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002463&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002463",
+                "https://finance.sina.com.cn/realstock/company/sz002463/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-0.33%（0日净流入）；5日3.51%（3日净流入）；10日4.92%；20日1.58%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002463"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900013929&stockCode=002463",
+                "https://static.cninfo.com.cn/finalpage/2026-11-21/1225682149.PDF"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月21日首次回购约2000万元，11月9日回购与实控人增持计划；三季报和调研显示高速交换机、AI服务器产品推进。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；AI服务器及高速交换机带动高端PCB需求，但材料和扩产风险并存；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202611171831776413.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "太平洋证券11月17日基于三季报给出单家盈利预测；多份报告支持算力PCB逻辑，但不能视为市场一致预期。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900013929&stockCode=002463",
+                "https://static.cninfo.com.cn/finalpage/2026-11-21/1225682149.PDF",
+                "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "当日资金略负、价格距MA20约16.90%；扩产、客户认证及高预期兑现风险较高。"
             }
           }
         },
         "dynamic_comparison": {
-          "603386": {
-            "trend_structure": "15.97，MA20 14.256、MA60 16.0878，MA20斜率-2.13%；3/5/20间隔收益+11.76/+9.46/+10.29%，前5+2.17%；量比1.91/1.67，上涨/下跌日量比1.61/1.75，突破15.34，收盘位置100%，近10日最大回撤12.23%。",
-            "fund_flow": "1日7.04%（1日净流入）；5日6.14%（3日净流入）；10日7.26%（6日净流入）；20日3.98%（9日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+626.12%/-28.50%，改善654.62个百分点，Q3营收+38.71%，累计扣非+782.60%，现金流每股0.165；低基数放大增速。"
-          },
           "603920": {
-            "trend_structure": "37.69，MA20 34.5605、MA60 38.5735，MA20斜率+0.31%；3/5/20交易间隔收益+5.28/+19.27/+17.89%，前5间隔-17.19%；当日/5日量比1.59/1.09，上涨/下跌日量比1.15/0.83，近5日高点38.00未突破，收盘位置97.61%，近10日最大回撤11.21%。",
-            "fund_flow": "1日8.41%（1日净流入）；5日5.58%（3日净流入）；10日2.80%（4日净流入）；20日2.74%（9日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+27.00%/-94.05%，改善121.05个百分点；累计扣非-47.23%，Q3营收+35.11%，现金流每股0.6846；改善不等于全年盈利恢复。"
+            "trend_structure": "收盘40.09元，当日6.37%，5日11.98%，20日31.96%；MA20 34.922、MA60 38.614，距MA20 14.8%；结构transition/transition，近端高点38。",
+            "fund_flow": "1日3.57%（1日净流入）；5日4%（3日净流入）；10日3.35%；20日2.75%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比23.56%，累计扣非净利润同比-47.23%，经营现金流/股0.6846；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
-          "000823": {
-            "trend_structure": "22.56，MA20 18.295、MA60 20.0803，MA20斜率+3.75%；3/5/20间隔+18.12/+21.88/+31.16%，前5+6.32%；量比1.38/1.36，上涨/下跌日量比1.33/1.49，已越21.20，收盘位置90.38%，近10日最大回撤4.65%。",
-            "fund_flow": "1日-2.02%（0日净流入）；5日-4.34%（1日净流入）；10日-0.05%（3日净流入）；20日0.24%（8日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+271.35%/+7.06%，改善264.29个百分点；累计+95.89%，Q3营收+24.88%，现金流每股0.6988但累计经营现金流同比下降。"
+          "002579": {
+            "trend_structure": "收盘21.4元，当日1.42%，5日32.1%，20日85.6%；MA20 13.903、MA60 15.287，距MA20 53.92%；结构bearish/bearish_structure_under_threat，近端高点13.05。",
+            "fund_flow": "1日-0.14%（0日净流入）；5日2.17%（3日净流入）；10日5.35%；20日3.89%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比1.83%，累计扣非净利润同比-956.83%，经营现金流/股0.0041；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
           "002913": {
-            "trend_structure": "69.27，MA20 58.593、MA60 70.4157，MA20斜率+0.77%；3/5/20间隔+15.86/+25.76/+24.14%，前5-9.93%；量比1.48/1.17，上涨/下跌日量比1.28/1.00，突破66.65，收盘位置100%，近10日最大回撤7.11%。",
-            "fund_flow": "1日12.28%（1日净流入）；5日8.92%（4日净流入）；10日7.12%（8日净流入）；20日5.97%（15日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+333.81%/-19.74%，改善353.55个百分点；Q3营收+44.95%，累计扣非+67.70%，现金流每股0.30。"
+            "trend_structure": "收盘74.49元，当日7.54%，5日24.59%，20日40.89%；MA20 59.523、MA60 70.673，距MA20 25.14%；结构transition/transition，近端高点66.65。",
+            "fund_flow": "1日5.28%（1日净流入）；5日8.11%（4日净流入）；10日7.39%；20日5.65%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比26.83%，累计扣非净利润同比67.7%，经营现金流/股0.2998；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
           "002815": {
-            "trend_structure": "16.79，MA20 14.8045、MA60 18.2255，MA20斜率-2.46%；3/5/20间隔+16.76/+23.46/+7.97%，前5-8.66%；量比2.27/1.65，上涨/下跌日量比1.69/1.58，突破15.86，收盘位置100%，近10日最大回撤7.29%；长期修复未完。",
-            "fund_flow": "1日4.71%（1日净流入）；5日10.25%（4日净流入）；10日8.18%（8日净流入）；20日5.81%（14日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+426.32%/+8.03%，改善418.29个百分点；Q3营收+57.84%，累计扣非+105.98%，现金流每股0.7183；增速基数影响仍需注意。"
+            "trend_structure": "收盘17.59元，当日4.76%，5日22.32%，20日20.15%；MA20 14.908、MA60 18.274，距MA20 17.99%；结构transition/transition，近端高点15.86。",
+            "fund_flow": "1日-3.12%（0日净流入）；5日5.17%（3日净流入）；10日6.62%；20日4.8%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比35.55%，累计扣非净利润同比105.98%，经营现金流/股0.7183；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          },
+          "002463": {
+            "trend_structure": "收盘95.9元，当日7.51%，5日13.99%，20日22.73%；MA20 82.033、MA60 104.43，距MA20 16.9%；结构bearish/bearish_structure_under_threat，近端高点90.7。",
+            "fund_flow": "1日-0.33%（0日净流入）；5日3.51%（3日净流入）；10日4.92%；20日1.58%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比71.88%，累计扣非净利润同比104.53%，经营现金流/股1.4020；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           }
         },
         "comparison_reasons": {
-          "603386": "放量突破但5日价格收益、资金持续性较弱，盈利低基数与估值风险。",
-          "603920": "今日反弹及资金改善，未越近期高点；累计扣非负增长，资金持续性弱于崇达。",
-          "000823": "价格结构最强但当日和5日主力资金均净流出，量价资金背离。",
-          "002913": "最强竞争者，价格、20日资金与均线斜率更强；崇达5/10日资金占优且批量供货有验证，奥士康AI服务器收入占比不足1%，直接主题兑现较弱。"
+          "603920": "价格距MA20约14.80%，累计扣非同比下降；回购与股价上涨不能替代经营改善。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "002579": "价格距MA20约53.92%，累计扣非大幅亏损，异常波动与追高风险突出。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "002815": "当日资金转负且价格距MA20约17.99%，子公司撤回上市与扩产兑现需观察。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "002463": "当日资金略负、价格距MA20约16.90%；扩产、客户认证及高预期兑现风险较高。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。"
         },
-        "strongest_counter": "奥士康价格趋势、日内资金和20日资金较强；崇达仍低于MA60、MA20斜率为负且涨幅较大，服务器供货金额未知。",
-        "falsifier": "服务器批量供应不能维持、订单转弱或存货审计出现重大减值；放量突破15.86后承接失败。",
+        "strongest_counter": "沪电股份三季报营收和扣非增长更强、产品传导更直接；奥士康距MA20约25.14%，追高及主题兑现风险突出。",
+        "falsifier": "若奥士康短期资金优势消失、回落失守突破结构，或算力PCB订单与盈利兑现不及预期，则选择逻辑失效。",
         "material_conflicts": [],
         "entry_assessment": {
-          "code": "002815",
-          "as_of_date": "2026-11-27",
-          "phase": "REPAIRING",
+          "code": "002913",
+          "as_of_date": "2026-11-30",
+          "phase": "REACCELERATING",
           "mode": "PULLBACK",
           "confirmation": "PENDING",
           "anchor_source": "phase_evidence.prior_5d_high",
-          "anchor_price": 15.86,
-          "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-          "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-          "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-          "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
-          "alternate": {
-            "code": "002815",
-            "as_of_date": "2026-11-27",
-            "phase": "REPAIRING",
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "first_effective_resistance.price",
-            "anchor_price": 17.06,
-            "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-            "failure_basis": "突破后回落失守关口。",
-            "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-            "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。"
-          }
+          "anchor_price": 66.65,
+          "entry_basis": "已经快速越过近端高点且显著偏离MA20，只观察突破后的回踩承接。",
+          "failure_basis": "回踩有效跌破原突破结构且无法收复。",
+          "confirmation_condition": "等待实际回踩、缩量企稳、资金承接和收盘确认，再由程序计算风险。",
+          "avoid_condition": "继续直线加速、距锚点过远或资金背离时暂缓。"
         }
       },
       {
         "industry_code": "S730205",
         "candidate_codes": [
-          "601869",
           "600487",
           "000070",
-          "002491",
-          "600105"
+          "601869",
+          "600522",
+          "002491"
         ],
         "status": "COMPLETE",
-        "top1_code": "600105",
-        "reason": "全组仍主要处于下跌修复。永鼎近5日资金占比居首、20日价格跌幅较小、近期低点至收盘承接改善，Q3扣非较Q2改善但低基数。长飞20日资金为正且业绩强，但MA20斜率和20日价格更弱；亨通单日资金最强但持续性不足。选择永鼎作为下一交易日观察对象。",
+        "top1_code": "601869",
+        "reason": "长飞光纤当日与5日价格+10.00%/+17.27%，1日/5日资金+9.78%/+4.38%，均居组内前列，短窗价格与资金联合优势最强。中天科技20日趋势更稳且资金接近，是最强竞争者；亨通光电基本面强但10/20日资金仍负。选择长飞光纤，仍需防范深跌后的情绪加速。",
+        "confidence": "MEDIUM",
         "completion_gate": {
           "input_verified": true,
           "five_categories_searched": true,
@@ -448,60 +757,6 @@
           "counterevidence_checked": true
         },
         "research_matrix": {
-          "600105": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=todayFundFlow&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=todayFundTrend&klineNeedDay=20",
-                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600105&type=historyFundFlow&klineNeedDay=20",
-                "https://qt.gtimg.cn/q=sh600105",
-                "https://finance.sina.com.cn/realstock/company/sh600105/"
-              ],
-              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/600105",
-              "queried_at": "2026-11-27T19:42:33+08:00",
-              "facts": "1日16.50%（1日净流入）；5日3.17%（2日净流入）；10日-0.10%（4日净流入）；20日-0.60%（8日净流入）"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12708710&stockid=600105",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12658523&stockid=600105"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://www.miit.gov.cn/jgsj/txs/gzdt/art/2026/art_24332ac106be4f28ac589c05439dcbe1.html",
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847769227578/index.phtml"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "光纤光缆、光通信产品受益于网络升级；扩产与客户放量尚不等于确认新收入。"
-            },
-            "D": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847769227578/index.phtml"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "广发证券11月11日分析光通信产品和产能方向；不把单家机构判断当成一致预期。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12708710&stockid=600105",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12658523&stockid=600105"
-              ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "回购价格与实施不确定性；单季利润低基数、跨业务结构及长周期资金尚未转正。"
-            }
-          },
           "600487": {
             "A": {
               "status": "VERIFIED_FACT",
@@ -512,46 +767,104 @@
                 "https://qt.gtimg.cn/q=sh600487",
                 "https://finance.sina.com.cn/realstock/company/sh600487/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/600487",
-              "queried_at": "2026-11-27T19:42:31+08:00",
-              "facts": "1日18.34%（1日净流入）；5日0.62%（2日净流入）；10日-2.68%（3日净流入）；20日-2.29%（7日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日2.83%（1日净流入）；5日1.14%（2日净流入）；10日-0.63%；20日-2.3%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/600487"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12717062&stockid=600487"
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600487"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月21日披露回购约55万股、2013.21万元，原计划4—6亿元；实际回购不是新增订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月25日首次回购、11月21日控股股东增持进展；三季报累计扣非同比增长162.80%。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://www.miit.gov.cn/jgsj/txs/gzdt/art/2026/art_24332ac106be4f28ac589c05439dcbe1.html",
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847027860127/index.phtml"
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "光通信产品、光纤光缆与网络投资有直接传导，需求与售价存在波动。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；新一代通信网方案支持5G-A/6G、万兆光网及新型光纤光缆建设；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847027860127/index.phtml"
+                "https://data.eastmoney.com/report/zw_stock.jshtml?infocode=AP202610291831149307"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "国泰海通11月3日预测2026-28年利润92.87/105.93/118.28亿元，单家预测。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "10月末三季报点评看好光通信与业绩增长；属于单家或少数机构观点。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847027860127/index.phtml"
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600487",
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "客户订单、产品价格风险；今日强流入但中期资金仍负。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "单日涨停但10/20日资金仍负，仍低于MA60；回购和增持不等同业务持续性。"
+            }
+          },
+          "600522": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh600522",
+                "https://finance.sina.com.cn/realstock/company/sh600522/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日8.4%（1日净流入）；5日3.5%（2日净流入）；10日1.95%；20日-1.99%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/600522"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月3日回购进展；10月30日三季报后未发现近5交易日新增重大订单公告。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；新一代通信网方案支持5G-A/6G、万兆光网及新型光纤光缆建设；公司传导仍以主营和公告为准。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/stockcalendar/600522.html/"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
+              ],
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "价格逼近25.13附近压力且距MA20约8.03%，20日资金仍负。"
             }
           },
           "601869": {
@@ -564,47 +877,49 @@
                 "https://qt.gtimg.cn/q=sh601869",
                 "https://finance.sina.com.cn/realstock/company/sh601869/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/601869",
-              "queried_at": "2026-11-27T19:42:31+08:00",
-              "facts": "1日14.58%（1日净流入）；5日2.89%（3日净流入）；10日-0.89%（4日净流入）；20日0.85%（9日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日9.78%（1日净流入）；5日4.38%（3日净流入）；10日1.15%；20日0.35%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/601869"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684762&stockid=601869"
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "三季报显示营收、利润大幅增长；未把近期公告查询结果等同新增订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "10月31日三季报及关联交易额度，11月3日权益分派；本轮未发现近5交易日新增重大订单公告。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://www.miit.gov.cn/jgsj/txs/gzdt/art/2026/art_24332ac106be4f28ac589c05439dcbe1.html",
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/846991745209/index.phtml"
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "新型通信基础设施与光纤需求有传导，实际出货和价格仍需验证。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；新一代通信网方案支持5G-A/6G、万兆光网及新型光纤光缆建设；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/847014636060/index.phtml"
+                "https://data.eastmoney.com/report/info/AP202609271829936260.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "华泰11月3日报告维持盈利预测、调低目标价，非一致预期。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "9月研报确认光传输及光互联增长；11月未发现新的定量一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684762&stockid=601869",
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/847014636060/index.phtml"
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "需求、价格和资本开支风险；高增长基数、技术结构仍深度修复。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。"
             }
           },
           "000070": {
@@ -617,48 +932,51 @@
                 "https://qt.gtimg.cn/q=sz000070",
                 "https://finance.sina.com.cn/realstock/company/sz000070/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/000070",
-              "queried_at": "2026-11-27T19:42:31+08:00",
-              "facts": "1日11.69%（1日净流入）；5日-0.52%（1日净流入）；10日-2.09%（2日净流入）；20日-1.19%（6日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-3.71%（0日净流入）；5日-1.43%（1日净流入）；10日-1.53%；20日-1.87%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/000070"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12721284&stockid=000070",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726346&stockid=000070"
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllMemordDetail.php?stockid=000070"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "11月25日子公司增资事项约9760万元；11月26日交流披露司法事项仍在进展，相关子公司尚未投产。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月25日对子公司增资；三季报累计扣非同比高增、经营现金流改善，但存货减值增加。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://www.miit.gov.cn/jgsj/txs/gzdt/art/2026/art_24332ac106be4f28ac589c05439dcbe1.html",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726346&stockid=000070"
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "光通信、MPO方向具有产业连接，但未投产项目及未披露客户订单不能当作已实现收入。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；新一代通信网方案支持5G-A/6G、万兆光网及新型光纤光缆建设；公司传导仍以主营和公告为准。"
             },
             "D": {
-              "status": "VERIFIED_FACT",
+              "status": "NO_NEW_VERIFIED_EVENT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/847631763832/index.phtml",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726346&stockid=000070"
+                "https://data.eastmoney.com/stockcalendar/000070.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "检索11月10日华创证券报告及11月26日公司交流；公司披露产能/项目尚待兑现，不引用未核实的量化预测。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "检索个股日历与研报入口，未发现近期可核验定量一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726346&stockid=000070"
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllMemordDetail.php?stockid=000070",
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "公司交流明确陈传荣相关司法事项尚未结束；项目未投产、盈利低基数。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "1/5/10/20日资金均为负，价格上涨与资金背离；存货减值增加。"
             }
           },
           "002491": {
@@ -671,136 +989,124 @@
                 "https://qt.gtimg.cn/q=sz002491",
                 "https://finance.sina.com.cn/realstock/company/sz002491/"
               ],
-              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/002491",
-              "queried_at": "2026-11-27T19:42:33+08:00",
-              "facts": "1日8.22%（1日净流入）；5日-1.57%（2日净流入）；10日-3.32%（3日净流入）；20日-1.74%（7日净流入）"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "读取当日冻结资金快照及1/5/10/20日同源窗口。",
+              "facts": "1日-0.1%（0日净流入）；5日-1.65%（1日净流入）；10日-2.06%；20日-2.05%。同源腾讯成交分类估算，不代表机构持仓。",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/002491"
             },
             "B": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
-                "https://epaper.cs.com.cn/zgzqb/html/2026-11/14/nw.D110000zgzqb_20261114_3-B043.htm"
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002491"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "公司公告与经营：11月2日至27日为重点，补充最新三季报；交易所/巨潮检索及可核验公告全文、公司互动。",
-              "facts": "三季报营收增长55.67%，涉及通信线缆和网络安全，11月14日会议公告不构成新增订单。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "交易所/巨潮优先，核查近5交易日新增公告及近20交易日重要事项和三季报。",
+              "facts": "11月13日董事会换届及高管聘任；近期未见可核验新增重大订单，股权质押和历史减值仍需关注。"
             },
             "C": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://www.miit.gov.cn/jgsj/txs/gzdt/art/2026/art_24332ac106be4f28ac589c05439dcbe1.html",
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491"
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "11月产业动态、公司产品/订单传导及实际经营披露。",
-              "facts": "通信线缆主业具有网络建设传导，网络安全等业务须分别核验。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "核查主管部门/权威行业信息及公司主营传导。",
+              "facts": "行业近期证据已核验；新一代通信网方案支持5G-A/6G、万兆光网及新型光纤光缆建设；公司传导仍以主营和公告为准。"
             },
             "D": {
               "status": "NO_NEW_VERIFIED_EVENT",
               "sources": [
-                "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/search/index.phtml?symbol=sz002491&t1=all"
+                "https://data.eastmoney.com/stockcalendar/002491.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "截至11月27日近期研报及经营展望；不使用未来信息，不推定一致预期。",
-              "facts": "查询公开研报列表，未发现近期可核验的新定量预测。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "检索东方财富研报中心、个股研报及公司经营展望；单家观点不作一致预期。",
+              "facts": "公开研报长期缺失；本轮未发现可核验定量一致预期。"
             },
             "E": {
               "status": "VERIFIED_FACT",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491"
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002491",
+                "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+                "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html"
               ],
-              "review_completed_at": "2026-11-27T11:58:08.451Z",
-              "search_scope": "近期公司公告、经营交流、财报及风险反证。",
-              "facts": "三季报控股股东质押约2.93亿股，占其3.84亿股持股较高比例；归母与扣非差异需关注。"
+              "review_completed_at": "2026-11-30T19:08:00+08:00",
+              "search_scope": "结合公告、财报、冻结资金、价格结构主动检查反证。",
+              "facts": "1/5/10/20日资金均偏负，历史质押、减值和弱中期结构构成反证。"
             }
           }
         },
         "dynamic_comparison": {
-          "600105": {
-            "trend_structure": "20.98，MA20 21.368、MA60 30.8973，MA20斜率-5.23%；3/5/20间隔+5.37/+9.27/-3.54%，前5-13.55%；量比1.22/0.93，上涨/下跌日量比0.98/0.85，未越21.48，收盘位置100%，近10日最大回撤8.91%。",
-            "fund_flow": "1日16.50%（1日净流入）；5日3.17%（2日净流入）；10日-0.10%（4日净流入）；20日-0.60%（8日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+3744.36%/+1284.29%，改善2460.07个百分点，Q3营收+52.56%，累计扣非+130.32%，现金流每股0.3345；高同比受低基数影响，不机械外推。"
-          },
           "600487": {
-            "trend_structure": "38.13，MA20 39.876、MA60 52.2367，MA20斜率-5.85%；3/5/20间隔+4.47/+5.89/-10.11%，前5-13.44%；量比1.26/0.94，上涨/下跌日量比0.96/0.90，未越39.50，收盘位置100%，近10日最大回撤11.38%。",
-            "fund_flow": "1日18.34%（1日净流入）；5日0.62%（2日净流入）；10日-2.68%（3日净流入）；20日-2.29%（7日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+289.87%/+96.86%，改善193.01个百分点；Q3营收+27.14%，累计扣非+162.80%，现金流每股0.341。"
+            "trend_structure": "收盘41.94元，当日9.99%，5日14.9%，20日3.68%；MA20 39.797、MA60 51.791，距MA20 5.38%；结构bearish/bearish_structure_under_threat，近端高点39.5。",
+            "fund_flow": "1日2.83%（1日净流入）；5日1.14%（2日净流入）；10日-0.63%；20日-2.3%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比29.72%，累计扣非净利润同比162.8%，经营现金流/股0.3412；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
+          },
+          "600522": {
+            "trend_structure": "收盘24.61元，当日7.23%，5日12.58%，20日9.48%；MA20 22.78、MA60 28.238，距MA20 8.03%；结构transition/transition，近端高点23.09。",
+            "fund_flow": "1日8.4%（1日净流入）；5日3.5%（2日净流入）；10日1.95%；20日-1.99%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比27.56%，累计扣非净利润同比76.91%，经营现金流/股0.6015；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
           "601869": {
-            "trend_structure": "221.44，MA20 236.337、MA60 337.851，MA20斜率-7.36%；3/5/20间隔+6.62/+8.60/-12.43%，前5-18.61%；量比1.01/0.85，上涨/下跌日量比0.88/0.80，未越228.36，收盘位置100%，近10日最大回撤12.15%。",
-            "fund_flow": "1日14.58%（1日净流入）；5日2.89%（3日净流入）；10日-0.89%（4日净流入）；20日0.85%（9日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+2003.37%/+2007.89%，减速4.52个百分点，Q3营收+139.42%，累计扣非+1846.32%，现金流每股5.55；低基数和高增速不能代替兑现质量。"
+            "trend_structure": "收盘243.58元，当日10%，5日17.27%，20日-3.48%；MA20 234.841、MA60 334.872，距MA20 3.72%；结构transition/transition，近端高点228.36。",
+            "fund_flow": "1日9.78%（1日净流入）；5日4.38%（3日净流入）；10日1.15%；20日0.35%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比86.12%，累计扣非净利润同比1846.32%，经营现金流/股5.5501；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
           "000070": {
-            "trend_structure": "11.78，MA20 11.808、MA60 14.2863，MA20斜率-3.08%；3/5/20间隔+7.09/+8.77/-1.59%，前5-10.94%；量比1.39/0.93，上涨/下跌日量比1.02/0.80，尚未越11.82，收盘位置100%，近10日最大回撤13.34%。",
-            "fund_flow": "1日11.69%（1日净流入）；5日-0.52%（1日净流入）；10日-2.09%（2日净流入）；20日-1.19%（6日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+2932.10%/+299.89%，改善2632.21个百分点，Q3营收+29.84%，累计扣非+6901.86%，现金流每股0.9936；异常高同比受低基数影响。"
+            "trend_structure": "收盘12.45元，当日5.69%，5日13.18%，20日5.96%；MA20 11.815、MA60 14.229，距MA20 5.37%；结构transition/transition，近端高点11.82。",
+            "fund_flow": "1日-3.71%（0日净流入）；5日-1.43%（1日净流入）；10日-1.53%；20日-1.87%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比23.38%，累计扣非净利润同比6901.86%，经营现金流/股0.9936；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           },
           "002491": {
-            "trend_structure": "12.66，MA20 12.9385、MA60 17.5602，MA20斜率-5.09%；3/5/20间隔+6.39/+9.99/-6.15%，前5-14.80%；量比1.23/0.93，上涨/下跌日量比0.98/0.84，未越12.92，收盘位置100%，近10日最大回撤10.78%。",
-            "fund_flow": "1日8.22%（1日净流入）；5日-1.57%（2日净流入）；10日-3.32%（3日净流入）；20日-1.74%（7日净流入）；同源腾讯主力分类占同窗口成交金额，不代表机构真实持仓。",
-            "quarterly_profit": "Q3/Q2单季扣非同比+682.40%/+643.65%，改善38.75个百分点；Q3营收+46.14%，累计扣非+1694.26%，现金流每股0.1826；归母与扣非差异。"
+            "trend_structure": "收盘13.66元，当日7.9%，5日14.79%，20日5.56%；MA20 12.927、MA60 17.417，距MA20 5.67%；结构transition/transition，近端高点12.92。",
+            "fund_flow": "1日-0.1%（0日净流入）；5日-1.65%（1日净流入）；10日-2.06%；20日-2.05%。同源腾讯成交分类估算，不代表机构持仓。",
+            "quarterly_profit": "三季报累计营收同比55.67%，累计扣非净利润同比1694.26%，经营现金流/股0.1826；冻结快照未提供相邻单季完整同口径序列，单季增速差记UNKNOWN，不据此强行排序。"
           }
         },
         "comparison_reasons": {
-          "600487": "单日资金最强但5日累计占比低、10/20日资金为负，修复力度不足。",
-          "601869": "最强竞争者，20日资金正且基本面强；20日跌幅及MA20下行更大，5日资金比例略低于永鼎。",
-          "000070": "近期价格相对强，但5/10/20日资金仍为负，司法事项和未投产形成反证。",
-          "002491": "5日价格反弹强，但5/10/20日资金均净流出，股东质押风险。"
+          "600487": "单日涨停但10/20日资金仍负，仍低于MA60；回购和增持不等同业务持续性。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "600522": "价格逼近25.13附近压力且距MA20约8.03%，20日资金仍负。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "000070": "1/5/10/20日资金均为负，价格上涨与资金背离；存货减值增加。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。",
+          "002491": "1/5/10/20日资金均偏负，历史质押、减值和弱中期结构构成反证。 相比当选股，短窗趋势与资金联合优势不足或重大反证更强。"
         },
-        "strongest_counter": "长飞20日资金为正且盈利规模和高增长强于永鼎；永鼎MA20/MA60均在上方，20日资金仍负，单季高增长有低基数影响。",
-        "falsifier": "光通信订单与产能兑现低于预期，资金重新转弱或突破尝试失败。",
+        "strongest_counter": "中天科技20日价格+9.48%且当日/5日资金+8.40%/+3.50%，中期延续性优于长飞；长飞20日价格仍为负。",
+        "falsifier": "若长飞涨停后资金快速转负、价格无法维持对228.36上方的承接，或光纤需求未转化为公司订单利润，则选择逻辑失效。",
         "material_conflicts": [],
         "entry_assessment": {
-          "code": "600105",
-          "as_of_date": "2026-11-27",
-          "phase": "TRANSITION",
-          "mode": "BREAKOUT",
+          "code": "601869",
+          "as_of_date": "2026-11-30",
+          "phase": "REPAIRING",
+          "mode": "PULLBACK",
           "confirmation": "PENDING",
           "anchor_source": "phase_evidence.prior_5d_high",
-          "anchor_price": 21.48,
-          "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-          "failure_basis": "突破后重新有效跌破该结构关口。",
-          "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-          "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-          "alternate": {
-            "code": "600105",
-            "as_of_date": "2026-11-27",
-            "phase": "TRANSITION",
-            "mode": "PULLBACK",
-            "confirmation": "PENDING",
-            "anchor_source": "ma20",
-            "anchor_price": 21.368,
-            "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-            "failure_basis": "回踩后无法收复并伴随承接恶化。",
-            "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-            "avoid_condition": "均线继续快速下行或放量破位时暂缓。"
-          }
+          "anchor_price": 228.36,
+          "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+          "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+          "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+          "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。"
         }
       }
     ]
   },
   "top1_decisions": [
     {
-      "industry_code": "S270202",
+      "industry_code": "S270102",
       "candidate_codes": [
-        "603920",
-        "603386",
-        "000823",
-        "002913",
-        "002815"
+        "600460",
+        "605111",
+        "603290",
+        "600360"
       ],
-      "top1_code": "002815",
+      "top1_code": "600460",
       "selection_status": "COMPLETE",
-      "selection_reason": "奥士康价格延续和20日资金更强；崇达5/10日资金占比居组内首位、放量突破且收于高位，核心接近时国内服务器批量供货及Q3扣非改善更具可核验支撑，奥士康异常公告明确AI服务器收入占比不足1%。选择崇达，仍属修复而非买入确认。",
+      "selection_reason": "士兰微当日收盘越过11月19日23.33元近端高点，1日资金+1.62%、5日资金+0.36%，价格和边际资金同向。新洁能5日资金略高但当日转负且仅1/5日净流入；华微电子20日价格更强但1/5日资金显著流出，斯达半导资金与盈利均弱。选择士兰微，仍属结构修复而非买入授权。",
       "risk_status": "WAIT",
       "risk_result": {
-        "code": "002815",
-        "company_name": "崇达技术",
-        "industry_name": "印制电路板",
-        "current_price": 16.79,
-        "trend_name": "AI算力电子电路",
-        "industry_code": "S270202",
+        "code": "600460",
+        "company_name": "士兰微",
+        "industry_name": "分立器件",
+        "current_price": 24.0,
+        "trend_name": "半导体器件盈利改善",
+        "industry_code": "S270102",
         "market_state": "趋势确认",
         "trend_state": "T1",
         "status": "WAIT",
@@ -808,66 +1114,66 @@
         "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
         "transmission": "SUPPORTED",
         "structure_confirmed": false,
-        "data_date": "2026-11-27",
+        "data_date": "2026-11-30",
         "price_basis": "completed_daily_bar",
-        "research_falsifier": "服务器批量供应不能维持、订单转弱或存货审计出现重大减值；放量突破15.86后承接失败。",
-        "source_review": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。 国内服务器批量供货是较明确的高端PCB业务验证，客户及订单金额未披露，不能外推收入规模。 存货相关会计事项仍待审计、尚无新增回购计划；高端产能及认证兑现不确定。",
+        "research_falsifier": "仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。",
+        "source_review": "11月21日披露变更部分募投项目暨关联交易；三季报显示累计扣非利润同比增长28.00%，扩产投入仍需观察兑现。 仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。",
         "model_priority": null,
         "model_reason": null,
         "research_quality_evidence": {
           "status": "VERIFIED",
-          "asof_date": "2026-11-27",
-          "score": 70.0,
+          "asof_date": "2026-11-30",
+          "score": 65.3344,
           "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
           "components": {
-            "core_profit_yoy_pct": 105.9829,
-            "operating_cashflow_per_share": 0.7183,
-            "core_growth_component": 1.0,
+            "core_profit_yoy_pct": 28.0015,
+            "operating_cashflow_per_share": 0.5263,
+            "core_growth_component": 0.706687,
             "cashflow_component": 1.0,
             "peer_percentiles": {
-              "10": 0.5,
-              "20": 0.0,
-              "60": 0.5
+              "10": 0.333333,
+              "20": 0.666667,
+              "60": 0.333333
             },
             "negative_cashflow_penalty": 0.0,
             "score_is_provisional_not_probability": true
           },
           "report_date": "2026-09-30",
-          "notice_date": "2026-10-30",
-          "update_date": "2026-10-30"
+          "notice_date": "2026-10-31",
+          "update_date": "2026-10-31"
         },
         "trend_phase": "REPAIRING",
         "phase_evidence": {
-          "return_3d_pct": 16.76,
-          "return_5d_pct": 23.46,
-          "previous_5d_return_pct": -8.66,
+          "return_3d_pct": 16.05,
+          "return_5d_pct": 8.79,
+          "previous_5d_return_pct": -1.69,
           "positive_days_5d": 3,
           "negative_days_5d": 2,
-          "up_day_volume_ratio_5d": 1.816,
-          "down_day_volume_ratio_5d": 1.695,
-          "volume_ratio_1d": 2.433,
-          "volume_ratio_5d": 1.768,
-          "close_location_pct": 100.0,
-          "close_location_3d_avg_pct": 68.66,
-          "max_close_drawdown_10d_pct": -9.87,
-          "prior_5d_high": 15.86,
-          "prior_20d_low": 13.0,
-          "recent_3d_low": 13.74,
+          "up_day_volume_ratio_5d": 1.451,
+          "down_day_volume_ratio_5d": 0.769,
+          "volume_ratio_1d": 1.916,
+          "volume_ratio_5d": 1.178,
+          "close_location_pct": 84.66,
+          "close_location_3d_avg_pct": 68.75,
+          "max_close_drawdown_10d_pct": -11.8,
+          "prior_5d_high": 23.14,
+          "prior_20d_low": 20.07,
+          "recent_3d_low": 20.07,
           "fresh_break": true,
           "pullback_low_holds": true,
           "weak_close_high_volume": false,
           "signal_uses_completed_bars_only": true
         },
         "technical_context": {
-          "ma20": 14.8045,
-          "ma60": 18.2255,
-          "support_invalidation": 14.8045,
+          "ma20": 22.904,
+          "ma60": 26.9723,
+          "support_invalidation": 22.904,
           "breakout_level": null,
-          "prior_60d_high": 26.26,
+          "prior_60d_high": 35.62,
           "attention_resistance": {
             "status": "VERIFIED",
-            "price": 16.93,
-            "date": "2026-05-13",
+            "price": 25.07,
+            "date": "2026-11-05",
             "source": "asof_180bar_confirmed_pivot",
             "history_points": 180
           },
@@ -876,41 +1182,430 @@
             "support_close_band": null,
             "support_dates": [],
             "support_low": null,
-            "signal_day_low": 15.58,
+            "signal_day_low": 22.51,
             "intraday_support_broken": null,
             "lookback_trading_days": 3,
-            "data_date": "2026-11-27",
+            "data_date": "2026-11-30",
             "observation_only": true
           },
           "first_effective_resistance": {
-            "date": "2026-11-12",
-            "price": 17.06
+            "date": "2026-11-05",
+            "price": 25.07
           },
-          "distance_to_ma20_pct": 13.41,
-          "chase_risk": "high",
-          "volume_ratio_1d_vs_20d": 2.433,
-          "volume_ratio_5d_vs_20d": 1.768,
-          "relative_strength_20d_vs_market_pct": 12.84,
-          "ma20_slope_5d_pct": -2.46,
-          "close_location_pct": 100.0,
+          "distance_to_ma20_pct": 4.79,
+          "chase_risk": "low",
+          "volume_ratio_1d_vs_20d": 1.916,
+          "volume_ratio_5d_vs_20d": 1.178,
+          "relative_strength_20d_vs_market_pct": 8.57,
+          "ma20_slope_5d_pct": -2.15,
+          "close_location_pct": 84.66,
           "higher_low": false,
           "trend_phase": "REPAIRING",
           "phase_evidence": {
-            "return_3d_pct": 16.76,
-            "return_5d_pct": 23.46,
-            "previous_5d_return_pct": -8.66,
+            "return_3d_pct": 16.05,
+            "return_5d_pct": 8.79,
+            "previous_5d_return_pct": -1.69,
             "positive_days_5d": 3,
             "negative_days_5d": 2,
-            "up_day_volume_ratio_5d": 1.816,
-            "down_day_volume_ratio_5d": 1.695,
-            "volume_ratio_1d": 2.433,
-            "volume_ratio_5d": 1.768,
+            "up_day_volume_ratio_5d": 1.451,
+            "down_day_volume_ratio_5d": 0.769,
+            "volume_ratio_1d": 1.916,
+            "volume_ratio_5d": 1.178,
+            "close_location_pct": 84.66,
+            "close_location_3d_avg_pct": 68.75,
+            "max_close_drawdown_10d_pct": -11.8,
+            "prior_5d_high": 23.14,
+            "prior_20d_low": 20.07,
+            "recent_3d_low": 20.07,
+            "fresh_break": true,
+            "pullback_low_holds": true,
+            "weak_close_high_volume": false,
+            "signal_uses_completed_bars_only": true
+          }
+        },
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "entry_research_scenarios": [
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          },
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          }
+        ]
+      },
+      "watch_reference": {
+        "stage": "EVIDENCE_PENDING",
+        "setup_mode": null,
+        "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "model_phase": null,
+        "entry_basis": null,
+        "failure_basis": null,
+        "avoid_condition": null,
+        "research_scenarios": [
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          },
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          }
+        ]
+      },
+      "conditional_plan": null,
+      "route": "OBSERVE_ONLY",
+      "entry_protocol_version": "ENTRY_V1",
+      "entry_assessment": {
+        "code": "600460",
+        "as_of_date": "2026-11-30",
+        "phase": "REPAIRING",
+        "mode": "PULLBACK",
+        "confirmation": "PENDING",
+        "anchor_source": "phase_evidence.prior_5d_high",
+        "anchor_price": 23.33,
+        "entry_basis": "收盘越过近端高点但仍低于MA60，优先等待突破位附近的真实回踩承接。",
+        "failure_basis": "后续回踩放量跌破原突破结构且无法收复。",
+        "confirmation_condition": "需要缩量回踩、低点抬升并收盘重新站稳，由程序再核验失效位和赔率。",
+        "avoid_condition": "直接加速远离均线、回踩放量无承接或资金转负时暂缓。",
+        "alternate": {
+          "code": "600460",
+          "as_of_date": "2026-11-30",
+          "phase": "REPAIRING",
+          "mode": "BREAKOUT",
+          "confirmation": "PENDING",
+          "anchor_source": "first_effective_resistance.price",
+          "anchor_price": 25.085,
+          "entry_basis": "备选观察近端有效阻力能否被真实放量突破。",
+          "failure_basis": "突破后重新跌回关口下方。",
+          "confirmation_condition": "必须有收盘确认及次级承接，并通过独立风险收益核验。",
+          "avoid_condition": "触及观察价不等于买点，跳空或阻力不足时不执行。"
+        }
+      },
+      "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED"
+    },
+    {
+      "industry_code": "S270202",
+      "candidate_codes": [
+        "002579",
+        "002913",
+        "603920",
+        "002815",
+        "002463"
+      ],
+      "top1_code": "002913",
+      "selection_status": "COMPLETE",
+      "selection_reason": "奥士康在组内形成最完整的价格与资金联合优势：当日/5日价格+7.54%/+24.59%，1/5/10/20日资金均为正且分别+5.28%/+8.11%/+7.39%/+5.65%。沪电股份基本面最强但资金持续性较弱；中京电子涨幅更高却严重偏离MA20且盈利恶化。选择奥士康，过热与直接订单贡献不足是核心反证。",
+      "risk_status": "WAIT",
+      "risk_result": {
+        "code": "002913",
+        "company_name": "奥士康",
+        "industry_name": "印制电路板",
+        "current_price": 74.49,
+        "trend_name": "AI算力电子电路",
+        "industry_code": "S270202",
+        "market_state": "趋势确认",
+        "trend_state": "T1",
+        "status": "WAIT",
+        "wait_reason": "WAIT_PULLBACK",
+        "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
+        "transmission": "SUPPORTED",
+        "structure_confirmed": false,
+        "data_date": "2026-11-30",
+        "price_basis": "completed_daily_bar",
+        "research_falsifier": "价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。",
+        "source_review": "11月初股东会公告；近期研报关注算力PCB，但公司既有披露显示AI服务器直接收入贡献仍需持续核验。 价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。",
+        "model_priority": null,
+        "model_reason": null,
+        "research_quality_evidence": {
+          "status": "VERIFIED",
+          "asof_date": "2026-11-30",
+          "score": 88.75,
+          "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+          "components": {
+            "core_profit_yoy_pct": 67.7017,
+            "operating_cashflow_per_share": 0.2998,
+            "core_growth_component": 1.0,
+            "cashflow_component": 1.0,
+            "peer_percentiles": {
+              "10": 0.5,
+              "20": 0.75,
+              "60": 0.75
+            },
+            "negative_cashflow_penalty": 0.0,
+            "score_is_provisional_not_probability": true
+          },
+          "report_date": "2026-09-30",
+          "notice_date": "2026-10-23",
+          "update_date": "2026-10-23"
+        },
+        "trend_phase": "REACCELERATING",
+        "phase_evidence": {
+          "return_3d_pct": 30.02,
+          "return_5d_pct": 22.94,
+          "previous_5d_return_pct": 4.34,
+          "positive_days_5d": 3,
+          "negative_days_5d": 2,
+          "up_day_volume_ratio_5d": 1.398,
+          "down_day_volume_ratio_5d": 0.997,
+          "volume_ratio_1d": 1.281,
+          "volume_ratio_5d": 1.238,
+          "close_location_pct": 83.04,
+          "close_location_3d_avg_pct": 94.09,
+          "max_close_drawdown_10d_pct": -7.11,
+          "prior_5d_high": 69.27,
+          "prior_20d_low": 50.51,
+          "recent_3d_low": 56.58,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        },
+        "technical_context": {
+          "ma20": 59.5235,
+          "ma60": 70.6728,
+          "support_invalidation": 70.6728,
+          "breakout_level": null,
+          "prior_60d_high": 98.18,
+          "attention_resistance": {
+            "status": "VERIFIED",
+            "price": 88.4,
+            "date": "2026-10-21",
+            "source": "asof_180bar_confirmed_pivot",
+            "history_points": 180
+          },
+          "recent_acceptance": {
+            "pattern": "NO_RECENT_CLOSE_SUPPORT",
+            "support_close_band": null,
+            "support_dates": [],
+            "support_low": null,
+            "signal_day_low": 67.83,
+            "intraday_support_broken": null,
+            "lookback_trading_days": 3,
+            "data_date": "2026-11-30",
+            "observation_only": true
+          },
+          "first_effective_resistance": {
+            "date": "2026-10-21",
+            "price": 88.4
+          },
+          "distance_to_ma20_pct": 25.14,
+          "chase_risk": "high",
+          "volume_ratio_1d_vs_20d": 1.281,
+          "volume_ratio_5d_vs_20d": 1.238,
+          "relative_strength_20d_vs_market_pct": 38.16,
+          "ma20_slope_5d_pct": 2.79,
+          "close_location_pct": 83.04,
+          "higher_low": true,
+          "trend_phase": "REACCELERATING",
+          "phase_evidence": {
+            "return_3d_pct": 30.02,
+            "return_5d_pct": 22.94,
+            "previous_5d_return_pct": 4.34,
+            "positive_days_5d": 3,
+            "negative_days_5d": 2,
+            "up_day_volume_ratio_5d": 1.398,
+            "down_day_volume_ratio_5d": 0.997,
+            "volume_ratio_1d": 1.281,
+            "volume_ratio_5d": 1.238,
+            "close_location_pct": 83.04,
+            "close_location_3d_avg_pct": 94.09,
+            "max_close_drawdown_10d_pct": -7.11,
+            "prior_5d_high": 69.27,
+            "prior_20d_low": 50.51,
+            "recent_3d_low": 56.58,
+            "fresh_break": true,
+            "pullback_low_holds": true,
+            "weak_close_high_volume": false,
+            "signal_uses_completed_bars_only": true
+          }
+        },
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "entry_research_scenarios": [
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          }
+        ]
+      },
+      "watch_reference": {
+        "stage": "EVIDENCE_PENDING",
+        "setup_mode": null,
+        "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "model_phase": null,
+        "entry_basis": null,
+        "failure_basis": null,
+        "avoid_condition": null,
+        "research_scenarios": [
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          }
+        ]
+      },
+      "conditional_plan": null,
+      "route": "OBSERVE_ONLY",
+      "entry_protocol_version": "ENTRY_V1",
+      "entry_assessment": {
+        "code": "002913",
+        "as_of_date": "2026-11-30",
+        "phase": "REACCELERATING",
+        "mode": "PULLBACK",
+        "confirmation": "PENDING",
+        "anchor_source": "phase_evidence.prior_5d_high",
+        "anchor_price": 66.65,
+        "entry_basis": "已经快速越过近端高点且显著偏离MA20，只观察突破后的回踩承接。",
+        "failure_basis": "回踩有效跌破原突破结构且无法收复。",
+        "confirmation_condition": "等待实际回踩、缩量企稳、资金承接和收盘确认，再由程序计算风险。",
+        "avoid_condition": "继续直线加速、距锚点过远或资金背离时暂缓。"
+      },
+      "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED"
+    },
+    {
+      "industry_code": "S730205",
+      "candidate_codes": [
+        "600487",
+        "000070",
+        "601869",
+        "600522",
+        "002491"
+      ],
+      "top1_code": "601869",
+      "selection_status": "COMPLETE",
+      "selection_reason": "长飞光纤当日与5日价格+10.00%/+17.27%，1日/5日资金+9.78%/+4.38%，均居组内前列，短窗价格与资金联合优势最强。中天科技20日趋势更稳且资金接近，是最强竞争者；亨通光电基本面强但10/20日资金仍负。选择长飞光纤，仍需防范深跌后的情绪加速。",
+      "risk_status": "WAIT",
+      "risk_result": {
+        "code": "601869",
+        "company_name": "长飞光纤",
+        "industry_name": "通信线缆及配套",
+        "current_price": 243.58,
+        "trend_name": "新一代通信网",
+        "industry_code": "S730205",
+        "market_state": "趋势确认",
+        "trend_state": "T1",
+        "status": "WAIT",
+        "wait_reason": "WAIT_CONFIRMATION",
+        "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+        "transmission": "SUPPORTED",
+        "structure_confirmed": false,
+        "data_date": "2026-11-30",
+        "price_basis": "completed_daily_bar",
+        "research_falsifier": "20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。",
+        "source_review": "10月31日三季报及关联交易额度，11月3日权益分派；本轮未发现近5交易日新增重大订单公告。 20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。",
+        "model_priority": null,
+        "model_reason": null,
+        "research_quality_evidence": {
+          "status": "VERIFIED",
+          "asof_date": "2026-11-30",
+          "score": 60.0,
+          "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+          "components": {
+            "core_profit_yoy_pct": 1846.3219,
+            "operating_cashflow_per_share": 5.5501,
+            "core_growth_component": 1.0,
+            "cashflow_component": 1.0,
+            "peer_percentiles": {
+              "10": 0.0,
+              "20": 0.0,
+              "60": 0.0
+            },
+            "negative_cashflow_penalty": 0.0,
+            "score_is_provisional_not_probability": true
+          },
+          "report_date": "2026-09-30",
+          "notice_date": "2026-10-31",
+          "update_date": "2026-10-31"
+        },
+        "trend_phase": "TRANSITION",
+        "phase_evidence": {
+          "return_3d_pct": 22.96,
+          "return_5d_pct": 15.95,
+          "previous_5d_return_pct": -6.83,
+          "positive_days_5d": 3,
+          "negative_days_5d": 2,
+          "up_day_volume_ratio_5d": 0.888,
+          "down_day_volume_ratio_5d": 0.802,
+          "volume_ratio_1d": 0.944,
+          "volume_ratio_5d": 0.853,
+          "close_location_pct": 100.0,
+          "close_location_3d_avg_pct": 82.05,
+          "max_close_drawdown_10d_pct": -12.15,
+          "prior_5d_high": 228.36,
+          "prior_20d_low": 195.0,
+          "recent_3d_low": 196.58,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        },
+        "technical_context": {
+          "ma20": 234.841,
+          "ma60": 334.8715,
+          "support_invalidation": 236.57,
+          "breakout_level": null,
+          "prior_60d_high": 483.8,
+          "attention_resistance": {
+            "status": "VERIFIED",
+            "price": 266.365,
+            "date": "2026-03-12",
+            "source": "asof_180bar_confirmed_pivot",
+            "history_points": 180
+          },
+          "recent_acceptance": {
+            "pattern": "NO_RECENT_CLOSE_SUPPORT",
+            "support_close_band": null,
+            "support_dates": [],
+            "support_low": null,
+            "signal_day_low": 228.88,
+            "intraday_support_broken": null,
+            "lookback_trading_days": 3,
+            "data_date": "2026-11-30",
+            "observation_only": true
+          },
+          "first_effective_resistance": {
+            "date": "2026-11-05",
+            "price": 282.0
+          },
+          "distance_to_ma20_pct": 3.72,
+          "chase_risk": "low",
+          "volume_ratio_1d_vs_20d": 0.944,
+          "volume_ratio_5d_vs_20d": 0.853,
+          "relative_strength_20d_vs_market_pct": -6.08,
+          "ma20_slope_5d_pct": -6.34,
+          "close_location_pct": 100.0,
+          "higher_low": false,
+          "trend_phase": "TRANSITION",
+          "phase_evidence": {
+            "return_3d_pct": 22.96,
+            "return_5d_pct": 15.95,
+            "previous_5d_return_pct": -6.83,
+            "positive_days_5d": 3,
+            "negative_days_5d": 2,
+            "up_day_volume_ratio_5d": 0.888,
+            "down_day_volume_ratio_5d": 0.802,
+            "volume_ratio_1d": 0.944,
+            "volume_ratio_5d": 0.853,
             "close_location_pct": 100.0,
-            "close_location_3d_avg_pct": 68.66,
-            "max_close_drawdown_10d_pct": -9.87,
-            "prior_5d_high": 15.86,
-            "prior_20d_low": 13.0,
-            "recent_3d_low": 13.74,
+            "close_location_3d_avg_pct": 82.05,
+            "max_close_drawdown_10d_pct": -12.15,
+            "prior_5d_high": 228.36,
+            "prior_20d_low": 195.0,
+            "recent_3d_low": 196.58,
             "fresh_break": true,
             "pullback_low_holds": true,
             "weak_close_high_volume": false,
@@ -925,11 +1620,11 @@
             "mode": "PULLBACK",
             "confirmation": "PENDING",
             "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 15.86,
-            "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-            "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-            "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-            "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
+            "anchor_price": 228.36,
+            "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+            "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+            "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+            "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
             "hypothetical_entry_zone": null,
             "hypothetical_failure_price": null,
             "hypothetical_risk_pct": null,
@@ -937,37 +1632,14 @@
             "verified_overhead_price": null,
             "observation_zone": null,
             "calculation_status": "AWAIT_REAL_STRUCTURE"
-          },
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "first_effective_resistance.price",
-            "anchor_price": 17.06,
-            "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-            "failure_basis": "突破后回落失守关口。",
-            "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-            "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。",
-            "hypothetical_entry_zone": [
-              17.094,
-              17.486
-            ],
-            "hypothetical_failure_price": 16.975,
-            "hypothetical_risk_pct": 2.92,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
           }
         ]
       },
       "watch_reference": {
         "stage": "PRE_TREND_WATCH",
         "setup_mode": "PULLBACK_HOLD",
-        "conditional_trigger": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-        "reference_trigger_price": 15.86,
+        "conditional_trigger": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+        "reference_trigger_price": 228.36,
         "reference_zone": null,
         "invalidation_price": null,
         "estimated_price_risk_pct": null,
@@ -975,9 +1647,9 @@
         "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
         "entry_assessment_verification": "VERIFIED",
         "model_phase": "REPAIRING",
-        "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-        "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-        "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
+        "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+        "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+        "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
         "research_scenarios": [
           {
             "verification": "VERIFIED",
@@ -985,11 +1657,11 @@
             "mode": "PULLBACK",
             "confirmation": "PENDING",
             "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 15.86,
-            "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-            "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-            "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-            "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
+            "anchor_price": 228.36,
+            "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+            "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+            "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+            "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
             "hypothetical_entry_zone": null,
             "hypothetical_failure_price": null,
             "hypothetical_risk_pct": null,
@@ -997,29 +1669,6 @@
             "verified_overhead_price": null,
             "observation_zone": null,
             "calculation_status": "AWAIT_REAL_STRUCTURE"
-          },
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "first_effective_resistance.price",
-            "anchor_price": 17.06,
-            "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-            "failure_basis": "突破后回落失守关口。",
-            "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-            "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。",
-            "hypothetical_entry_zone": [
-              17.094,
-              17.486
-            ],
-            "hypothetical_failure_price": 16.975,
-            "hypothetical_risk_pct": 2.92,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
           }
         ]
       },
@@ -1027,634 +1676,568 @@
       "route": "OBSERVE_ONLY",
       "entry_protocol_version": "ENTRY_V1",
       "entry_assessment": {
-        "code": "002815",
-        "as_of_date": "2026-11-27",
+        "code": "601869",
+        "as_of_date": "2026-11-30",
         "phase": "REPAIRING",
         "mode": "PULLBACK",
         "confirmation": "PENDING",
         "anchor_source": "phase_evidence.prior_5d_high",
-        "anchor_price": 15.86,
-        "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-        "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-        "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-        "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
-        "alternate": {
-          "code": "002815",
-          "as_of_date": "2026-11-27",
-          "phase": "REPAIRING",
-          "mode": "BREAKOUT",
-          "confirmation": "PENDING",
-          "anchor_source": "first_effective_resistance.price",
-          "anchor_price": 17.06,
-          "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-          "failure_basis": "突破后回落失守关口。",
-          "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-          "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。"
-        }
-      },
-      "entry_assessment_verification": "VERIFIED"
-    },
-    {
-      "industry_code": "S730205",
-      "candidate_codes": [
-        "601869",
-        "600487",
-        "000070",
-        "002491",
-        "600105"
-      ],
-      "top1_code": "600105",
-      "selection_status": "COMPLETE",
-      "selection_reason": "全组仍主要处于下跌修复。永鼎近5日资金占比居首、20日价格跌幅较小、近期低点至收盘承接改善，Q3扣非较Q2改善但低基数。长飞20日资金为正且业绩强，但MA20斜率和20日价格更弱；亨通单日资金最强但持续性不足。选择永鼎作为下一交易日观察对象。",
-      "risk_status": "WAIT",
-      "risk_result": {
-        "code": "600105",
-        "company_name": "永鼎股份",
-        "industry_name": "通信线缆及配套",
-        "current_price": 20.98,
-        "trend_name": "新一代通信网",
-        "industry_code": "S730205",
-        "market_state": "趋势确认",
-        "trend_state": "T1",
-        "status": "WAIT",
-        "wait_reason": "WAIT_CONFIRMATION",
-        "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
-        "transmission": "SUPPORTED",
-        "structure_confirmed": false,
-        "data_date": "2026-11-27",
-        "price_basis": "completed_daily_bar",
-        "research_falsifier": "光通信订单与产能兑现低于预期，资金重新转弱或突破尝试失败。",
-        "source_review": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。 光纤光缆、光通信产品受益于网络升级；扩产与客户放量尚不等于确认新收入。 回购价格与实施不确定性；单季利润低基数、跨业务结构及长周期资金尚未转正。",
-        "model_priority": null,
-        "model_reason": null,
-        "research_quality_evidence": {
-          "status": "VERIFIED",
-          "asof_date": "2026-11-27",
-          "score": 78.75,
-          "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
-          "components": {
-            "core_profit_yoy_pct": 130.3196,
-            "operating_cashflow_per_share": 0.3345,
-            "core_growth_component": 1.0,
-            "cashflow_component": 1.0,
-            "peer_percentiles": {
-              "10": 0.75,
-              "20": 0.75,
-              "60": 0.0
-            },
-            "negative_cashflow_penalty": 0.0,
-            "score_is_provisional_not_probability": true
-          },
-          "report_date": "2026-09-30",
-          "notice_date": "2026-10-24",
-          "update_date": "2026-10-24"
-        },
-        "trend_phase": "TRANSITION",
-        "phase_evidence": {
-          "return_3d_pct": 5.37,
-          "return_5d_pct": 9.27,
-          "previous_5d_return_pct": -13.55,
-          "positive_days_5d": 3,
-          "negative_days_5d": 2,
-          "up_day_volume_ratio_5d": 0.987,
-          "down_day_volume_ratio_5d": 0.858,
-          "volume_ratio_1d": 1.228,
-          "volume_ratio_5d": 0.936,
-          "close_location_pct": 100.0,
-          "close_location_3d_avg_pct": 50.99,
-          "max_close_drawdown_10d_pct": -14.86,
-          "prior_5d_high": 21.48,
-          "prior_20d_low": 18.56,
-          "recent_3d_low": 18.6,
-          "fresh_break": false,
-          "pullback_low_holds": true,
-          "weak_close_high_volume": false,
-          "signal_uses_completed_bars_only": true
-        },
-        "technical_context": {
-          "ma20": 21.368,
-          "ma60": 30.8973,
-          "support_invalidation": 20.33,
-          "breakout_level": null,
-          "prior_60d_high": 47.62,
-          "attention_resistance": {
-            "status": "VERIFIED",
-            "price": 21.48,
-            "date": "2026-11-24",
-            "source": "asof_180bar_confirmed_pivot",
-            "history_points": 180
-          },
-          "recent_acceptance": {
-            "pattern": "NO_RECENT_CLOSE_SUPPORT",
-            "support_close_band": null,
-            "support_dates": [],
-            "support_low": null,
-            "signal_day_low": 19.02,
-            "intraday_support_broken": null,
-            "lookback_trading_days": 3,
-            "data_date": "2026-11-27",
-            "observation_only": true
-          },
-          "first_effective_resistance": {
-            "date": "2026-11-24",
-            "price": 21.48
-          },
-          "distance_to_ma20_pct": -1.82,
-          "chase_risk": "low",
-          "volume_ratio_1d_vs_20d": 1.228,
-          "volume_ratio_5d_vs_20d": 0.936,
-          "relative_strength_20d_vs_market_pct": 1.32,
-          "ma20_slope_5d_pct": -5.23,
-          "close_location_pct": 100.0,
-          "higher_low": false,
-          "trend_phase": "TRANSITION",
-          "phase_evidence": {
-            "return_3d_pct": 5.37,
-            "return_5d_pct": 9.27,
-            "previous_5d_return_pct": -13.55,
-            "positive_days_5d": 3,
-            "negative_days_5d": 2,
-            "up_day_volume_ratio_5d": 0.987,
-            "down_day_volume_ratio_5d": 0.858,
-            "volume_ratio_1d": 1.228,
-            "volume_ratio_5d": 0.936,
-            "close_location_pct": 100.0,
-            "close_location_3d_avg_pct": 50.99,
-            "max_close_drawdown_10d_pct": -14.86,
-            "prior_5d_high": 21.48,
-            "prior_20d_low": 18.56,
-            "recent_3d_low": 18.6,
-            "fresh_break": false,
-            "pullback_low_holds": true,
-            "weak_close_high_volume": false,
-            "signal_uses_completed_bars_only": true
-          }
-        },
-        "entry_assessment_verification": "VERIFIED",
-        "entry_research_scenarios": [
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 21.48,
-            "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-            "failure_basis": "突破后重新有效跌破该结构关口。",
-            "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-            "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-            "hypothetical_entry_zone": [
-              21.523,
-              22.017
-            ],
-            "hypothetical_failure_price": 21.373,
-            "hypothetical_risk_pct": 2.93,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
-          },
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "PULLBACK",
-            "confirmation": "PENDING",
-            "anchor_source": "ma20",
-            "anchor_price": 21.368,
-            "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-            "failure_basis": "回踩后无法收复并伴随承接恶化。",
-            "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-            "avoid_condition": "均线继续快速下行或放量破位时暂缓。",
-            "hypothetical_entry_zone": null,
-            "hypothetical_failure_price": null,
-            "hypothetical_risk_pct": null,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": [
-              20.727,
-              21.795
-            ],
-            "calculation_status": "AWAIT_REAL_STRUCTURE"
-          }
-        ]
-      },
-      "watch_reference": {
-        "stage": "PRE_TREND_WATCH",
-        "setup_mode": "BREAKOUT_CONFIRMATION",
-        "conditional_trigger": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-        "reference_trigger_price": 21.48,
-        "reference_zone": null,
-        "invalidation_price": null,
-        "estimated_price_risk_pct": null,
-        "risk_threshold_pct": 8.0,
-        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
-        "entry_assessment_verification": "VERIFIED",
-        "model_phase": "TRANSITION",
-        "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-        "failure_basis": "突破后重新有效跌破该结构关口。",
-        "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-        "research_scenarios": [
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 21.48,
-            "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-            "failure_basis": "突破后重新有效跌破该结构关口。",
-            "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-            "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-            "hypothetical_entry_zone": [
-              21.523,
-              22.017
-            ],
-            "hypothetical_failure_price": 21.373,
-            "hypothetical_risk_pct": 2.93,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
-          },
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "PULLBACK",
-            "confirmation": "PENDING",
-            "anchor_source": "ma20",
-            "anchor_price": 21.368,
-            "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-            "failure_basis": "回踩后无法收复并伴随承接恶化。",
-            "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-            "avoid_condition": "均线继续快速下行或放量破位时暂缓。",
-            "hypothetical_entry_zone": null,
-            "hypothetical_failure_price": null,
-            "hypothetical_risk_pct": null,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": [
-              20.727,
-              21.795
-            ],
-            "calculation_status": "AWAIT_REAL_STRUCTURE"
-          }
-        ]
-      },
-      "conditional_plan": null,
-      "route": "OBSERVE_ONLY",
-      "entry_protocol_version": "ENTRY_V1",
-      "entry_assessment": {
-        "code": "600105",
-        "as_of_date": "2026-11-27",
-        "phase": "TRANSITION",
-        "mode": "BREAKOUT",
-        "confirmation": "PENDING",
-        "anchor_source": "phase_evidence.prior_5d_high",
-        "anchor_price": 21.48,
-        "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-        "failure_basis": "突破后重新有效跌破该结构关口。",
-        "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-        "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-        "alternate": {
-          "code": "600105",
-          "as_of_date": "2026-11-27",
-          "phase": "TRANSITION",
-          "mode": "PULLBACK",
-          "confirmation": "PENDING",
-          "anchor_source": "ma20",
-          "anchor_price": 21.368,
-          "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-          "failure_basis": "回踩后无法收复并伴随承接恶化。",
-          "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-          "avoid_condition": "均线继续快速下行或放量破位时暂缓。"
-        }
+        "anchor_price": 228.36,
+        "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+        "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+        "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+        "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。"
       },
       "entry_assessment_verification": "VERIFIED"
     }
   ],
   "company_reviews": [
     {
-      "code": "603920",
-      "review_evidence_date": "2026-11-27",
+      "code": "600460",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月21日回购进展，11月20日前累计回购约321万股、1.057亿元；三季报披露高价值产品及价格调整。 PCB订单增长与上游材料涨价并存，公司高价值产品有产业传导，成本和汇率影响不可忽略。 原料、汇率和累计扣非利润下滑构成反证。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+27.00%/-94.05%，改善121.05个百分点；累计扣非-47.23%，Q3营收+35.11%，现金流每股0.6846；改善不等于全年盈利恢复。",
+      "source_review": "11月21日披露变更部分募投项目暨关联交易；三季报显示累计扣非利润同比增长28.00%，扩产投入仍需观察兑现。 仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比12.61%、扣非同比28%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12716290&stockid=603920",
-          "published_at": "2026-11-21",
-          "asof": "2026-11-27",
-          "fact": "11月21日回购进展，11月20日前累计回购约321万股、1.057亿元；三季报披露高价值产品及价格调整。"
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600460",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月21日披露变更部分募投项目暨关联交易；三季报显示累计扣非利润同比增长28.00%，扩产投入仍需观察兑现。"
         },
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12650521&stockid=603920",
-          "published_at": "2026-10-21",
-          "asof": "2026-11-27",
-          "fact": "11月21日回购进展，11月20日前累计回购约321万股、1.057亿元；三季报披露高价值产品及价格调整。"
+          "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334715923",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270102"
         },
         {
-          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847009651635/index.phtml",
-          "published_at": "2026-11-03",
-          "asof": "2026-11-27",
-          "fact": "国盛证券11月3日预计2026-28年归母净利润7.64/10.54/13.94亿元，为单家预测非一致预期。"
+          "url": "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索东方财富个股研报与11月半导体行业报告；未找到本轮可核验的新定量一致预期，行业复苏观点仅作背景。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索东方财富个股研报与11月半导体行业报告；未找到本轮可核验的新定量一致预期，行业复苏观点仅作背景。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/600460.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索东方财富个股研报与11月半导体行业报告；未找到本轮可核验的新定量一致预期，行业复苏观点仅作背景。"
         }
       ],
-      "research_falsifier": "后续订单和毛利改善未兑现、材料汇率侵蚀利润，或价格回落失守近期承接。"
+      "research_falsifier": "仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。"
     },
     {
-      "code": "603386",
-      "review_evidence_date": "2026-11-27",
+      "code": "605111",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月13日子公司增资公告，增资1.5亿元，项目经营、市场及管理存在风险。 PCB行业需求支持，6月披露高多层及HDI规划属项目方向，尚不能视为已兑现订单。 增资公告的市场、经营管理风险；估值与低基数盈利放大风险。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+626.12%/-28.50%，改善654.62个百分点，Q3营收+38.71%，累计扣非+782.60%，现金流每股0.165；低基数放大增速。",
+      "source_review": "11月5日披露回购方案、11月14日首次回购；回购是股东回报信号，不等同新增经营订单。 当日资金略流出、近5日仅1天净流入，结构仍属修复；回购不能替代需求兑现。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比36.44%、扣非同比19.83%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12702652&stockid=603386",
-          "published_at": "2026-11-13",
-          "asof": "2026-11-27",
-          "fact": "11月13日子公司增资公告，增资1.5亿元，项目经营、市场及管理存在风险。"
-        }
-      ],
-      "research_falsifier": "增资及产品升级未转化为可验证订单和利润，或放量反弹后承接失败。"
-    },
-    {
-      "code": "000823",
-      "review_evidence_date": "2026-11-27",
-      "transmission": "SUPPORTED",
-      "source_review": "三季报及11月23日互动信息，涉及PCB和通信产品方向；未把技术应用等同新增大单。 PCB与通信升级存在需求传导；6G等方向仍须验证订单。 前三季度经营现金流同比下降约25.02%；强价格表现与负主力净流形成反证。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+271.35%/+7.06%，改善264.29个百分点；累计+95.89%，Q3营收+24.88%，现金流每股0.6988但累计经营现金流同比下降。",
-      "source_materials": [
-        {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12664433&stockid=000823",
-          "published_at": "2026-10-28",
-          "asof": "2026-11-27",
-          "fact": "三季报及11月23日互动信息，涉及PCB和通信产品方向；未把技术应用等同新增大单。"
+          "url": "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/605111.phtml?ftype=0",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月5日披露回购方案、11月14日首次回购；回购是股东回报信号，不等同新增经营订单。"
         },
         {
-          "url": "https://finance.eastmoney.com/a/202611233937383994.html",
-          "published_at": "2026-11-23",
-          "asof": "2026-11-27",
-          "fact": "三季报及11月23日互动信息，涉及PCB和通信产品方向；未把技术应用等同新增大单。"
+          "url": "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270102"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "可核验个股研报主要为9月报告，11月未发现新的定量一致预期；不把缺少新研报作为利空。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/info/AP202609021828915278.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "可核验个股研报主要为9月报告，11月未发现新的定量一致预期；不把缺少新研报作为利空。"
         }
       ],
-      "research_falsifier": "价格上涨持续伴随资金净流出、订单或现金流改善未兑现。"
+      "research_falsifier": "当日资金略流出、近5日仅1天净流入，结构仍属修复；回购不能替代需求兑现。"
+    },
+    {
+      "code": "603290",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "10月30日三季报显示累计扣非利润同比下降81.54%，产线爬坡成本、汇率与研发投入继续压制利润。 1/5/10/20日资金均为负，累计扣非同比下降81.54%，盈利与资金形成重大反证。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比3.17%、扣非同比-81.54%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676377&stockid=603290",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "10月30日三季报显示累计扣非利润同比下降81.54%，产线爬坡成本、汇率与研发投入继续压制利润。"
+        },
+        {
+          "url": "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270102"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "9月研报与三季报均提示盈利承压；11月未发现可核验的新一致预期上修。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/info/AP202609011828887561.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "9月研报与三季报均提示盈利承压；11月未发现可核验的新一致预期上修。"
+        }
+      ],
+      "research_falsifier": "1/5/10/20日资金均为负，累计扣非同比下降81.54%，盈利与资金形成重大反证。"
+    },
+    {
+      "code": "600360",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "10月29日三季报后，11月26日披露投资者关系记录；未发现近5交易日新增重大订单公告。 价格距MA20约13.08%，1/5日资金为负，短线价格与资金背离。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比11.69%、扣非同比10.93%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600360",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "10月29日三季报后，11月26日披露投资者关系记录；未发现近5交易日新增重大订单公告。"
+        },
+        {
+          "url": "https://www.cnfin.com/gs-lb/detail/20261127/4501405_1.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270102"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/zw_industry.jshtml?encodeUrl=MXqq8dqx2fX1cnUekvK%2FwB170wSFVVyITol2LLMvOnI%3D",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历及研报入口，未发现近期可核验定量机构预测。"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/600360.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历及研报入口，未发现近期可核验定量机构预测。"
+        }
+      ],
+      "research_falsifier": "价格距MA20约13.08%，1/5日资金为负，短线价格与资金背离。"
+    },
+    {
+      "code": "002579",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "11月20日股票异常波动公告；此前募投实施主体与募集资金安排调整，累计扣非仍为亏损且同比大幅恶化。 价格距MA20约53.92%，累计扣非大幅亏损，异常波动与追高风险突出。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比1.83%、扣非同比-956.83%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002579",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月20日股票异常波动公告；此前募投实施主体与募集资金安排调整，累计扣非仍为亏损且同比大幅恶化。"
+        },
+        {
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270202"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/002579.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历及研报入口，未发现近期可核验定量机构预测。"
+        }
+      ],
+      "research_falsifier": "价格距MA20约53.92%，累计扣非大幅亏损，异常波动与追高风险突出。"
     },
     {
       "code": "002913",
-      "review_evidence_date": "2026-11-27",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月25日交流披露产品需求和高价值产品方向；11月12日异常波动公告明确2025年及2026年上半年AI服务器收入占比不足1%，未获得英伟达、谷歌订单。 PCB主业实际受益于产品升级，但AI服务器主题的直接收入贡献仍小。 异常波动公告提示AI订单与收入占比限制及项目实施风险；短期涨幅较大。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+333.81%/-19.74%，改善353.55个百分点；Q3营收+44.95%，累计扣非+67.70%，现金流每股0.30。",
+      "source_review": "11月初股东会公告；近期研报关注算力PCB，但公司既有披露显示AI服务器直接收入贡献仍需持续核验。 价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比26.83%、扣非同比67.7%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12724119&stockid=002913",
-          "published_at": "2026-11-25",
-          "asof": "2026-11-27",
-          "fact": "11月25日交流披露产品需求和高价值产品方向；11月12日异常波动公告明确2025年及2026年上半年AI服务器收入占比不足1%，未获得英伟达、谷歌订单。"
+          "url": "https://www.cninfo.com.cn/new/commonUrl/pageOfSearch?code=002913&endDate=2026-11-06&name=%E5%A5%A5%E5%A3%AB%E5%BA%B7&orgId=9900033854&startDate=2026-11-06&url=disclosure%2Flist%2Fsearch",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月初股东会公告；近期研报关注算力PCB，但公司既有披露显示AI服务器直接收入贡献仍需持续核验。"
         },
         {
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12701965&stockid=002913",
-          "published_at": "2026-11-12",
-          "asof": "2026-11-27",
-          "fact": "11月25日交流披露产品需求和高价值产品方向；11月12日异常波动公告明确2025年及2026年上半年AI服务器收入占比不足1%，未获得英伟达、谷歌订单。"
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270202"
         },
         {
           "url": "https://data.eastmoney.com/report/info/AP202611101831585103.html",
-          "published_at": "2026-11-10",
-          "asof": "2026-11-27",
-          "fact": "中邮证券11月10日预测2026-28年利润9.5/15.9/23.2亿元，单家预测非一致预期。"
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "中邮证券11月10日给出2026—2028年单家盈利预测；属于单家观点，不作为一致预期。"
         }
       ],
-      "research_falsifier": "高端PCB需求、量产或订单兑现低于预期，或突破后资金持续回落。"
+      "research_falsifier": "价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。"
+    },
+    {
+      "code": "603920",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "11月17日回购报告书，11月12日异常波动公告；回购支持与高端PCB需求并存，累计扣非同比仍下降47.23%。 价格距MA20约14.80%，累计扣非同比下降；回购与股价上涨不能替代经营改善。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比23.56%、扣非同比-47.23%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603920",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月17日回购报告书，11月12日异常波动公告；回购支持与高端PCB需求并存，累计扣非同比仍下降47.23%。"
+        },
+        {
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270202"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/603920.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
+        }
+      ],
+      "research_falsifier": "价格距MA20约14.80%，累计扣非同比下降；回购与股价上涨不能替代经营改善。"
     },
     {
       "code": "002815",
-      "review_evidence_date": "2026-11-27",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。 国内服务器批量供货是较明确的高端PCB业务验证，客户及订单金额未披露，不能外推收入规模。 存货相关会计事项仍待审计、尚无新增回购计划；高端产能及认证兑现不确定。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+426.32%/+8.03%，改善418.29个百分点；Q3营收+57.84%，累计扣非+105.98%，现金流每股0.7183；增速基数影响仍需注意。",
+      "source_review": "11月5日控股子公司撤回北交所上市申请、11月11日担保进展；三季报盈利改善但项目和产能兑现仍有风险。 当日资金转负且价格距MA20约17.99%，子公司撤回上市与扩产兑现需观察。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比35.55%、扣非同比105.98%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726017&stockid=002815",
-          "published_at": "2026-11-26",
-          "asof": "2026-11-27",
-          "fact": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。"
+          "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002815",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月5日控股子公司撤回北交所上市申请、11月11日担保进展；三季报盈利改善但项目和产能兑现仍有风险。"
         },
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675744&stockid=002815",
-          "published_at": "2026-10-30",
-          "asof": "2026-11-27",
-          "fact": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。"
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270202"
         },
         {
-          "url": "https://m.10jqka.com.cn/20261125/c682190337.shtml",
-          "published_at": "2026-11-25",
-          "asof": "2026-11-27",
-          "fact": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。"
+          "url": "https://data.eastmoney.com/stockcalendar/002815.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
         }
       ],
-      "research_falsifier": "服务器批量供应不能维持、订单转弱或存货审计出现重大减值；放量突破15.86后承接失败。"
+      "research_falsifier": "当日资金转负且价格距MA20约17.99%，子公司撤回上市与扩产兑现需观察。"
     },
     {
-      "code": "601869",
-      "review_evidence_date": "2026-11-27",
+      "code": "002463",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "三季报显示营收、利润大幅增长；未把近期公告查询结果等同新增订单。 新型通信基础设施与光纤需求有传导，实际出货和价格仍需验证。 需求、价格和资本开支风险；高增长基数、技术结构仍深度修复。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+2003.37%/+2007.89%，减速4.52个百分点，Q3营收+139.42%，累计扣非+1846.32%，现金流每股5.55；低基数和高增速不能代替兑现质量。",
+      "source_review": "11月21日首次回购约2000万元，11月9日回购与实控人增持计划；三季报和调研显示高速交换机、AI服务器产品推进。 当日资金略负、价格距MA20约16.90%；扩产、客户认证及高预期兑现风险较高。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比71.88%、扣非同比104.53%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684762&stockid=601869",
-          "published_at": "2026-10-31",
-          "asof": "2026-11-27",
-          "fact": "三季报显示营收、利润大幅增长；未把近期公告查询结果等同新增订单。"
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900013929&stockCode=002463",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月21日首次回购约2000万元，11月9日回购与实控人增持计划；三季报和调研显示高速交换机、AI服务器产品推进。"
         },
         {
-          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/847014636060/index.phtml",
-          "published_at": "2026-11-03",
-          "asof": "2026-11-27",
-          "fact": "华泰11月3日报告维持盈利预测、调低目标价，非一致预期。"
+          "url": "https://static.cninfo.com.cn/finalpage/2026-11-21/1225682149.PDF",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S270202"
+        },
+        {
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/10/nw.D110000zgzqb_20261110_2-A05.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "太平洋证券11月17日基于三季报给出单家盈利预测；多份报告支持算力PCB逻辑，但不能视为市场一致预期。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/info/AP202611171831776413.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "太平洋证券11月17日基于三季报给出单家盈利预测；多份报告支持算力PCB逻辑，但不能视为市场一致预期。"
         }
       ],
-      "research_falsifier": "光纤价格或交付量不及预期、反弹资金持续弱化。"
+      "research_falsifier": "当日资金略负、价格距MA20约16.90%；扩产、客户认证及高预期兑现风险较高。"
     },
     {
       "code": "600487",
-      "review_evidence_date": "2026-11-27",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月21日披露回购约55万股、2013.21万元，原计划4—6亿元；实际回购不是新增订单。 光通信产品、光纤光缆与网络投资有直接传导，需求与售价存在波动。 客户订单、产品价格风险；今日强流入但中期资金仍负。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+289.87%/+96.86%，改善193.01个百分点；Q3营收+27.14%，累计扣非+162.80%，现金流每股0.341。",
+      "source_review": "11月25日首次回购、11月21日控股股东增持进展；三季报累计扣非同比增长162.80%。 单日涨停但10/20日资金仍负，仍低于MA60；回购和增持不等同业务持续性。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比29.72%、扣非同比162.8%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12717062&stockid=600487",
-          "published_at": "2026-11-21",
-          "asof": "2026-11-27",
-          "fact": "11月21日披露回购约55万股、2013.21万元，原计划4—6亿元；实际回购不是新增订单。"
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600487",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月25日首次回购、11月21日控股股东增持进展；三季报累计扣非同比增长162.80%。"
         },
         {
-          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/847027860127/index.phtml",
-          "published_at": "2026-11-03",
-          "asof": "2026-11-27",
-          "fact": "国泰海通11月3日预测2026-28年利润92.87/105.93/118.28亿元，单家预测。"
+          "url": "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S730205"
+        },
+        {
+          "url": "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "10月末三季报点评看好光通信与业绩增长；属于单家或少数机构观点。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/zw_stock.jshtml?infocode=AP202610291831149307",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "10月末三季报点评看好光通信与业绩增长；属于单家或少数机构观点。"
         }
       ],
-      "research_falsifier": "光通信订单或价格兑现弱化、今日大额流入不能持续。"
+      "research_falsifier": "单日涨停但10/20日资金仍负，仍低于MA60；回购和增持不等同业务持续性。"
     },
     {
       "code": "000070",
-      "review_evidence_date": "2026-11-27",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "11月25日子公司增资事项约9760万元；11月26日交流披露司法事项仍在进展，相关子公司尚未投产。 光通信、MPO方向具有产业连接，但未投产项目及未披露客户订单不能当作已实现收入。 公司交流明确陈传荣相关司法事项尚未结束；项目未投产、盈利低基数。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+2932.10%/+299.89%，改善2632.21个百分点，Q3营收+29.84%，累计扣非+6901.86%，现金流每股0.9936；异常高同比受低基数影响。",
+      "source_review": "11月25日对子公司增资；三季报累计扣非同比高增、经营现金流改善，但存货减值增加。 1/5/10/20日资金均为负，价格上涨与资金背离；存货减值增加。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比23.38%、扣非同比6901.86%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12721284&stockid=000070",
-          "published_at": "2026-11-25",
-          "asof": "2026-11-27",
-          "fact": "11月25日子公司增资事项约9760万元；11月26日交流披露司法事项仍在进展，相关子公司尚未投产。"
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月25日对子公司增资；三季报累计扣非同比高增、经营现金流改善，但存货减值增加。"
         },
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12726346&stockid=000070",
-          "published_at": "2026-11-26",
-          "asof": "2026-11-27",
-          "fact": "11月25日子公司增资事项约9760万元；11月26日交流披露司法事项仍在进展，相关子公司尚未投产。"
+          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllMemordDetail.php?stockid=000070",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S730205"
         },
         {
-          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/847631763832/index.phtml",
-          "published_at": "2026-11-26",
-          "asof": "2026-11-27",
-          "fact": "检索11月10日华创证券报告及11月26日公司交流；公司披露产能/项目尚待兑现，不引用未核实的量化预测。"
+          "url": "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历与研报入口，未发现近期可核验定量一致预期。"
+        },
+        {
+          "url": "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历与研报入口，未发现近期可核验定量一致预期。"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/000070.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索个股日历与研报入口，未发现近期可核验定量一致预期。"
         }
       ],
-      "research_falsifier": "司法事项升级或项目未兑现、持续资金净流出。"
+      "research_falsifier": "1/5/10/20日资金均为负，价格上涨与资金背离；存货减值增加。"
+    },
+    {
+      "code": "601869",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "10月31日三季报及关联交易额度，11月3日权益分派；本轮未发现近5交易日新增重大订单公告。 20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比86.12%、扣非同比1846.32%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "10月31日三季报及关联交易额度，11月3日权益分派；本轮未发现近5交易日新增重大订单公告。"
+        },
+        {
+          "url": "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S730205"
+        },
+        {
+          "url": "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "9月研报确认光传输及光互联增长；11月未发现新的定量一致预期。"
+        },
+        {
+          "url": "https://data.eastmoney.com/report/info/AP202609271829936260.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "9月研报确认光传输及光互联增长；11月未发现新的定量一致预期。"
+        }
+      ],
+      "research_falsifier": "20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。"
+    },
+    {
+      "code": "600522",
+      "review_evidence_date": "2026-11-30",
+      "transmission": "SUPPORTED",
+      "source_review": "11月3日回购进展；10月30日三季报后未发现近5交易日新增重大订单公告。 价格逼近25.13附近压力且距MA20约8.03%，20日资金仍负。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比27.56%、扣非同比76.91%，相邻单季完整口径不足时不编造。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月3日回购进展；10月30日三季报后未发现近5交易日新增重大订单公告。"
+        },
+        {
+          "url": "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S730205"
+        },
+        {
+          "url": "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/600522.html/",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "检索近期研报入口，未发现11月新的可核验定量一致预期。"
+        }
+      ],
+      "research_falsifier": "价格逼近25.13附近压力且距MA20约8.03%，20日资金仍负。"
     },
     {
       "code": "002491",
-      "review_evidence_date": "2026-11-27",
+      "review_evidence_date": "2026-11-30",
       "transmission": "SUPPORTED",
-      "source_review": "三季报营收增长55.67%，涉及通信线缆和网络安全，11月14日会议公告不构成新增订单。 通信线缆主业具有网络建设传导，网络安全等业务须分别核验。 三季报控股股东质押约2.93亿股，占其3.84亿股持股较高比例；归母与扣非差异需关注。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+682.40%/+643.65%，改善38.75个百分点；Q3营收+46.14%，累计扣非+1694.26%，现金流每股0.1826；归母与扣非差异。",
+      "source_review": "11月13日董事会换届及高管聘任；近期未见可核验新增重大订单，股权质押和历史减值仍需关注。 1/5/10/20日资金均偏负，历史质押、减值和弱中期结构构成反证。",
+      "review_basis": "本轮真实公告、产业、研报与风险查询；冻结行情/资金横比。三季报累计营收同比55.67%、扣非同比1694.26%，相邻单季完整口径不足时不编造。",
       "source_materials": [
         {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
-          "published_at": "2026-10-29",
-          "asof": "2026-11-27",
-          "fact": "三季报营收增长55.67%，涉及通信线缆和网络安全，11月14日会议公告不构成新增订单。"
+          "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002491",
+          "published_at": "2026-11-30",
+          "asof": "2026-11-30",
+          "fact": "11月13日董事会换届及高管聘任；近期未见可核验新增重大订单，股权质押和历史减值仍需关注。"
         },
         {
-          "url": "https://epaper.cs.com.cn/zgzqb/html/2026-11/14/nw.D110000zgzqb_20261114_3-B043.htm",
-          "published_at": "2026-11-14",
-          "asof": "2026-11-27",
-          "fact": "三季报营收增长55.67%，涉及通信线缆和网络安全，11月14日会议公告不构成新增订单。"
+          "url": "https://www.cac.gov.cn/2026-11/26/c_1797453575920530.htm",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "行业传导：S730205"
+        },
+        {
+          "url": "https://fjca.miit.gov.cn/xwdt/bsyw/art/2026/art_f325d5fe373141a28b31a6fa43377a5a.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "公开研报长期缺失；本轮未发现可核验定量一致预期。"
+        },
+        {
+          "url": "https://data.eastmoney.com/stockcalendar/002491.html",
+          "published_at": "2026-11-27",
+          "asof": "2026-11-30",
+          "fact": "公开研报长期缺失；本轮未发现可核验定量一致预期。"
         }
       ],
-      "research_falsifier": "质押风险恶化、核心订单或回款走弱、资金持续净流出。"
-    },
-    {
-      "code": "600105",
-      "review_evidence_date": "2026-11-27",
-      "transmission": "SUPPORTED",
-      "source_review": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。 光纤光缆、光通信产品受益于网络升级；扩产与客户放量尚不等于确认新收入。 回购价格与实施不确定性；单季利润低基数、跨业务结构及长周期资金尚未转正。",
-      "review_basis": "本轮真实公告/互动及产业核验；冻结行情和资金、相邻单季扣非对照。Q3/Q2单季扣非同比+3744.36%/+1284.29%，改善2460.07个百分点，Q3营收+52.56%，累计扣非+130.32%，现金流每股0.3345；高同比受低基数影响，不机械外推。",
-      "source_materials": [
-        {
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12708710&stockid=600105",
-          "published_at": "2026-11-17",
-          "asof": "2026-11-27",
-          "fact": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。"
-        },
-        {
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12658523&stockid=600105",
-          "published_at": "2026-10-24",
-          "asof": "2026-11-27",
-          "fact": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。"
-        },
-        {
-          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847769227578/index.phtml",
-          "published_at": "2026-11-11",
-          "asof": "2026-11-27",
-          "fact": "广发证券11月11日分析光通信产品和产能方向；不把单家机构判断当成一致预期。"
-        }
-      ],
-      "research_falsifier": "光通信订单与产能兑现低于预期，资金重新转弱或突破尝试失败。"
+      "research_falsifier": "1/5/10/20日资金均偏负，历史质押、减值和弱中期结构构成反证。"
     }
   ],
   "top1_by_industry": [
+    {
+      "trend_name": "半导体器件盈利改善",
+      "industry_code": "S270102",
+      "attention_ranking_policy": "MODEL_TOP1_V1_6_R1",
+      "items": [
+        {
+          "code": "600460",
+          "company_name": "士兰微",
+          "status": "WAIT",
+          "trend_phase": "REPAIRING",
+          "current_price": 24.0,
+          "attention_rank": 1,
+          "attention_judgement": "士兰微当日收盘越过11月19日23.33元近端高点，1日资金+1.62%、5日资金+0.36%，价格和边际资金同向。新洁能5日资金略高但当日转负且仅1/5日净流入；华微电子20日价格更强但1/5日资金显著流出，斯达半导资金与盈利均弱。选择士兰微，仍属结构修复而非买入授权。",
+          "reference": {
+            "stage": "EVIDENCE_PENDING",
+            "setup_mode": null,
+            "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+            "reference_trigger_price": null,
+            "reference_zone": null,
+            "invalidation_price": null,
+            "estimated_price_risk_pct": null,
+            "risk_threshold_pct": 8.0,
+            "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+            "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "model_phase": null,
+            "entry_basis": null,
+            "failure_basis": null,
+            "avoid_condition": null,
+            "research_scenarios": [
+              {
+                "verification": "ENTRY_ANCHOR_UNVERIFIED",
+                "not_buy_order": true
+              },
+              {
+                "verification": "ENTRY_ANCHOR_UNVERIFIED",
+                "not_buy_order": true
+              }
+            ]
+          },
+          "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+          "entry_opportunity": "TREND_WATCH_ONLY"
+        }
+      ]
+    },
     {
       "trend_name": "AI算力电子电路",
       "industry_code": "S270202",
       "attention_ranking_policy": "MODEL_TOP1_V1_6_R1",
       "items": [
         {
-          "code": "002815",
-          "company_name": "崇达技术",
+          "code": "002913",
+          "company_name": "奥士康",
           "status": "WAIT",
-          "trend_phase": "REPAIRING",
-          "current_price": 16.79,
+          "trend_phase": "REACCELERATING",
+          "current_price": 74.49,
           "attention_rank": 1,
-          "attention_judgement": "奥士康价格延续和20日资金更强；崇达5/10日资金占比居组内首位、放量突破且收于高位，核心接近时国内服务器批量供货及Q3扣非改善更具可核验支撑，奥士康异常公告明确AI服务器收入占比不足1%。选择崇达，仍属修复而非买入确认。",
+          "attention_judgement": "奥士康在组内形成最完整的价格与资金联合优势：当日/5日价格+7.54%/+24.59%，1/5/10/20日资金均为正且分别+5.28%/+8.11%/+7.39%/+5.65%。沪电股份基本面最强但资金持续性较弱；中京电子涨幅更高却严重偏离MA20且盈利恶化。选择奥士康，过热与直接订单贡献不足是核心反证。",
           "reference": {
-            "stage": "PRE_TREND_WATCH",
-            "setup_mode": "PULLBACK_HOLD",
-            "conditional_trigger": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-            "reference_trigger_price": 15.86,
+            "stage": "EVIDENCE_PENDING",
+            "setup_mode": null,
+            "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+            "reference_trigger_price": null,
             "reference_zone": null,
             "invalidation_price": null,
             "estimated_price_risk_pct": null,
             "risk_threshold_pct": 8.0,
             "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
-            "entry_assessment_verification": "VERIFIED",
-            "model_phase": "REPAIRING",
-            "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-            "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-            "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
+            "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "model_phase": null,
+            "entry_basis": null,
+            "failure_basis": null,
+            "avoid_condition": null,
             "research_scenarios": [
               {
-                "verification": "VERIFIED",
-                "not_buy_order": true,
-                "mode": "PULLBACK",
-                "confirmation": "PENDING",
-                "anchor_source": "phase_evidence.prior_5d_high",
-                "anchor_price": 15.86,
-                "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-                "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-                "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-                "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
-                "hypothetical_entry_zone": null,
-                "hypothetical_failure_price": null,
-                "hypothetical_risk_pct": null,
-                "hypothetical_reward_R": null,
-                "verified_overhead_price": null,
-                "observation_zone": null,
-                "calculation_status": "AWAIT_REAL_STRUCTURE"
-              },
-              {
-                "verification": "VERIFIED",
-                "not_buy_order": true,
-                "mode": "BREAKOUT",
-                "confirmation": "PENDING",
-                "anchor_source": "first_effective_resistance.price",
-                "anchor_price": 17.06,
-                "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-                "failure_basis": "突破后回落失守关口。",
-                "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-                "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。",
-                "hypothetical_entry_zone": [
-                  17.094,
-                  17.486
-                ],
-                "hypothetical_failure_price": 16.975,
-                "hypothetical_risk_pct": 2.92,
-                "hypothetical_reward_R": null,
-                "verified_overhead_price": null,
-                "observation_zone": null,
-                "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-                "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
+                "verification": "ENTRY_ANCHOR_UNVERIFIED",
+                "not_buy_order": true
               }
             ]
           },
-          "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+          "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
           "entry_opportunity": "TREND_WATCH_ONLY"
         }
       ]
@@ -1665,72 +2248,46 @@
       "attention_ranking_policy": "MODEL_TOP1_V1_6_R1",
       "items": [
         {
-          "code": "600105",
-          "company_name": "永鼎股份",
+          "code": "601869",
+          "company_name": "长飞光纤",
           "status": "WAIT",
           "trend_phase": "TRANSITION",
-          "current_price": 20.98,
+          "current_price": 243.58,
           "attention_rank": 1,
-          "attention_judgement": "全组仍主要处于下跌修复。永鼎近5日资金占比居首、20日价格跌幅较小、近期低点至收盘承接改善，Q3扣非较Q2改善但低基数。长飞20日资金为正且业绩强，但MA20斜率和20日价格更弱；亨通单日资金最强但持续性不足。选择永鼎作为下一交易日观察对象。",
+          "attention_judgement": "长飞光纤当日与5日价格+10.00%/+17.27%，1日/5日资金+9.78%/+4.38%，均居组内前列，短窗价格与资金联合优势最强。中天科技20日趋势更稳且资金接近，是最强竞争者；亨通光电基本面强但10/20日资金仍负。选择长飞光纤，仍需防范深跌后的情绪加速。",
           "reference": {
             "stage": "PRE_TREND_WATCH",
-            "setup_mode": "BREAKOUT_CONFIRMATION",
-            "conditional_trigger": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-            "reference_trigger_price": 21.48,
+            "setup_mode": "PULLBACK_HOLD",
+            "conditional_trigger": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+            "reference_trigger_price": 228.36,
             "reference_zone": null,
             "invalidation_price": null,
             "estimated_price_risk_pct": null,
             "risk_threshold_pct": 8.0,
             "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
             "entry_assessment_verification": "VERIFIED",
-            "model_phase": "TRANSITION",
-            "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-            "failure_basis": "突破后重新有效跌破该结构关口。",
-            "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
+            "model_phase": "REPAIRING",
+            "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+            "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+            "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
             "research_scenarios": [
-              {
-                "verification": "VERIFIED",
-                "not_buy_order": true,
-                "mode": "BREAKOUT",
-                "confirmation": "PENDING",
-                "anchor_source": "phase_evidence.prior_5d_high",
-                "anchor_price": 21.48,
-                "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-                "failure_basis": "突破后重新有效跌破该结构关口。",
-                "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-                "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-                "hypothetical_entry_zone": [
-                  21.523,
-                  22.017
-                ],
-                "hypothetical_failure_price": 21.373,
-                "hypothetical_risk_pct": 2.93,
-                "hypothetical_reward_R": null,
-                "verified_overhead_price": null,
-                "observation_zone": null,
-                "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-                "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
-              },
               {
                 "verification": "VERIFIED",
                 "not_buy_order": true,
                 "mode": "PULLBACK",
                 "confirmation": "PENDING",
-                "anchor_source": "ma20",
-                "anchor_price": 21.368,
-                "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-                "failure_basis": "回踩后无法收复并伴随承接恶化。",
-                "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-                "avoid_condition": "均线继续快速下行或放量破位时暂缓。",
+                "anchor_source": "phase_evidence.prior_5d_high",
+                "anchor_price": 228.36,
+                "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+                "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+                "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+                "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
                 "hypothetical_entry_zone": null,
                 "hypothetical_failure_price": null,
                 "hypothetical_risk_pct": null,
                 "hypothetical_reward_R": null,
                 "verified_overhead_price": null,
-                "observation_zone": [
-                  20.727,
-                  21.795
-                ],
+                "observation_zone": null,
                 "calculation_status": "AWAIT_REAL_STRUCTURE"
               }
             ]
@@ -1743,69 +2300,66 @@
   ],
   "focus_watchlist": [
     {
-      "trend_name": "AI算力电子电路",
-      "industry_code": "S270202",
-      "code": "002815",
+      "trend_name": "半导体器件盈利改善",
+      "industry_code": "S270102",
+      "code": "600460",
       "status": "EARLY_FOCUS_NOT_READY",
-      "trade_date": "2026-11-27",
-      "decision_reason": "奥士康价格延续和20日资金更强；崇达5/10日资金占比居组内首位、放量突破且收于高位，核心接近时国内服务器批量供货及Q3扣非改善更具可核验支撑，奥士康异常公告明确AI服务器收入占比不足1%。选择崇达，仍属修复而非买入确认。",
+      "trade_date": "2026-11-30",
+      "decision_reason": "士兰微当日收盘越过11月19日23.33元近端高点，1日资金+1.62%、5日资金+0.36%，价格和边际资金同向。新洁能5日资金略高但当日转负且仅1/5日净流入；华微电子20日价格更强但1/5日资金显著流出，斯达半导资金与盈利均弱。选择士兰微，仍属结构修复而非买入授权。",
       "reference": {
-        "stage": "PRE_TREND_WATCH",
-        "setup_mode": "PULLBACK_HOLD",
-        "conditional_trigger": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-        "reference_trigger_price": 15.86,
+        "stage": "EVIDENCE_PENDING",
+        "setup_mode": null,
+        "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+        "reference_trigger_price": null,
         "reference_zone": null,
         "invalidation_price": null,
         "estimated_price_risk_pct": null,
         "risk_threshold_pct": 8.0,
         "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
-        "entry_assessment_verification": "VERIFIED",
-        "model_phase": "REPAIRING",
-        "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-        "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-        "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "model_phase": null,
+        "entry_basis": null,
+        "failure_basis": null,
+        "avoid_condition": null,
         "research_scenarios": [
           {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "PULLBACK",
-            "confirmation": "PENDING",
-            "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 15.86,
-            "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-            "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-            "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-            "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
-            "hypothetical_entry_zone": null,
-            "hypothetical_failure_price": null,
-            "hypothetical_risk_pct": null,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "AWAIT_REAL_STRUCTURE"
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
           },
           {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "first_effective_resistance.price",
-            "anchor_price": 17.06,
-            "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-            "failure_basis": "突破后回落失守关口。",
-            "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-            "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。",
-            "hypothetical_entry_zone": [
-              17.094,
-              17.486
-            ],
-            "hypothetical_failure_price": 16.975,
-            "hypothetical_risk_pct": 2.92,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
+          }
+        ]
+      },
+      "not_buy_order": true
+    },
+    {
+      "trend_name": "AI算力电子电路",
+      "industry_code": "S270202",
+      "code": "002913",
+      "status": "EARLY_FOCUS_NOT_READY",
+      "trade_date": "2026-11-30",
+      "decision_reason": "奥士康在组内形成最完整的价格与资金联合优势：当日/5日价格+7.54%/+24.59%，1/5/10/20日资金均为正且分别+5.28%/+8.11%/+7.39%/+5.65%。沪电股份基本面最强但资金持续性较弱；中京电子涨幅更高却严重偏离MA20且盈利恶化。选择奥士康，过热与直接订单贡献不足是核心反证。",
+      "reference": {
+        "stage": "EVIDENCE_PENDING",
+        "setup_mode": null,
+        "conditional_trigger": "入场研判或近端价格依据未通过核验，等待重新确认",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
+        "model_phase": null,
+        "entry_basis": null,
+        "failure_basis": null,
+        "avoid_condition": null,
+        "research_scenarios": [
+          {
+            "verification": "ENTRY_ANCHOR_UNVERIFIED",
+            "not_buy_order": true
           }
         ]
       },
@@ -1814,69 +2368,43 @@
     {
       "trend_name": "新一代通信网",
       "industry_code": "S730205",
-      "code": "600105",
+      "code": "601869",
       "status": "EARLY_FOCUS_NOT_READY",
-      "trade_date": "2026-11-27",
-      "decision_reason": "全组仍主要处于下跌修复。永鼎近5日资金占比居首、20日价格跌幅较小、近期低点至收盘承接改善，Q3扣非较Q2改善但低基数。长飞20日资金为正且业绩强，但MA20斜率和20日价格更弱；亨通单日资金最强但持续性不足。选择永鼎作为下一交易日观察对象。",
+      "trade_date": "2026-11-30",
+      "decision_reason": "长飞光纤当日与5日价格+10.00%/+17.27%，1日/5日资金+9.78%/+4.38%，均居组内前列，短窗价格与资金联合优势最强。中天科技20日趋势更稳且资金接近，是最强竞争者；亨通光电基本面强但10/20日资金仍负。选择长飞光纤，仍需防范深跌后的情绪加速。",
       "reference": {
         "stage": "PRE_TREND_WATCH",
-        "setup_mode": "BREAKOUT_CONFIRMATION",
-        "conditional_trigger": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-        "reference_trigger_price": 21.48,
+        "setup_mode": "PULLBACK_HOLD",
+        "conditional_trigger": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+        "reference_trigger_price": 228.36,
         "reference_zone": null,
         "invalidation_price": null,
         "estimated_price_risk_pct": null,
         "risk_threshold_pct": 8.0,
         "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
         "entry_assessment_verification": "VERIFIED",
-        "model_phase": "TRANSITION",
-        "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-        "failure_basis": "突破后重新有效跌破该结构关口。",
-        "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
+        "model_phase": "REPAIRING",
+        "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+        "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+        "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
         "research_scenarios": [
-          {
-            "verification": "VERIFIED",
-            "not_buy_order": true,
-            "mode": "BREAKOUT",
-            "confirmation": "PENDING",
-            "anchor_source": "phase_evidence.prior_5d_high",
-            "anchor_price": 21.48,
-            "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-            "failure_basis": "突破后重新有效跌破该结构关口。",
-            "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-            "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-            "hypothetical_entry_zone": [
-              21.523,
-              22.017
-            ],
-            "hypothetical_failure_price": 21.373,
-            "hypothetical_risk_pct": 2.93,
-            "hypothetical_reward_R": null,
-            "verified_overhead_price": null,
-            "observation_zone": null,
-            "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-            "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
-          },
           {
             "verification": "VERIFIED",
             "not_buy_order": true,
             "mode": "PULLBACK",
             "confirmation": "PENDING",
-            "anchor_source": "ma20",
-            "anchor_price": 21.368,
-            "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-            "failure_basis": "回踩后无法收复并伴随承接恶化。",
-            "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-            "avoid_condition": "均线继续快速下行或放量破位时暂缓。",
+            "anchor_source": "phase_evidence.prior_5d_high",
+            "anchor_price": 228.36,
+            "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+            "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+            "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+            "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
             "hypothetical_entry_zone": null,
             "hypothetical_failure_price": null,
             "hypothetical_risk_pct": null,
             "hypothetical_reward_R": null,
             "verified_overhead_price": null,
-            "observation_zone": [
-              20.727,
-              21.795
-            ],
+            "observation_zone": null,
             "calculation_status": "AWAIT_REAL_STRUCTURE"
           }
         ]
@@ -1884,15 +2412,17 @@
       "not_buy_order": true
     }
   ],
+  "ready": [],
   "uncertain": [],
+  "drop": [],
   "wait": [
     {
-      "code": "002815",
-      "company_name": "崇达技术",
-      "industry_name": "印制电路板",
-      "current_price": 16.79,
-      "trend_name": "AI算力电子电路",
-      "industry_code": "S270202",
+      "code": "600460",
+      "company_name": "士兰微",
+      "industry_name": "分立器件",
+      "current_price": 24.0,
+      "trend_name": "半导体器件盈利改善",
+      "industry_code": "S270102",
       "market_state": "趋势确认",
       "trend_state": "T1",
       "status": "WAIT",
@@ -1900,66 +2430,66 @@
       "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
       "transmission": "SUPPORTED",
       "structure_confirmed": false,
-      "data_date": "2026-11-27",
+      "data_date": "2026-11-30",
       "price_basis": "completed_daily_bar",
-      "research_falsifier": "服务器批量供应不能维持、订单转弱或存货审计出现重大减值；放量突破15.86后承接失败。",
-      "source_review": "11月26日交流说明订单总体稳定、存货事项待年末审计；11月25日公开互动表示已向国内服务器厂商批量供货；三季报盈利改善。 国内服务器批量供货是较明确的高端PCB业务验证，客户及订单金额未披露，不能外推收入规模。 存货相关会计事项仍待审计、尚无新增回购计划；高端产能及认证兑现不确定。",
+      "research_falsifier": "仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。",
+      "source_review": "11月21日披露变更部分募投项目暨关联交易；三季报显示累计扣非利润同比增长28.00%，扩产投入仍需观察兑现。 仍低于MA60，10/20日资金为负；募投变更及新产能爬坡存在投入和兑现风险。",
       "model_priority": null,
       "model_reason": null,
       "research_quality_evidence": {
         "status": "VERIFIED",
-        "asof_date": "2026-11-27",
-        "score": 70.0,
+        "asof_date": "2026-11-30",
+        "score": 65.3344,
         "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
         "components": {
-          "core_profit_yoy_pct": 105.9829,
-          "operating_cashflow_per_share": 0.7183,
-          "core_growth_component": 1.0,
+          "core_profit_yoy_pct": 28.0015,
+          "operating_cashflow_per_share": 0.5263,
+          "core_growth_component": 0.706687,
           "cashflow_component": 1.0,
           "peer_percentiles": {
-            "10": 0.5,
-            "20": 0.0,
-            "60": 0.5
+            "10": 0.333333,
+            "20": 0.666667,
+            "60": 0.333333
           },
           "negative_cashflow_penalty": 0.0,
           "score_is_provisional_not_probability": true
         },
         "report_date": "2026-09-30",
-        "notice_date": "2026-10-30",
-        "update_date": "2026-10-30"
+        "notice_date": "2026-10-31",
+        "update_date": "2026-10-31"
       },
       "trend_phase": "REPAIRING",
       "phase_evidence": {
-        "return_3d_pct": 16.76,
-        "return_5d_pct": 23.46,
-        "previous_5d_return_pct": -8.66,
+        "return_3d_pct": 16.05,
+        "return_5d_pct": 8.79,
+        "previous_5d_return_pct": -1.69,
         "positive_days_5d": 3,
         "negative_days_5d": 2,
-        "up_day_volume_ratio_5d": 1.816,
-        "down_day_volume_ratio_5d": 1.695,
-        "volume_ratio_1d": 2.433,
-        "volume_ratio_5d": 1.768,
-        "close_location_pct": 100.0,
-        "close_location_3d_avg_pct": 68.66,
-        "max_close_drawdown_10d_pct": -9.87,
-        "prior_5d_high": 15.86,
-        "prior_20d_low": 13.0,
-        "recent_3d_low": 13.74,
+        "up_day_volume_ratio_5d": 1.451,
+        "down_day_volume_ratio_5d": 0.769,
+        "volume_ratio_1d": 1.916,
+        "volume_ratio_5d": 1.178,
+        "close_location_pct": 84.66,
+        "close_location_3d_avg_pct": 68.75,
+        "max_close_drawdown_10d_pct": -11.8,
+        "prior_5d_high": 23.14,
+        "prior_20d_low": 20.07,
+        "recent_3d_low": 20.07,
         "fresh_break": true,
         "pullback_low_holds": true,
         "weak_close_high_volume": false,
         "signal_uses_completed_bars_only": true
       },
       "technical_context": {
-        "ma20": 14.8045,
-        "ma60": 18.2255,
-        "support_invalidation": 14.8045,
+        "ma20": 22.904,
+        "ma60": 26.9723,
+        "support_invalidation": 22.904,
         "breakout_level": null,
-        "prior_60d_high": 26.26,
+        "prior_60d_high": 35.62,
         "attention_resistance": {
           "status": "VERIFIED",
-          "price": 16.93,
-          "date": "2026-05-13",
+          "price": 25.07,
+          "date": "2026-11-05",
           "source": "asof_180bar_confirmed_pivot",
           "history_points": 180
         },
@@ -1968,90 +2498,56 @@
           "support_close_band": null,
           "support_dates": [],
           "support_low": null,
-          "signal_day_low": 15.58,
+          "signal_day_low": 22.51,
           "intraday_support_broken": null,
           "lookback_trading_days": 3,
-          "data_date": "2026-11-27",
+          "data_date": "2026-11-30",
           "observation_only": true
         },
         "first_effective_resistance": {
-          "date": "2026-11-12",
-          "price": 17.06
+          "date": "2026-11-05",
+          "price": 25.07
         },
-        "distance_to_ma20_pct": 13.41,
-        "chase_risk": "high",
-        "volume_ratio_1d_vs_20d": 2.433,
-        "volume_ratio_5d_vs_20d": 1.768,
-        "relative_strength_20d_vs_market_pct": 12.84,
-        "ma20_slope_5d_pct": -2.46,
-        "close_location_pct": 100.0,
+        "distance_to_ma20_pct": 4.79,
+        "chase_risk": "low",
+        "volume_ratio_1d_vs_20d": 1.916,
+        "volume_ratio_5d_vs_20d": 1.178,
+        "relative_strength_20d_vs_market_pct": 8.57,
+        "ma20_slope_5d_pct": -2.15,
+        "close_location_pct": 84.66,
         "higher_low": false,
         "trend_phase": "REPAIRING",
         "phase_evidence": {
-          "return_3d_pct": 16.76,
-          "return_5d_pct": 23.46,
-          "previous_5d_return_pct": -8.66,
+          "return_3d_pct": 16.05,
+          "return_5d_pct": 8.79,
+          "previous_5d_return_pct": -1.69,
           "positive_days_5d": 3,
           "negative_days_5d": 2,
-          "up_day_volume_ratio_5d": 1.816,
-          "down_day_volume_ratio_5d": 1.695,
-          "volume_ratio_1d": 2.433,
-          "volume_ratio_5d": 1.768,
-          "close_location_pct": 100.0,
-          "close_location_3d_avg_pct": 68.66,
-          "max_close_drawdown_10d_pct": -9.87,
-          "prior_5d_high": 15.86,
-          "prior_20d_low": 13.0,
-          "recent_3d_low": 13.74,
+          "up_day_volume_ratio_5d": 1.451,
+          "down_day_volume_ratio_5d": 0.769,
+          "volume_ratio_1d": 1.916,
+          "volume_ratio_5d": 1.178,
+          "close_location_pct": 84.66,
+          "close_location_3d_avg_pct": 68.75,
+          "max_close_drawdown_10d_pct": -11.8,
+          "prior_5d_high": 23.14,
+          "prior_20d_low": 20.07,
+          "recent_3d_low": 20.07,
           "fresh_break": true,
           "pullback_low_holds": true,
           "weak_close_high_volume": false,
           "signal_uses_completed_bars_only": true
         }
       },
-      "entry_assessment_verification": "VERIFIED",
+      "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
       "entry_research_scenarios": [
         {
-          "verification": "VERIFIED",
-          "not_buy_order": true,
-          "mode": "PULLBACK",
-          "confirmation": "PENDING",
-          "anchor_source": "phase_evidence.prior_5d_high",
-          "anchor_price": 15.86,
-          "entry_basis": "放量越过近五日高点但仍处修复、追高风险较大，优先等待突破位回踩承接。",
-          "failure_basis": "回踩放量有效跌破原突破结构且未能收复。",
-          "confirmation_condition": "等待实际缩量回踩、承接转强、收盘确认并由程序核验止损与赔率。",
-          "avoid_condition": "远离均线、继续直线冲高或回踩无承接时暂缓。",
-          "hypothetical_entry_zone": null,
-          "hypothetical_failure_price": null,
-          "hypothetical_risk_pct": null,
-          "hypothetical_reward_R": null,
-          "verified_overhead_price": null,
-          "observation_zone": null,
-          "calculation_status": "AWAIT_REAL_STRUCTURE"
+          "verification": "ENTRY_ANCHOR_UNVERIFIED",
+          "not_buy_order": true
         },
         {
-          "verification": "VERIFIED",
-          "not_buy_order": true,
-          "mode": "BREAKOUT",
-          "confirmation": "PENDING",
-          "anchor_source": "first_effective_resistance.price",
-          "anchor_price": 17.06,
-          "entry_basis": "若继续上攻，观察已知近端阻力能否放量突破；先由程序独立核验阻力。",
-          "failure_basis": "突破后回落失守关口。",
-          "confirmation_condition": "必须确认真实突破、承接、风险收益与均线距离。",
-          "avoid_condition": "不得因触及观察价自动升级，追高与阻力过近时暂缓。",
-          "hypothetical_entry_zone": [
-            17.094,
-            17.486
-          ],
-          "hypothetical_failure_price": 16.975,
-          "hypothetical_risk_pct": 2.92,
-          "hypothetical_reward_R": null,
-          "verified_overhead_price": null,
-          "observation_zone": null,
-          "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-          "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
+          "verification": "ENTRY_ANCHOR_UNVERIFIED",
+          "not_buy_order": true
         }
       ],
       "setup_type": null,
@@ -2066,79 +2562,79 @@
       "rank": 1
     },
     {
-      "code": "600105",
-      "company_name": "永鼎股份",
-      "industry_name": "通信线缆及配套",
-      "current_price": 20.98,
-      "trend_name": "新一代通信网",
-      "industry_code": "S730205",
+      "code": "002913",
+      "company_name": "奥士康",
+      "industry_name": "印制电路板",
+      "current_price": 74.49,
+      "trend_name": "AI算力电子电路",
+      "industry_code": "S270202",
       "market_state": "趋势确认",
       "trend_state": "T1",
       "status": "WAIT",
-      "wait_reason": "WAIT_CONFIRMATION",
-      "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+      "wait_reason": "WAIT_PULLBACK",
+      "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
       "transmission": "SUPPORTED",
       "structure_confirmed": false,
-      "data_date": "2026-11-27",
+      "data_date": "2026-11-30",
       "price_basis": "completed_daily_bar",
-      "research_falsifier": "光通信订单与产能兑现低于预期，资金重新转弱或突破尝试失败。",
-      "source_review": "11月17日披露回购方案，上限5000万元，为计划非已执行；三季报光通信业务与盈利改善。 光纤光缆、光通信产品受益于网络升级；扩产与客户放量尚不等于确认新收入。 回购价格与实施不确定性；单季利润低基数、跨业务结构及长周期资金尚未转正。",
+      "research_falsifier": "价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。",
+      "source_review": "11月初股东会公告；近期研报关注算力PCB，但公司既有披露显示AI服务器直接收入贡献仍需持续核验。 价格距MA20约25.14%，短期明显过热；算力主题直接收入贡献及新增订单规模仍需核验。",
       "model_priority": null,
       "model_reason": null,
       "research_quality_evidence": {
         "status": "VERIFIED",
-        "asof_date": "2026-11-27",
-        "score": 78.75,
+        "asof_date": "2026-11-30",
+        "score": 88.75,
         "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
         "components": {
-          "core_profit_yoy_pct": 130.3196,
-          "operating_cashflow_per_share": 0.3345,
+          "core_profit_yoy_pct": 67.7017,
+          "operating_cashflow_per_share": 0.2998,
           "core_growth_component": 1.0,
           "cashflow_component": 1.0,
           "peer_percentiles": {
-            "10": 0.75,
+            "10": 0.5,
             "20": 0.75,
-            "60": 0.0
+            "60": 0.75
           },
           "negative_cashflow_penalty": 0.0,
           "score_is_provisional_not_probability": true
         },
         "report_date": "2026-09-30",
-        "notice_date": "2026-10-24",
-        "update_date": "2026-10-24"
+        "notice_date": "2026-10-23",
+        "update_date": "2026-10-23"
       },
-      "trend_phase": "TRANSITION",
+      "trend_phase": "REACCELERATING",
       "phase_evidence": {
-        "return_3d_pct": 5.37,
-        "return_5d_pct": 9.27,
-        "previous_5d_return_pct": -13.55,
+        "return_3d_pct": 30.02,
+        "return_5d_pct": 22.94,
+        "previous_5d_return_pct": 4.34,
         "positive_days_5d": 3,
         "negative_days_5d": 2,
-        "up_day_volume_ratio_5d": 0.987,
-        "down_day_volume_ratio_5d": 0.858,
-        "volume_ratio_1d": 1.228,
-        "volume_ratio_5d": 0.936,
-        "close_location_pct": 100.0,
-        "close_location_3d_avg_pct": 50.99,
-        "max_close_drawdown_10d_pct": -14.86,
-        "prior_5d_high": 21.48,
-        "prior_20d_low": 18.56,
-        "recent_3d_low": 18.6,
-        "fresh_break": false,
+        "up_day_volume_ratio_5d": 1.398,
+        "down_day_volume_ratio_5d": 0.997,
+        "volume_ratio_1d": 1.281,
+        "volume_ratio_5d": 1.238,
+        "close_location_pct": 83.04,
+        "close_location_3d_avg_pct": 94.09,
+        "max_close_drawdown_10d_pct": -7.11,
+        "prior_5d_high": 69.27,
+        "prior_20d_low": 50.51,
+        "recent_3d_low": 56.58,
+        "fresh_break": true,
         "pullback_low_holds": true,
         "weak_close_high_volume": false,
         "signal_uses_completed_bars_only": true
       },
       "technical_context": {
-        "ma20": 21.368,
-        "ma60": 30.8973,
-        "support_invalidation": 20.33,
+        "ma20": 59.5235,
+        "ma60": 70.6728,
+        "support_invalidation": 70.6728,
         "breakout_level": null,
-        "prior_60d_high": 47.62,
+        "prior_60d_high": 98.18,
         "attention_resistance": {
           "status": "VERIFIED",
-          "price": 21.48,
-          "date": "2026-11-24",
+          "price": 88.4,
+          "date": "2026-10-21",
           "source": "asof_180bar_confirmed_pivot",
           "history_points": 180
         },
@@ -2147,93 +2643,52 @@
           "support_close_band": null,
           "support_dates": [],
           "support_low": null,
-          "signal_day_low": 19.02,
+          "signal_day_low": 67.83,
           "intraday_support_broken": null,
           "lookback_trading_days": 3,
-          "data_date": "2026-11-27",
+          "data_date": "2026-11-30",
           "observation_only": true
         },
         "first_effective_resistance": {
-          "date": "2026-11-24",
-          "price": 21.48
+          "date": "2026-10-21",
+          "price": 88.4
         },
-        "distance_to_ma20_pct": -1.82,
-        "chase_risk": "low",
-        "volume_ratio_1d_vs_20d": 1.228,
-        "volume_ratio_5d_vs_20d": 0.936,
-        "relative_strength_20d_vs_market_pct": 1.32,
-        "ma20_slope_5d_pct": -5.23,
-        "close_location_pct": 100.0,
-        "higher_low": false,
-        "trend_phase": "TRANSITION",
+        "distance_to_ma20_pct": 25.14,
+        "chase_risk": "high",
+        "volume_ratio_1d_vs_20d": 1.281,
+        "volume_ratio_5d_vs_20d": 1.238,
+        "relative_strength_20d_vs_market_pct": 38.16,
+        "ma20_slope_5d_pct": 2.79,
+        "close_location_pct": 83.04,
+        "higher_low": true,
+        "trend_phase": "REACCELERATING",
         "phase_evidence": {
-          "return_3d_pct": 5.37,
-          "return_5d_pct": 9.27,
-          "previous_5d_return_pct": -13.55,
+          "return_3d_pct": 30.02,
+          "return_5d_pct": 22.94,
+          "previous_5d_return_pct": 4.34,
           "positive_days_5d": 3,
           "negative_days_5d": 2,
-          "up_day_volume_ratio_5d": 0.987,
-          "down_day_volume_ratio_5d": 0.858,
-          "volume_ratio_1d": 1.228,
-          "volume_ratio_5d": 0.936,
-          "close_location_pct": 100.0,
-          "close_location_3d_avg_pct": 50.99,
-          "max_close_drawdown_10d_pct": -14.86,
-          "prior_5d_high": 21.48,
-          "prior_20d_low": 18.56,
-          "recent_3d_low": 18.6,
-          "fresh_break": false,
+          "up_day_volume_ratio_5d": 1.398,
+          "down_day_volume_ratio_5d": 0.997,
+          "volume_ratio_1d": 1.281,
+          "volume_ratio_5d": 1.238,
+          "close_location_pct": 83.04,
+          "close_location_3d_avg_pct": 94.09,
+          "max_close_drawdown_10d_pct": -7.11,
+          "prior_5d_high": 69.27,
+          "prior_20d_low": 50.51,
+          "recent_3d_low": 56.58,
+          "fresh_break": true,
           "pullback_low_holds": true,
           "weak_close_high_volume": false,
           "signal_uses_completed_bars_only": true
         }
       },
-      "entry_assessment_verification": "VERIFIED",
+      "entry_assessment_verification": "ENTRY_ANCHOR_UNVERIFIED",
       "entry_research_scenarios": [
         {
-          "verification": "VERIFIED",
-          "not_buy_order": true,
-          "mode": "BREAKOUT",
-          "confirmation": "PENDING",
-          "anchor_source": "phase_evidence.prior_5d_high",
-          "anchor_price": 21.48,
-          "entry_basis": "尚未越过近五日高点，优先观察放量突破与收盘确认。",
-          "failure_basis": "突破后重新有效跌破该结构关口。",
-          "confirmation_condition": "放量突破并收盘站稳，核验均线距离和上方阻力后再评估。",
-          "avoid_condition": "冲高回落、缩量假突破或主力资金转弱时暂缓。",
-          "hypothetical_entry_zone": [
-            21.523,
-            22.017
-          ],
-          "hypothetical_failure_price": 21.373,
-          "hypothetical_risk_pct": 2.93,
-          "hypothetical_reward_R": null,
-          "verified_overhead_price": null,
-          "observation_zone": null,
-          "calculation_status": "HYPOTHETICAL_BREAKOUT_ONLY",
-          "hypothetical_risk_gate": "OVERHEAD_UNKNOWN"
-        },
-        {
-          "verification": "VERIFIED",
-          "not_buy_order": true,
-          "mode": "PULLBACK",
-          "confirmation": "PENDING",
-          "anchor_source": "ma20",
-          "anchor_price": 21.368,
-          "entry_basis": "观察MA20附近能否形成有效回踩及收复。",
-          "failure_basis": "回踩后无法收复并伴随承接恶化。",
-          "confirmation_condition": "真实回踩低点形成、收盘重新站上MA20且反弹确认。",
-          "avoid_condition": "均线继续快速下行或放量破位时暂缓。",
-          "hypothetical_entry_zone": null,
-          "hypothetical_failure_price": null,
-          "hypothetical_risk_pct": null,
-          "hypothetical_reward_R": null,
-          "verified_overhead_price": null,
-          "observation_zone": [
-            20.727,
-            21.795
-          ],
-          "calculation_status": "AWAIT_REAL_STRUCTURE"
+          "verification": "ENTRY_ANCHOR_UNVERIFIED",
+          "not_buy_order": true
         }
       ],
       "setup_type": null,
@@ -2246,33 +2701,173 @@
       "upside_to_resistance_R": null,
       "exit_plan": null,
       "rank": 2
+    },
+    {
+      "code": "601869",
+      "company_name": "长飞光纤",
+      "industry_name": "通信线缆及配套",
+      "current_price": 243.58,
+      "trend_name": "新一代通信网",
+      "industry_code": "S730205",
+      "market_state": "趋势确认",
+      "trend_state": "T1",
+      "status": "WAIT",
+      "wait_reason": "WAIT_CONFIRMATION",
+      "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+      "transmission": "SUPPORTED",
+      "structure_confirmed": false,
+      "data_date": "2026-11-30",
+      "price_basis": "completed_daily_bar",
+      "research_falsifier": "20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。",
+      "source_review": "10月31日三季报及关联交易额度，11月3日权益分派；本轮未发现近5交易日新增重大订单公告。 20日价格仍为负且远低于MA60，短期涨停与资金集中可能带来高波动。",
+      "model_priority": null,
+      "model_reason": null,
+      "research_quality_evidence": {
+        "status": "VERIFIED",
+        "asof_date": "2026-11-30",
+        "score": 60.0,
+        "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+        "components": {
+          "core_profit_yoy_pct": 1846.3219,
+          "operating_cashflow_per_share": 5.5501,
+          "core_growth_component": 1.0,
+          "cashflow_component": 1.0,
+          "peer_percentiles": {
+            "10": 0.0,
+            "20": 0.0,
+            "60": 0.0
+          },
+          "negative_cashflow_penalty": 0.0,
+          "score_is_provisional_not_probability": true
+        },
+        "report_date": "2026-09-30",
+        "notice_date": "2026-10-31",
+        "update_date": "2026-10-31"
+      },
+      "trend_phase": "TRANSITION",
+      "phase_evidence": {
+        "return_3d_pct": 22.96,
+        "return_5d_pct": 15.95,
+        "previous_5d_return_pct": -6.83,
+        "positive_days_5d": 3,
+        "negative_days_5d": 2,
+        "up_day_volume_ratio_5d": 0.888,
+        "down_day_volume_ratio_5d": 0.802,
+        "volume_ratio_1d": 0.944,
+        "volume_ratio_5d": 0.853,
+        "close_location_pct": 100.0,
+        "close_location_3d_avg_pct": 82.05,
+        "max_close_drawdown_10d_pct": -12.15,
+        "prior_5d_high": 228.36,
+        "prior_20d_low": 195.0,
+        "recent_3d_low": 196.58,
+        "fresh_break": true,
+        "pullback_low_holds": true,
+        "weak_close_high_volume": false,
+        "signal_uses_completed_bars_only": true
+      },
+      "technical_context": {
+        "ma20": 234.841,
+        "ma60": 334.8715,
+        "support_invalidation": 236.57,
+        "breakout_level": null,
+        "prior_60d_high": 483.8,
+        "attention_resistance": {
+          "status": "VERIFIED",
+          "price": 266.365,
+          "date": "2026-03-12",
+          "source": "asof_180bar_confirmed_pivot",
+          "history_points": 180
+        },
+        "recent_acceptance": {
+          "pattern": "NO_RECENT_CLOSE_SUPPORT",
+          "support_close_band": null,
+          "support_dates": [],
+          "support_low": null,
+          "signal_day_low": 228.88,
+          "intraday_support_broken": null,
+          "lookback_trading_days": 3,
+          "data_date": "2026-11-30",
+          "observation_only": true
+        },
+        "first_effective_resistance": {
+          "date": "2026-11-05",
+          "price": 282.0
+        },
+        "distance_to_ma20_pct": 3.72,
+        "chase_risk": "low",
+        "volume_ratio_1d_vs_20d": 0.944,
+        "volume_ratio_5d_vs_20d": 0.853,
+        "relative_strength_20d_vs_market_pct": -6.08,
+        "ma20_slope_5d_pct": -6.34,
+        "close_location_pct": 100.0,
+        "higher_low": false,
+        "trend_phase": "TRANSITION",
+        "phase_evidence": {
+          "return_3d_pct": 22.96,
+          "return_5d_pct": 15.95,
+          "previous_5d_return_pct": -6.83,
+          "positive_days_5d": 3,
+          "negative_days_5d": 2,
+          "up_day_volume_ratio_5d": 0.888,
+          "down_day_volume_ratio_5d": 0.802,
+          "volume_ratio_1d": 0.944,
+          "volume_ratio_5d": 0.853,
+          "close_location_pct": 100.0,
+          "close_location_3d_avg_pct": 82.05,
+          "max_close_drawdown_10d_pct": -12.15,
+          "prior_5d_high": 228.36,
+          "prior_20d_low": 195.0,
+          "recent_3d_low": 196.58,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        }
+      },
+      "entry_assessment_verification": "VERIFIED",
+      "entry_research_scenarios": [
+        {
+          "verification": "VERIFIED",
+          "not_buy_order": true,
+          "mode": "PULLBACK",
+          "confirmation": "PENDING",
+          "anchor_source": "phase_evidence.prior_5d_high",
+          "anchor_price": 228.36,
+          "entry_basis": "涨停越过近端高点但中期仍属修复，只观察突破后的真实回踩承接。",
+          "failure_basis": "回踩放量跌回原突破关口且无法收复。",
+          "confirmation_condition": "需要回踩不破、量能收敛并出现新的收盘确认，随后由程序核验风险。",
+          "avoid_condition": "次日高开加速、资金快速转负或回踩无承接时暂缓。",
+          "hypothetical_entry_zone": null,
+          "hypothetical_failure_price": null,
+          "hypothetical_risk_pct": null,
+          "hypothetical_reward_R": null,
+          "verified_overhead_price": null,
+          "observation_zone": null,
+          "calculation_status": "AWAIT_REAL_STRUCTURE"
+        }
+      ],
+      "setup_type": null,
+      "entry_zone": null,
+      "max_entry_price": null,
+      "entry_trigger": null,
+      "invalidation_price": null,
+      "invalidation_rule": null,
+      "initial_risk_pct": null,
+      "upside_to_resistance_R": null,
+      "exit_plan": null,
+      "rank": 3
     }
   ],
-  "drop": [],
-  "ready": [],
   "fresh_mainline_provenance": {
-    "source_trade_date": "2026-11-27",
+    "source_trade_date": "2026-11-30",
     "run": "frozen_top5_locked_model_top1_independent_risk",
     "old_formal_or_replay_used_as_input": false,
-    "github_actions_run_id": "45994752348",
-    "technical_rebuilt_at": "2026-11-27T19:58:52.580639+08:00",
-    "industry_handoff_sha": "efb98e416836e76035bc9106a241780688074263",
-    "frozen_company_index_sha": "4cc09ad487a1f49a0e6ca96fa93fde14ec6b77e2",
-    "company_review_sha": "89f0a39720b89f2462f10541ed5693637ff4415d",
-    "company_research_admission_sha": "844c385c76d04d23c6b69af7e265e2507521cb25"
-  },
-  "manual_full_rerun": {
-    "mode": "USER_AUTHORIZED_FULL_RERUN",
-    "request_id": "manual-20261127-entry-v1-114136",
-    "trade_date": "2026-11-27",
-    "requested_at": "2026-11-27T19:41:36+08:00",
-    "reason": "用户明确授权今日完整重跑，验证移除固定日期限制后的通用入场协议，重新冻结候选和资金并独立研究全部候选。",
-    "supersedes_run_id": "trend-buy-formal-main-45987517890",
-    "supersedes_formal_blob_sha": "2fc3dfe107d9babc3745c3d8c9caadb48e528572",
-    "supersedes_handoff_blob_sha": "671e22ab80d373b8b20b2bc4cacb2653c34b61a1",
-    "rerun_industries": [
-      "S270202",
-      "S730205"
-    ]
+    "github_actions_run_id": "46406099522",
+    "technical_rebuilt_at": "2026-11-30T19:06:37.499875+08:00",
+    "industry_handoff_sha": "887e270060485dd9fdb33f23918a92bec49527a4",
+    "frozen_company_index_sha": "b7bab591f3128527b12057dcdc75a5a8241d5446",
+    "company_review_sha": "807d21535c3825ca693c405fd4b184ad9ed9ee2e",
+    "company_research_admission_sha": "e5e06dcd23aec01a3b040186719b45aad15cddf7"
   }
 }
