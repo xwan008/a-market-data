@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'scripts/intraday_focus_trial.py'
+      - 'scripts/intraday_sw3.py'
+      - 'scripts/probe_sw3_transport.py'
+      - 'data/research/intraday_sw3_index_catalog.json'
       - 'scripts/intraday_focus_history.py'
       - 'tests/test_intraday_focus_trial.py'
       - 'tests/test_intraday_focus_history.py'
@@ -30,3 +33,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_intraday_focus_trial.py' -v
           python -m unittest discover -s tests -p 'test_intraday_crossday.py' -v
           python -m unittest discover -s tests -p 'test_frozen_trend_buy_fund_flow.py' -v
+      - name: Probe public official SW3 index timeline (read-only diagnostics)
+        run: python scripts/intraday_sw3.py 850822:印制电路板 851025:通信线缆及配套
+      - name: Probe verified intermediate chain and alternate public index feeds
+        run: python scripts/probe_sw3_transport.py
