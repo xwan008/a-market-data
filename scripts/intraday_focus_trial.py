@@ -372,7 +372,11 @@ def parse_flow_anchor(x,received,fields,stamp_field,source):
         raise ValueError("FLOW_ANCHOR_NOT_LIVE")
     if abs(row["main_net"]-row["large_net"]-row["super_net"])>max(100,abs(row["main_net"])*.001):
         raise ValueError("FLOW_ANCHOR_CLASSIFICATION")
-    if abs(row["main_net"]+row["mid_net"]+row["small_net"])>max(100,row["amount_cny"]*.000001):
+    # Live category totals can update asynchronously (observed in matching batch/single samples).
+    # Retain the residual for audit, reject material imbalance; do not apply this
+    # live tolerance to completed-day reconciliation.
+    row["balance_residual_cny"]=row["main_net"]+row["mid_net"]+row["small_net"]
+    if abs(row["balance_residual_cny"])>max(100,row["amount_cny"]*.0001):
         raise ValueError("FLOW_ANCHOR_BALANCE")
     if any(abs(row[k])>row["amount_cny"] for k in context_quality.FLOW_KEYS):
         raise ValueError("FLOW_ANCHOR_AMOUNT")
