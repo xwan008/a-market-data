@@ -1,8 +1,10 @@
-# Intraday cross-day context contract
+# 已退役消费者｜旧版跨日数据生产说明（仅历史兼容）
+
+本文件仅描述旧版数据结构和归档机制，保留供旧代码维护及审计。当前 `A股盘中深度研判` 唯一生效规则为 [INTRADAY_FOCUS_UPGRADE_DRAFT.md](INTRADAY_FOCUS_UPGRADE_DRAFT.md)。以下旧版字段、七日窗口及 state 迁移规则不得作为当前 focus SHADOW 的决策规则、数据来源或写入权限。
 
 The GitHub Actions snapshot builder materializes **optional** historical references
-directly into research/intraday_market_snapshot.json, the only live input used by
-the ChatGPT intraday monitor aside from research/intraday_monitor_state.json.
+directly into research/intraday_market_snapshot.json, the historical live input of the retired monitor, alongside its former
+research/intraday_monitor_state.json. Neither file is a current focus SHADOW input.
 
 - trends[*].history_context.seven_day: median current-constituent returns and
   positive-constituent ratio over **seven completed return intervals** through
