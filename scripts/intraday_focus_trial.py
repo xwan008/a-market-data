@@ -16,6 +16,7 @@ import urllib.request
 import on_demand_market_probe as p
 import intraday_focus_history as history
 import intraday_context_quality as context_quality
+import intraday_sw3 as sw3
 from trend_buy_handoff import validate_items, project
 from validate_trend_publication_pair import validate as validate_pair
 
@@ -113,7 +114,8 @@ def baseline(expected):
         raise ValueError("BASELINE_NO_ELIGIBLE_TREND")
     rows=validate_items(h)
     return {"trade_date":expected,"run_id":h["source_run_id"],"symbols":[symbol(x["code"]) for x in rows],
-            "industries":{symbol(x["code"]):x.get("industry_name") for x in rows}}
+            "industries":{symbol(x["code"]):x.get("industry_name") for x in rows},
+            "industry_codes":{symbol(x["code"]):x.get("industry_code") for x in rows}}
 
 def provider_stamp(value):
     if value is None or value in ("","-"):
@@ -448,11 +450,13 @@ def main():
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
         histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
+        sw3f=pool.submit(wrapped,lambda:sw3.collect(ROOT,targets,b.get("data",{}),expected))
         anchorf=pool.submit(wrapped,lambda:live_flow_anchors(targets))
         rows=collect(targets)
         board=boardf.result()
         activity=activityf.result()
         anchors=anchorf.result()
+        sw3_result=sw3f.result()
         board_extra=wrapped(lambda:missing_board_quotes(rows,board.get("data",{})))
         breadth=breadthf.result()
         indexes={sym:f.result() for sym,f in idxf.items()}
@@ -479,7 +483,11 @@ def main():
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     industries=b.get("data",{}).get("industries",{})
-    related={sym:related_board(sym,row,boards,indexes,industries) for sym,row in rows.items()}
+    sw3_data=sw3_result.get("data",{})
+    sw3_mappings=sw3_data.get("mappings",{})
+    sw3_indexes=sw3_data.get("indexes",{})
+    related={sym:sw3.preferred(row,sw3_mappings.get(sym,{}),sw3_indexes,
+                             related_board(sym,row,boards,indexes,industries)) for sym,row in rows.items()}
     for row in rows.values():
         row["core_gate"]=stock_gate(row,expected) if shadow else "CLOSE_TEST_ONLY"
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
@@ -497,7 +505,7 @@ def main():
             "market_activity_candidate":activity,"board_direct_lookup_status":board_extra["status"],
             "flow_anchor_status":anchors["status"],
             "board_source_status":board["status"],"board_source_error":board.get("error"),
-            "related_boards":related,"status":status,"live_core_valid_count":valid_count,
+            "related_boards":related,"sw3_collection_status":sw3_result["status"],"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
             "publication_prepared_at":p.now().isoformat(),"production_eligible":False}
     assert set(result["stocks"])==public|private
