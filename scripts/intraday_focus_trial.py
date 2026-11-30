@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 import on_demand_market_probe as p
 import intraday_focus_history as history
+import intraday_context_quality as context_quality
 from trend_buy_handoff import validate_items, project
 from validate_trend_publication_pair import validate as validate_pair
 
@@ -148,13 +149,14 @@ def east_quote(sym):
 
 def board_quotes():
     rows={}
-    for page in range(1,5):
+    for page in range(1,21):
         d,received=east_request("clist/get",{"pn":page,"pz":100,"po":1,"np":1,"fltt":2,"fid":"f12","fs":"m:90+t:2+f:!50","fields":"f12,f14,f2,f3,f6,f62,f104,f105,f124"})
         items=d.get("diff")
         if isinstance(items,dict):
             items=list(items.values())
         if not isinstance(items,list):
             raise ValueError("BOARD_SCHEMA")
+        before=len(rows)
         for x in items:
             name=x.get("f14")
             if not isinstance(name,str) or name in rows:
@@ -167,7 +169,7 @@ def board_quotes():
                         "change_pct_candidate":x.get("f3"),"amount_candidate":x.get("f6"),"main_flow_candidate":x.get("f62"),
                         "up":x.get("f104"),"down":x.get("f105"),"quote_at":stamp.isoformat() if stamp else None,
                         "quality":p.classify(stamp,received) if stamp else "TIME_UNVERIFIED"}
-        if len(rows)>=d.get("total",len(rows)) or not items:
+        if len(rows)>=d.get("total",len(rows)) or not items or len(rows)==before:
             break
     if not rows:
         raise ValueError("BOARD_EMPTY")
@@ -333,6 +335,61 @@ def market_breadth():
         raise ValueError("BREADTH_EMPTY")
     return {"source":"eastmoney","scope":"provider_index_market_counts_not_all_A_verified","received_at":received.isoformat(),"rows":out}
 
+# Public provider code/name seeds, verified against live identity before use.
+BOARD_SEEDS={"通信设备":"BK0448","元件":"BK0459"}
+
+def missing_board_quotes(rows,boards):
+    names={data(row["components"],"east_quote").get("provider_industry") for row in rows.values()}
+    wanted={code:name for name,code in BOARD_SEEDS.items() if name in names and name not in boards}
+    if not wanted:
+        return {}
+    d,received=east_request("ulist.np/get",{"secids":",".join("90."+code for code in wanted),
+                              "fltt":2,"fields":"f12,f14,f3,f6,f62,f104,f105,f124"})
+    items=d.get("diff") or []
+    if isinstance(items,dict):
+        items=list(items.values())
+    out={}
+    for x in items:
+        name=x.get("f14"); code=x.get("f12")
+        if wanted.get(code)!=name or name is None:
+            continue
+        stamp=provider_stamp(x.get("f124"))
+        if p.classify(stamp,received)!="LIVE":
+            continue
+        out[name]={"source":"eastmoney","board_code":code,"name":name,
+                   "change_pct_candidate":x.get("f3"),"amount_candidate":x.get("f6"),
+                   "main_flow_candidate":x.get("f62"),"up":x.get("f104"),"down":x.get("f105"),
+                   "quote_at":stamp.isoformat(),"quality":"LIVE","lookup":"direct_code_identity_checked"}
+    return out
+
+def live_flow_anchors(symbols):
+    if not symbols:
+        return {}
+    secids=",".join(("1." if sym.startswith("sh") else "0.")+sym[2:] for sym in symbols)
+    d,received=east_request("ulist.np/get",{"secids":secids,"fltt":2,
+                   "fields":"f12,f13,f6,f62,f66,f72,f78,f84,f124"})
+    items=d.get("diff") or []
+    if isinstance(items,dict):
+        items=list(items.values())
+    out={}
+    for x in items:
+        try:
+            sym={0:"sz",1:"sh"}[int(x["f13"])]+str(x["f12"])
+            if sym not in symbols:
+                continue
+            stamp=provider_stamp(x["f124"])
+            row={"quote_at":stamp.isoformat(),"quality":p.classify(stamp,received),
+                 "received_at":received.isoformat(),"source":"eastmoney_ulist"}
+            for key,field in {"amount_cny":"f6","main_net":"f62","super_net":"f66",
+                              "large_net":"f72","mid_net":"f78","small_net":"f84"}.items():
+                row[key]=p.number(x[field])
+            if abs(row["main_net"]-row["large_net"]-row["super_net"])>max(100,abs(row["main_net"])*.001):
+                continue
+            out[sym]=row
+        except (ValueError,KeyError,TypeError,OverflowError,OSError):
+            continue
+    return out
+
 def related_board(sym,row,boards,indexes,industries):
     name=data(row["components"],"east_quote").get("provider_industry")
     if not name and "银行" in (industries.get(sym) or ""):
@@ -379,6 +436,7 @@ def main():
         hf=pool.submit(wrapped,holdings)
         boardf=pool.submit(wrapped,board_quotes)
         breadthf=pool.submit(wrapped,market_breadth)
+        activityf=pool.submit(wrapped,context_quality.market_activity)
         idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
         b=bf.result(); h=hf.result()
         public=set(b.get("data",{}).get("symbols",[]))
@@ -390,8 +448,12 @@ def main():
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
         histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
+        anchorf=pool.submit(wrapped,lambda:live_flow_anchors(targets))
         rows=collect(targets)
         board=boardf.result()
+        activity=activityf.result()
+        anchors=anchorf.result()
+        board_extra=wrapped(lambda:missing_board_quotes(rows,board.get("data",{})))
         breadth=breadthf.result()
         indexes={sym:f.result() for sym,f in idxf.items()}
         for sym,row in rows.items():
@@ -401,6 +463,10 @@ def main():
         row["crossday_context"]=contexts.get(sym,[])
         hist=row["historical_fund_flow"].get("data",{})
         live=data(row["components"],"fund_flow")
+        anchor=anchors.get("data",{}).get(sym,{})
+        row["fund_flow_live_anchor"]=anchor
+        evidence=wrapped(lambda:context_quality.flow_evidence(data(row["components"],"minute"),live,anchor,row["metrics"]["volume_units_crosschecked"]))
+        row["fund_flow_evidence"]=evidence.get("data",{"status":"UNVERIFIED","error":evidence.get("error")})
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
@@ -409,7 +475,7 @@ def main():
         target=ROOT/"research/intraday_crossday_archive.json"
         if archive!=history.load(target):
             Path("focus_trial_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
-    boards=board.get("data",{})
+    boards={**board.get("data",{}),**board_extra.get("data",{})}
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     industries=b.get("data",{}).get("industries",{})
@@ -428,6 +494,8 @@ def main():
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":"BASELINE_UNAVAILABLE"},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
+            "market_activity_candidate":activity,"board_direct_lookup_status":board_extra["status"],
+            "flow_anchor_status":anchors["status"],
             "board_source_status":board["status"],"board_source_error":board.get("error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
