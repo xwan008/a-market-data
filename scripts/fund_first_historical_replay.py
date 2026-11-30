@@ -112,17 +112,41 @@ def eastmoney_historical(code, dates, frozen_price):
 def evaluate(entries, comparison, outcome_root, day):
     # Outcomes only read after A/B/C are fixed; never passed to selector.
     expected=SESSIONS[SESSIONS.index(day)+1:][:5]
+    dates=[day]+expected
     cache={}
-    out={}
+    controls={}
     for e in entries:
         code=e["code"]
         h=pre.history_for(outcome_root,code,cache).get("history") or []
-        by={r["date"]:r for r in h}
-        if day not in by or abs(by[day]["close"]-e["asof_price"])>=.005:
-            raise ValueError("OUTCOME_SIGNAL_PRICE_BASIS:"+code)
-        if any(d not in by or not pre.positive(by[d].get("close")) for d in expected):
-            raise ValueError("OUTCOME_MISSING_SESSION:"+code)
-        out[code]=[by[d]["close"]/by[day]["close"]-1 for d in expected]
+        controls[code]={r["date"]:r["close"] for r in h
+                        if r["date"] in dates and pre.positive(r.get("close"))}
+
+    def one(e):
+        code=e["code"]
+        raw=quotes.parse_tencent(flow.get(quotes.tencent_url(code,dates),"https://gu.qq.com/"),code,dates)
+        flow.require(abs(raw[day]["close"]-e["asof_price"])<.005,
+                     "RAW_OUTCOME_SIGNAL_PRICE_CONFLICT:"+code)
+        by=controls[code]
+        gaps={d:{"archive_close":by.get(d),"raw_close":raw[d]["close"]}
+              for d in dates if d not in by or abs(by[d]-raw[d]["close"])>=.005}
+        independent=None
+        if gaps:
+            em=quotes.eastmoney_quotes(code,dates)
+            independent=quotes.compare_rows(raw,em)
+            flow.require(independent["status"]=="VERIFIED" and independent["days"]==len(dates)
+                         and independent["max_close_gap"] is not None,
+                         "INDEPENDENT_RAW_OUTCOME_CONFLICT:"+code+":"+str(independent))
+        # Raw price return, excluding dividend/distribution adjustment.
+        seq=[raw[d]["close"]/raw[day]["close"]-1 for d in expected]
+        diagnostic={"archive_mismatch":gaps,"independent_control":independent,
+                    "source":quotes.tencent_url(code,dates)}
+        return code,seq,diagnostic
+    out={}
+    diagnostic={}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        for code,seq,info in ex.map(one,entries):
+            out[code]=seq
+            diagnostic[code]=info
     result={}
     for n in (1,3,5):
         if len(expected)<n:
@@ -146,6 +170,10 @@ def evaluate(entries, comparison, outcome_root, day):
                 "mean_stock_close_mdd_pct":mean(mdd(c) for c in comparison[k])}
                 for k in ("A","B","C")},
             "peer_returns_pct":ret}
+    result["price_validation"]={"basis":"UNADJUSTED_CLOSE_TO_CLOSE_EX_DIVIDENDS",
+        "peer_count":len(entries),"archive_mismatch_count":sum(bool(x["archive_mismatch"]) for x in diagnostic.values()),
+        "independently_verified_mismatch_count":sum(x["independent_control"] is not None for x in diagnostic.values()),
+        "mismatches":{c:v for c,v in diagnostic.items() if v["archive_mismatch"]}}
     return result
 
 
