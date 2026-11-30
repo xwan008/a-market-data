@@ -13,6 +13,7 @@ on:
       - 'tests/test_intraday_focus_history.py'
       - 'skill/INTRADAY_FOCUS_UPGRADE_DRAFT.md'
       - '.github/workflows/update-intraday-snapshot.yml'
+      - 'cloudflare/intraday-trigger/**'
       - '.github/workflows/validate-intraday-continuity.yml'
 
 permissions:
@@ -27,6 +28,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check current Cloudflare trigger entry (no dispatch)
+        run: |
+          node --check cloudflare/intraday-trigger/src/index.mjs
+          node --input-type=module -e 'import fs from "node:fs"; const text=fs.readFileSync("cloudflare/intraday-trigger/wrangler.toml","utf8"); for (const cron of ["37 1,2 * * MON-FRI","17 5 * * MON-FRI","27 6 * * MON-FRI"]) if (!text.includes(JSON.stringify(cron))) throw Error("missing current cron: "+cron); if(text.includes("37 1,2,5,6")) throw Error("legacy cron");'
       - name: Probe public Eastmoney board name discovery (read-only)
         run: python scripts/probe_eastmoney_board_search.py
       - name: Probe current public fund endpoints (read-only)
