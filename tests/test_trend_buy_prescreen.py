@@ -29,10 +29,11 @@ class PreScreenTests(unittest.TestCase):
         score, reason=mod.compact_opportunity(technical(),DAY)
         self.assertIsNone(reason)
         self.assertEqual(score["trend_phase"],"REPAIRING")
-        self.assertGreater(score["opportunity_score"],.5)
+        self.assertAlmostEqual(score["price_structure_score"],.67)
+        self.assertNotIn("opportunity_score",score)
         self.assertTrue(score["reference_is_not_buy_signal"])
 
-    def test_cooling_leader_does_not_take_top5_research_slot(self):
+    def test_cooling_leader_lacks_entry_priority_evidence(self):
         score, reason=mod.compact_opportunity(technical(trend_phase="COOLING"),DAY)
         self.assertIsNone(score)
         self.assertEqual(reason,"NEW_ENTRY_COOLING")
@@ -50,10 +51,13 @@ class PreScreenTests(unittest.TestCase):
         self.assertLess(b["entry_score"],a["entry_score"])
         self.assertIsNone(b["reference_risk_pct"])
 
-    def test_high_chase_risk_reduces_opportunity(self):
+    def test_no_alternative_opportunity_score(self):
         a,_=mod.compact_opportunity(technical(),DAY)
         b,_=mod.compact_opportunity(technical(chase_risk="high"),DAY)
-        self.assertLess(b["opportunity_score"],a["opportunity_score"])
+        self.assertEqual(a["price_structure_score"],b["price_structure_score"])
+        self.assertEqual(a["entry_score"],b["entry_score"])
+        self.assertNotIn("opportunity_score",a)
+        self.assertNotIn("opportunity_score",b)
 
 if __name__=="__main__":
     unittest.main()

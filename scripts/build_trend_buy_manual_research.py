@@ -92,12 +92,10 @@ def hard_reason(c):
         return "JOINT_DETERIORATION"
     return None
 
-def scores(industry_rows, *, financial_mode="BASIC"):
-    """CORE_FIRST prefers audited non-recurring-excluded earnings."""
-    if financial_mode not in ("BASIC","CORE_FIRST"):
-        raise ValueError("unsupported_financial_scoring_mode")
+def scores(industry_rows):
+    """Single financial score: prefer verified non-recurring-excluded earnings."""
     def profit_growth(c):
-        if financial_mode=="CORE_FIRST" and isnum(c.get("deduct_net_profit_yoy")):
+        if isnum(c.get("deduct_net_profit_yoy")):
             return fnum(c,"deduct_net_profit_yoy")
         if isnum(c.get("deduct_basic_eps_yoy")):
             return fnum(c,"deduct_basic_eps_yoy")
@@ -122,8 +120,7 @@ def scores(industry_rows, *, financial_mode="BASIC"):
         gr=(rev[i]+profits[i])*.5
         a,b=fnum(c,"basic_eps"),fnum(c,"deduct_basic_eps")
         noncore=abs(a-b)/max(abs(a),.01)*100 if a is not None and b is not None else None
-        if (financial_mode=="CORE_FIRST" and
-                isnum(c.get("nonrecurring_profit_share_pct"))):
+        if isnum(c.get("nonrecurring_profit_share_pct")):
             noncore=abs(c["nonrecurring_profit_share_pct"])
         quality=.5*(1 if (c.get("operating_cashflow_per_share") or 0)>0 else 0)+.5*(.5 if noncore is None else 1 if noncore<20 else 0)
         core=profit_growth(c)
@@ -154,7 +151,7 @@ def clamp01(x):
 
 
 def compact_opportunity(structure, trade_date):
-    """Cheap deterministic opportunity proxy; never substitutes for a trade plan."""
+    """Entry eligibility and component evidence only; never an alternate TOP5 score."""
     if (not isinstance(structure, dict)
         or structure.get("data_status")!="verified"
         or structure.get("data_date")!=trade_date
@@ -197,13 +194,7 @@ def compact_opportunity(structure, trade_date):
     volume_score+=(.30*clamp01(loc/100) if isnum(loc) else 0)
     rs=structure.get("relative_strength_20d_vs_market_pct")
     rs_score=clamp01((rs+5)/15) if isnum(rs) else .5
-    opportunity=(.35*entry+.30*price_score+.20*volume_score+.15*rs_score)
-    if structure.get("chase_risk")=="high":
-        opportunity*=.55
-    if context.get("weak_close_high_volume"):
-        opportunity*=.65
-    return {"opportunity_score":round(opportunity,6),
-            "trend_phase":phase, "entry_score":round(entry,4),
+    return {"trend_phase":phase, "entry_score":round(entry,4),
             "price_structure_score":round(price_score,4),
             "volume_quality_score":round(volume_score,4),
             "relative_strength_score":round(rs_score,4),
@@ -327,8 +318,8 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                 scored.append(row)
         audit["hard_eligible"]+=len(valid)
         # Recompute peer ranks on the surviving pool, in both modes.
-        financial_scores=scores(scored,financial_mode="CORE_FIRST")
-        ranked=[]
+        financial_scores=scores(scored)
+        audited_entries=[]
         for c,metric in zip(valid,financial_scores):
             price_structure=((structure.get("companies") or {}).get(c["code"])
                              if structure is not None else scoped.get(c["code"],c))
@@ -345,27 +336,22 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                "valuation_match":metric[3],"trend_health":metric[4],
                "growth_risk":metric[5],
                "opportunity":opportunity,"excluded_reason":reason}
-            d["audit_opportunity_score"]=(round(opportunity["opportunity_score"],6)
-                                          if opportunity is not None else None)
             # Audit all hard-eligible companies; entry unavailability does NOT
             # remove an otherwise valid leadership candidate.
-            ranked.append((c,d))
+            audited_entries.append((c,d))
             audit["lightweight_scanned"].append(d)
-        ranked.sort(key=lambda row:(row[1]["audit_opportunity_score"] is None,
-                                    -(row[1]["audit_opportunity_score"] or 0),
-                                    row[0]["code"]))
         if audit_only:
             # Full eligible company audit only, no alternative
             # Top5 ranking/selection or model research is performed here.
             audit["research_slots_per_industry"][code]=0
-            for c,d in ranked:
+            for c,d in audited_entries:
                 audit["pre_screened_out"].append({
                     "code":c["code"],"industry_code":code,
                     "reason":"PROGRAM_SELECTION_PENDING"})
             continue
         if admission_by_industry is None:
             raise ValueError("ADMISSION_REQUIRED_FOR_COMPANY_RESEARCH")
-        eligible_lookup={c["code"]:(c,d) for c,d in ranked}
+        eligible_lookup={c["code"]:(c,d) for c,d in audited_entries}
         chosen=admission_by_industry[code]
         if any(company_code not in eligible_lookup for company_code in chosen):
             raise ValueError("PROGRAM_SELECTED_NOT_HARD_ELIGIBLE:"+code)
@@ -373,7 +359,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         # findings. NOT_SUPPORTED is judged DROP downstream, not removed here.
         accepted=[eligible_lookup[company_code] for company_code in chosen]
         chosen_set=set(chosen)
-        for c,d in ranked:
+        for c,d in audited_entries:
             if c["code"] not in chosen_set:
                 audit["pre_screened_out"].append({
                     "code":c["code"],"industry_code":code,
@@ -391,11 +377,9 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         raise ValueError("screen_selection_partition_mismatch")
     # Reconstruct a numeric, source-dated company-quality proxy for the
     # frozen admitted cohort. Never reinterpret ordinal model_rank as distance.
-    quality_evidence={}
-    if finance_snapshot is not None:
-        from trend_buy_research_quality import verified_quality_for_selected
-        quality_evidence=verified_quality_for_selected(
-            selected,finance_snapshot,day,trend["signals"],ROOT)
+    from trend_buy_research_quality import verified_quality_for_selected
+    quality_evidence=verified_quality_for_selected(
+        selected,finance_snapshot,day,trend["signals"],ROOT)
     candidate=[]
     no_source=[]
     missing_review=[]
@@ -462,7 +446,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     audit["selected_company_count"]=len(candidate)
     audit["research_scope"]=("python_top5_before_model_review"
                                 if admission_by_industry is not None
-                                else "dynamic_tertiary_industry_top5_after_lightweight_scan")
+                                else "full_hard_eligible_audit_only")
     audit["prescreen_version"]="CANONICAL" if admission_by_industry is not None else "AUDIT_ONLY"
     audit["model_rank_missing_codes"]=missing_model_rank
     audit["verified_program_admission"]=bool(admission_by_industry is not None)
@@ -519,7 +503,7 @@ def main():
     p.add_argument("--output",required=True)
     p.add_argument("--admission",required=True,
                    help="Mandatory frozen same-day program candidate selection; no alternative formal path")
-    p.add_argument("--model-top1-research",action="store_true",help="Research branch only: no full model ranking; never a formal input")
+    p.add_argument("--model-top1-research",action="store_true",help="Build locked TOP1 research input for the sole formal adapter; no full model ranking or direct publication")
     a=p.parse_args()
     if a.model_top1_research:
         for target in (a.output,a.structure_output):
