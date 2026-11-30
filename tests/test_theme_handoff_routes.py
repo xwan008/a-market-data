@@ -210,11 +210,11 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                 tampered = copy.deepcopy(handoff)
                 tampered["source_formal_blob_sha"] = "0" * 40
                 write("trend_buy_handoff.json", tampered)
-                with self.assertRaisesRegex(ValueError, "BASELINE_PAIR"):
+                with self.assertRaisesRegex(ValueError, "BASELINE_BUY_PAIR"):
                     focus.baseline(day)
                 write("trend_buy_handoff.json", handoff)
                 # A valid pair from another session is not a fresh baseline.
-                with self.assertRaisesRegex(ValueError, "BASELINE_DATE"):
+                with self.assertRaisesRegex(ValueError, "BASELINE_SECTOR_DATE"):
                     focus.baseline("2026-11-30")
                 bad_sector = copy.deepcopy(sector)
                 bad_sector["signals"][0]["industry_codes"] = ["S999999"]
@@ -226,9 +226,10 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                 empty_registry["trends"][0]["in_new_position_priority"] = False
                 write("trend_registry.json", empty_registry)
                 write("trend_handoff.json", {**sector, "signals": []})
-                with self.assertRaisesRegex(ValueError, "BASELINE_NO_ELIGIBLE_TREND"):
-                    focus.baseline(day)
-                self.assertEqual(focus.wrapped(lambda: focus.baseline(day))["status"], "failed")
+                empty = focus.baseline(day)
+                self.assertEqual(empty["scope_status"], "NO_ELIGIBLE_TREND")
+                self.assertEqual(empty["symbols"], [])
+                self.assertEqual(focus.wrapped(lambda: focus.baseline(day))["status"], "ok")
 
     def test_empty_company_pool_fails(self):
         handoff, index, registry = fixtures()
