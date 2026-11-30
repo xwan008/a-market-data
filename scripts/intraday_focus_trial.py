@@ -375,6 +375,30 @@ def direct_board_quotes(wanted):
                    "quote_at":stamp.isoformat(),"quality":"LIVE","lookup":"direct_code_identity_checked"}
     return out
 
+def discover_board_code(name):
+    """Exact-name Eastmoney security search; reject stock, fuzzy and ambiguous matches."""
+    if not isinstance(name,str) or not name or len(name)>64:
+        raise ValueError("BOARD_NAME")
+    url="https://searchapi.eastmoney.com/api/suggest/get?"+urllib.parse.urlencode(
+        {"input":name,"type":"14","count":10,"token":"D43BF722C8E33BDC906FB84D85E326E8"})
+    with EAST_LOCK:
+        raw,_=p.get(url,referer="https://quote.eastmoney.com/")
+    d=json.loads(raw).get("QuotationCodeTable",{}).get("Data")
+    if d is None:
+        return None
+    if not isinstance(d,list):
+        raise ValueError("BOARD_SEARCH_SCHEMA")
+    candidates=set()
+    for x in d:
+        code=x.get("Code")
+        if (x.get("Name")==name and isinstance(code,str) and re.fullmatch(r"BK\d{4}",code)
+                and x.get("Classify")=="BK" and str(x.get("MktNum"))=="90"
+                and x.get("QuoteID")=="90."+code):
+            candidates.add(code)
+    if len(candidates)>1:
+        raise ValueError("BOARD_SEARCH_AMBIGUOUS")
+    return next(iter(candidates),None)
+
 def board_members(code):
     """Public constituent identity only. No constituent prices or index calculation."""
     if not re.fullmatch(r"BK\d{4}",code):
@@ -453,25 +477,29 @@ def resolve_board_context(rows,formal,previous,indexes,today):
         if q.get("quality")=="LIVE" and isinstance(name,str) and name:
             provider[sym]=name
     cache=checked_board_cache(previous,today)
-    fine=set(industries.values()); broad=set(provider.values())
+    fine=set(industries.values())
+    # The broad fallback is the vendor's own live industry name. Normalize only
+    # terminal Roman levels for this fallback, never for SW3 fine matching.
+    broad={re.sub(r"[ⅠⅡⅢⅣⅤ]+$","",n).strip() for n in provider.values()}
     seeds={**BOARD_SEEDS,**FINE_BOARD_SEEDS}
     wanted={name:seeds.get(name) or cache.get(name,{}).get("board_code")
-            for name in fine|broad}
-    unknown={name for name,code in wanted.items() if not code}
-    discovery={"status":"not_needed"}
-    # Lazy discovery, bounded by the existing request budget. A directory failure
-    # cannot invalidate known code mappings or the core stock collection.
+            for name in sorted(fine|broad) if name}
+    unknown=[name for name in wanted if not wanted[name]]
+    discovery={"status":"not_needed","attempted":0,"matched":0}
+    # No full directory scan on each round. Discover only a bounded number of
+    # new names (fine first), then query the resulting codes in a single batch.
+    # A provider search failure never blocks the already known mappings.
+    unknown=sorted(unknown,key=lambda n:(n not in fine,n))[:4]
     if unknown:
-        catalog=wrapped(board_quotes)
-        discovery={"status":catalog["status"],"error":catalog.get("error")}
-        for name in unknown:
-            item=catalog.get("data",{}).get(name)
-            if item:
-                wanted[name]=item["board_code"]
+        with cf.ThreadPoolExecutor(max_workers=2) as pool:
+            found=dict(zip(unknown,pool.map(lambda n:wrapped(lambda:discover_board_code(n)),unknown)))
+        for name,result in found.items():
+            if result.get("data"):
+                wanted[name]=result["data"]
+        discovery={"status":"ok" if all(x["status"]=="ok" for x in found.values()) else "partial",
+                   "attempted":len(unknown),"matched":sum(bool(x.get("data")) for x in found.values())}
     wanted={name:code for name,code in wanted.items() if code}
-    # Verify membership once for each new fine mapping (bounded; known seeds first).
-    # The cache stores only public board member identities, never the target role.
-    checks=0
+    checks=[]
     for name in sorted(fine,key=lambda n:(n not in FINE_BOARD_SEEDS,n)):
         code=wanted.get(name)
         if not code:
@@ -480,20 +508,31 @@ def resolve_board_context(rows,formal,previous,indexes,today):
         old=cache.get(name,{})
         if old.get("board_code")==code and old.get("kind")=="member_verified" and targets.issubset(old.get("members",[])):
             continue
-        if checks>=2:
-            continue
-        checks+=1
-        result=wrapped(lambda code=code:board_members(code))
-        members=result.get("data",[])
-        if members and targets.intersection(members):
-            cache[name]={"name":name,"board_code":code,"verified_on":today,"kind":"member_verified","members":members}
+        if len(checks)<4:
+            checks.append((name,code,targets))
+    # Only fetch public member identities for uncached/new/expired classifications.
+    # No whole-industry quote scan and no member-price queries.
+    member_results={}
+    if checks:
+        with cf.ThreadPoolExecutor(max_workers=2) as pool:
+            found=pool.map(lambda item:wrapped(lambda:board_members(item[1])),checks)
+            member_results={item[0]:(item,result) for item,result in zip(checks,found)}
+    # Quote request is last so the board timestamp is as fresh as possible.
     direct=wrapped(lambda:direct_board_quotes(wanted))
     quotes=direct.get("data",{})
+    for name,(item,result) in member_results.items():
+        _,code,targets=item
+        if result["status"]!="ok":
+            continue
+        members=result.get("data",[])
+        if not targets.intersection(members):
+            # A successful current member list disproves an obsolete cached match.
+            cache.pop(name,None)
+        elif name in quotes and quotes[name]["board_code"]==code:
+            cache[name]={"name":name,"board_code":code,"verified_on":today,"kind":"member_verified","members":members}
     for name in broad:
-        if name in quotes and name not in cache:
+        if name in quotes and (name not in cache or cache[name]["board_code"]!=quotes[name]["board_code"]):
             cache[name]={"name":name,"board_code":quotes[name]["board_code"],"verified_on":today,"kind":"provider_name","members":[]}
-    # Persist only name/code mappings whose identity was verified and whose public
-    # member list matched the monitored stock(s); no prices are cached.
     related={}
     for sym in rows:
         n=industries.get(sym); record=cache.get(n,{})
@@ -502,9 +541,11 @@ def resolve_board_context(rows,formal,previous,indexes,today):
                 and sym in record.get("members",[])):
             related[sym]={"taxonomy":"eastmoney_fine_member_verified_proxy_not_SW3","data":quote,"status":"ok"}
             continue
-        name=provider.get(sym)
+        original=provider.get(sym)
+        name=re.sub(r"[ⅠⅡⅢⅣⅤ]+$","",original).strip() if original else None
         if name in quotes:
-            related[sym]={"taxonomy":"eastmoney_proxy_not_SW3","data":quotes[name],"status":"ok"}
+            related[sym]={"taxonomy":"eastmoney_proxy_not_SW3" if name==original else "eastmoney_normalized_name_proxy_not_SW3",
+                          "data":quotes[name],"status":"ok"}
             continue
         bank=indexes.get("sz399986",{})
         if ("银行" in (name or "") or "银行" in (n or "")) and bank.get("status")=="ok" and bank.get("data",{}).get("quality")=="LIVE":
@@ -513,6 +554,7 @@ def resolve_board_context(rows,formal,previous,indexes,today):
             related[sym]={"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"}
     cache={name:item for name,item in sorted(cache.items(),key=lambda x:(x[1]["verified_on"],x[0]),reverse=True)[:BOARD_CACHE_LIMIT]}
     return {"related":related,"cache":cache,"direct_status":direct["status"],"discovery":discovery,
+            "member_checks":{"attempted":len(checks),"successful":sum(r["status"]=="ok" for _,r in member_results.values())},
             "direct_error":direct.get("error")}
 
 def parse_flow_anchor(x,received,fields,stamp_field,source):
@@ -691,6 +733,7 @@ def main():
             "market_activity_candidate":activity,"board_direct_lookup_status":board_data.get("direct_status","failed"),
             "board_mapping_cache":board_data.get("cache",checked_board_cache(previous,today)),
             "board_discovery":board_data.get("discovery",{"status":"failed"}),
+            "board_member_checks":board_data.get("member_checks",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "board_source_status":board_data.get("direct_status","failed"),"board_source_error":board.get("error") or board_data.get("direct_error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
