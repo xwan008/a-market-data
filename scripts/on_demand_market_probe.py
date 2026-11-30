@@ -108,12 +108,22 @@ def timestamp_error(code, stamp, received):
     return ValueError(f"{code}:point={stamp.isoformat()},received={received.isoformat()}")
 
 
+def completed_minute_labels(received):
+    expected=[]
+    for begin,end in [(570,690),(780,900)]:
+        for hm in range(begin+1,end+1):
+            t=dt.datetime.combine(received.date(),dt.time(hm//60,hm%60),TZ)
+            if t<=received.replace(second=0,microsecond=0)-dt.timedelta(minutes=1):
+                expected.append(t.strftime("%H%M"))
+    return expected
+
+
 def parse_minute(text, received, symbol):
     body=json.loads(text)
     block=body["data"][symbol]["data"]
     date=dt.datetime.strptime(str(block["date"]).replace("-",""),"%Y%m%d").date()
     if date!=received.date():
-        raise ValueError("MINUTE_DATE_MISMATCH")
+        raise ValueError(f"MINUTE_DATE_MISMATCH:date={date},received={received.isoformat()}")
     rows=[]
     excluded_postclose=[]
     excluded_future=[]
@@ -150,12 +160,7 @@ def parse_minute(text, received, symbol):
     if not rows:
         raise ValueError("MINUTE_EMPTY")
     stamp=dt.datetime.combine(date,dt.datetime.strptime(rows[-1]["time"],"%H%M").time(),TZ)
-    expected=[]
-    for begin,end in [(570,690),(780,900)]:
-        for hm in range(begin+1,end+1):
-            t=dt.datetime.combine(date,dt.time(hm//60,hm%60),TZ)
-            if t<=received.replace(second=0,microsecond=0)-dt.timedelta(minutes=1):
-                expected.append(t.strftime("%H%M"))
+    expected=completed_minute_labels(received)
     present={r["time"] for r in rows}
     # Invalid completed points remain explicit gaps; never invent a point or fill with zero.
     missing=sorted(set(t for t in expected if t not in present) | set(excluded_invalid))
@@ -280,7 +285,11 @@ def parse_eastmoney_flow(txt,received,symbol):
     if not rows:
         raise ValueError("FLOW_EMPTY")
     stamp=dt.datetime.fromisoformat(rows[-1]["time"])
-    return {"source":"eastmoney","received_at":received.isoformat(),"quality":classify(stamp,received),
+    present={dt.datetime.fromisoformat(row["time"]).strftime("%H%M") for row in rows}
+    missing=sorted(set(t for t in completed_minute_labels(received) if t not in present) |
+                   {dt.datetime.fromisoformat(t).strftime("%H%M") for t in excluded_invalid})
+    return {"source":"eastmoney","received_at":received.isoformat(),"last_minute_at":stamp.isoformat(),
+            "quality":classify(stamp,received),"missing_minutes":missing,
             "unit":"CNY_candidate","cumulative_semantics_verified":False,
             "excluded_future_times":excluded_future,"excluded_invalid_times":excluded_invalid,
             "points":rows}
