@@ -250,7 +250,7 @@ def summary(row):
             "minute_points":len(data(cs,"minute").get("points",[])),
             "minute_diagnostics":{k:data(cs,"minute").get(k) for k in ("received_at","last_minute_at","missing_minutes","excluded_future_times","excluded_invalid_times")},
             "flow_points":len(data(cs,"fund_flow").get("points",[])),
-            "flow_diagnostics":{k:data(cs,"fund_flow").get(k) for k in ("received_at","excluded_future_times","excluded_invalid_times")},
+            "flow_diagnostics":{k:data(cs,"fund_flow").get(k) for k in ("received_at","last_minute_at","missing_minutes","excluded_future_times","excluded_invalid_times")},
             "daily_bars":len(data(cs,"daily").get("bars",[])),
             "metrics":row["metrics"],"historical_fund_flow_status":row.get("historical_fund_flow",{}).get("status"),
             "historical_fund_flow_days":len(row.get("historical_fund_flow",{}).get("data",{}).get("daily",[])),
@@ -418,7 +418,7 @@ def main():
         row["core_gate"]=stock_gate(row,expected) if shadow else "CLOSE_TEST_ONLY"
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     status="CLOSE_TEST_ONLY" if not shadow else ("PARTIAL" if valid_count else "FAILED")
-    if shadow and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
+    if shadow and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and not data(row["components"],"fund_flow").get("missing_minutes") and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status="CORE_AND_CONTEXT_AVAILABLE_SHADOW"
     # The only portfolio metadata is source availability; never embed private records.
     result={"schema_version":2,"result_kind":"a_share_intraday_focus_shadow" if shadow else "focus_pipeline_trial","mode":"SHADOW" if shadow else "CLOSE_TEST",
