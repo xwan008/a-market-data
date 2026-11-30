@@ -66,7 +66,12 @@ def percentile(values):
 def fnum(row,key):
     return row.get(key) if isnum(row.get(key)) else None
 
+FINANCIAL_HARD_FILTER_POLICY="CORE_DETERIORATION_V1"
+
 def hard_reason(c):
+    # Apply to frozen rows with the validated, as-of core-profit overlay.
+    # Missing/non-finite core profit is unknown, not a loss or a fallback.
+
     name=str(c.get("name") or "")
     if "ST" in name.upper() or "退" in name:
         return "ST_OR_DELISTING"
@@ -78,6 +83,13 @@ def hard_reason(c):
         return "KEY_DATA_MISSING"
     if c["revenue_yoy"] < -20 and c["net_profit_yoy"] < -50:
         return "REVENUE_AND_PROFIT_COLLAPSE"
+    revenue,core=c["revenue_yoy"],c.get("deduct_net_profit_yoy")
+    if revenue < -30:
+        return "REVENUE_SEVERE"
+    if isnum(core) and core < -70:
+        return "CORE_PROFIT_SEVERE"
+    if revenue < -15 and isnum(core) and core < -30:
+        return "JOINT_DETERIORATION"
     return None
 
 def scores(industry_rows, *, financial_mode="BASIC"):
@@ -213,20 +225,20 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     vault=read(evidence_path)
     admission_by_industry=None
     admission_contract=None
-    finance_snapshot=None
-    financial_patch=None
+    # Both the cheap program admission scan and formal review apply the
+    # same validated financial overlay BEFORE the hard filter.
+    from prepare_trend_buy_candidates import (
+        validate_admission,prepare,validated_core_patch,validate_financial_source)
+    finance_snapshot=read(ROOT/"data/research/core_profit_refresh_latest.json")
+    validate_financial_source(finance_snapshot,trend["trade_date"])
+    financial_patch=validated_core_patch
     if admission_path is not None:
-        from prepare_trend_buy_candidates import (
-            validate_admission,prepare,validated_core_patch)
-        finance_snapshot=read(ROOT/"data/research/core_profit_refresh_latest.json")
-        financial_patch=validated_core_patch
         admission_contract=read(Path(admission_path))
         admission_by_industry=validate_admission(ROOT,admission_contract)
         # No model may provide an arbitrary look-alike file to force preferred
         # tickers into formal publication: reproduce Python research selection.
         expected=prepare(ROOT)
-        if ([x["selected_codes"] for x in expected["industries"]]
-                != [x["selected_codes"] for x in admission_contract["industries"]]
+        if (expected["industries"] != admission_contract["industries"]
                 or expected["trade_date"]!=admission_contract["trade_date"]):
             raise ValueError("PRESCREEN_ADMISSION_REPLAY_NOT_IDENTICAL")
     structure=read(Path(structure_path)) if structure_path else None
@@ -295,27 +307,27 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     selected=[]
     audit["lightweight_scanned"]=[]
     audit["research_slots_per_industry"]={}
-    audit["financial_scoring_mode"]=("VERIFIED_CORE" if finance_snapshot is not None
-                                     else "AUDIT_INPUT")
+    audit["financial_scoring_mode"]="VERIFIED_CORE"
+    audit["financial_hard_filter_policy"]=FINANCIAL_HARD_FILTER_POLICY
+    audit["financial_hard_filter_unknown_core_codes"]=[]
     for code in industries:
         items=universe[code]
         valid=[]
+        scored=[]
         for c in items:
-            fail=hard_reason(c)
+            row={**c,**financial_patch(
+                c,finance_snapshot["records"].get(c["code"]),day)[0]}
+            fail=hard_reason(row)
+            if not isnum(row.get("deduct_net_profit_yoy")):
+                audit["financial_hard_filter_unknown_core_codes"].append(c["code"])
             if fail:
                 audit["hard_filtered"].append({"code":c["code"],"reason":fail})
             else:
                 valid.append(c)
+                scored.append(row)
         audit["hard_eligible"]+=len(valid)
-        # The published audit must explain the SAME audited-core financial
-        # calculations that were used to freeze the program selection.
-        if finance_snapshot is not None:
-            scored=[{**c,**financial_patch(
-                c,finance_snapshot["records"].get(c["code"]),day)[0]}
-                    for c in valid]
-            financial_scores=scores(scored,financial_mode="CORE_FIRST")
-        else:
-            financial_scores=scores(valid)
+        # Recompute peer ranks on the surviving pool, in both modes.
+        financial_scores=scores(scored,financial_mode="CORE_FIRST")
         ranked=[]
         for c,metric in zip(valid,financial_scores):
             price_structure=((structure.get("companies") or {}).get(c["code"])

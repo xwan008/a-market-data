@@ -36,6 +36,26 @@ def snap(provider="tencent",incomplete=False):
 
 
 class FundFlowTest(TestCase):
+    def test_empty_group_has_no_fabricated_flow_or_network_call(self):
+        sector="S421001"
+        a={"trade_date":DAY,"industries":[{"industry_code":sector,
+            "selected_codes":[],"admission_status":"NO_CANDIDATES"}]}
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls,tz=None):return cls(2026,11,25,19,0,tzinfo=tz)
+        with mock.patch.object(f.dt,"datetime",Clock),mock.patch.object(f,"read",return_value={"trade_date":DAY}),mock.patch.object(f,"actual_quotes") as quotes,mock.patch.object(f,"collect_stock") as collect:
+            result=f.build(Path("."),a)
+        quotes.assert_not_called()
+        collect.assert_not_called()
+        self.assertEqual(f.validate(a,result),{sector:"SKIPPED_NO_CANDIDATES"})
+        p={"industry_code":sector,"status":"NO_SELECTION","candidate_codes":[],"top1_code":None}
+        f.validate_selections({**a,"fund_flow":result},{"items":[p]})
+        with self.assertRaisesRegex(ValueError,"MUST_ABSTAIN"):
+            f.validate_selections({**a,"fund_flow":result},{"items":[{**p,"status":"COMPLETE"}]})
+        result["groups"][0]["status"]="VERIFIED"
+        with self.assertRaisesRegex(ValueError,"EMPTY_ROSTER_INVALID"):
+            f.validate(a,result)
+
     def test_windows_use_weighted_amount_and_no_missing_zero(self):
         rows=[{"date":d,"main_net_cny":i+1,"amount_cny":(i+1)*10} for i,d in enumerate(DATES)]
         m=f.metrics(rows)
