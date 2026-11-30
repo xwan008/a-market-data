@@ -38,9 +38,11 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
     roster = {c["code"]: c for c in research["companies"]}
     states = {s.lower(): [] for s in engine.STATES}
     groups, focus = [], []
+    admitted={g["industry_code"]:g for g in admission["industries"]}
     for item in result["items"]:
         industry, code, status = item["industry_code"], item["top1_code"], item["risk_status"]
-        theme = roster[item["candidate_codes"][0]]["trend_name"]
+        theme = (roster[item["candidate_codes"][0]]["trend_name"]
+                 if item["candidate_codes"] else admitted[industry]["trend_name"])
         group = {"trend_name": theme, "industry_code": industry,
                  "attention_ranking_policy": POLICY, "items": []}
         if code is not None:

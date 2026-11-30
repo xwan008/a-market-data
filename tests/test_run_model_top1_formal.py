@@ -55,6 +55,44 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertIsNone(h["items"][0]["entry_zone"])
         self.assertEqual(h["items"][0]["attention_rank"],1)
 
+    def test_empty_peer_group_does_not_block_other_groups(self):
+        f=self.f
+        sector="S421001"
+        f.admission["industries"].append({"industry_code":sector,"trend_name":"航空运输",
+            "selected_codes":[],"admission_status":"NO_CANDIDATES",
+            "reason":"INSUFFICIENT_QUALIFIED_PEERS","comparable_peer_count":2})
+        f.admission["fund_flow"]["groups"].append({"industry_code":sector,"candidate_codes":[],
+            "status":"SKIPPED_NO_CANDIDATES","provider":None,"stocks":{},"attempts":[]})
+        empty={"industry_code":sector,"candidate_codes":[],"status":"NO_SELECTION",
+            "top1_code":None,"reason":"INSUFFICIENT_QUALIFIED_PEERS"}
+        f.selections["items"].append(empty)
+        def bind():
+            f.raw=json.dumps(f.admission).encode()
+            f.selections["source_blob"]=formal.model.git_blob_sha(f.raw)
+        bind()
+        with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
+            result=self.run_formal()
+        self.assertEqual(evaluate.call_count,1)
+        self.assertEqual(result["top1_decisions"][1]["selection_status"],"NO_SELECTION")
+        self.assertEqual(result["top1_by_industry"][1]["items"],[])
+        self.assertEqual(len(handoff.project(result,"synthetic-sha")["items"]),1)
+        empty["status"]="INCOMPLETE"
+        with self.assertRaisesRegex(ValueError,"EMPTY_ROSTER_MUST_ABSTAIN"):
+            self.run_formal()
+        empty["status"]="NO_SELECTION"
+        f.admission["industries"]=f.admission["industries"][1:]
+        f.admission["selected_company_count"]=0
+        f.admission["fund_flow"]["groups"]=f.admission["fund_flow"]["groups"][1:]
+        f.selections["items"]=[empty]
+        f.research["companies"]=[]
+        f.research["selected_company_count"]=0
+        self.evidence["reviews"]=[]
+        bind()
+        with patch.object(formal.engine,"evaluate_candidate") as evaluate:
+            result=self.run_formal()
+        evaluate.assert_not_called()
+        self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
+
     def test_fund_missing_blocks_complete_before_risk(self):
         del self.f.admission["fund_flow"]
         self.f.raw=json.dumps(self.f.admission).encode()

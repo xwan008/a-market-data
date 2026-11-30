@@ -84,7 +84,7 @@ jobs:
                   if old.get('trade_date')==day and 'fund_flow' in old:
                       validate_admission(Path('.'),old)
                       statuses={g['industry_code']:g['status'] for g in old['fund_flow']['groups']}
-                      funded=(old.get('manual_rerun_request_id')==manual['request_id'] if manual else (all(s=='VERIFIED' for s in statuses.values()) or (not retryable and os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch')))
+                      funded=(old.get('manual_rerun_request_id')==manual['request_id'] if manual else (all(s in ('VERIFIED','SKIPPED_NO_CANDIDATES') for s in statuses.values()) or (not retryable and os.getenv('GITHUB_EVENT_NAME')!='workflow_dispatch')))
               except (KeyError,ValueError,FileNotFoundError,TypeError):
                   pass
           allow=(window and not locked and not funded and idx.get('trade_date')==day
@@ -126,8 +126,10 @@ jobs:
               protected={p['industry_code'] for p in prior['model_top1_selection']['items'] if p['status']!='INCOMPLETE'}
               if protected:
                   assert {k:v for k,v in old.items() if k!='fund_flow'}==x,'REVISION_PROTECTED_INPUT_CHANGED'
-                  assert protected<={g['industry_code'] for g in old['fund_flow']['groups'] if g['status']=='VERIFIED'},'REVISION_PROTECTED_FUND_MISSING'
-          assert all(1<=len(g['selected_codes'])<=5 for g in x['industries'])
+                  assert protected<={g['industry_code'] for g in old['fund_flow']['groups'] if g['status'] in ('VERIFIED','SKIPPED_NO_CANDIDATES')},'REVISION_PROTECTED_FUND_MISSING'
+          assert all(1<=len(g['selected_codes'])<=5 or
+                     (g['selected_codes']==[] and g.get('admission_status')=='NO_CANDIDATES')
+                     for g in x['industries'])
           print('PROGRAM_MODEL_SCOPE_FREEZE',x['trade_date'],x['selected_company_count'])
           PY
       - name: Collect same-session fund evidence for frozen TOP5 only
@@ -245,5 +247,5 @@ jobs:
           f=json.loads(Path('/tmp/live-fund-test.json').read_text())
           assert f['industries']==a['industries']
           print('LIVE_FUND_GROUPS',json.dumps([{k:g[k] for k in ('industry_code','status','provider','attempts')} for g in f['fund_flow']['groups']],ensure_ascii=False))
-          assert all(g['status']=='VERIFIED' for g in f['fund_flow']['groups']), 'LIVE_SOURCE_UNAVAILABLE'
+          assert all(g['status'] in ('VERIFIED','SKIPPED_NO_CANDIDATES') for g in f['fund_flow']['groups']), 'LIVE_SOURCE_UNAVAILABLE'
           PY
