@@ -173,7 +173,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         protocol = (root / "TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
         buy = (root / "TREND_BUY_CANONICAL.md").read_text(encoding="utf-8")
         routing = (root / "TREND_HANDOFF_ROUTING_OVERRIDE.md").read_text(encoding="utf-8")
-        intraday = (root / "INTRADAY_MONITOR_CANONICAL.md").read_text(encoding="utf-8")
+        intraday = (root / "INTRADAY_FOCUS_UPGRADE_DRAFT.md").read_text(encoding="utf-8")
         # Research reviews the surge promptly but a deadline never forces
         # confirmation. The formal stock route is narrower than the registry.
         self.assertIn("### 2.2 本轮机会的D1/D2/D3验证", protocol)
@@ -208,7 +208,9 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("CORE/DIRECT+趋势确认", routing)
         self.assertIn("不得通过人工alias", routing)
         self.assertIn("只接收同日期已确认且直接受益的申万三级行业", buy)
-        self.assertIn("不得把上一日", intraday)
+        self.assertIn("不读取旧买点榜", intraday)
+        self.assertIn("不能称空榜或沿用旧候选", intraday)
+        self.assertIn("上一实际交易日", intraday)
         # Reject legacy descriptions that silently restore old permissions.
         for obsolete in (
             "仅候选/确认连续复核",
