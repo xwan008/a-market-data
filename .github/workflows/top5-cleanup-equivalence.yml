@@ -1,0 +1,74 @@
+name: TOP5 cleanup exact-equivalence replay
+on:
+  push:
+    branches: [research/top5-cleanup-equivalence-20261130]
+    paths:
+      - 'experiments/top5_cleanup_equivalence.py'
+      - '.github/workflows/top5-cleanup-equivalence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/research/top5-cleanup-equivalence-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 11
+      matrix:
+        include:
+          - date: '2026-11-16'
+            ref: 09decc254498c8c53d9d1f5ef2562a68c316f461
+          - date: '2026-11-17'
+            ref: a65d6852e2115ecf186865cc41ed90e890e08093
+          - date: '2026-11-18'
+            ref: 8a03bba7bf8a7482f0262eccbdf0c257cec4f6bc
+          - date: '2026-11-19'
+            ref: 19c1303a24168d59a9aad893bc0bcd78fe3b0e1c
+          - date: '2026-11-20'
+            ref: b8501ab00eefb96b5c4b9f794fa884a09fe5acad
+          - date: '2026-11-23'
+            ref: 944ff39729558dbc4aa7a8c54291ec1dee1aadf0
+          - date: '2026-11-24'
+            ref: ef4d570eeeeec3c8874bfe9ddadb5d9f4f1455b9
+          - date: '2026-11-25'
+            ref: bfe9b1d51da5797c02882ea658e143a5d11b7a5c
+          - date: '2026-11-26'
+            ref: 953b79b15febec9059ec989f6f04e84e7fdf11c3
+          - date: '2026-11-27'
+            ref: ff85f32920ece56a18c705f8e3065e2d8cc4e795
+          - date: '2026-11-30'
+            ref: 9ccd63f20c3bd5fad093ec08262d79aee0b009dc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+          fetch-depth: 3
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: asof
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r asof/requirements.txt
+      - name: Assert identical admission and every peer ranking score
+        run: |
+          set -euo pipefail
+          current="$PWD/current"
+          cp current/experiments/top5_cleanup_equivalence.py asof/scripts/
+          cd asof
+          for f in trend_buy_prescreen_core.py prepare_trend_buy_candidates.py build_trend_buy_manual_research.py trend_buy_research_quality.py; do
+            git -C "$current" show 913d9b02ab8d27552bb4aa11298328830cf7e49f:scripts/$f > scripts/$f
+          done
+          python scripts/top5_cleanup_equivalence.py /tmp/before.json
+          cp "$current/scripts/trend_buy_prescreen_core.py" "$current/scripts/prepare_trend_buy_candidates.py" "$current/scripts/build_trend_buy_manual_research.py" "$current/scripts/trend_buy_research_quality.py" scripts/
+          python scripts/top5_cleanup_equivalence.py /tmp/after.json
+          python - <<'PY'
+          import json
+          a=json.load(open('/tmp/before.json'))
+          b=json.load(open('/tmp/after.json'))
+          assert a==b,'CLEANUP_CHANGED_SELECTION_OR_PEER_EVIDENCE'
+          print('CLEANUP_EQUIVALENT',a['admission']['trade_date'],'groups',len(a['admission']['industries']),'peers',sum(map(len,a['full_peer_scores'].values())))
+          PY
