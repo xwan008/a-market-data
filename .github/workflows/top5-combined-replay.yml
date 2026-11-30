@@ -64,7 +64,7 @@ jobs:
           cp "$current/scripts/trend_buy_prescreen_core.py" scripts/
           python scripts/top5_combined_replay.py --arm C_rank --output "$work/C_rank.json"
           cp "$work/old_core.py" scripts/trend_buy_prescreen_core.py
-          cp "$current/scripts/build_trend_buy_manual_research.py" "$current/scripts/prepare_trend_buy_candidates.py" scripts/
+          cp "$current/scripts/build_trend_buy_manual_research.py" "$current/scripts/prepare_trend_buy_candidates.py" "$current/scripts/trend_buy_research_quality.py" scripts/
           python scripts/top5_combined_replay.py --arm B_finance --output "$work/B_finance.json"
           cp "$current/scripts/trend_buy_prescreen_core.py" scripts/
           python scripts/top5_combined_replay.py --arm D_combined --output "$work/D_combined.json"
