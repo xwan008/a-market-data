@@ -251,4 +251,67 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ACTIVITY_TIME_UNVERIFIED"):
             f.context_quality.parse_activity(html.replace("2026-11-30 13:17:45","unknown"),received)
 
+
+class SW3IndexTests(unittest.TestCase):
+    def test_repository_catalog_covers_current_universe(self):
+        import json
+        idx=json.loads((f.ROOT/"data/low_risk/index.json").read_text())
+        catalog=json.loads((f.ROOT/"data/research/intraday_sw3_index_catalog.json").read_text())["industries"]
+        self.assertEqual(len(catalog),346)
+        self.assertTrue(all(catalog.get(k,{}).get("name")==v["industry_name"] for k,v in idx["industries"].items()))
+        self.assertEqual(catalog["S270202"]["index_code"],"850822")
+        self.assertEqual(catalog["S730205"]["index_code"],"851025")
+
+    def test_formal_and_holding_mapping_and_conflict(self):
+        catalog={"taxonomy":"SW2021_L3","industries":{
+            "S270202":{"name":"印制电路板","index_code":"850822","published_in_2021_table":True},
+            "S730205":{"name":"通信线缆及配套","index_code":"851025","published_in_2021_table":True}}}
+        company={"trade_date_reference":"2026-11-27","companies":{
+            "600105":{"sw_level3_code":"S730205","sw_level3_name":"通信线缆及配套","mapping_status":"mapped"}}}
+        baseline={"industry_codes":{"sz002815":"S270202"},"industries":{"sz002815":"印制电路板"}}
+        with patch.object(f.sw3,"load_json",side_effect=[catalog,company]):
+            m=f.sw3.mappings(f.ROOT,["sz002815","sh600105","sz000001"],baseline,"2026-11-27")
+        self.assertEqual(m["sz002815"]["mapping_source"],"formal_handoff")
+        self.assertEqual(m["sh600105"]["index_code"],"851025")
+        self.assertEqual(m["sz000001"]["status"],"MAPPING_UNRESOLVED")
+        baseline={"industry_codes":{"sh600105":"S270202"},"industries":{"sh600105":"印制电路板"}}
+        with patch.object(f.sw3,"load_json",side_effect=[catalog,company]):
+            self.assertEqual(f.sw3.mappings(f.ROOT,["sh600105"],baseline,"2026-11-27")["sh600105"]["status"],"MAPPING_CONFLICT")
+
+    def test_official_identity_freshness_and_prev_close(self):
+        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
+        def row(time,price=101,code="850822",date="2026-11-30"):
+            return {"l1":code,"l2":"印制电路板","l8":price,"trading_date":date,"trading_time":time}
+        x=f.sw3.parse_timeline([row("13:17:00"),row("13:18:00",999)],received,"850822","印制电路板")
+        self.assertEqual(x["quality"],"LIVE")
+        self.assertEqual(x["points"][-1]["price"],101)
+        self.assertEqual(len(x["excluded_future_times"]),1)
+        for bad in [row("13:17:00",code="851025"),row("13:17:00",date="2026-11-27")]:
+            with self.assertRaises(ValueError):
+                f.sw3.parse_timeline([bad],received,"850822","印制电路板")
+        daily=[{"swindexcode":"850822","bargaindate":"2026-11-27","closeindex":100},
+               {"swindexcode":"850822","bargaindate":"2026-11-30","closeindex":999}]
+        with patch.object(f.sw3,"sw_get",side_effect=[([row("13:17:00")],received),(daily,received)]):
+            q=f.sw3.fetch_index("850822","印制电路板","2026-11-27")
+        self.assertEqual(q["baseline_status"],"VERIFIED")
+        self.assertAlmostEqual(q["change_pct"],1)
+        with self.assertRaisesRegex(ValueError,"SW3_PREV_CLOSE_UNAVAILABLE"):
+            f.sw3.prev_close(daily,"850822","2026-11-26")
+
+    def test_relative_alignment_and_proxy_fallback(self):
+        stamp="2026-11-30T13:17:00+08:00"
+        minute={"quality":"LIVE","trade_date":"2026-11-30","last_minute_at":stamp,
+                "missing_minutes":[],"points":[{"time":"1317","price":10.5}]}
+        row={"components":{"minute":{"data":minute},"tencent_quote":{"data":{"quality":"LIVE","prev_close":10}}}}
+        index={"quality":"LIVE","baseline_status":"VERIFIED","trade_date":"2026-11-30",
+               "prev_close":100,"quote_at":stamp,"points":[{"time":stamp,"price":102}]}
+        mapping={"status":"MAPPED","index_code":"850822"}
+        proxy={"taxonomy":"eastmoney_proxy_not_SW3","status":"ok","data":{"quality":"LIVE"}}
+        result=f.sw3.preferred(row,mapping,{"850822":{"data":index}},proxy)
+        self.assertEqual(result["taxonomy"],"SW2021_L3")
+        self.assertAlmostEqual(result["relative_strength"]["relative_strength_pp"],3)
+        self.assertEqual(result["eastmoney_or_other_proxy"],proxy)
+        index["quality"]="STALE_OR_INVALID"
+        self.assertEqual(f.sw3.preferred(row,mapping,{"850822":{"data":index}},proxy)["taxonomy"],proxy["taxonomy"])
+
 if __name__=="__main__": unittest.main()
