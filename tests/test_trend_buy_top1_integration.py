@@ -48,6 +48,12 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
         for g in a["industries"]:
             sector=g["industry_code"]
             codes=g["selected_codes"]
+            if not codes:
+                groups.append({"industry_code":sector,"candidate_codes":[],
+                    "status":"SKIPPED_NO_CANDIDATES","provider":None,"stocks":{},"attempts":[]})
+                picks.append({"industry_code":sector,"candidate_codes":[],"status":"NO_SELECTION",
+                    "top1_code":None,"reason":"INSUFFICIENT_QUALIFIED_PEERS"})
+                continue
             stocks={}
             for code in codes:
                 hist=pre.history_for(ROOT,code,cache)["history"]
@@ -97,7 +103,7 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             technical=json.loads(structures.read_text())
             with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
                 output=formal.generate(raw,research,technical,ev,"synthetic-only")
-            self.assertEqual(evaluate.call_count,len(picks))
+            self.assertEqual(evaluate.call_count,sum(p["top1_code"] is not None for p in picks))
             self.assertEqual([p["top1_code"] for p in output["top1_decisions"]],[p["top1_code"] for p in picks])
             self.assertEqual(output["python_top5_by_industry"],a["industries"])
             self.assertEqual([x["code"] for x in handoff.project(output,"synthetic-sha")["items"]],
