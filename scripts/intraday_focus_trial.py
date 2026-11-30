@@ -147,39 +147,6 @@ def east_quote(sym):
             "amount_cny_candidate":optional("f48"),"volume_ratio_candidate":optional("f50"),
             "turnover_pct_candidate":optional("f168"),"provider_industry":d.get("f127")}
 
-def board_quotes():
-    rows={}; ambiguous=set()
-    for page in range(1,5):
-        d,received=east_request("clist/get",{"pn":page,"pz":100,"po":1,"np":1,"fltt":2,"fid":"f12","fs":"m:90+t:2+f:!50","fields":"f12,f14,f2,f3,f6,f62,f104,f105,f124"})
-        items=d.get("diff")
-        if isinstance(items,dict):
-            items=list(items.values())
-        if not isinstance(items,list):
-            raise ValueError("BOARD_SCHEMA")
-        before=len(rows)
-        for x in items:
-            name=x.get("f14")
-            code=x.get("f12")
-            if not isinstance(name,str) or not isinstance(code,str) or not re.fullmatch(r"BK\d{4}",code):
-                continue
-            if name in rows:
-                if rows[name]["board_code"]!=code:
-                    ambiguous.add(name)
-                continue
-            try:
-                stamp=provider_stamp(x.get("f124"))
-            except (ValueError,TypeError,OverflowError,OSError):
-                stamp=None
-            rows[name]={"source":"eastmoney","board_code":x.get("f12"),"name":name,
-                        "change_pct_candidate":x.get("f3"),"amount_candidate":x.get("f6"),"main_flow_candidate":x.get("f62"),
-                        "up":x.get("f104"),"down":x.get("f105"),"quote_at":stamp.isoformat() if stamp else None,
-                        "quality":p.classify(stamp,received) if stamp else "TIME_UNVERIFIED"}
-        if len(rows)>=d.get("total",len(rows)) or not items or len(rows)==before:
-            break
-    if not rows:
-        raise ValueError("BOARD_EMPTY")
-    return {name:row for name,row in rows.items() if name not in ambiguous}
-
 def locked_flow(sym):
     with EAST_LOCK:
         return p.eastmoney_flow(sym)
@@ -688,11 +655,12 @@ def main():
         histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
         rows=collect(targets)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
+        indexes={sym:f.result() for sym,f in idxf.items()}
+        boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),previous,indexes,today))
         activity=activityf.result()
         anchors=anchorf.result()
         breadth=breadthf.result()
-        indexes={sym:f.result() for sym,f in idxf.items()}
-        board=wrapped(lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),previous,indexes,today))
+        board=boardf.result()
         for sym,row in rows.items():
             row["historical_fund_flow"]=histories[sym].result() if sym in histories else {"status":"failed","error":"HISTORY_CALENDAR_UNAVAILABLE"}
     archive,contexts,archive_status=history.archive_context(ROOT,previous,today,rows)
