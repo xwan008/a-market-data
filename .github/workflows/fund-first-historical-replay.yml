@@ -43,7 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           cp current/scripts/fund_first_top5_shadow.py current/scripts/fund_first_tencent_quote_shadow.py current/scripts/fund_first_historical_replay.py asof/scripts/
-          python asof/scripts/fund_first_historical_replay.py --outcome-root "$PWD/current" --output /tmp/replay.json
+          outcome_root="$PWD/current"
+          cd asof
+          # Legacy scanner resolves data/shards relative to cwd, not __file__.
+          test -d data/shards
+          test -d data/history_shards
+          python scripts/fund_first_historical_replay.py --outcome-root "$outcome_root" --output /tmp/replay.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
