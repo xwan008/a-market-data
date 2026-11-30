@@ -239,11 +239,13 @@ def fetch_eastmoney_flow(symbol, host="push2"):
 
 
 def eastmoney_flow(symbol=SYMBOL):
-    # Bound attempts by endpoint; neither empty primary data nor a transport error
-    # should cause endless retries against the same host. Never merge partial series.
+    # Two bounded logical attempts. Real intraday probes found push2his
+    # frequently empty; prefer a fresh primary retry on empty/time/coverage errors,
+    # and reserve the alternate host for a primary transport failure.
     partial=None
     errors=[]
-    for host in ("push2","push2his"):
+    host="push2"
+    for attempt in range(2):
         try:
             text,received=fetch_eastmoney_flow(symbol,host)
             result=parse_eastmoney_flow(text,received,symbol)
@@ -258,11 +260,13 @@ def eastmoney_flow(symbol=SYMBOL):
             errors.append(host+":"+str(exc))
             if any(":"+str(code) in str(exc) for code in (401,403,429)):
                 break
+            host="push2his"
         except ValueError as exc:
             errors.append(host+":"+str(exc)[:100])
-            # Wrong identity or structural corruption is not a retryable data gap.
             if not str(exc).startswith(("FLOW_EMPTY","FLOW_DATE_MISMATCH","FLOW_FUTURE")):
                 break
+        if not attempt:
+            time.sleep(.5)
     if partial is not None:
         partial["endpoint_errors"]=errors
         return partial
