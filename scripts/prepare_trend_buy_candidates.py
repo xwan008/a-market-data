@@ -118,7 +118,7 @@ def prepare(root=ROOT):
                 validated_overlay[row["code"]]=patch
             patched.append({**row,**patch})
         evidence_counts[industry]=count
-        for row,metric in zip(peer_rows,scanner.scores(patched,financial_mode="CORE_FIRST")):
+        for row,metric in zip(peer_rows,scanner.scores(patched)):
             audit=scan_by_code[row["code"]]
             audit["fundamental_score"]=metric[0]
             audit["growth"]=metric[1]
