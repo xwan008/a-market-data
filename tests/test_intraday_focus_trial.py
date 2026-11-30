@@ -251,4 +251,65 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ACTIVITY_TIME_UNVERIFIED"):
             f.context_quality.parse_activity(html.replace("2026-11-30 13:17:45","unknown"),received)
 
+
+class FundRecoveryTests(unittest.TestCase):
+    def test_empty_primary_retries_and_transport_switches(self):
+        received=dt.datetime(2026,11,30,14,46,15,tzinfo=f.p.TZ)
+        good={"quality":"LIVE","missing_minutes":[],"points":[1]}
+        with patch.object(f.p,"fetch_eastmoney_flow",return_value=("payload",received)) as fetch, \
+             patch.object(f.p,"parse_eastmoney_flow",side_effect=[ValueError("FLOW_EMPTY"),good.copy()]), \
+             patch.object(f.p.time,"sleep"):
+            self.assertEqual(f.p.eastmoney_flow("sh600105")["endpoint"],"push2")
+            self.assertEqual([x.args[1] for x in fetch.call_args_list],["push2","push2"])
+        with patch.object(f.p,"fetch_eastmoney_flow",side_effect=[RuntimeError("HTTP_FAILED:URLError"),("payload",received)]) as fetch, \
+             patch.object(f.p,"parse_eastmoney_flow",return_value=good.copy()), patch.object(f.p.time,"sleep"):
+            self.assertEqual(f.p.eastmoney_flow("sh600105")["endpoint"],"push2his")
+            self.assertEqual([x.args[1] for x in fetch.call_args_list],["push2","push2his"])
+        with patch.object(f.p,"fetch_eastmoney_flow",side_effect=RuntimeError("HTTP_FAILED:HTTPError:429")) as fetch, \
+             self.assertRaisesRegex(ValueError,"FLOW_ENDPOINTS_UNAVAILABLE"):
+            f.p.eastmoney_flow("sh600105")
+        self.assertEqual(fetch.call_count,1)
+
+    def test_single_anchor_real_field_mapping_and_identity(self):
+        received=dt.datetime(2026,11,30,14,46,13,tzinfo=f.p.TZ)
+        # Real public 14:46 sample from probe run 46368673286.
+        raw={"f57":"600105","f86":1796021172,"f48":2955831291.0,"f137":147728960.0,
+             "f140":72582528.0,"f143":75146432.0,"f146":-3253296.0,"f149":-144429520.0}
+        with patch.object(f,"east_request",return_value=(raw,received)):
+            x=f.single_flow_anchor("sh600105")
+            self.assertEqual(x["main_net"],147728960)
+            self.assertEqual(x["quote_at"],"2026-11-30T14:46:12+08:00")
+            self.assertEqual(x["source"],"eastmoney_stock_get")
+            with self.assertRaisesRegex(ValueError,"FLOW_ANCHOR_IDENTITY"):
+                f.single_flow_anchor("sh601899")
+
+    def test_missing_batch_fallback_only_for_aligned_stocks(self):
+        now=dt.datetime(2026,11,30,14,46,20,tzinfo=f.p.TZ)
+        stamp="2026-11-30T14:46:00+08:00"
+        def row(end):
+            return {"components":{k:{"data":{"quality":"LIVE","last_minute_at":end}} for k in ("minute","fund_flow")}}
+        rows={"sh600105":row(stamp),"sz000698":row("2026-11-30T14:43:00+08:00")}
+        anchor={"quality":"LIVE","quote_at":"2026-11-30T14:46:12+08:00"}
+        with patch.object(f,"live_flow_anchors",side_effect=RuntimeError("HTTP_FAILED:URLError")), \
+             patch.object(f,"single_flow_anchor",return_value=anchor) as fallback, patch.object(f.p,"now",return_value=now):
+            self.assertEqual(f.resolve_flow_anchors(rows),{"sh600105":anchor})
+            fallback.assert_called_once_with("sh600105")
+
+    def test_completed_session_reconciliation_and_rejections(self):
+        day="2026-11-30"
+        totals={"main_net":1000,"small_net":-400,"mid_net":-600,"large_net":600,"super_net":400}
+        times=[(9,i) for i in range(31,60)]+[(10,i) for i in range(60)]+[(11,i) for i in range(31)]+[(13,i) for i in range(1,60)]+[(14,i) for i in range(60)]+[(15,0)]
+        flow={"source":"eastmoney","quality":"CLOSE_TEST","received_at":day+"T15:05:00+08:00",
+              "missing_minutes":[],"points":[{"time":f"{day}T{h:02d}:{m:02d}:00+08:00",**totals} for h,m in times]}
+        daily={"date":day,"close":10,"main_pct":.1,**totals}
+        quote={"date":day,"close":10,"amount":1000000}
+        verify=f.context_quality.reconcile_close_flow
+        self.assertEqual(verify(flow,daily,quote,day)["status"],"CLOSE_RECONCILED")
+        self.assertEqual(verify(flow,{**daily,"date":"2026-11-27"},quote,day)["reason"],"CLOSE_DAILY_DATE_MISMATCH")
+        bad={**flow,"points":flow["points"][:-1]}
+        self.assertEqual(verify(bad,daily,quote,day)["reason"],"CLOSE_FLOW_SESSION_MISMATCH")
+        bad={**flow,"points":flow["points"][:-1]+[{**flow["points"][-1],"main_net":9000}]}
+        self.assertEqual(verify(bad,daily,quote,day)["reason"],"CLOSE_FUND_TOTAL_MISMATCH")
+        self.assertEqual(verify(flow,daily,{**quote,"close":9},day)["reason"],"CLOSE_QUOTE_MISMATCH")
+
 if __name__=="__main__": unittest.main()
