@@ -81,6 +81,52 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(r["hypotheses"]["start_labeled"]["last"],"1130")
         self.assertFalse(r["hypotheses"]["start_labeled"]["all_completed_covered"])
 
+    def test_normalization_preserves_raw_and_does_not_bridge_lunch(self):
+        now=dt.datetime(2026,12,1,13,2,30,tzinfo=m.p.TZ)
+        labels=list(range(570,690))+[780,781,782]
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),i) for i in labels]}
+        original=m.parse_trend(self.sym,raw,now)
+        normalized=m.normalize_start_labeled(original)
+        self.assertEqual(normalized["rows"][0]["provider_time"],"0930")
+        self.assertEqual(normalized["rows"][0]["time"],"0931")
+        self.assertEqual(normalized["rows"][119]["time"],"1130")
+        self.assertEqual(normalized["rows"][120]["time"],"1301")
+        self.assertEqual(normalized["rows"][-1]["time"],"1302")
+        self.assertEqual(normalized["excluded_unfinished_provider_labels"],["1302"])
+        self.assertEqual(normalized["missing_minutes"],[])
+        self.assertEqual(original["rows"][-1]["time"],"1302")
+        self.assertFalse(normalized["production_eligible"])
+
+    def test_normalization_missing_point_remains_missing(self):
+        now=dt.datetime(2026,12,1,11,50,tzinfo=m.p.TZ)
+        labels=[i for i in range(570,690) if i!=600]
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),i) for i in labels]}
+        self.assertEqual(m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))["missing_minutes"],["1001"])
+
+    def test_normalization_close_boundary_and_unverified_special_end(self):
+        now=dt.datetime(2026,12,1,15,10,tzinfo=m.p.TZ)
+        labels=list(range(570,690))+list(range(780,900))
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),i) for i in labels]}
+        n=m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))
+        self.assertEqual(len(n["rows"]),240)
+        self.assertEqual(n["rows"][-1]["time"],"1500")
+        self.assertEqual(n["missing_minutes"],[])
+        self.assertEqual(n["quality"],"CLOSE_TEST")
+        raw["minList"].append(self.point("202612011500",900))
+        with self.assertRaisesRegex(ValueError,"START_LABEL_BOUNDARY_UNVERIFIED"):
+            m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))
+
+    def test_normalization_lunch_reconciliation_fixture(self):
+        now=dt.datetime(2026,12,1,11,50,tzinfo=m.p.TZ)
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),100) for i in range(570,690)]}
+        n=m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))
+        summary={"mainNetIn":100,"superFlow":100,"bigFlow":0,"normalFlow":-100,"smallFlow":0,
+                 "mainIn":600,"mainOut":500,"retailIn":400,"retailOut":500}
+        q={"price":10,"amount_raw":1000,"quality":"LUNCH_LAST_QUOTE"}
+        self.assertEqual(m.lunch_diagnostic(n,summary,now,q,q,q,True)["status"],"LUNCH_RECONCILED_DIAGNOSTIC")
+        summary["mainNetIn"]=1010
+        self.assertEqual(m.lunch_diagnostic(n,summary,now,q,q,q,True)["status"],"UNVERIFIED")
+
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)

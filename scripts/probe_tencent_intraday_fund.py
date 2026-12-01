@@ -59,6 +59,36 @@ def parse_trend(sym, trend, received):
             "received_at":received.isoformat(),"missing_minutes":missing,"excluded_future":excluded,
             "provider_minute_fields":sorted(set.intersection(*(set(x) for x in raw)))}
 
+def normalize_start_labeled(trend):
+    """Tencent-only candidate adapter: start label -> completed minute end.
+
+    Preserve the provider label; never invent a point, move a boundary quote
+    across sessions, or call an unfinished minute complete. No production use
+    until afternoon and closing semantics have been independently reconciled.
+    """
+    received=dt.datetime.fromisoformat(trend["received_at"])
+    rows=[]
+    excluded=[]
+    for i,point in enumerate(trend["rows"]):
+        label=point["time"]
+        require("0930"<=label<"1130" or "1300"<=label<"1500","START_LABEL_BOUNDARY_UNVERIFIED")
+        start=dt.datetime.combine(received.date(),dt.datetime.strptime(label,"%H%M").time(),p.TZ)
+        end=start+dt.timedelta(minutes=1)
+        if end>received:
+            require(i==len(trend["rows"])-1 and start<=received and (end-received).total_seconds()<=60,
+                    "NORMALIZED_FUTURE")
+            excluded.append(label)
+            continue
+        require(not rows or rows[-1]["time"]<end.strftime("%H%M"),"NORMALIZED_SEQUENCE_INVALID")
+        rows.append({**point,"provider_time":label,"time":end.strftime("%H%M")})
+    require(bool(rows),"NORMALIZED_EMPTY")
+    stamp=dt.datetime.combine(received.date(),dt.datetime.strptime(rows[-1]["time"],"%H%M").time(),p.TZ)
+    missing=sorted(set(p.completed_minute_labels(received))-{x["time"] for x in rows})
+    return {**trend,"rows":rows,"asof":stamp.isoformat(),"quality":p.classify(stamp,received),
+            "missing_minutes":missing,"excluded_unfinished_provider_labels":excluded,
+            "provider_asof":trend["asof"],"time_convention":"tencent_start_label_plus_one_minute_candidate",
+            "production_eligible":False}
+
 def parse_summary(sym,today):
     require(today.get("stockCode")==sym,"TENCENT_SECURITY_MISMATCH")
     desc=today.get("desc","")
@@ -273,6 +303,28 @@ def probe(sym):
                 out["tencent"]["close_diagnostic"]=close_diagnostic(sym,t,summary,history,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"],summary_received)
             except Exception as exc:
                 out["tencent"]["close_diagnostic"]={"status":"UNVERIFIED","reason":type(exc).__name__}
+        # The raw diagnostic remains visible; compatible results are a separate, non-admitted candidate.
+        try:
+            norm=normalize_start_labeled(t)
+            m=focus.data(cs,"minute"); sq=focus.data(cs,"sina_quote"); tq=focus.data(cs,"tencent_quote")
+            units=focus.metrics(cs)["volume_units_crosschecked"]
+            normalized={"production_eligible":False,"provider_asof":norm["provider_asof"],
+                        "effective_asof":norm["asof"],"quality":norm["quality"],
+                        "time_convention":norm["time_convention"],"points":len(norm["rows"]),
+                        "missing_minutes":norm["missing_minutes"],
+                        "excluded_unfinished_provider_labels":norm["excluded_unfinished_provider_labels"],
+                        "live_diagnostic":compare(sym,norm,summary,summary_received,m,sq,tq,units)}
+            if dt.time(11,35)<=summary_received.time()<dt.time(12,55):
+                normalized["lunch_diagnostic"]=lunch_diagnostic(norm,summary,summary_received,m,sq,tq,units)
+            if summary_received.time()>=dt.time(15,0):
+                try:
+                    hist,_=qq_read(sym,"historyFundFlow")
+                    normalized["close_diagnostic"]=close_diagnostic(sym,norm,summary,hist,m,sq,tq,units,summary_received)
+                except Exception as exc:
+                    normalized["close_diagnostic"]={"status":"UNVERIFIED","reason":type(exc).__name__}
+            out["tencent"]["normalized_candidate"]=normalized
+        except (ValueError,KeyError,TypeError,OverflowError) as exc:
+            out["tencent"]["normalized_candidate"]={"production_eligible":False,"status":"UNVERIFIED","reason":str(exc)[:100]}
         out["tencent"]["summary_fields"]=sorted(today)
         out["tencent"]["summary_time_like_fields"]={k:v for k,v in today.items() if re.search(r"time|date|stamp",k,re.I) and isinstance(v,(str,int,float)) and not isinstance(v,bool) and len(str(v))<=40}
     except (ValueError,KeyError,TypeError,OverflowError) as exc:
