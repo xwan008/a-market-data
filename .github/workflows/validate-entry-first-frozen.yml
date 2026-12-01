@@ -6,6 +6,7 @@ on:
       - 'scripts/prepare_trend_buy_candidates.py'
       - 'tests/test_trend_buy_admission.py'
       - 'skill/TREND_BUY_CANONICAL.md'
+      - 'scripts/trend_buy_handoff.py'
       - '.github/workflows/validate-entry-first-frozen.yml'
   push:
     branches: [main]
@@ -71,16 +72,25 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: e4f36b73313836b60687d0316d5b44c328a465c7
+          path: historical-reader
+          sparse-checkout: scripts/trend_buy_handoff.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Reproject immutable real archive pairs without publishing
+      - name: Reproject immutable archives using their pinned historical reader
         run: |
           python - <<'PY'
-          import hashlib,json,sys
+          import hashlib,importlib.util,json,sys
           from pathlib import Path
           sys.path.insert(0,'scripts')
           import trend_buy_handoff as h
+          spec=importlib.util.spec_from_file_location('archived_reader','historical-reader/scripts/trend_buy_handoff.py')
+          archived=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(archived)
           root=Path('validation/archive')
           for day in ('2026-11-24','2026-11-25'):
               folder=root/day
@@ -96,13 +106,19 @@ jobs:
                   projected=h.project(formal,sha)
                   assert len(formal['python_top5_by_industry'])>0
               else:
-                  projected=h.replay_historical_projection(formal,sha)
+                  projected=archived.replay_historical_projection(formal,sha)
                   try:
                       h.project(formal,sha)
                   except ValueError as exc:
                       assert 'LEGACY_TOP5_FORMAL_DISABLED' in str(exc)
                   else:
                       raise AssertionError('legacy production path remained open')
+                  try:
+                      h.validate_items(saved)
+                  except ValueError as exc:
+                      assert 'LEGACY_TOP5_HANDOFF_DISABLED' in str(exc)
+                  else:
+                      raise AssertionError('legacy formal consumer remained open')
               assert projected==saved,day
               assert formal_path.read_bytes()==raw and handoff_path.read_bytes()==handoff_raw
               print('ARCHIVE_REPLAY_EXACT_MATCH',day,'handoff_count',len(saved['items']))
