@@ -1,4 +1,4 @@
-"""Completed-session funds and cross-day public observations for focus SHADOW.
+"""Completed-session funds and cross-day public observations for the formal intraday research.
 No portfolio metadata, model calls, trades or upstream writes.
 """
 from __future__ import annotations
@@ -12,6 +12,11 @@ from urllib.parse import urlencode
 
 import freeze_trend_buy_fund_flow as frozen
 import on_demand_market_probe as probe
+
+FOCUS_SCHEMA_VERSION = 3
+FOCUS_RESULT_KIND = "a_share_intraday_focus"
+FOCUS_MODE = "FORMAL"
+FOCUS_COMPLETE_STATUS = "CORE_AND_CONTEXT_AVAILABLE"
 
 WINDOWS = (1, 5, 10, 20)
 ARCHIVE_LIMIT = 30
@@ -152,14 +157,25 @@ def fetch_completed_history(sym, dates):
                             "sources": [url]}, sym, dates, "COMPLETED_SESSION_FETCH")
 
 
-def previous_snapshot(root):
+def previous_snapshot(root, today=None):
+    """Read prior published context; legacy envelopes are historical-only before the current day."""
     try:
         row = load(root / "research/intraday_focus_snapshot.json")
-        if (row.get("schema_version") != 2 or row.get("mode") != "SHADOW"
-                or row.get("result_kind") != "a_share_intraday_focus_shadow"
+        day = dt.date.fromisoformat(row["trade_date"])
+        formal = (row.get("schema_version") == FOCUS_SCHEMA_VERSION
+                  and row.get("result_kind") == FOCUS_RESULT_KIND
+                  and row.get("mode") == FOCUS_MODE
+                  and row.get("research_only") is True)
+        # Read-only transition: retain the last verified pre-cutover observation,
+        # never use an old envelope as a current-day cache or live snapshot.
+        historical = (today is not None and day.isoformat() < today
+                      and row.get("schema_version") == 2
+                      and row.get("result_kind") == "a_share_intraday_focus_shadow"
+                      and row.get("mode") == "SHADOW"
+                      and row.get("production_eligible") is False)
+        if (not (formal or historical) or (today is not None and day.isoformat() > today)
                 or not row.get("run_id") or not isinstance(row.get("stocks"), dict)):
             return {}
-        day = dt.date.fromisoformat(row["trade_date"])
         slot = dt.datetime.fromisoformat(row["slot"])
         started = dt.datetime.fromisoformat(row["started_at"])
         finished = dt.datetime.fromisoformat(row["finished_at"])
