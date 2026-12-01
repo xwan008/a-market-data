@@ -1,0 +1,40 @@
+import datetime as dt
+from pathlib import Path
+import sys
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import probe_tencent_intraday_fund as m
+
+class ProbeTest(unittest.TestCase):
+    def setUp(self):
+        self.sym="sh601288"
+        self.now=dt.datetime(2026,12,1,10,2,15,tzinfo=m.p.TZ)
+        self.raw={"stockCode":self.sym,"minList":[{"time":"2026120110%02d"%i,"MainNetInflow":i*100,"Price":10} for i in range(3)]}
+    def test_no_future_or_wrong_date(self):
+        self.raw["minList"][-1]["time"]="202612011005"
+        with self.assertRaisesRegex(ValueError,"FUTURE"):m.parse_trend(self.sym,self.raw,self.now)
+        self.raw["minList"][-1]["time"]="202611301002"
+        with self.assertRaisesRegex(ValueError,"DATE_MISMATCH"):m.parse_trend(self.sym,self.raw,self.now)
+    def test_adjacent_tail_excluded_and_gap_explicit(self):
+        self.raw["minList"].append({"time":"202612011003","MainNetInflow":300,"Price":10})
+        r=m.parse_trend(self.sym,self.raw,self.now)
+        self.assertEqual(len(r["rows"]),3)
+        self.assertEqual(r["excluded_future"],["202612011003"])
+        self.assertTrue(r["missing_minutes"])
+    def test_identity_and_order(self):
+        with self.assertRaisesRegex(ValueError,"SECURITY_MISMATCH"):m.parse_trend("sz000001",self.raw,self.now)
+        self.raw["minList"][1]["time"]=self.raw["minList"][0]["time"]
+        with self.assertRaisesRegex(ValueError,"SEQUENCE_INVALID"):m.parse_trend(self.sym,self.raw,self.now)
+    def test_summary_classification(self):
+        s={"stockCode":self.sym,"desc":"主力=超大单+大单，20万元或6万股","mainNetIn":5,"superFlow":2,"bigFlow":3,"mainIn":52,"mainOut":47,"normalFlow":-2,"smallFlow":-3,"retailIn":48,"retailOut":53}
+        self.assertEqual(m.parse_summary(self.sym,s)["mainNetIn"],5)
+        s["bigFlow"]=9
+        with self.assertRaisesRegex(ValueError,"CLASSIFICATION_CONFLICT"):m.parse_summary(self.sym,s)
+    def test_no_production_promotion(self):
+        t=m.parse_trend(self.sym,self.raw,self.now)
+        r=m.compare(self.sym,t,{},self.now,{}, {},{},False)
+        self.assertEqual(r["status"],"UNVERIFIED")
+        self.assertFalse(r["summary_provider_timestamp_verified"])
+
+if __name__=="__main__":
+    unittest.main()
