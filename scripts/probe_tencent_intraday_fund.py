@@ -69,8 +69,16 @@ def normalize_start_labeled(trend):
     received=dt.datetime.fromisoformat(trend["received_at"])
     rows=[]
     excluded=[]
+    duplicates=[]
     for i,point in enumerate(trend["rows"]):
         label=point["time"]
+        if label in ("1130","1500"):
+            previous=trend["rows"][i-1] if i else {}
+            expected="1129" if label=="1130" else "1459"
+            require(previous.get("time")==expected and all(point[k]==previous.get(k) for k in (*MINUTE_FIELDS,"price")),
+                    "START_LABEL_BOUNDARY_UNVERIFIED")
+            duplicates.append(label)
+            continue
         require("0930"<=label<"1130" or "1300"<=label<"1500","START_LABEL_BOUNDARY_UNVERIFIED")
         start=dt.datetime.combine(received.date(),dt.datetime.strptime(label,"%H%M").time(),p.TZ)
         end=start+dt.timedelta(minutes=1)
@@ -86,6 +94,7 @@ def normalize_start_labeled(trend):
     missing=sorted(set(p.completed_minute_labels(received))-{x["time"] for x in rows})
     return {**trend,"rows":rows,"asof":stamp.isoformat(),"quality":p.classify(stamp,received),
             "missing_minutes":missing,"excluded_unfinished_provider_labels":excluded,
+            "duplicate_boundary_provider_labels":duplicates,
             "provider_asof":trend["asof"],"time_convention":"tencent_start_label_plus_one_minute_candidate",
             "production_eligible":False}
 
@@ -345,6 +354,7 @@ def probe(sym):
                         "time_convention":norm["time_convention"],"points":len(norm["rows"]),
                         "missing_minutes":norm["missing_minutes"],
                         "excluded_unfinished_provider_labels":norm["excluded_unfinished_provider_labels"],
+                        "duplicate_boundary_provider_labels":norm["duplicate_boundary_provider_labels"],
                         "live_diagnostic":compare(sym,norm,summary,summary_received,m,sq,tq,units)}
             if dt.time(11,35)<=summary_received.time()<dt.time(12,55):
                 normalized["lunch_diagnostic"]=lunch_diagnostic(norm,summary,summary_received,m,sq,tq,units)

@@ -139,6 +139,35 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(result["lunch_boundary"]["status"],"DISTINCT_VALUES")
         self.assertEqual(result["lunch_boundary"]["five_class_delta_cny"]["main_net"],50)
 
+    def test_boundary_duplicate_removed_only_if_all_fields_equal(self):
+        now=dt.datetime(2026,12,1,13,2,30,tzinfo=m.p.TZ)
+        labels=list(range(570,690))+[690,780,781,782]
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),689 if i==690 else i) for i in labels]}
+        trend=m.parse_trend(self.sym,raw,now)
+        n=m.normalize_start_labeled(trend)
+        self.assertEqual(n["duplicate_boundary_provider_labels"],["1130"])
+        self.assertEqual(n["missing_minutes"],[])
+        self.assertEqual(len(n["rows"]),122)
+        self.assertEqual(n["rows"][119]["time"],"1130")
+        self.assertEqual(n["rows"][119]["provider_time"],"1129")
+        self.assertEqual(n["rows"][120]["time"],"1301")
+        self.assertEqual(trend["rows"][120]["time"],"1130")
+        raw["minList"][120]["Price"]=10.01
+        with self.assertRaisesRegex(ValueError,"START_LABEL_BOUNDARY_UNVERIFIED"):
+            m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))
+
+    def test_close_duplicate_candidate_preserves_exactly_240_minutes(self):
+        now=dt.datetime(2026,12,1,15,10,tzinfo=m.p.TZ)
+        labels=list(range(570,690))+[690]+list(range(780,900))+[900]
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),i-1 if i in (690,900) else i) for i in labels]}
+        n=m.normalize_start_labeled(m.parse_trend(self.sym,raw,now))
+        self.assertEqual(n["duplicate_boundary_provider_labels"],["1130","1500"])
+        self.assertEqual(len(n["rows"]),240)
+        self.assertEqual(n["rows"][-1]["provider_time"],"1459")
+        self.assertEqual(n["rows"][-1]["time"],"1500")
+        self.assertEqual(n["missing_minutes"],[])
+        self.assertFalse(n["production_eligible"])
+
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)
