@@ -48,11 +48,11 @@ on:
       - 'scripts/trend_buy_research_quality.py'
       - 'tests/test_trend_buy_research_quality.py'
       - 'scripts/trend_buy_handoff.py'
-      - 'scripts/build_intraday_snapshot.py'
+      - 'scripts/intraday_focus_trial.py'
       - 'tests/test_trend_buy_handoff.py'
       - 'tests/test_trend_buy_snapshot_bridge.py'
       - 'tests/test_trend_buy_full_pipeline.py'
-      - 'skill/INTRADAY_MONITOR_CANONICAL.md'
+      - 'skill/INTRADAY_FOCUS_UPGRADE_DRAFT.md'
       - '.github/workflows/update-intraday-snapshot.yml'
       - 'research/trend_buy_company_reviews/latest.json'
       - 'scripts/build_full_market_price_structure.py'
@@ -222,21 +222,35 @@ jobs:
               assert formal['status']=='COMPLETE' and formal['production_eligible'] is True
               print('LATEST_FORMAL_VERIFIED',formal['trade_date'])
           PY
-      - name: Check persisted formal SHA and monitor compatibility
-        if: steps.smoke_inputs.outputs.ready == 'true'
+      - name: Validate persisted handoff through the current intraday entry
         run: |
           python - <<'PY'
           import json,sys
           from pathlib import Path
           sys.path.insert(0,'scripts')
-          import build_intraday_snapshot as snapshot
-          import trend_buy_handoff
-          h,items,kind=snapshot.active_stock_handoff()
-          assert kind=='trend_buy_v2'
-          assert all(x['wait_reason'] in trend_buy_handoff.WAIT_REASONS
-                     for x in items if x['status']=='WAIT')
-          assert len(items)==len(json.loads(Path('research/trend_buy_handoff.json').read_text())['items'])
-          print('PERSISTED_MAINLINE_HANDOFF_VALID',len(items))
+          from intraday_focus_trial import baseline, symbol
+          read=lambda name:json.loads(Path('research',name).read_text())
+          sector=read('trend_handoff.json')
+          day=sector['trade_date']
+          if not sector['signals']:
+              result=baseline(day)
+              assert result['scope_status']=='NO_ELIGIBLE_TREND' and not result['symbols']
+              print('NO_ELIGIBLE_TREND')
+          else:
+              h=read('trend_buy_handoff.json')
+              if h.get('trade_date')!=day:
+                  try:
+                      baseline(day)
+                  except ValueError as exc:
+                      assert str(exc)=='BASELINE_BUY_DATE_OR_MODE', str(exc)
+                      print('STALE_HANDOFF_BLOCKED')
+                  else:
+                      raise AssertionError('STALE_HANDOFF_ACCEPTED')
+              else:
+                  result=baseline(day)
+                  assert result['symbols']==[symbol(x['code']) for x in h['items']]
+                  assert result['run_id']==h['source_run_id']
+                  print('CURRENT_MAINLINE_HANDOFF_VALID',len(result['symbols']))
           PY
       - name: Syntax check trend-buy modules
-        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/trend_buy_engine.py scripts/trend_buy_research_quality.py scripts/audit_trend_buy_rank_gap.py scripts/trend_buy_handoff.py scripts/build_intraday_snapshot.py
+        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/trend_buy_engine.py scripts/trend_buy_research_quality.py scripts/audit_trend_buy_rank_gap.py scripts/trend_buy_handoff.py scripts/intraday_focus_trial.py
