@@ -22,6 +22,11 @@ jobs:
         run: python -m unittest discover -s tests -p test_probe_tencent_intraday_fund.py -v
       - name: Parallel public provider probe (no production writes)
         run: |
-          python scripts/probe_tencent_intraday_fund.py
-          sleep 45
-          python scripts/probe_tencent_intraday_fund.py
+          python - <<'PY'
+          import subprocess, sys, time
+          start = time.monotonic()
+          for i in range(3):
+              time.sleep(max(0, start + i * 60 - time.monotonic()))
+              print(f'FUND_PROBE_ROUND={i + 1}/3', flush=True)
+              subprocess.run([sys.executable, 'scripts/probe_tencent_intraday_fund.py'], check=True)
+          PY
