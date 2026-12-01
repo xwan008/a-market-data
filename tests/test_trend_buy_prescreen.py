@@ -30,7 +30,7 @@ class PreScreenTests(unittest.TestCase):
         self.assertIsNone(reason)
         self.assertEqual(score["trend_phase"],"REPAIRING")
         self.assertAlmostEqual(score["price_structure_score"],.67)
-        self.assertNotIn("opportunity_score",score)
+        self.assertEqual(set(score),{"trend_phase","price_structure_score","reference_is_not_buy_signal"})
         self.assertTrue(score["reference_is_not_buy_signal"])
 
     def test_cooling_leader_lacks_entry_priority_evidence(self):
@@ -45,19 +45,18 @@ class PreScreenTests(unittest.TestCase):
             self.assertIsNone(score)
             self.assertEqual(reason,"PRICE_STRUCTURE_UNVERIFIED")
 
-    def test_no_real_support_cannot_get_full_entry_score(self):
-        a,_=mod.compact_opportunity(technical(),DAY)
-        b,_=mod.compact_opportunity(technical(support_invalidation=None),DAY)
-        self.assertLess(b["entry_score"],a["entry_score"])
-        self.assertIsNone(b["reference_risk_pct"])
+    def test_unused_proxy_inputs_do_not_change_entry_priority_or_structure(self):
+        a,reason=mod.compact_opportunity(technical(),DAY)
+        self.assertIsNone(reason)
+        for changes in ({"support_invalidation":None},
+                        {"chase_risk":"high"},
+                        {"volume_ratio_1d_vs_20d":None,"volume_ratio_5d_vs_20d":None,
+                         "relative_strength_20d_vs_market_pct":None}):
+            b,reason=mod.compact_opportunity(technical(**changes),DAY)
+            self.assertIsNone(reason)
+            self.assertEqual(a,b)
+        self.assertEqual(set(a),{"trend_phase","price_structure_score","reference_is_not_buy_signal"})
 
-    def test_no_alternative_opportunity_score(self):
-        a,_=mod.compact_opportunity(technical(),DAY)
-        b,_=mod.compact_opportunity(technical(chase_risk="high"),DAY)
-        self.assertEqual(a["price_structure_score"],b["price_structure_score"])
-        self.assertEqual(a["entry_score"],b["entry_score"])
-        self.assertNotIn("opportunity_score",a)
-        self.assertNotIn("opportunity_score",b)
 
 if __name__=="__main__":
     unittest.main()

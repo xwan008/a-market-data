@@ -146,12 +146,8 @@ def scores(industry_rows):
     return totals
 
 
-def clamp01(x):
-    return min(1.0, max(0.0, x))
-
-
 def compact_opportunity(structure, trade_date):
-    """Entry eligibility and component evidence only; never an alternate TOP5 score."""
+    """Verified entry-priority eligibility and price structure score; not a trade plan."""
     if (not isinstance(structure, dict)
         or structure.get("data_status")!="verified"
         or structure.get("data_date")!=trade_date
@@ -168,38 +164,13 @@ def compact_opportunity(structure, trade_date):
     if not all(pos(z) for z in (p,ma20,ma60)):
         return None, "TECHNICAL_PRICE_MISSING"
     context=structure.get("phase_evidence") or {}
-    if phase in {"INITIATING","REACCELERATING"}:
-        trigger=context.get("prior_5d_high")
-    elif phase=="PULLBACK":
-        trigger=ma20
-    elif p<ma60:
-        trigger=max(ma20,ma60)
-    else:
-        trigger=ma20
-    support=structure.get("support_invalidation")
-    near=clamp01(1-abs(p/trigger-1)/.12) if pos(trigger) else 0
-    risk=(trigger-support)/trigger if pos(trigger) and pos(support) and support<trigger else None
-    risk_quality=(clamp01(1-max(0.0,risk-.015)/.085) if risk is not None and risk<=.08 else 0)
-    entry=.55*near+.45*risk_quality if risk_quality else .20*near
     phase_quality={"REACCELERATING":1.0,"INITIATING":.92,"REPAIRING":.80,
                    "PULLBACK":.72,"TRANSITION":.42}[phase]
     price_score=(.65*phase_quality
         +.20*int(structure.get("higher_low") is True)
         +.15*int(context.get("fresh_break") is True))
-    volume_ratio=structure.get("volume_ratio_1d_vs_20d")
-    v5=structure.get("volume_ratio_5d_vs_20d")
-    loc=structure.get("close_location_pct")
-    volume_score=(.35*clamp01(volume_ratio/2.2) if isnum(volume_ratio) else 0)
-    volume_score+=(.35*clamp01(v5/1.6) if isnum(v5) else 0)
-    volume_score+=(.30*clamp01(loc/100) if isnum(loc) else 0)
-    rs=structure.get("relative_strength_20d_vs_market_pct")
-    rs_score=clamp01((rs+5)/15) if isnum(rs) else .5
-    return {"trend_phase":phase, "entry_score":round(entry,4),
+    return {"trend_phase":phase,
             "price_structure_score":round(price_score,4),
-            "volume_quality_score":round(volume_score,4),
-            "relative_strength_score":round(rs_score,4),
-            "reference_trigger":round(trigger,4) if pos(trigger) else None,
-            "reference_risk_pct":round(risk*100,2) if risk is not None else None,
             "reference_is_not_buy_signal":True}, None
 
 
