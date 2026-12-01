@@ -152,9 +152,11 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertEqual(formal.count("git push origin HEAD:main"), 1)
         self.assertIn("check_theme_routes(trend,index,registry)", direct)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", direct)
-        # The staged snapshot delegates baseline gates to the actual collector.
-        # Keep the deployment boundary and readback checks; test runtime behavior below.
-        self.assertIn("FOCUS_MODE: SHADOW", snapshot)
+        # The sole collector enforces the slot gate and emits the SHADOW envelope itself.
+        # Keep deployment boundary and readback checks; runtime behavior is tested below.
+        self.assertNotIn("FOCUS_MODE:", snapshot)
+        self.assertNotIn("EXPECTED_BASELINE_DATE:", snapshot)
+        self.assertIn("focus_shadow:", snapshot)
         self.assertIn("python3 scripts/intraday_focus_trial.py", snapshot)
         self.assertIn("test_intraday_focus_trial.py", snapshot)
         self.assertIn("git add research/intraday_focus_snapshot.json", snapshot)
