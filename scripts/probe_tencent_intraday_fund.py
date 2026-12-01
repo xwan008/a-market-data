@@ -12,7 +12,7 @@ import freeze_trend_buy_fund_flow as frozen
 import on_demand_market_probe as p
 import intraday_focus_trial as focus
 
-SYMBOLS=("sh601288","sh600460","sz000001","sz002815")
+SYMBOLS=("sz000001","sh600460")  # targeted follow-up: anomalous bank and control
 MINUTE_FIELDS={"main_net":"MainNetInflow","super_net":"SuperNetInflow","large_net":"BigNetInflow","mid_net":"NormalNetInflow","small_net":"SmallNetInflow"}
 SUMMARY_FIELDS={"main_net":"mainNetIn","super_net":"superFlow","large_net":"bigFlow","mid_net":"normalFlow","small_net":"smallFlow"}
 
@@ -315,6 +315,54 @@ def compare(sym, trend, summary, summary_received, minute, sina, tencent, units)
         result["status"]="FIVE_CLASS_DIAGNOSTIC_CANDIDATE"
     return result
 
+def targeted_alignment_audit(raw_trend, trend, normalized, summary, summary_received, minute, units):
+    """Diagnostic only: retain public endpoint values and localize violations."""
+    mp={r["time"]:r for r in minute.get("points",[])}
+    keys=tuple(MINUTE_FIELDS)
+    totals={k:summary[v] for k,v in SUMMARY_FIELDS.items()}
+    raw_tail=trend["rows"][-5:]
+    norm_tail=normalized["rows"][-5:]
+    def minute_delta(a,b):
+        if a not in mp or b not in mp:
+            return None
+        return mp[b]["cumulative_amount_raw"]-mp[a]["cumulative_amount_raw"]
+    def neighbor(label,offset):
+        return (dt.datetime.strptime(label,"%H%M")+dt.timedelta(minutes=offset)).strftime("%H%M")
+    def same_session(a,b):
+        return ("0930"<=a<=b<="1130") or ("1300"<=a<=b<="1500")
+    violations=[]
+    if units:
+        for a,b in zip(normalized["rows"],normalized["rows"][1:]):
+            x,y=a["time"],b["time"]
+            if neighbor(x,1)!=y or not same_session(x,y):
+                continue
+            turnover=minute_delta(x,y)
+            if turnover is None:
+                continue
+            delta={k:b[k]-a[k] for k in keys}
+            if turnover>0 and all(abs(v)<=turnover*1.05 for v in delta.values()):
+                continue
+            if turnover==0 and all(v==0 for v in delta.values()):
+                continue
+            neighbors={}
+            for shift in (-1,0,1):
+                u,v=neighbor(x,shift),neighbor(y,shift)
+                if same_session(min(x,u),max(y,v)):
+                    neighbors[str(shift)]={"from":u,"to":v,"turnover_cny":minute_delta(u,v),
+                        "quote_prices":[mp.get(u,{}).get("price"),mp.get(v,{}).get("price")]}
+            violations.append({"from":x,"to":y,"provider_from":a.get("provider_time"),"provider_to":b.get("provider_time"),
+                               "fund_prices":[a["price"],b["price"]],"fund_delta_cny":delta,
+                               "turnover_cny":turnover,"max_abs_delta_cny":max(map(abs,delta.values())),
+                               "adjacent_quote_windows":neighbors})
+    return {"production_eligible":False,"units_verified":units,"summary_received_at":summary_received.isoformat(),
+            "summary_five_cny":totals,"summary_gross_cny":{k:summary[k] for k in ("mainIn","mainOut","retailIn","retailOut")},
+            "raw_tail":raw_tail,"normalized_tail":norm_tail,
+            "raw_tail_matches_summary":[r["time"] for r in raw_tail if all(abs(r[k]-totals[k])<=2 for k in keys)],
+            "normalized_tail_matches_summary":[r["time"] for r in norm_tail if all(abs(r[k]-totals[k])<=2 for k in keys)],
+            "raw_provider_gross_tail":[{k:r.get(k) for k in ("time","MainInflow","MainOutflow","RetailNetInflow")} for r in raw_trend["minList"][-5:]],
+            "quote_tail":[{k:r.get(k) for k in ("time","price","cumulative_amount_raw")} for r in minute.get("points",[])[-6:]],
+            "violations":violations}
+
 def probe(sym):
     started=time.monotonic()
     started_at=p.now().isoformat()
@@ -365,6 +413,7 @@ def probe(sym):
                 except Exception as exc:
                     normalized["close_diagnostic"]={"status":"UNVERIFIED","reason":type(exc).__name__}
             out["tencent"]["normalized_candidate"]=normalized
+            out["tencent"]["targeted_alignment_audit"]=targeted_alignment_audit(trend,t,norm,summary,summary_received,m,units)
         except (ValueError,KeyError,TypeError,OverflowError) as exc:
             out["tencent"]["normalized_candidate"]={"production_eligible":False,"status":"UNVERIFIED","reason":str(exc)[:100]}
         out["tencent"]["summary_fields"]=sorted(today)
