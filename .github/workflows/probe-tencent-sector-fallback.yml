@@ -1,0 +1,103 @@
+name: Tencent sector source feasibility (one-time)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/probe-tencent-sector-fallback.yml'
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public Tencent search and quote endpoints
+        run: |
+          python3 - <<'PY'
+          import datetime, json, urllib.parse, urllib.request
+          from zoneinfo import ZoneInfo
+          from concurrent.futures import ThreadPoolExecutor
+          names=("印制电路板","通信线缆及配套","铜","炼油化工")
+          def fetch(url):
+              req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Referer":"https://gu.qq.com/"})
+              with urllib.request.urlopen(req,timeout=8) as r:
+                  data=r.read(200000)
+              try: text=data.decode("utf-8")
+              except UnicodeError: text=data.decode("gb18030",errors="replace")
+              return text
+          def lookup(name):
+              try:
+                  text=fetch("https://smartbox.gtimg.cn/s3/?"+urllib.parse.urlencode({"q":name,"t":"all"}))
+                  print(json.dumps({"kind":"public_search","name":name,"response":text[:2000]},ensure_ascii=False),flush=True)
+              except Exception as e:
+                  print(json.dumps({"kind":"public_search","name":name,"error":str(e)[:180]},ensure_ascii=False),flush=True)
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              list(pool.map(lookup,names))
+          try:
+              print(json.dumps({"kind":"public_quote_control","received_at":datetime.datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),"response":fetch("https://qt.gtimg.cn/q=pt01801080,pt01850831")[:3000]},ensure_ascii=False),flush=True)
+          except Exception as e:
+              print(json.dumps({"kind":"public_quote_control","error":str(e)[:180]},ensure_ascii=False),flush=True)
+          PY
+      - name: Download pinned public WeStock diagnostic package without lifecycle scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/westock-sector-probe
+          cd /tmp/westock-sector-probe
+          npm pack --ignore-scripts --registry=https://registry.npmjs.org westock-data-clawhub@1.0.4 --silent
+          python3 - <<'PY'
+          import hashlib, base64, pathlib, tarfile, json
+          p=pathlib.Path("westock-data-clawhub-1.0.4.tgz")
+          expected="Cr4IS69wJ6aFdaDv7Sh/Zwf1FEj+8BHxegIltjWg4bswjV2SfbG9VmM0YN4SwfaLJlP1INzM0Ed3LXP+3WpjSA=="
+          if base64.b64encode(hashlib.sha512(p.read_bytes()).digest()).decode()!=expected:
+              raise SystemExit("PINNED_INTEGRITY_MISMATCH")
+          with tarfile.open(p) as t:
+              t.extractall(filter="data")
+          meta=json.loads(pathlib.Path("package/package.json").read_text())
+          assert meta["name"]=="westock-data-clawhub" and meta["version"]=="1.0.4"
+          print("verified pinned integrity; package bin:",meta.get("bin"))
+          if meta.get("dependencies"):
+              raise SystemExit("UNREVIEWED_RUNTIME_DEPENDENCIES")
+          PY
+      - name: Read-only sector capability test (no checkout, no repository credentials)
+        shell: bash
+        run: |
+          cd /tmp/westock-sector-probe
+          python3 - <<'PY'
+          import datetime, json, os, pathlib, re, subprocess
+          from zoneinfo import ZoneInfo
+          root=pathlib.Path("package").resolve()
+          meta=json.loads((root/"package.json").read_text())
+          bins=meta["bin"]
+          if isinstance(bins,dict):
+              bins=bins.get("westock-data-clawhub") or bins.get("westock-data") or bins.get("westock")
+          if not isinstance(bins,str): raise SystemExit("AMBIGUOUS_CLI_ENTRY")
+          entry=(root/bins).resolve()
+          if not entry.is_relative_to(root) or not entry.is_file(): raise SystemExit("INVALID_CLI_ENTRY")
+          home=pathlib.Path("/tmp/westock-sector-home")
+          home.mkdir(exist_ok=True)
+          env={"PATH":os.environ["PATH"],"HOME":str(home),"LANG":"C.UTF-8","TZ":"Asia/Shanghai"}
+          cmd=["node",str(entry)] if entry.suffix in (".js",".cjs",".mjs") else [str(entry)]
+          def run(*args):
+              now=lambda:datetime.datetime.now(ZoneInfo("Asia/Shanghai")).isoformat()
+              start=now()
+              try:
+                  proc=subprocess.run(cmd+list(args),env=env,cwd=home,capture_output=True,text=True,timeout=15)
+                  out=proc.stdout[:16000]
+                  print(json.dumps({"kind":"westock","args":args,"started_at":start,"received_at":now(),"returncode":proc.returncode,"stdout":out,"stderr":proc.stderr[:500]},ensure_ascii=False),flush=True)
+                  return out if proc.returncode==0 else ""
+              except Exception as e:
+                  print(json.dumps({"kind":"westock","args":args,"error":str(e)[:180]},ensure_ascii=False),flush=True)
+                  return ""
+          codes=set()
+          for name in ("印制电路板","通信线缆及配套","铜","炼油化工"):
+              result=run("search",name,"--sector")
+              for line in result.splitlines():
+                  if name in line:
+                      codes.update(re.findall(r"(?<![A-Za-z0-9])(?:sw[123]_)?pt\d{8}(?!\d)",line))
+          if codes:
+              bounded=sorted(codes)[:8]
+              run("quote",",".join(bounded))
+              for code in bounded:
+                  run("sector","constituent",code)
+          else:
+              print("NO_GROUNDED_SECTOR_CODE")
+          PY
