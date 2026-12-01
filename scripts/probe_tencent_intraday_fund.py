@@ -33,6 +33,7 @@ def parse_trend(sym, trend, received):
     require(isinstance(raw,list) and 0<len(raw)<=242,"TENCENT_MINUTE_SCHEMA")
     rows=[]; excluded=[]; last=None
     for i,item in enumerate(raw):
+        require(isinstance(item,dict),"TENCENT_MINUTE_SCHEMA")
         label=item.get("time","")
         require(isinstance(label,str) and re.fullmatch(r"\d{12}",label),"TENCENT_TIME_SCHEMA")
         stamp=dt.datetime.strptime(label,"%Y%m%d%H%M").replace(tzinfo=p.TZ)
@@ -104,6 +105,7 @@ def compare(sym, trend, summary, summary_received, minute, sina, tencent, units)
 
 def probe(sym):
     started=time.monotonic()
+    started_at=p.now().isoformat()
     calls={"trend":lambda:qq_read(sym,"todayFundTrend"),"summary":lambda:qq_read(sym,"todayFundFlow"),
            "eastmoney":lambda:focus.locked_flow(sym),"minute":lambda:p.minute(sym),
            "sina_quote":lambda:p.quote("sina",sym),"tencent_quote":lambda:p.quote("tencent",sym)}
@@ -111,7 +113,7 @@ def probe(sym):
         jobs={k:pool.submit(focus.wrapped,fn) for k,fn in calls.items()}
         cs={k:j.result() for k,j in jobs.items()}
     east=focus.data(cs,"eastmoney")
-    out={"symbol":sym,"started_at":p.now().isoformat(),"components":{k:v["status"] for k,v in cs.items()},
+    out={"symbol":sym,"started_at":started_at,"components":{k:v["status"] for k,v in cs.items()},
          "errors":{k:v.get("error") for k,v in cs.items() if v["status"]!="ok"},
          "eastmoney":{"quality":east.get("quality"),"points":len(east.get("points",[])),"missing_minutes":len(east.get("missing_minutes",[]))},
          "tencent":{"status":"UNVERIFIED"}}
@@ -122,6 +124,7 @@ def probe(sym):
         out["tencent"]=compare(sym,t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
     except (ValueError,KeyError,TypeError,OverflowError) as exc:
         out["tencent"]["reason"]=type(exc).__name__+":"+str(exc)[:100]
+    out["finished_at"]=p.now().isoformat()
     out["elapsed_seconds"]=round(time.monotonic()-started,3)
     return out
 
