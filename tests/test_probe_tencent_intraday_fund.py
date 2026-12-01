@@ -56,6 +56,31 @@ class ProbeTest(unittest.TestCase):
         r=m.lunch_diagnostic(t,{},self.now,{}, {},{},False)
         self.assertEqual(r["status"],"UNVERIFIED")
         self.assertEqual(r["reason"],"NOT_STABLE_LUNCH_WINDOW")
+    def test_label_diagnostic_covers_start_labeled_morning_but_not_missing_point(self):
+        now=dt.datetime(2026,12,1,11,40,tzinfo=m.p.TZ)
+        raw={"stockCode":self.sym,"minList":[self.point("20261201"+("%02d%02d"%divmod(i,60)),i) for i in range(570,690)]}
+        summary={v:0 for v in m.SUMMARY_FIELDS.values()}
+        summary.update(mainIn=0,mainOut=0,retailIn=0,retailOut=0)
+        trend=m.parse_trend(self.sym,raw,now)
+        r=m.label_convention_diagnostic(trend,summary,{}, {},{},False,now)
+        self.assertTrue(r["hypotheses"]["start_labeled"]["all_completed_covered"])
+        self.assertFalse(r["hypotheses"]["end_labeled"]["all_completed_covered"])
+        self.assertEqual(r["raw_last"],"1129")
+        self.assertFalse(r["production_eligible"])
+        self.assertEqual(trend["rows"][-1]["time"],"1129")
+        del raw["minList"][42]
+        r=m.label_convention_diagnostic(m.parse_trend(self.sym,raw,now),summary,{}, {},{},False,now)
+        self.assertFalse(r["hypotheses"]["start_labeled"]["all_completed_covered"])
+
+    def test_label_diagnostic_never_shifts_session_end_or_future(self):
+        now=dt.datetime(2026,12,1,11,30,20,tzinfo=m.p.TZ)
+        raw={"stockCode":self.sym,"minList":[self.point("202612011129",1),self.point("202612011130",2)]}
+        summary={v:0 for v in m.SUMMARY_FIELDS.values()}
+        r=m.label_convention_diagnostic(m.parse_trend(self.sym,raw,now),summary,{}, {},{},False,now)
+        self.assertEqual(r["hypotheses"]["start_labeled"]["unmapped_raw"],["1130"])
+        self.assertEqual(r["hypotheses"]["start_labeled"]["last"],"1130")
+        self.assertFalse(r["hypotheses"]["start_labeled"]["all_completed_covered"])
+
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)

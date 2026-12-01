@@ -144,6 +144,61 @@ def lunch_diagnostic(trend, summary, summary_received, minute, sina, tencent, un
         result["reason"]=str(exc)[:100]
     return result
 
+def label_convention_diagnostic(trend, summary, minute, sina, tencent, units, summary_received):
+    """Compare fixed hypotheses against full session boundaries and independent values.
+
+    No changes to raw points, admitted data, evidence grade or production timestamps.
+    In particular 15:00 could be a special closing point, not a regular start label.
+    """
+    received=dt.datetime.fromisoformat(trend["received_at"])
+    rows=trend["rows"]
+    points=minute.get("points",[])
+    expected=set(p.completed_minute_labels(received))
+    raw_labels=[r["time"] for r in rows]
+    minute_labels={r["time"] for r in points}
+    def clock(label):
+        return int(label[:2])*60+int(label[2:])
+    def fmt(hm):
+        return "%02d%02d"%divmod(hm,60)
+    out={"production_eligible":False,"raw_first":raw_labels[0],"raw_last":raw_labels[-1],
+         "raw_count":len(raw_labels),"quote_minute_first":points[0]["time"] if points else None,
+         "quote_minute_last":points[-1]["time"] if points else None,
+         "quote_minute_count":len(points),"expected_completed_count":len(expected),
+         "quote_missing":minute.get("missing_minutes"),"raw_missing":trend["missing_minutes"],
+         "raw_endpoint_class_differences_cny":{k:summary[v]-rows[-1][k] for k,v in SUMMARY_FIELDS.items()},
+         "independent_units_verified":units,"hypotheses":{}}
+    out["raw_endpoint_summary_match"]=all(abs(v)<=2 for v in out["raw_endpoint_class_differences_cny"].values())
+    out["raw_endpoint_quote_price_matches"]={key:bool(q and isinstance(q.get("price"),(int,float)) and abs(rows[-1]["price"]-q["price"])<.005) for key,q in (("sina",sina),("tencent",tencent))}
+    try:
+        amount=frozen.numeric(sina["amount_raw"])
+        out["summary_turnover_matches"]=amount>0 and max(abs((summary["mainIn"]+summary["retailIn"])/amount-1),abs((summary["mainOut"]+summary["retailOut"])/amount-1))<=.01
+    except (KeyError,ValueError,TypeError,OverflowError):
+        out["summary_turnover_matches"]=False
+    for name,shift in (("end_labeled",0),("start_labeled",1)):
+        mapped=[]
+        unmapped=[]
+        future=[]
+        for label in raw_labels:
+            n=clock(label)
+            if shift==1 and not (570<=n<690 or 780<=n<900):
+                unmapped.append(label)
+                continue
+            m=fmt(n+shift)
+            stamp=dt.datetime.combine(received.date(),dt.time((n+shift)//60,(n+shift)%60),p.TZ)
+            if stamp>received:
+                future.append(label)
+                continue
+            mapped.append(m)
+        h={"first":mapped[0] if mapped else None,"last":mapped[-1] if mapped else None,
+           "mapped_count":len(mapped),"missing_completed":sorted(expected-set(mapped)),
+           "unmapped_raw":unmapped,"future_raw":future,"common_quote_labels":len(set(mapped)&minute_labels)}
+        h["all_completed_covered"]=not h["missing_completed"] and not unmapped and not future and len(mapped)==len(set(mapped))
+        out["hypotheses"][name]=h
+    if units and points:
+        out["offset_comparison"]=offset_diagnostic(rows,minute)
+    out["lunch_window"]=dt.time(11,35)<=summary_received.time()<dt.time(12,55)
+    return out
+
 def compare(sym, trend, summary, summary_received, minute, sina, tencent, units):
     rows=trend["rows"]; end=rows[-1]
     mp={r["time"]:r for r in minute.get("points",[])}
@@ -209,6 +264,7 @@ def probe(sym):
         trend,received=cs["trend"]["data"]; today,summary_received=cs["summary"]["data"]
         t=parse_trend(sym,trend,received); summary=parse_summary(sym,today)
         out["tencent"]=compare(sym,t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
+        out["tencent"]["label_convention_diagnostic"]=label_convention_diagnostic(t,summary,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"],summary_received)
         if dt.time(11,35)<=summary_received.time()<dt.time(12,55):
             out["tencent"]["lunch_diagnostic"]=lunch_diagnostic(t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
         if summary_received.time()>=dt.time(15,0):
