@@ -12,7 +12,7 @@ function FourNodeChart({points,change}) {
  const y=price=>5+(high+pad-price)/(high-low+pad*2)*30;
  const color=change>0?'#C75852':change<0?'#1C805B':'#8490A5';
  return <svg viewBox="0 0 180 40" preserveAspectRatio="xMidYMid meet" role="img"
-  aria-label={'今日四节点价格：'+rows.map(p=>fmtTime(p.scan_at)+' '+fixed(p.price)+'元').join('，')}>
+  aria-label={'计划时点真实分时价格：'+rows.map(p=>fmtTime(p.scan_at)+' '+fixed(p.price)+'元').join('，')}>
   <line x1="8" y1="36" x2="172" y2="36" stroke="currentColor" strokeOpacity=".10"/>
   {rows.slice(1).map((point,i)=>{
    const previous=rows[i];
@@ -28,9 +28,9 @@ function FourNodeChart({points,change}) {
  </svg>;
 }
 
-export default function TodayLeader({monitor,buy,portfolio,holdingCharts,holdingSnapshot,status,tradeDate}) {
+export default function TodayLeader({snapshot,buy,portfolio,status,tradeDate}) {
  const {leader,poolCount,coveredCount,slot}=selectTodayLeader({
-  monitor,buy,portfolio,holdingCharts,holdingSnapshot,status,tradeDate
+  snapshot,buy,portfolio,status,tradeDate
  });
  const rate=leader?.last.change_pct;
  const source=leader?[leader.inHolding?'持仓':null,leader.inHandoff?'Handoff':null].filter(Boolean).join(' / '):'';
@@ -45,8 +45,8 @@ export default function TodayLeader({monitor,buy,portfolio,holdingCharts,holding
    <small>相对昨收</small>
   </div>}
   <div className="today-leader-visual" title={leader?'第'+slot+'节点 · '+fmtTime(leader.last.scan_at)+' · 同节点覆盖 '+coveredCount+'/'+poolCount+'只 · '+source:'候选 '+poolCount+' 只，等待同日快照'}>
-   <div className="today-leader-plot-head"><span>今日 4 节点走势</span><small>{leader?leader.scans.length:0}/4</small></div>
-   {leader?<FourNodeChart points={leader.scans} change={rate}/>:<span className="today-leader-chart-empty">— · — · — · —</span>}
+   <div className="today-leader-plot-head"><span>计划时点分时价</span><small>{leader?leader.scans.length:0}/4</small></div>
+   {leader&&leader.scans.length?<FourNodeChart points={leader.scans} change={rate}/>:<span className="today-leader-chart-empty">— · — · — · —</span>}
   </div>
  </section>;
 }

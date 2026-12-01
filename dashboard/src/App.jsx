@@ -9,7 +9,7 @@ import {
 import TodayLeader from './components/TodayLeader.jsx';
 import TrendValidation from './components/TrendValidation.jsx';
 import SelectMenu from './components/SelectMenu.jsx';
-import {asArray, fixed, fmtTime, formatSource, pct, safeText, shanghaiDay, summarizeTrades, validSnapshots, snapshotChange, rankedTrendRows, rankedIndustryTrendRows, rankedBuyRows, seriesDirection, statusTone, trendEvents, archivedDays, assessHoldingRisk, attachRiskPlans} from './model.js';
+import {asArray, fixed, fmtTime, formatSource, pct, safeText, shanghaiDay, summarizeTrades, rankedIndustryTrendRows, rankedBuyRows, seriesDirection, statusTone, trendEvents, assessHoldingRisk, attachRiskPlans, focusSnapshotValid, focusQuote, focusNodePrices, focusDailyBars, focusBoard, focusIndustryBoard, focusBoards} from './model.js';
 
 const sections = [
  {id:'overview',icon:BarChart3,title:'市场总览',en:'Overview'},
@@ -37,7 +37,7 @@ function Header({section,openMenu,setOpenMenu,logout}) {
 }
 function Sidebar({section,onSection,openMenu,setOpenMenu,status}){
  const navigate=id=>{onSection(id);setOpenMenu(false)};
- return <><div className={`sidebar-backdrop ${openMenu?'show':''}`} onClick={()=>setOpenMenu(false)}/><aside className={`sidebar ${openMenu?'open':''}`}><div className="brand"><button type="button" className="brand-home" onClick={()=>navigate('overview')} aria-label="返回市场总览"><div className="brand-identity"><img className="brand-wordmark" src="/wordmark.svg" alt="识势 w.x."/></div></button><button className="icon-button mobile-close" onClick={()=>setOpenMenu(false)}><X size={18}/></button></div><nav className="side-nav" aria-label="主导航">{sections.map(item=><button key={item.id} className={`nav-item ${section===item.id?'selected':''}`} aria-current={section===item.id?'page':undefined} onClick={()=>navigate(item.id)}><item.icon size={18}/><span>{item.title}</span>{item.id==='monitor' && status?.monitor!=='OK' && <span className="nav-signal"/>}{section===item.id && <div className="nav-active-line"/>}</button>)}</nav><div className="sidebar-spacer"/><div className="side-status"><div className="side-status-head"><span className="live-indicator"/>系统状态 <span className="side-status-tag">只读</span></div><div className="side-status-row"><span>GitHub 研究数据</span><strong className={status?.registry==='OK'?'status-good':'status-dim'}>{formatSource(status?.registry)}</strong></div><div className="side-status-row"><span>Airtable 持仓</span><strong className={status?.airtable==='OK'?'status-good':'status-dim'}>{formatSource(status?.airtable)}</strong></div> </div></aside></>;
+ return <><div className={`sidebar-backdrop ${openMenu?'show':''}`} onClick={()=>setOpenMenu(false)}/><aside className={`sidebar ${openMenu?'open':''}`}><div className="brand"><button type="button" className="brand-home" onClick={()=>navigate('overview')} aria-label="返回市场总览"><div className="brand-identity"><img className="brand-wordmark" src="/wordmark.svg" alt="识势 w.x."/></div></button><button className="icon-button mobile-close" onClick={()=>setOpenMenu(false)}><X size={18}/></button></div><nav className="side-nav" aria-label="主导航">{sections.map(item=><button key={item.id} className={`nav-item ${section===item.id?'selected':''}`} aria-current={section===item.id?'page':undefined} onClick={()=>navigate(item.id)}><item.icon size={18}/><span>{item.title}</span>{section===item.id && <div className="nav-active-line"/>}</button>)}</nav><div className="sidebar-spacer"/><div className="side-status"><div className="side-status-head"><span className="live-indicator"/>系统状态 <span className="side-status-tag">只读</span></div><div className="side-status-row"><span>GitHub 研究数据</span><strong className={status?.registry==='OK'?'status-good':'status-dim'}>{formatSource(status?.registry)}</strong></div><div className="side-status-row"><span>Airtable 持仓</span><strong className={status?.airtable==='OK'?'status-good':'status-dim'}>{formatSource(status?.airtable)}</strong></div> </div></aside></>;
 }
 function Metric({label,value,meta,icon:Icon,accent='blue',hint}) {return <div className="metric-card"><div className="metric-top"><span>{label}</span><span className={`metric-icon metric-${accent}`}><Icon size={18}/></span></div><div className="metric-number">{value}</div><div className="metric-meta">{hint && <span className="metric-hint">{hint}</span>}{meta}</div></div>}
 function TrendFocus({item,rank}) {return <div className="focus-row"><div className="focus-rank">{String(rank).padStart(2,'0')}</div><div className="focus-details"><strong>{item.trend_name}</strong><div><span>{safeText(item.trend_state)}</span><span className="tiny-sep">·</span><span>{safeText(item.industry_names?.[0])}</span></div></div><ResearchState value={item.market_state}/></div>}
@@ -108,7 +108,7 @@ function MiniHoldingIntraday({rows}) {
  }).join(' ');
  const direction=data.length>=2?Math.sign(prices.at(-1)-prices[0]):0;
  const color=direction>0?'#C75852':direction<0?'#1C805B':'#8490A5';
- return <svg viewBox="0 0 102 54" className="home-sparkline-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label={'今日已发布 '+data.length+' 次盘中报价：'+data.map(d=>fmtTime(d.scan_at)+' '+fixed(d.price)+'元').join('，')}>
+ return <svg viewBox="0 0 102 54" className="home-sparkline-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label={'今日已发布 '+data.length+' 个计划时点真实分时价格：'+data.map(d=>fmtTime(d.scan_at)+' '+fixed(d.price)+'元').join('，')}>
   {[10,30,49].map(v=><line key={v} x1="0" x2="100" y1={v} y2={v} stroke="currentColor" strokeOpacity=".09" strokeDasharray="3 4"/>)}
   {data.length>=2&&<path d={path} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round"/>}
   {coords.map((d,i)=><g key={d.item.scan_at}><circle cx={d.x} cy={d.y} r={i===coords.length-1?3.2:2.6} fill={color}/><title>{fmtTime(d.item.scan_at)+' · '+fixed(d.item.price)+' 元'}</title></g>)}
@@ -132,7 +132,8 @@ function SnapshotPlot({rows,field,label,unit='%',scale=1,bounds=null,compact=fal
  const xp=item=>xMax===xMin?(left+w-right)/2:left+(item.at-xMin)/(xMax-xMin)*(w-left-right);
  const yp=item=>top+(high-item.value)/(high-low)*(h-top-bottom);
  const pts=data.map(x=>[xp(x),yp(x)]);
- const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ');
+ const contiguous=(i)=>i>0&&data[i].row.slot===data[i-1].row.slot+1;
+ const path=pts.map((p,i)=>(contiguous(i)?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ');
  const area=path+' L'+pts.at(-1)[0].toFixed(2)+' '+(h-bottom)+' L'+pts[0][0].toFixed(2)+' '+(h-bottom)+' Z';
  const display=value=>fixed(value,unit==='元'?2:1)+unit;
  const net=data.length>1?data.at(-1).value-data[0].value:null;
@@ -141,12 +142,12 @@ function SnapshotPlot({rows,field,label,unit='%',scale=1,bounds=null,compact=fal
  const hoveredIndex=hovered&&data[hovered.idx]?.scan_at===hovered.at&&data[hovered.idx]?.value===hovered.value?hovered.idx:null;
  const hItem=hoveredIndex!=null?data[hoveredIndex]:null;
  return <div className={compact?'plot plot-compact plot-'+direction:'plot plot-large plot-'+direction}>
-  {!compact&&<div className="plot-head"><strong>{label}</strong><span className={'plot-head-change plot-head-'+direction}>{directionText}{net!=null?' '+(net>0?'+':'')+display(net):''}<small> · {data.length} 轮真实快照</small></span></div>}
+  {!compact&&<div className="plot-head"><strong>{label}</strong><span className={'plot-head-change plot-head-'+direction}>{directionText}{net!=null?' '+(net>0?'+':'')+display(net):''}<small> · {data.length} 个真实数据点</small></span></div>}
   <div className="plot-canvas" onMouseLeave={()=>setHovered(null)}>
    <svg viewBox={'0 0 '+w+' '+h} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label+'：'+data.map(d=>fmtTime(d.scan_at)+' '+display(d.value)).join('，')}>
     <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={toneColor} stopOpacity=".22"/><stop offset="100%" stopColor={toneColor} stopOpacity="0"/></linearGradient></defs>
     {!compact&&[0,.5,1].map((t,i)=><g key={i}><line x1={left} y1={top+t*(h-top-bottom)} x2={w-right} y2={top+t*(h-top-bottom)} className="plot-grid"/><text x={left-8} y={top+t*(h-top-bottom)+4} textAnchor="end" className="plot-axis">{display(high-t*(high-low))}</text></g>)}
-    {data.length>=2&&<path d={area} fill={'url(#'+id+')'}/>}
+    {data.length>=2&&data.slice(1).every((_,i)=>contiguous(i+1))&&<path d={area} fill={'url(#'+id+')'}/>}
     {data.length>=2&&<path className={'plot-line plot-line-'+direction} d={path} fill="none" strokeWidth={compact?2.3:2.5} strokeLinecap="round" strokeLinejoin="round"/>}
     {data.map((d,i)=>{
      const latest=i===data.length-1;
@@ -166,67 +167,21 @@ function SnapshotPlot({rows,field,label,unit='%',scale=1,bounds=null,compact=fal
  </div>;
 }
 
-function CrossdayTimeline({archive,monitor,identifier,kind='sector'}){
- const rows=archivedDays(archive,monitor,identifier,kind,5),today=shanghaiDay();
- const count=rows.filter(row=>row.source==='archived_last_scan').length;
- return <div className="crossday-view">
-  <div className="crossday-head"><strong>近 5 个可追溯交易日</strong><small>历史来自当日末次盘中扫描，不代表收盘价</small></div>
-  {rows.length?<div className="crossday-rail">{rows.map(row=>{const isToday=row.trade_date===today;
-    const state=kind==='sector'?(row.current_state||row.last_intraday_state):(row.price_behavior||row.relative_strength);
-    const value=kind==='sector'?(typeof row.up_ratio==='number'?fixed(row.up_ratio*100,1)+'%':'—'):(typeof row.price==='number'?fixed(row.price,2)+' 元':'—');
-    return <div className={'crossday-card '+(isToday?'crossday-today':'')} key={row.trade_date}>
-      <div className="crossday-date">{row.trade_date.slice(5)}{isToday&&<span>今日</span>}</div>
-      <strong className="crossday-value">{value}</strong>
-      <div className="crossday-state">{state?<Badge>{state}</Badge>:<span>无状态</span>}</div>
-      <small>{kind==='sector'?'上涨家数占比':'盘中末次快照价'}</small>
-    </div>;
-  })}</div>:<p className="crossday-unavailable">暂无可核验的跨日历史快照。</p>}
-  {!archive&&<p className="history-disclaimer">跨日存档暂不可用；当前只显示已核验的盘中数据。</p>}
-  {archive&&count===0&&<p className="history-disclaimer">跨日存档尚无历史交易日记录，当前仅能展示当日数据。后续产生真实归档后这里会自动增加。</p>}
-  {count>0&&rows.length<5&&<p className="history-disclaimer">当前只有 {count} 个已归档交易日；不足 5 日不填充缺失值。</p>}
- </div>;
-}
-function SevenSessionContext({sector,stock}){
- const context=sector?.seven_day||stock?.seven_day;
- if(!context)return <div className="monitor-more-none">暂未提供七日背景数据。</div>;
- const sectorMode=!!sector;
- const available=context.status==='available';
- const value=sectorMode?context.median_constituent_return_pct:context.close_change_7d_pct;
- const sourceDate=context.source_trade_date||context.baseline_trade_date||'未注明';
- return <div className="seven-context">
-  <div><small>{sectorMode?'7 个完整交易时段 · 成分股收益中位数':'7 个完整交易时段 · 个股收盘涨跌幅'}</small><strong className={typeof value==='number'?(value>0?'market-up':value<0?'market-down':''):''}>{available&&typeof value==='number'?pct(value):'数据不足'}</strong></div>
-  {sectorMode&&<div><small>区间内正收益成分股比例</small><strong>{typeof context.positive_constituent_ratio==='number'?fixed(context.positive_constituent_ratio*100,1)+'%':'—'}</strong></div>}
-  <div><small>历史口径与样本</small><strong>{sectorMode?safeText(context.sample_count)+' / '+safeText(context.target_count):safeText(context.observation_count)+' 个有效收盘价'}</strong></div>
-  <p>截至 {sourceDate} · {context.status==='available'?'覆盖可用':'数据覆盖不完整'} · 这是截至历史基准日的累计背景，不是逐日曲线，也不是今天的实时信号。</p>
- </div>;
-}
-function SnapshotTimeline({rows,kind='sector'}){
- if(!rows.length)return <div className="chart-empty">该交易日没有有效监测记录。</div>;
- return <div className="snapshot-timeline">{rows.map((row,i)=><div className="snapshot-event" key={row.scan_at}>
-  <div className="snapshot-marker">{String(i+1).padStart(2,'0')}</div>
-  <div className="snapshot-event-main"><div className="snapshot-event-head"><strong>{fmtTime(row.scan_at)}</strong><Badge>{kind==='sector'?row.current_state||'—':row.price_behavior||'—'}</Badge><span>{kind==='sector'?'结构动量 '+safeText(row.structure_momentum):'相对强度 '+safeText(row.relative_strength)}</span></div>
-  <div className="snapshot-event-figures">{kind==='sector'?'上涨家数占比 '+(typeof row.up_ratio==='number'?fixed(row.up_ratio*100,1)+'%':'—')+' · 中位涨幅 '+pct(row.median_change_pct):'快照价格 '+(typeof row.price==='number'?fixed(row.price)+' 元':'—')+' · 相对行业 '+pct(row.relative_to_industry_pct)}</div>
-  <details className="snapshot-details"><summary>查看本轮判断依据</summary><p>{safeText(row.reason)}</p></details>
-  </div></div>)}</div>;
-}
-
-function TrendTable({trends,onSelect,selected,monitor,monitorDay,sortMode,onSort,compact=false}){
+function TrendTable({trends,onSelect,selected,snapshot,day,sortMode,onSort,compact=false}){
  const [query,setQuery]=useState(''),[state,setState]=useState('全部');
  const filtered=useMemo(()=>trends.filter(t=>[t.trend_name,t.industry_code].some(v=>String(v||'').includes(query))&&(state==='全部'||t.market_state===state)),[trends,query,state]);
  const options=[...new Set(trends.map(t=>t.market_state).filter(Boolean))];
  return <><div className="table-controls trend-controls"><div className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索板块名称…"/></div>
  <SelectMenu className="ui-select--compact" value={state} onChange={setState} label="按市场状态筛选" options={['全部',...options]}/>
- {onSort&&<SelectMenu className="ui-select--sort" value={sortMode} onChange={onSort} label="趋势排序方式" options={[{value:'state',label:'市场状态优先'},{value:'formal',label:'正式优先名次'},{value:'change',label:'当日广度变化幅度'}]}/>}</div>
+ {onSort&&<SelectMenu className="ui-select--sort" value={sortMode} onChange={onSort} label="趋势排序方式" options={[{value:'state',label:'市场状态优先'},{value:'formal',label:'正式优先名次'}]}/>}</div>
  {!compact&&<p className="trend-coverage-hint"><Activity size={14}/><span>盘中数值只覆盖当日候选；“—”表示本次未提供快照，不代表研究数据异常。</span></p>}
  <div className="table-wrap"><table className="data-table trend-ranked-table"><thead><tr><th>正式名次</th><th>板块方向</th><th>市场状态</th>{!compact&&<th>今日盘中</th>}<th/></tr></thead><tbody>{filtered.map(t=>{
- const rows=validSnapshots(monitor?.[t.industry_code||t.trend_name],monitorDay);
- const delta=snapshotChange(rows,'up_ratio',100);
- const hasBreadth=rows.some(row=>typeof row?.up_ratio==='number'&&Number.isFinite(row.up_ratio));
+ const board=focusIndustryBoard(snapshot,t.industry_names?.[0],day);
  return <tr key={t.industry_code?(t.theme_name+':'+t.industry_code):t.trend_name} className={selected?.trend_name===t.trend_name?'row-selected':''} onClick={()=>onSelect(t)}>
   <td><div className="rank-column"><span className={t.priorityRank!=null?'official-rank':'unranked'}>{t.priorityRank!=null?String(t.priorityRank).padStart(2,'0')+(t.prioritySubRank!=null?'.'+t.prioritySubRank:''):'—'}</span>{t.priorityRank!=null&&<span className="rank-priority-chip">优先</span>}</div></td>
   <td><strong>{t.trend_name}</strong><small className="trend-row-meta"><span>{safeText(t.trend_state)} · {t.industry_code||asArray(t.industry_names).slice(0,1).join(' / ')||'正式趋势池'}</span><time dateTime={t.last_verified_trade_date} title={'最近核验：'+safeText(t.last_verified_trade_date)}>{String(t.last_verified_trade_date||'—').slice(5).replace('-','/')}</time></small></td>
-  <td><div className="trend-state-stack"><span title="正式研究状态"><ResearchState value={t.market_state}/></span>{rows.length>0&&rows.at(-1)?.current_state&&<span className={'trend-scan-status state-'+tone(rows.at(-1).current_state)} title={'盘中扫描 · '+monitorDay}><span className="state-dot"/><span>盘中 {rows.at(-1).current_state}</span></span>}</div></td>
-  {!compact&&<td>{hasBreadth?<div className="trend-intraday-cell"><SnapshotPlot rows={rows} field="up_ratio" label="上涨占比" scale={100} bounds={[0,100]} compact/><small className={'trend-delta '+(delta==null?'':delta>0?'trend-up':delta<0?'trend-down':'')}>{delta==null?'仅一轮':signed(delta,1)+' pp'}</small></div>:<span className="trend-no-snapshot" title="本次盘中监测无数值快照" aria-label="本次盘中监测无数值快照">—</span>}</td>}
+  <td><ResearchState value={t.market_state}/></td>
+  {!compact&&<td>{board?<div className="trend-intraday-cell"><strong className={board.change_pct>0?'market-up':board.change_pct<0?'market-down':''}>{pct(board.change_pct)}</strong><small>{board.name} · 代理截面</small></div>:<span className="trend-no-snapshot" title="本次盘中监测无数值快照" aria-label="本次盘中监测无数值快照">—</span>}</td>}
   <td className="arrow-col"><ChevronRight size={16}/></td>
  </tr>})}</tbody></table>{!filtered.length&&<Empty title="没有匹配板块" detail="调整搜索条件再试" icon={Search}/>}</div>
  <div className="table-footer">展示 {filtered.length} / {trends.length} 个{trends.some(x=>x.industry_code)?'三级行业':'板块'} <span>正式名次来自趋势 Handoff，行业后缀为主题内部次序 · 盘中数据不借用主题聚合值</span></div></>;
@@ -253,32 +208,24 @@ function holdingIntradayPresentation(assessment){
  };
 }
 
-function Overview({registry,trendHandoff,buy,monitor,holdingSnapshot,holdingCharts,portfolio,status,onSection,monitorUi,setMonitorUi}){
- const monitorCurrent=status.monitor==='OK'&&monitor?.result_kind==='a_share_intraday_monitor_state'&&monitor?.trade_date===shanghaiDay();
- const monitorDay=monitorCurrent?monitor.trade_date:null;
- const history=monitorCurrent?monitor.industry_history:{};
- const ranked=rankedIndustryTrendRows(registry,trendHandoff,history,monitorDay);
+function Overview({registry,trendHandoff,buy,snapshot,portfolio,status,onSection,monitorUi,setMonitorUi}){
+ const day=shanghaiDay();
+ const current=status.focusSnapshot==='OK'&&focusSnapshotValid(snapshot,day);
+ const ranked=rankedIndustryTrendRows(registry,trendHandoff);
  const official=ranked.filter(x=>x.priorityRank!=null).slice(0,5);
- const monitored=Object.entries(history||{}).map(([name,historyRows])=>{
-  const scans=validSnapshots(historyRows,monitorDay);
-  return {name,scans,delta:snapshotChange(scans,'up_ratio',100)};
- }).filter(x=>x.scans.length).sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0));
- const trendOptions=monitored.filter(item=>item.scans.some(row=>typeof row.up_ratio==='number'&&Number.isFinite(row.up_ratio)));
- const active=trendOptions.find(x=>x.name===monitorUi.sector)||trendOptions[0];
- const stockOptions=Object.entries(monitorCurrent?monitor.stock_history||{}:{}).map(([code,rows])=>{
-  const scans=validSnapshots(rows,monitorDay).filter(row=>typeof row.price==='number'&&Number.isFinite(row.price)&&row.price>0);
-  const latest=scans.at(-1);
-  return {code,scans,name:latest?.company_name||code,trend:latest?.trend_name||''};
- }).filter(item=>item.scans.length).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')||a.code.localeCompare(b.code));
+ const trendOptions=current?focusBoards(snapshot,day).map(b=>({...b,id:[b.source,b.board_code,b.taxonomy].join('|')})):[];
+ const active=trendOptions.find(x=>x.id===monitorUi.sector)||trendOptions[0];
+ const stockOptions=current?Object.keys(snapshot.stocks).map(sym=>{
+  const code=sym.slice(2),quote=focusQuote(snapshot,code,day);
+  return quote?{code,name:quote.name||code,quote,board:focusBoard(snapshot,code,day),points:focusNodePrices(snapshot,code,day)}:null;
+ }).filter(Boolean):[];
  const selectedStock=stockOptions.find(x=>x.code===monitorUi.stock)||stockOptions[0];
- const retreatSectors=monitored.filter(item=>item.scans.at(-1)?.current_state==='衰退预警');
- const disputeSectors=monitored.filter(item=>item.scans.at(-1)?.current_state==='分歧');
  const positions=[...portfolio.positions.filter(p=>!p.verified),...portfolio.positions.filter(p=>p.verified)].slice(0,4);
  const formalItems=asArray(buy?.items);
  const readyCount=formalItems.filter(i=>i.status==='READY').length;
  return <div className="decision-home new-home">
   <div className="decision-heading"><div><h1>今日决策摘要</h1><p>持仓风险优先，趋势变化其次，只有明确的机会才进入视野。</p></div>
-   <div className="decision-date"><Clock3 size={14}/><span>趋势研究日 {registry?.trade_date||'—'}<br/>{monitorCurrent?'盘中扫描 '+fmtTime(monitor.last_scan_at):'当前无今日盘中扫描'}</span></div></div>
+   <div className="decision-date"><Clock3 size={14}/><span>趋势研究日 {registry?.trade_date||'—'}<br/>{current?'盘中快照 '+fmtTime(snapshot.finished_at):'当前无今日盘中扫描'}</span></div></div>
   <div className="overview-brief" aria-label="今日重点摘要">
    <div className="overview-kpis">
     <button className="overview-kpi" type="button" onClick={()=>onSection('portfolio')} aria-label="查看已核实持仓">
@@ -296,33 +243,23 @@ function Overview({registry,trendHandoff,buy,monitor,holdingSnapshot,holdingChar
    </div>
    <div className="overview-brief-monitor">
     <span className="overview-brief-label"><Activity size={13}/>盘中观察</span>
-    {monitorCurrent?
-      <span className="overview-brief-signals">
-       {retreatSectors.length>0&&<span className="signal-text signal-fall">衰退预警 {retreatSectors.length}</span>}
-       {disputeSectors.length>0&&<span className="signal-text signal-caution">分歧 {disputeSectors.length}</span>}
-       {!retreatSectors.length&&!disputeSectors.length&&<span>未发现已发布的衰退预警或分歧</span>}
-       <span className="overview-brief-timestamp">· {fmtTime(monitor.last_scan_at)}</span>
-      </span>
-      :<span className="overview-brief-signals">今日尚无有效盘中扫描</span>}
+    {current?<span className="overview-brief-signals">有效个股 {stockOptions.length}/{Object.keys(snapshot.stocks).length} · 板块代理 {trendOptions.length}<span className="overview-brief-timestamp"> · {fmtTime(snapshot.finished_at)}（SHADOW）</span></span>:<span className="overview-brief-signals">今日尚无有效盘中快照</span>}
    </div>
   </div>
-  <TodayLeader monitor={monitor} buy={buy} portfolio={portfolio} holdingCharts={holdingCharts} holdingSnapshot={holdingSnapshot} status={status} tradeDate={shanghaiDay()}/>
+  <TodayLeader snapshot={snapshot} buy={buy} portfolio={portfolio} status={status} tradeDate={day}/>
    <div className="decision-grid">
    <section className="decision-panel decision-portfolio"><div className="decision-panel-top"><div><h2>我的持仓</h2><p>只对已发布并被监测覆盖的持仓显示盘中价格快照。</p></div><button className="text-link" onClick={()=>onSection('portfolio')}>全部持仓 <ArrowRight size={14}/></button></div>
     {status.airtable!=='OK'?<div className="decision-empty">Airtable 当前不可用；不能确认持仓。</div>:positions.length?
      <div className="decision-rows">{positions.map(p=>{
-      const scans=monitorCurrent?validSnapshots(monitor.stock_history?.[p.code],monitorDay):[];
-      const chart=holdingCharts?.result_kind==='a_share_holding_charts'?holdingCharts.stocks?.[p.code]:null;
-      const candles=asArray(chart?.daily_bars).filter(b=>b?.date<holdingCharts?.trade_date).slice(-5);
-      const independent=holdingCharts?.trade_date===shanghaiDay()?asArray(chart?.intraday_points).filter(x=>x?.scan_at?.startsWith(holdingCharts.trade_date)):[]; 
-      const dayScans=independent.length?independent:scans;
-      const assessment=assessHoldingRisk(p,status.monitor==='OK'?monitor:null,shanghaiDay(),status.holdingSnapshot==='OK'?holdingSnapshot:null);
+      const candles=current&&p.verified?focusDailyBars(snapshot,p.code,day):[];
+      const dayScans=current&&p.verified?focusNodePrices(snapshot,p.code,day):[];
+      const assessment=assessHoldingRisk(p,current?snapshot:null,day);
       const intraday=holdingIntradayPresentation(assessment);
       return <button className="decision-row home-holding" key={p.code} onClick={()=>onSection('portfolio')}>
        <div className="decision-row-main"><strong>{p.name}</strong><small>{p.code} · {p.verified?p.shares+' 股':'持仓待核验'}</small></div>
-       <div className="home-mini-chart home-holding-charts" title="左：最近5个完整交易日日K；右：今日真实盘中快照（非收盘价）">
+       <div className="home-mini-chart home-holding-charts" title="左：最近5个完整交易日前复权日K；右：四个计划时点真实分时价（非收盘价）">
         <div className="home-holding-chart"><span>近 5 日 K 线</span><MiniHoldingCandles bars={candles}/></div>
-        <div className="home-holding-chart"><span>今日 {dayScans.length}/4</span><MiniHoldingIntraday rows={dayScans}/></div>
+        <div className="home-holding-chart"><span>时点 {dayScans.length}/4</span><MiniHoldingIntraday rows={dayScans}/></div>
        </div>
        <div className="decision-row-meta"><span className={'holding-risk-brief '+intraday.tone}>{intraday.label}</span><small className="holding-intraday-meta">{intraday.time}{intraday.change!==null&&<strong className={'holding-intraday-change '+intraday.changeTone}>{' '+pct(intraday.change)}</strong>}</small></div><ChevronRight size={15}/>
       </button>
@@ -331,13 +268,12 @@ function Overview({registry,trendHandoff,buy,monitor,holdingSnapshot,holdingChar
    <section className="decision-panel decision-market"><div className="decision-panel-top"><div><h2>正式趋势优先榜</h2><p>只展示 handoff 真实名次，不将其他趋势伪装为 TOP。</p></div><button className="text-link" onClick={()=>onSection('trends')}>全部趋势 <ArrowRight size={14}/></button></div>
     {status.trendHandoff!=='OK'?<div className="decision-empty">正式优先榜单尚不可用。</div>:official.length?<div className="decision-rows">
      {official.map(item=>{
-       const scans=monitorCurrent?validSnapshots(history?.[item.industry_code||item.trend_name],monitorDay):[];
-       const d=snapshotChange(scans,'up_ratio',100);
+       const board=current?focusIndustryBoard(snapshot,item.industry_names?.[0],day):null;
        return <button className="decision-row home-sector" key={item.trend_name} onClick={()=>onSection('trends')}>
         <span className="decision-rank">{String(item.priorityRank).padStart(2,'0')}</span>
         <div className="decision-row-main"><strong>{item.trend_name}</strong><span className="home-sector-state"><ResearchState value={item.market_state}/><small>{item.trend_state}</small></span></div>
-        <div className="home-mini-chart">{scans.length>=1?<SnapshotPlot rows={scans} field="up_ratio" label="上涨家数占比" bounds={[0,100]} scale={100} compact/>:<span className="plot-unavailable">等待盘中扫描</span>}</div>
-        <div className="decision-row-meta home-sector-evidence">{scans.length?<div className={'home-alert-state state-'+tone(scans.at(-1).current_state)}><span className="state-dot"/>{scans.at(-1).current_state||'未定'}</div>:<span className="muted">暂无今日监测</span>}<small className={'intraday-breadth-change '+(d==null?'':d>0?'market-up':d<0?'market-down':'')}>{d==null?(scans.length===1?'首轮':'—'):signed(d,1)+' pp'}</small></div><ChevronRight size={15}/>
+        <div className="home-mini-chart">{board?<strong className={board.change_pct>0?'market-up':board.change_pct<0?'market-down':''}>{pct(board.change_pct)}</strong>:<span className="plot-unavailable">等待盘中快照</span>}</div>
+        <div className="decision-row-meta home-sector-evidence"><small>{board?board.name+' · 代理截面':'暂无今日代理行情'}</small></div><ChevronRight size={15}/>
        </button>
      })}</div>:<div className="decision-empty">本期没有正式排名的板块。</div>}
    </section>
@@ -351,34 +287,33 @@ function Overview({registry,trendHandoff,buy,monitor,holdingSnapshot,holdingChar
       <button type="button" aria-pressed={monitorUi.tab==='sector'} className={monitorUi.tab==='sector'?'active':''} onClick={()=>setMonitorUi(prev=>({...prev,tab:'sector'}))}>趋势</button>
       <button type="button" aria-pressed={monitorUi.tab==='stock'} className={monitorUi.tab==='stock'?'active':''} onClick={()=>setMonitorUi(prev=>({...prev,tab:'stock'}))}>个股</button>
      </div>
-     <SelectMenu className="ui-select--intraday" label={monitorUi.tab==='sector'?'选择趋势':'选择个股'} disabled={!monitorCurrent||(monitorUi.tab==='sector'?!active:!selectedStock)} value={monitorUi.tab==='sector'?active?.name||'':selectedStock?.code||''} onChange={value=>setMonitorUi(prev=>({...prev,[prev.tab==='sector'?'sector':'stock']:value}))} options={monitorUi.tab==='sector'?trendOptions.map(item=>({value:item.name,label:item.name})):stockOptions.map(item=>({value:item.code,label:item.name+' · '+item.code}))}/>
+     <SelectMenu className="ui-select--intraday" label={monitorUi.tab==='sector'?'选择趋势':'选择个股'} disabled={!current||(monitorUi.tab==='sector'?!active:!selectedStock)} value={monitorUi.tab==='sector'?active?.id||'':selectedStock?.code||''} onChange={value=>setMonitorUi(prev=>({...prev,[prev.tab==='sector'?'sector':'stock']:value}))} options={monitorUi.tab==='sector'?trendOptions.map(item=>({value:item.id,label:item.name+' · '+item.source})):stockOptions.map(item=>({value:item.code,label:item.name+' · '+item.code}))}/>
     </div>
    </div>
-   {!monitorCurrent?<div className="decision-empty">今日尚无有效盘中快照。</div>:monitorUi.tab==='sector'?
+   {!current?<div className="decision-empty">今日尚无有效盘中快照。</div>:monitorUi.tab==='sector'?
     active?<div className="intraday-simple-charts">
-     <div className="intraday-simple-chart"><SnapshotPlot rows={active.scans} field="up_ratio" label="盘中板块广度" scale={100} bounds={[0,100]}/></div>
-     <div className="intraday-simple-chart"><SnapshotPlot rows={active.scans} field="median_change_pct" label="盘中板块强度"/></div>
-    </div>:<div className="decision-empty">今日暂无可绘制的趋势快照。</div>:
+     <div className="intraday-simple-chart"><h3>{active.name} · 板块代理</h3><strong className={active.change_pct>0?'market-up':active.change_pct<0?'market-down':''}>{pct(active.change_pct)}</strong><p>{fmtTime(active.quote_at)} · {active.source} · 非申万三级指数</p></div>
+     <div className="intraday-simple-chart"><h3>板块涨跌家数（供应商口径）</h3><p>上涨 {safeText(active.up)} · 下跌 {safeText(active.down)}</p><small>未发布完整板块时间序列，不绘制历史曲线。</small></div>
+    </div>:<div className="decision-empty">今日暂无有效板块代理。</div>:
     selectedStock?<div className="intraday-simple-charts">
-     <div className="intraday-simple-chart"><SnapshotPlot rows={selectedStock.scans} field="price" label="盘中快照价" unit="元"/></div>
-     <div className="intraday-simple-chart"><SnapshotPlot rows={selectedStock.scans} field="relative_to_industry_pct" label="相对行业强度" unit=" pp"/></div>
-    </div>:<div className="decision-empty">今日暂无可绘制的个股快照。</div>}
+     <div className="intraday-simple-chart"><SnapshotPlot rows={selectedStock.points} field="price" label="计划时点分时价" unit="元"/></div>
+     <div className="intraday-simple-chart"><h3>最新已发布报价</h3><strong>{fixed(selectedStock.quote.price)} 元 · {pct(selectedStock.quote.change_pct)}</strong><p>{fmtTime(selectedStock.quote.quote_at)} · {selectedStock.board?'相对 '+selectedStock.board.name+' '+pct(selectedStock.quote.change_pct-selectedStock.board.change_pct):'板块代理缺失'}</p></div>
+    </div>:<div className="decision-empty">今日暂无有效个股报价。</div>}
   </section>
-  <div className="decision-bottom"><span>图表均来自已发布快照：非分时行情，不自动推导买卖动作。</span><button onClick={()=>onSection('trends')}>查看完整研究池 <ArrowRight size={14}/></button></div>
+  <div className="decision-bottom"><span>图表来自已发布快照的真实分时及日K；板块仅为代理截面，不自动推导买卖动作。</span><button onClick={()=>onSection('trends')}>查看完整研究池 <ArrowRight size={14}/></button></div>
  </div>;
 }
 
-function Trends({registry,trendHandoff,monitor,archive,selected,setSelected}){
+function Trends({registry,trendHandoff,snapshot,selected,setSelected}){
  const [sortMode,setSortMode]=useState('state');
  const [detailView,setDetailView]=useState('chart');
- const day=monitor?.result_kind==='a_share_intraday_monitor_state'?monitor.trade_date:null;
- const rows=rankedIndustryTrendRows(registry,trendHandoff,monitor?.industry_history,day,sortMode);
+ const day=focusSnapshotValid(snapshot,shanghaiDay())?shanghaiDay():null;
+ const rows=rankedIndustryTrendRows(registry,trendHandoff,sortMode);
  const officialCount=rows.filter(x=>x.priorityRank!=null).length;
  const focus=rows.find(i=>i.trend_name===selected?.trend_name)||rows[0];
- const plotRows=validSnapshots(monitor?.industry_history?.[focus?.industry_code||focus?.trend_name],day);
- const hasPlot=plotRows.some(row=>typeof row?.up_ratio==='number'&&Number.isFinite(row.up_ratio));
- const coveredCount=rows.filter(row=>validSnapshots(monitor?.industry_history?.[row.industry_code||row.trend_name],day).some(scan=>typeof scan?.up_ratio==='number'&&Number.isFinite(scan.up_ratio))).length;
- const detailTabs=[{id:'chart',label:'走势'},{id:'summary',label:'研判'},{id:'evidence',label:'证据'},{id:'history',label:'状态'},{id:'crossday',label:'跨日'}];
+ const board=focusIndustryBoard(snapshot,focus?.industry_names?.[0],day);
+ const coveredCount=rows.filter(row=>focusIndustryBoard(snapshot,row.industry_names?.[0],day)).length;
+ const detailTabs=[{id:'chart',label:'行情'},{id:'summary',label:'研判'},{id:'evidence',label:'证据'},{id:'history',label:'状态'},{id:'crossday',label:'跨日'}];
  return <><PageIntro title="板块趋势优先榜" desc="默认按市场状态排序，同状态内遵循正式名次；盘中数值仅覆盖当日候选。" date={registry?.trade_date}/>
   <div className="buy-summary trend-summary" aria-label="板块趋势发布概况">
    <div className="buy-stat-card buy-stat-ready"><div className="buy-stat-heading"><span className="buy-stat-icon"><Target size={15}/></span><span className="buy-stat-title">正式优先</span></div><div className="buy-stat-value"><strong>{officialCount}</strong><small>个</small></div><p>来自正式趋势榜单名次</p></div>
@@ -386,7 +321,7 @@ function Trends({registry,trendHandoff,monitor,archive,selected,setSelected}){
    <div className="buy-stat-card trend-stat-intraday"><div className="buy-stat-heading"><span className="buy-stat-icon"><Activity size={15}/></span><span className="buy-stat-title">今日盘中有值</span></div><div className="buy-stat-value"><strong>{coveredCount}</strong><small>个</small></div><p>{day?`${day} 有效数值快照`:'当日数值尚未发布'}</p></div>
   </div>
   <div className="two-pane trend-workspace"><section className="panel"><PanelHead title="板块排序" aside={<span className="count-chip">{rows.length} 个方向</span>}/>
-   {rows.length?<TrendTable trends={rows} onSelect={setSelected} selected={focus} monitor={monitor?.industry_history} monitorDay={day} sortMode={sortMode} onSort={setSortMode}/>:<Empty title="暂无趋势数据" detail="等待正式趋势池发布"/>}
+   {rows.length?<TrendTable trends={rows} onSelect={setSelected} selected={focus} snapshot={snapshot} day={day} sortMode={sortMode} onSort={setSortMode}/>:<Empty title="暂无趋势数据" detail="等待正式趋势池发布"/>}
   </section>
   <section className="panel inspector inspector-tall sector-detail-pane" aria-label="板块详情">
    <div className="sector-detail-head"><div><strong>{focus?.trend_name||'选择板块'}</strong><span>{safeText(focus?.lifecycle_status)} · {day||'暂无盘中扫描'}</span></div><ResearchState value={focus?.market_state}/></div>
@@ -394,9 +329,10 @@ function Trends({registry,trendHandoff,monitor,archive,selected,setSelected}){
     {detailTabs.map(tab=><button key={tab.id} type="button" className={detailView===tab.id?'active':''} aria-pressed={detailView===tab.id} onClick={()=>setDetailView(tab.id)}>{tab.label}</button>)}
    </div>
    <div className="sector-detail-body" role="region" aria-label={detailTabs.find(tab=>tab.id===detailView)?.label+'详情'}>
-    {detailView==='chart'&&(hasPlot?<div className="sector-chart-inset sector-chart-focus"><p>上涨家数占比 · {day||'尚未发布盘中监测'}</p><SnapshotPlot rows={plotRows} field="up_ratio" label="上涨家数占比" scale={100} bounds={[0,100]}/></div>:<div className="sector-chart-empty"><div className="sector-chart-empty-symbol"><Activity size={19}/></div><strong>本次没有盘中数值快照（三级行业）</strong><p>不借用宽主题聚合数据代替细分行业；行业独立研判、D1–D3 及历史状态仍可查看。</p><button type="button" onClick={()=>setDetailView('summary')}>查看研究研判 <ArrowRight size={14}/></button></div>)}
+    {detailView==='chart'&&(board?<div className="sector-chart-inset sector-chart-focus"><strong>{board.name} · {pct(board.change_pct)}</strong><p>{fmtTime(board.quote_at)} · {board.source} 代理截面，非申万三级指数；不合成板块时间序列。</p></div>:<div className="sector-chart-empty"><div className="sector-chart-empty-symbol"><Activity size={19}/></div><strong>本次没有盘中数值快照</strong><p>行业独立研判、D1–D3 及历史状态仍可查看。</p><button type="button" onClick={()=>setDetailView('summary')}>查看研究研判 <ArrowRight size={14}/></button></div>)}
     {(detailView==='summary'||detailView==='evidence'||detailView==='history')&&<TrendInspector item={focus} view={detailView}/>}
-    {detailView==='crossday'&&<div className="sector-crossday-inset">{focus?.industry_code?<p className="muted">三级行业跨日快照尚未独立发布；不能用所属主题的聚合走势替代行业走势。请查看该行业已冻结的 D1–D3 状态记录。</p>:<CrossdayTimeline archive={archive} monitor={monitor} identifier={focus?.trend_name} kind="sector"/>}</div>}
+    {detailView==='crossday'&&<div className="sector-crossday-inset"><p className="muted">当前采集仅发布板块代理截面，不生成跨日板块行情序列。以下为正式行业状态历史。</p><HistoryStrip events={focus?.state_history}/></div>}
+
    </div>
   </section>
   </div>
@@ -485,71 +421,6 @@ function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff})
  </>;
 }
 
-function Monitor({monitor,archive,status,monitorUi,setMonitorUi,embedded=false}){
- const valid=monitor?.result_kind==='a_share_intraday_monitor_state'&&status.monitor==='OK';
- const day=valid?monitor.trade_date:null;
- const historical=Boolean(day&&day!==shanghaiDay());
- const sectorNames=valid?Object.keys(monitor.industry_history||{}):[];
- const stockCodes=valid?Object.keys(monitor.stock_history||{}):[];
- const sector=sectorNames.includes(monitorUi.sector)?monitorUi.sector:sectorNames[0];
- const allSectors=sectorNames.map(name=>({name,rows:validSnapshots(monitor.industry_history[name],day)}));
- const allStocks=stockCodes.map(code=>({code,rows:validSnapshots(monitor.stock_history[code],day)}));
- const groupOptions=[...new Set(allStocks.map(item=>item.rows.at(-1)?.trend_name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
- const effectiveGroup=groupOptions.includes(monitorUi.group)?monitorUi.group:'全部板块';
- const filteredStocks=allStocks.filter(item=>effectiveGroup==='全部板块'||item.rows.at(-1)?.trend_name===effectiveGroup);
- const filteredStockCodes=filteredStocks.map(item=>item.code);
- const stock=filteredStockCodes.includes(monitorUi.stock)?monitorUi.stock:filteredStockCodes[0];
- const sectorRows=validSnapshots(monitor?.industry_history?.[sector],day);
- const stockRows=validSnapshots(monitor?.stock_history?.[stock],day);
- const sectorLast=sectorRows.at(-1),stockLast=stockRows.at(-1);
- return <>{!embedded&&<PageIntro title="盘中监测 · 变化过程" desc="板块与个股切换查看已发布的真实盘中采样，不将离散快照视为分时行情。" date={day}/>}
- {!valid?<section className="panel monitor-empty"><Empty title="暂无有效盘中监测" detail={'数据源状态：'+formatSource(status.monitor)+'，不推断买卖信号'} icon={Activity}/></section>:<>
- <div className="monitor-context"><span><Clock3 size={14}/> 最新扫描：{fmtTime(monitor.last_scan_at)}</span><span>行情快照：{fmtTime(monitor.snapshot_at)}</span><span className={historical?'monitor-history-label':''}>{historical?'历史交易日记录，非当前信号':'仅展示已发布的当日监测记录'}</span></div>
- <div className="intraday-tab-switch monitor-tab-switch" role="group" aria-label="盘中监测对象类型">
-  <button type="button" aria-pressed={monitorUi.tab==='sector'} className={monitorUi.tab==='sector'?'active':''} onClick={()=>setMonitorUi(prev=>({...prev,tab:'sector'}))}>板块 <span>{sectorNames.length}</span></button>
-  <button type="button" aria-pressed={monitorUi.tab==='stock'} className={monitorUi.tab==='stock'?'active':''} onClick={()=>setMonitorUi(prev=>({...prev,tab:'stock'}))}>个股 <span>{stockCodes.length}</span></button>
- </div>
- {monitorUi.tab==='sector'&& <section className="panel monitor-chart-panel">
-  <div className="monitor-chart-top"><div><h2>板块盘中结构</h2><p>上下两张曲线使用各自真实单位，便于看出板块广度与涨幅中位数是否同步变化。</p></div></div>
-  <div className="monitor-selector">{sectorNames.map(name=>{
-   const scans=validSnapshots(monitor.industry_history[name],day),last=scans.at(-1);
-   return <button key={name} className={sector===name?'active':''} onClick={()=>setMonitorUi(prev=>({...prev,sector:name}))}><strong>{name}</strong><span className="monitor-selector-state">{last?.current_state?<Badge>{last.current_state}</Badge>:'未有效扫描'} <small>{scans.length} 轮</small></span></button>
-  })}</div>
-  <div className="monitor-chart-pair"><SnapshotPlot rows={sectorRows} field="up_ratio" label="上涨家数占比" scale={100} bounds={[0,100]}/><SnapshotPlot rows={sectorRows} field="median_change_pct" label="成分涨跌幅中位数" /></div>
-  <div className="monitor-latest">{sectorLast?<><span>最新状态 <Badge>{sectorLast.current_state||'—'}</Badge></span><span>结构动量 <Badge>{safeText(sectorLast.structure_momentum)}</Badge></span><span>空仓观察 <strong>{safeText(sectorLast.entry_action)}</strong></span><span>持仓管理 <strong>{safeText(sectorLast.holding_action)}</strong></span></>:<span>暂无有效判断</span>}</div>
-  <CrossdayTimeline archive={archive} monitor={monitor} identifier={sector} kind="sector"/>
-  <details className="monitor-more"><summary>更多板块数据 · 7 日累计背景、广度与覆盖率 <ChevronDown size={15}/></summary>
-   <SevenSessionContext sector={sectorLast}/>
-   {sectorLast&&<div className="monitor-stat-pairs">
-     <div><small>上涨 / 下跌 / 平盘家数</small><strong>{safeText(sectorLast.up_count)} / {safeText(sectorLast.down_count)} / {safeText(sectorLast.flat_count)}</strong></div>
-     <div><small>盘中报价覆盖率</small><strong>{typeof sectorLast.coverage_ratio==='number'?fixed(sectorLast.coverage_ratio*100,1)+'%':'—'}</strong></div>
-     <div><small>最新结构动量</small><Badge>{sectorLast.structure_momentum||'—'}</Badge></div>
-   </div>}
-  </details>
-  <details className="monitor-expand"><summary>查看 {sector||'板块'} 每轮状态与判断依据 <ChevronDown size={15}/></summary><SnapshotTimeline rows={sectorRows} kind="sector"/></details>
- </section>}
- {monitorUi.tab==='stock'&& <section className="panel monitor-chart-panel">
-  <div className="monitor-chart-top"><div><h2>个股监测价格与相对强度</h2><p>价格只是当次快照报价；相对强度以相对行业百分点单独绘制。</p></div>
-  <div className="monitor-stock-filters">
-    <div className="monitor-stock-select"><span className="monitor-stock-select-label">按所属板块筛选</span><SelectMenu value={effectiveGroup} label="按所属板块筛选" onChange={value=>setMonitorUi(prev=>({...prev,group:value,stock:''}))} options={['全部板块',...groupOptions]}/></div>
-    <div className="monitor-stock-select"><span className="monitor-stock-select-label">选择监测标的（{filteredStocks.length}）</span><SelectMenu value={stock||''} label="选择监测标的" onChange={value=>setMonitorUi(prev=>({...prev,stock:value}))} options={filteredStocks.map(item=>({value:item.code,label:(item.rows.at(-1)?.company_name||item.code)+' · '+item.code}))}/></div>
-   </div></div>
-  <div className="monitor-chart-pair"><SnapshotPlot rows={stockRows} field="price" label="盘中快照价" unit="元"/><SnapshotPlot rows={stockRows} field="relative_to_industry_pct" label="相对所属行业涨跌幅" unit=" pp" /></div>
-  <div className="monitor-latest">{stockLast?<><span>个股 <strong>{stockLast.company_name||stock}</strong></span><span>行为 <Badge>{stockLast.price_behavior||'—'}</Badge></span><span>空仓观察 <strong>{safeText(stockLast.entry_action)}</strong></span><span>持仓管理 <strong>{safeText(stockLast.holding_action)}</strong></span></>:<span>该股票暂无有效快照</span>}</div>
-  <CrossdayTimeline archive={archive} monitor={monitor} identifier={stock} kind="stock"/>
-  <details className="monitor-more"><summary>更多个股数据 · 7 日累计背景、结构高低点 <ChevronDown size={15}/></summary>
-   <SevenSessionContext stock={stockLast}/>
-   {stockLast&&<div className="monitor-stat-pairs">
-    <div><small>最近结构高点</small><strong>{typeof stockLast.latest_high?.price==='number'?fixed(stockLast.latest_high.price)+' 元':'—'}</strong></div>
-    <div><small>最近结构低点</small><strong>{typeof stockLast.latest_low?.price==='number'?fixed(stockLast.latest_low.price)+' 元':'—'}</strong></div>
-    <div><small>历史结构趋势 / 破位</small><strong>{safeText(stockLast.history_trend_state)} / {safeText(stockLast.history_break_state)}</strong></div>
-   </div>}
-  </details>
-  <details className="monitor-expand"><summary>查看 {stockLast?.company_name||stock||'个股'} 每轮状态与判断依据 <ChevronDown size={15}/></summary><SnapshotTimeline rows={stockRows} kind="stock"/></details>
- </section>}
- <div className="decision-bottom"><span>榜单与状态来自已发布的盘中快照；切换 Tab 不改变监测结果、不生成新的交易信号。</span></div>
- </>}</>;
-}
 // Order by actionable evidence first, while keeping missing data distinct from safe observations.
 const portfolioPriority = {triggered:0,pending:1,warning:2,watch:3,missing:4,unverified:4,stale:5,not_covered:5,no_price:5,unavailable:5,observing:6};
 const portfolioAttention = new Set(['triggered','pending','warning','watch']);
@@ -599,15 +470,15 @@ function PortfolioTrades({position}){
   <p className="portfolio-trades-foot">按登记交易日期倒序展示，不推断同日交易先后；成本与持仓股数仍由原有核算逻辑计算。</p>
  </div>;
 }
-function Portfolio({data,status,monitor,holdingSnapshot}){
+function Portfolio({data,status,snapshot}){
  const {positions,recordCount,invalidCount}=data;
  const ok=status.airtable==='OK';
  const [expandedCode,setExpandedCode]=useState(null);
  const [listFilter,setListFilter]=useState('all');
  const today=shanghaiDay();
  const rows=useMemo(()=>positions.map(position=>({
-  position,assessment:assessHoldingRisk(position,status.monitor==='OK'?monitor:null,today,status.holdingSnapshot==='OK'?holdingSnapshot:null)
- })).sort((a,b)=>(portfolioPriority[a.assessment.state]??5)-(portfolioPriority[b.assessment.state]??5)),[positions,monitor,holdingSnapshot,status.monitor,status.holdingSnapshot,today]);
+  position,assessment:assessHoldingRisk(position,status.focusSnapshot==='OK'?snapshot:null,today)
+ })).sort((a,b)=>(portfolioPriority[a.assessment.state]??5)-(portfolioPriority[b.assessment.state]??5)),[positions,snapshot,status.focusSnapshot,today]);
  const attentionCount=rows.filter(row=>portfolioAttention.has(row.assessment.state)).length;
  const unknownCount=rows.filter(row=>portfolioUnknown.has(row.assessment.state)).length;
  const unverifiedCount=invalidCount+positions.filter(position=>!position.verified).length;
@@ -622,7 +493,7 @@ function Portfolio({data,status,monitor,holdingSnapshot}){
     <div className={attentionCount?'portfolio-summary-alert':''}><span><ShieldAlert size={14}/>需要关注</span><strong>{attentionCount}<small> 只</small></strong><p>依据已发布的同日监测</p></div>
     <div className="portfolio-summary-cost"><span><Database size={14}/>登记剩余成本估算</span><strong>{costs.length?'¥ '+costs.reduce((a,b)=>a+b,0).toLocaleString('zh-CN',{maximumFractionDigits:0}):'—'}</strong><p>非市值或盈亏</p></div>
    </div>
-   <div className="portfolio-data-note"><LockKeyhole size={14}/><span>{recordCount} 条成交登记 · {unverifiedCount?unverifiedCount+' 条/只数据待核验 · ':''}{monitor?.result_kind==='a_share_intraday_monitor_state'?'监测按交易日核验':'暂无有效盘中监测'} · 不展示未经核实的实时收益</span></div>
+   <div className="portfolio-data-note"><LockKeyhole size={14}/><span>{recordCount} 条成交登记 · {unverifiedCount?unverifiedCount+' 条/只数据待核验 · ':''}{focusSnapshotValid(snapshot,today)?'监测按交易日核验':'暂无有效盘中监测'} · 不展示未经核实的实时收益</span></div>
    {positions.length?<section className="portfolio-board" aria-label="持仓清单">
     <div className="portfolio-board-heading"><div><h2>持仓清单</h2><p>优先显示需要处理的风险；选择股票展开计划。</p></div><span>{rows.length} 只在持</span></div>
     <div className="portfolio-board-toolbar" role="group" aria-label="持仓筛选">
@@ -739,7 +610,7 @@ export default function App(){
  const handoffSignals=trendHandoff?.signals;
  const activeHandoff=Boolean(registryDay&&trendHandoff?.trade_date===registryDay&&
    Array.isArray(handoffSignals)&&handoffSignals.length>0&&
-   (registryDay<'2026-10-27'||handoffSignals.every(x=>x.market_state==='趋势确认')));
+   handoffSignals.every(x=>x.market_state==='趋势确认'));
  const activeBuy=activeHandoff&&datasets.buyHandoff?.trade_date===registryDay?
    datasets.buyHandoff:null;
  const ledger=useMemo(()=>summarizeTrades(datasets.airtable),[datasets.airtable]);
@@ -752,10 +623,10 @@ export default function App(){
    <main className="main-content">
     {payload?.fetchError&&<div className="fetch-warning"><CircleAlert size={17}/>{payload.fetchError}，展示上次成功加载的数据。</div>}
     {!payload?<Skeleton/>:<div className="view-enter" key={section}>
-     {section==='overview'&&<Overview registry={datasets.registry} trendHandoff={datasets.trendHandoff} buy={activeBuy} monitor={datasets.monitor} holdingSnapshot={datasets.holdingSnapshot} holdingCharts={datasets.holdingCharts} portfolio={portfolio} status={status} onSection={setSection} monitorUi={monitorUi} setMonitorUi={setMonitorUi}/>}
-     {section==='trends'&&<Trends registry={datasets.registry} trendHandoff={datasets.trendHandoff} monitor={datasets.monitor} archive={datasets.crossdayArchive} selected={selectedTrend} setSelected={setSelectedTrend}/>}
+     {section==='overview'&&<Overview registry={datasets.registry} trendHandoff={datasets.trendHandoff} buy={activeBuy} snapshot={datasets.focusSnapshot} portfolio={portfolio} status={status} onSection={setSection} monitorUi={monitorUi} setMonitorUi={setMonitorUi}/>}
+     {section==='trends'&&<Trends registry={datasets.registry} trendHandoff={datasets.trendHandoff} snapshot={datasets.focusSnapshot} selected={selectedTrend} setSelected={setSelectedTrend}/>}
      {section==='buy'&&<Buy buy={activeBuy} archivedBuy={datasets.buyHandoff} hasEmptyTrendHandoff={trendHandoff?.trade_date===registryDay&&Array.isArray(handoffSignals)&&handoffSignals.length===0} selected={selectedBuy} setSelected={setSelectedBuy} status={status}/>}
-     {section==='portfolio'&&<Portfolio data={portfolio} status={status} monitor={datasets.monitor} holdingSnapshot={datasets.holdingSnapshot}/>}
+     {section==='portfolio'&&<Portfolio data={portfolio} status={status} snapshot={datasets.focusSnapshot}/>}
      {section==='validation'&&<TrendValidation/>}
     </div>}
     <footer className="main-footer"><span>w.x. · 识势</span><span>{payload?.receivedAt?`页面读取于 ${fmtTime(payload.receivedAt)}`:'等待同步'}</span></footer>

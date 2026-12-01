@@ -4,24 +4,99 @@ export const fixed = (value,digits=2) => typeof value === 'number' && Number.isF
 export const shanghaiDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 export const fmtTime = value => { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date); };
 export const pct = number => typeof number === 'number' && Number.isFinite(number) ? `${number > 0 ? '+' : ''}${fixed(number)}%` : '—';
-export const extractRecords = history => {
-  if (Array.isArray(history)) return history;
-  if (!history || typeof history !== 'object') return [];
-  return Object.entries(history).flatMap(([key, item]) => {
-    if (Array.isArray(item)) return item;
-    if (item && typeof item === 'object') return [{...item, key}];
-    return [];
-  });
-};
-// 同一板块/个股在一天中可能存在多轮记录，只展示该分组最新的已归档轮次。
-export const latestMonitorRecords = history => {
-  if (Array.isArray(history)) return history;
-  if (!history || typeof history !== 'object') return [];
-  return Object.entries(history).flatMap(([key,record]) => {
-    const latest = Array.isArray(record) ? record.at(-1) : record;
-    return latest && typeof latest === 'object' ? [{...latest,key}] : [];
-  });
-};
+// Current published SHADOW envelope only. UI observations are not live execution prices.
+const FOCUS_SLOTS=['0937','1037','1317','1427'];
+const positive=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;
+const finite=value=>typeof value==='number'&&Number.isFinite(value);
+const timestamp=(v,day)=>typeof v==='string'&&v.startsWith(day+'T')&&v.endsWith('+08:00')&&Number.isFinite(Date.parse(v));
+export function focusSnapshotValid(snapshot,day){
+ const slot=snapshot?.slot;
+ if(snapshot?.schema_version!==2||snapshot?.result_kind!=='a_share_intraday_focus_shadow'||
+    snapshot?.mode!=='SHADOW'||snapshot?.production_eligible!==false||snapshot?.trade_date!==day||
+    typeof snapshot?.run_id!=='string'||!snapshot.run_id||!snapshot.stocks||typeof snapshot.stocks!=='object'||
+    !timestamp(slot,day)||!FOCUS_SLOTS.includes(slot.slice(11,16).replace(':',''))||
+    slot.slice(17,19)!=='00'||!timestamp(snapshot.started_at,day)||!timestamp(snapshot.finished_at,day))return false;
+ const start=Date.parse(snapshot.started_at),end=Date.parse(snapshot.finished_at),planned=Date.parse(slot);
+ return start>=planned&&start-planned<=150000&&end>=start&&end-start<=240000;
+}
+export function focusStock(snapshot,code,day){
+ if(!focusSnapshotValid(snapshot,day)||!/^\d{6}$/.test(String(code)))return null;
+ const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
+ const row=snapshot.stocks[symbol];
+ return row?.core_gate==='CORE_VALID'?row:null;
+}
+export function focusQuote(snapshot,code,day){
+ const row=focusStock(snapshot,code,day);
+ if(!row)return null;
+ const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
+ const quotes=['tencent_quote','sina_quote'].map(key=>row.components?.[key]?.data).filter(q=>
+  q?.quality==='LIVE'&&q.symbol===symbol&&positive(q.price)&&positive(q.prev_close)&&finite(q.change_pct)&&
+  timestamp(q.quote_at,day)&&timestamp(q.received_at,day)&&Date.parse(q.received_at)-Date.parse(q.quote_at)>=-2000&&
+  Date.parse(q.received_at)-Date.parse(q.quote_at)<=60000&&Date.parse(q.received_at)<=Date.parse(snapshot.finished_at)&&
+  Date.parse(q.quote_at)>=Date.parse(snapshot.slot)-2000);
+ if(quotes.length===2&&(Math.abs(quotes[0].prev_close-quotes[1].prev_close)>.005||
+    Math.abs(quotes[0].price-quotes[1].price)>Math.max(.02,quotes[0].price*.005)))return null;
+ const q=quotes[0];
+ return q?{...q,code,scan_at:q.quote_at}:null;
+}
+export function focusMinutePrices(snapshot,code,day){
+ const row=focusStock(snapshot,code,day),minute=row?.components?.minute?.data;
+ if(!row||!focusQuote(snapshot,code,day)||minute?.quality!=='LIVE'||!Array.isArray(minute.missing_minutes)||minute.missing_minutes.length||
+    !timestamp(minute.last_minute_at,day))return [];
+ const last=Date.parse(minute.last_minute_at),seen=new Set();
+ const points=[];
+ for(const point of asArray(minute.points)){
+  if(!/^\d{4}$/.test(point?.time)||!positive(point.price)||seen.has(point.time))return [];
+  const time=point.time;
+  if(!((time>='0930'&&time<='1130')||(time>='1300'&&time<='1500')))return [];
+  const at=day+'T'+time.slice(0,2)+':'+time.slice(2)+':00+08:00';
+  if(Date.parse(at)>last||(points.length&&Date.parse(at)<=Date.parse(points.at(-1).scan_at)))return [];
+  seen.add(time);points.push({scan_at:at,price:point.price,minute:time});
+ }
+ return points;
+}
+// These are exact provider minute prices at the four planned clock times, not archived scan prices.
+export function focusNodePrices(snapshot,code,day){
+ const quote=focusQuote(snapshot,code,day);
+ if(!quote)return [];
+ return focusMinutePrices(snapshot,code,day).filter(p=>FOCUS_SLOTS.includes(p.minute)&&p.minute<=snapshot.slot.slice(11,16).replace(':',''))
+   .map(p=>({...p,slot:FOCUS_SLOTS.indexOf(p.minute)+1,change_pct:(p.price/quote.prev_close-1)*100}));
+}
+export function focusDailyBars(snapshot,code,day){
+ const row=focusStock(snapshot,code,day),daily=row?.components?.daily?.data;
+ if(daily?.adjustment!=='qfq')return [];
+ const bars=asArray(daily.bars);
+ if(bars.at(-1)?.date!==snapshot.expected_baseline_date)return [];
+ return bars.filter(b=>b.date<day&&[b.open,b.high,b.low,b.close].every(positive)&&
+   b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)).slice(-5);
+}
+export function focusBoard(snapshot,code,day){
+ if(!focusQuote(snapshot,code,day))return null;
+ const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
+ const row=snapshot.related_boards?.[symbol],q=row?.data;
+ const change=q?.change_pct_candidate??q?.change_pct;
+ if(!['ok','PROXY_ONLY'].includes(row?.status)||q?.quality!=='LIVE'||!timestamp(q.quote_at,day)||
+    !finite(change)||typeof q.name!=='string'||!q.name||!row.taxonomy)return null;
+ return {name:q.name,source:q.source,board_code:q.board_code??q.symbol,taxonomy:row.taxonomy,quote_at:q.quote_at,
+   change_pct:change,up:Number.isInteger(q.up)&&q.up>=0?q.up:null,down:Number.isInteger(q.down)&&q.down>=0?q.down:null};
+}
+export function focusIndustryBoard(snapshot,name,day){
+ if(!focusSnapshotValid(snapshot,day)||snapshot.baseline?.status!=='ok')return null;
+ const matches=Object.entries(snapshot.baseline?.data?.industries||{}).filter(([,industry])=>industry===name)
+   .map(([sym])=>focusBoard(snapshot,sym.slice(2),day)).filter(Boolean);
+ const ids=new Set(matches.map(b=>[b.source,b.board_code,b.taxonomy].join('|')));
+ return ids.size===1?matches[0]:null;
+}
+export function focusBoards(snapshot,day){
+ if(!focusSnapshotValid(snapshot,day))return [];
+ const byId=new Map();
+ for(const sym of Object.keys(snapshot.stocks)){
+  const b=focusBoard(snapshot,sym.slice(2),day);
+  if(b)byId.set([b.source,b.board_code,b.taxonomy].join('|'),b);
+ }
+ return [...byId.values()];
+}
+
 const codeOk = code => /^\d{6}$/.test(String(code || '').trim());
 function operation(type) {
   const action = typeof type === 'object' && type !== null ? type.name : type;
@@ -85,24 +160,6 @@ export function summarizeTrades(rawRecords) {
 export const formatSource = state => ({OK:'已连接',NOT_PUBLISHED:'尚未发布',NOT_CONFIGURED:'待配置',UNAUTHORIZED:'无访问权限',UNEXPECTED_SCHEMA:'结构不匹配',PAGINATION_INCOMPLETE:'分页读取未完成'}[state] || (state ? '暂不可用' : '未检查'));
 
 
-// 仅根据文件中真实的同交易日有效扫描绘图；不插值、不生成合成评分。
-export function validSnapshots(history, tradeDate) {
-  if (!Array.isArray(history) || !/^\d{4}-\d{2}-\d{2}$/.test(String(tradeDate||''))) return [];
-  const byTime = new Map();
-  for (const item of history) {
-    if (!item || item.data_quality !== 'READY' || typeof item.scan_at !== 'string' ||
-        !item.scan_at.startsWith(tradeDate) || Number.isNaN(Date.parse(item.scan_at))) continue;
-    byTime.set(item.scan_at, item);
-  }
-  return [...byTime.values()].sort((a,b)=>Date.parse(a.scan_at)-Date.parse(b.scan_at));
-}
-
-export const snapshotChange = (rows, field, multiplier=1) => {
-  const samples=rows.filter(row=>typeof row?.[field]==='number' && Number.isFinite(row[field]));
-  if(samples.length<2)return null;
-  return (samples.at(-1)[field]-samples[0][field])*multiplier;
-};
-
 // 正式研究状态排序独立于 handoff rank，其他未知状态放最后；额外的「趋势扩散」归入确认级。
 const MARKET_STATE_ORDER=new Map([['趋势确认',0],['趋势扩散',0],['候选趋势',1],['观察',2],['新异动',3],['高潮/衰退',4],['失效',5]]);
 const BUY_STATUS_ORDER={READY:0,WAIT:1};
@@ -115,36 +172,8 @@ export function rankedBuyRows(items){
     return x===y?0:x-y;
   });
 }
-// 只有 trend_handoff 中明确提供的 rank 才是正式名次，其余标为未上榜。
-export function rankedTrendRows(registry, handoff, history, tradeDate, mode='formal') {
-  const priority=new Map((Array.isArray(handoff?.signals)?handoff.signals:[])
-    .filter(x=>Number.isInteger(x?.rank)&&x.rank>0&&x.trend_name)
-    .map(x=>[x.trend_name,x.rank]));
-  const items=(Array.isArray(registry?.trends)?registry.trends:[])
-    .filter(item=>['趋势确认','候选趋势','观察'].includes(item?.market_state)&&item?.lifecycle_status!=='已失效')
-    .map((item,index)=>{
-    const records=validSnapshots(history?.[item.trend_name],tradeDate);
-    return {...item,priorityRank:priority.get(item.trend_name)??null,
-      intradayDelta:snapshotChange(records,'up_ratio',100),originalIndex:index};
-  });
-  const formal=(a,b)=>(a.priorityRank??Infinity)-(b.priorityRank??Infinity) || a.originalIndex-b.originalIndex;
-  if(mode==='state')return items.sort((a,b)=>
-    (MARKET_STATE_ORDER.get(a.market_state)??6)-(MARKET_STATE_ORDER.get(b.market_state)??6) || formal(a,b));
-  if(mode==='change') return items.sort((a,b)=>{
-    const aa=a.intradayDelta==null?-1:Math.abs(a.intradayDelta);
-    const bb=b.intradayDelta==null?-1:Math.abs(b.intradayDelta);
-    return bb-aa || formal(a,b);
-  });
-  return items.sort(formal);
-}
-
-
 // 新版板块趋势榜以真实申万三级行业展示，保留原主题为研究容器。
-// 历史归档尚未具备独立SW3生命周期时，继续使用旧主题行，绝不事后重写。
-export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, mode='formal') {
-  if (String(registry?.trade_date||'') < '2026-11-16') {
-    return rankedTrendRows(registry, handoff, history, tradeDate, mode);
-  }
+export function rankedIndustryTrendRows(registry, handoff, mode='formal') {
   const priorities=new Map((Array.isArray(handoff?.signals)?handoff.signals:[])
     .filter(x=>Number.isInteger(x?.rank)&&x.rank>0&&x.trend_name)
     .map(x=>[x.trend_name,x]));
@@ -158,8 +187,6 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
       const episodes=assessment?.industry_lifecycle?.episodes||[];
       const episode=episodes.at(-1)||{};
       const isRouted=signal?.industry_codes?.includes(assessment.industry_code)===true;
-      // 盘中主题聚合数据不得冒充三级行业独立行情。
-      const records=validSnapshots(history?.[assessment.industry_code],tradeDate);
       items.push({
         ...theme,
         trend_name:theme.trend_name+' - '+assessment.industry_name,
@@ -178,7 +205,6 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
         last_verified_trade_date:assessment.evidence_trade_date||theme.last_verified_trade_date,
         priorityRank:isRouted?signal.rank:null,
         prioritySubRank:isRouted?signal.industry_codes.indexOf(assessment.industry_code)+1:null,
-        intradayDelta:snapshotChange(records,'up_ratio',100),
         originalIndex:items.length,
       });
     }
@@ -188,43 +214,7 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
     || a.originalIndex-b.originalIndex;
   if(mode==='state')return items.sort((a,b)=>
     (MARKET_STATE_ORDER.get(a.market_state)??6)-(MARKET_STATE_ORDER.get(b.market_state)??6)||formal(a,b));
-  if(mode==='change')return items.sort((a,b)=>{
-    const aa=a.intradayDelta==null?-1:Math.abs(a.intradayDelta);
-    const bb=b.intradayDelta==null?-1:Math.abs(b.intradayDelta);
-    return bb-aa||formal(a,b);
-  });
   return items.sort(formal);
-}
-
-// 首页每个已监测板块固定选一只代表观察股：只用冻结研究排序，不以盘中涨幅/波动排序。
-// rank 使用当日有效扫描最早轮的冻结 rank；没有 rank 则用同板块正式买点榜的 rank，再按代码稳定打破平局。
-// 只选已发布同交易日 READY 快照的监测股，不扩展股票池；代表性不等于龙头或买入推荐。
-export function selectRepresentativeStocks(monitor,buy,tradeDate){
- if(monitor?.result_kind!=='a_share_intraday_monitor_state' ||
-    monitor?.trade_date!==tradeDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(tradeDate||'')))return [];
- const stockPool=monitor.stock_history||{}, sectors=monitor.industry_history||{};
- const researchRank=new Map((Array.isArray(buy?.items)&&String(buy.trade_date||'')<=tradeDate?buy.items:[])
-  .filter(item=>/^\d{6}$/.test(String(item?.code||''))&&
-    Number.isInteger(item.rank)&&item.rank>0)
-  .map(item=>[item.code,{rank:item.rank,sector:item.trend_name}]));
- const bySector=new Map();
- for(const [code,history] of Object.entries(stockPool)){
-  if(!/^\d{6}$/.test(code))continue;
-  const scans=validSnapshots(history,tradeDate);
-  if(!scans.length)continue;
-  const last=scans.at(-1), sector=last.trend_name;
-  if(!sector || !Object.hasOwn(sectors,sector) || !validSnapshots(sectors[sector],tradeDate).length)continue;
-  const initial=scans[0];
-  const primaryRank=Number.isInteger(initial.rank)&&initial.rank>0?initial.rank:null;
-  const alternate=researchRank.get(code);
-  const rank=primaryRank??(alternate?.sector===sector?alternate.rank:Infinity);
-  const item={code,trend_name:sector,company_name:last.company_name||code,rank:Number.isFinite(rank)?rank:null,
-   scans,last,source:'frozen_monitor_pool'};
-  const prior=bySector.get(sector);
-  if(!prior || rank<(prior.rank??Infinity) ||
-    (rank===(prior.rank??Infinity)&&code.localeCompare(prior.code)<0))bySector.set(sector,item);
- }
- return [...bySector.values()];
 }
 
 // A 股图表语义：只比较同一指标首末两个有效数值，红涨绿跌；不足两点为中性。
@@ -259,29 +249,6 @@ export function trendEvents(trend,limit=5){
  }
  return [...byDay.values()].sort((a,b)=>a.trade_date.localeCompare(b.trade_date)).slice(-Math.max(1,Math.min(30,limit)));
 }
-
-// 盘中历史只来自已归档的最后一次盘中扫描，不能当作历史收盘价或重算走势。
-export function archivedDays(archive,monitor,identifier,kind='sector',limit=5){
- const source=archive?.result_kind==='a_share_intraday_crossday_archive'&&Array.isArray(archive?.days)?archive.days:[];
- const map=new Map();
- const selector=kind==='stock'?'stocks':'trends';
- for(const day of source){
-  const date=day?.trade_date;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||'')))continue;
-  const record=day[selector]?.[identifier];
-  if(!record || typeof record!=='object' || typeof record.scan_at!=='string' || !record.scan_at.startsWith(date))continue;
-  if(record.data_quality && record.data_quality!=='READY' && record.data_quality!=='DEGRADED')continue;
-  map.set(date,{trade_date:date,source:'archived_last_scan',...record});
- }
- const date=monitor?.trade_date;
- if(monitor?.result_kind==='a_share_intraday_monitor_state'&&/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))){
-  const rows=validSnapshots((kind==='stock'?monitor.stock_history:monitor.industry_history)?.[identifier],date);
-  const last=rows.at(-1);
-  if(last)map.set(date,{...last,trade_date:date,source:'today_scans'});
- }
- return [...map.values()].sort((a,b)=>a.trade_date.localeCompare(b.trade_date)).slice(-Math.max(1,Math.min(30,limit)));
-}
-
 
 // 结构化风控计划契约：价格/股数/判断时点仅来自 Airtable typed fields。
 // "策略说明"和历史交易记录的"失效条件"都只用于人工阅读，决不解析成数值规则。
@@ -404,60 +371,25 @@ export function evaluateExitCondition(positionOrPlan,price){
   levels,basis};
 }
 
-// A verified independently collected quote can fill the holding-only monitor gap.
-// It is neither an official closing price nor a formal research signal.
-export function validHoldingQuote(snapshot,code,today){
- if(snapshot?.result_kind!=='a_share_intraday_market_snapshot'||snapshot?.trade_date!==today||
-    typeof snapshot.captured_at!=='string'||!snapshot.captured_at.startsWith(today)||
-    Number.isNaN(Date.parse(snapshot.captured_at)))return null;
- const q=snapshot.holding_stocks?.[code];
- if(!q||q.code!==code||q.source_scope!=='holding_watchlist'||
-    !['high','medium'].includes(q.confidence)||
-    typeof q.price!=='number'||!Number.isFinite(q.price)||q.price<=0||
-    typeof q.quote_time!=='string'||!q.quote_time.startsWith(today)||
-    Number.isNaN(Date.parse(q.quote_time)))return null;
- return {scan_at:snapshot.captured_at,company_name:q.company_name,code,
-   price:q.price,change_pct:q.change_pct,source_scope:'holding_watchlist',
-   data_quality:'READY'};
-}
-
-export function assessHoldingRisk(position,monitor,today=shanghaiDay(),holdingSnapshot=null){
+// Compare only actual current-session published quote against structured personal risk levels.
+export function assessHoldingRisk(position,snapshot,today=shanghaiDay()){
  const ruleBase=evaluateExitCondition(position,null);
  const base={state:'unavailable',tone:'neutral',label:ruleBase.label,rule:ruleBase,evidence:[],last:null,marketDay:null};
  if(!position?.verified||!Number.isInteger(position.shares)||position.shares<=0)
-  return {...base,state:'unverified',label:'持仓待核验',
-   rule:{...ruleBase,detail:'持仓股数尚未核实；'+ruleBase.detail}};
- const monitorToday=monitor?.result_kind==='a_share_intraday_monitor_state'&&monitor?.trade_date===today;
- const scans=monitorToday?validSnapshots(monitor.stock_history?.[position.code],today):[];
- const researched=scans.at(-1);
- const supplemental=validHoldingQuote(holdingSnapshot,position.code,today);
- const last=supplemental&&(!researched||Date.parse(supplemental.scan_at)>Date.parse(researched.scan_at))
-  ? supplemental:researched;
- if(!last)return {...base,state:monitorToday?'not_covered':'stale',marketDay:monitorToday?today:null,
+  return {...base,state:'unverified',label:'持仓待核验',rule:{...ruleBase,detail:'持仓股数尚未核实；'+ruleBase.detail}};
+ const current=focusSnapshotValid(snapshot,today),last=focusQuote(snapshot,position.code,today);
+ if(!last)return {...base,state:current?'not_covered':'stale',marketDay:current?today:null,
   note:'该持仓没有有效的同日行情快照；仍可查看结构化退出规则。'};
- if(typeof last.price!=='number'||!Number.isFinite(last.price)||last.price<=0)
-  return {...base,state:'no_price',marketDay:today,last,note:'无有效当日报价，退出规则仅展示，不计算是否触及。'};
  const rule=evaluateExitCondition(position,last.price);
- const evidence=[];
- if(typeof last.change_pct==='number'&&Number.isFinite(last.change_pct))
-  evidence.push('盘中快照涨跌幅 '+pct(last.change_pct)+'（非有效收盘）');
- if(last.price_behavior)evidence.push('价格行为：'+last.price_behavior);
- if(typeof last.relative_to_industry_pct==='number'&&Number.isFinite(last.relative_to_industry_pct))
-  evidence.push('相对所属行业 '+pct(last.relative_to_industry_pct));
- const low=last.latest_low?.price;
- if(typeof low==='number'&&Number.isFinite(low)&&low>0)
-  evidence.push(last.price<low?'盘中价低于历史结构低点 '+fixed(low)+' 元；仍须结构确认':
-   '历史结构低点 '+fixed(low)+' 元；盘中快照价尚未跌破');
- const sector=validSnapshots(monitorToday?monitor.industry_history?.[last.trend_name]:null,today).at(-1);
- if(['衰退预警','分歧'].includes(sector?.current_state))
-  evidence.push('所属板块盘中状态：'+sector.current_state+'（不独立触发退出）');
- const weak=last.price_behavior==='转弱'||
-  (typeof last.change_pct==='number'&&last.change_pct<0&&
-   typeof last.relative_to_industry_pct==='number'&&last.relative_to_industry_pct<0);
+ const evidence=['盘中快照涨跌幅 '+pct(last.change_pct)+'（非有效收盘）'];
+ const board=focusBoard(snapshot,position.code,today);
+ const relative=board?last.change_pct-board.change_pct:null;
+ if(board)evidence.push('相对所属行业代理 '+pct(relative)+'（'+board.name+'，非申万三级指数）');
+ const weak=last.change_pct<0&&relative!=null&&relative<0;
  if(weak)evidence.push('盘中走弱是辅助证据，不能替代预设退出价格与触发依据。');
  const state=rule.state==='intraday_touched'?'triggered':rule.state==='close_pending'?'pending':
   rule.state==='warning_only'?'warning':rule.state==='no_plan'?'missing':weak?'watch':'observing';
- const tone=state==='triggered'?'fall':state==='pending'||state==='warning'?'caution':weak?'caution':'neutral';
+ const tone=state==='triggered'?'fall':state==='pending'||state==='warning'||weak?'caution':'neutral';
  return {state,tone,label:rule.label,rule,evidence,last,marketDay:today,
-  note:(last.source_scope==='holding_watchlist'?'行情来自持仓补充池，无正式 handoff 趋势信号。':'')+'只比较 Airtable 结构化价格与同日已发布行情；需要收盘确认的条件不代表已触发退出，更不代表自动成交。'};
+  note:'只比较 Airtable 结构化价格与同日已发布快照（'+fmtTime(last.quote_at)+'）；不是当前可成交价。需要收盘确认的条件不代表已触发退出，更不代表自动成交。'};
 }

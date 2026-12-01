@@ -8,29 +8,19 @@ const selectMenu=readFileSync(new URL('../src/components/SelectMenu.jsx',import.
 const refreshCss=readFileSync(new URL('../src/experience-refresh.css',import.meta.url),'utf8');
 const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 
-test('概览盘中变化保留广度与强度双折线图，并移除买点机会和完整监测详情',()=>{
+test('概览盘中变化展示代理截面及真实个股时点，保持两种视图',()=>{
  const nav=app.slice(app.indexOf('const sections ='),app.indexOf('const tone ='));
  assert.doesNotMatch(nav,/id:'monitor'/);
  const overview=app.slice(app.indexOf('function Overview({'),app.indexOf('function Trends({'));
- const feature=overview.slice(overview.indexOf('<section className="decision-feature intraday-simple"'),overview.indexOf('<div className="decision-bottom">'));
- assert.match(feature,/aria-pressed=\{monitorUi\.tab==='sector'\}/);
- assert.match(feature,/aria-pressed=\{monitorUi\.tab==='stock'\}/);
- assert.match(feature,/<SelectMenu className="ui-select--intraday"/);
- assert.match(feature,/trendOptions\.map\(item=>\(\{value:item\.name,label:item\.name\}\)\)/);
- assert.match(feature,/stockOptions\.map\(item=>\(\{value:item\.code/);
- assert.match(feature,/<SnapshotPlot rows=\{active\.scans\} field="up_ratio"/);
- assert.match(feature,/<SnapshotPlot rows=\{active\.scans\} field="median_change_pct" label="盘中板块强度"/);
- assert.match(feature,/<SnapshotPlot rows=\{selectedStock\.scans\} field="price"/);
- assert.match(feature,/<SnapshotPlot rows=\{selectedStock\.scans\} field="relative_to_industry_pct"/);
- assert.equal((feature.match(/<SnapshotPlot/g)||[]).length,4,'两个互斥分支各两张折线图');
- assert.match(feature,/className="intraday-simple-charts"/);
- assert.match(overview,/stockOptions=Object\.entries\(monitorCurrent\?monitor\.stock_history/);
- assert.doesNotMatch(feature,/feature-caption|focus-switch|跨日追溯|详细监测/);
- assert.doesNotMatch(overview,/decision-panel decision-opportunity|正式买点机会/);
- assert.doesNotMatch(overview,/完整监测|完整记录|monitorExpanded|<Monitor/);
+ assert.match(overview,/aria-pressed=\{monitorUi\.tab==='sector'\}/);
+ assert.match(overview,/aria-pressed=\{monitorUi\.tab==='stock'\}/);
+ assert.match(overview,/<SelectMenu className="ui-select--intraday"/);
+ assert.match(overview,/focusBoards\(snapshot,day\)/);
+ assert.match(overview,/<SnapshotPlot rows=\{selectedStock\.points\} field="price"/);
+ assert.match(overview,/板块涨跌家数（供应商口径）/);
+ assert.doesNotMatch(overview,/stock_history|industry_history|median_change_pct/);
  assert.doesNotMatch(app,/section==='monitor'/);
 });
-
 test('持仓首页展示登记成本与风控状态，不推算未核验实时收益',()=>{
  const portfolio=app.slice(app.indexOf('function Portfolio({'),app.indexOf('function Login({'));
  assert.match(portfolio,/登记剩余成本估算/);
@@ -89,7 +79,7 @@ test('趋势与买点表格只强调表头，当前行仅用边缘标记；搜�
 
 test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用内部纵向滚动',()=>{
  const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
- const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('function Monitor({'));
+ const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
  assert.match(inspector,/buy-inspector--compact/);
  assert.match(inspector,/buy-inspector-focus/);
  assert.match(inspector,/观察参考区间 · 非买点/);
@@ -103,7 +93,7 @@ test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用�
 
 test('没有可靠区间的股票使用小字号提示，买点统计显示独立圆角卡片',()=>{
  const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
- const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('function Monitor({'));
+ const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
  assert.match(inspector,/const hasZone=Array\.isArray\(zone\)/);
  assert.match(inspector,/hasZone\?'buy-inspector-zone':'buy-inspector-zone is-unavailable'/);
  assert.match(refreshCss,/\.buy-inspector-zone\.is-unavailable strong\{[\s\S]*?font-size:12px/);
@@ -171,12 +161,12 @@ test('板块趋势把当日盘中覆盖与历史研究池分开呈现，缺值�
  const table=app.slice(app.indexOf('function TrendTable({'),app.indexOf('function holdingIntradayPresentation('));
  const trends=app.slice(app.indexOf('function Trends({'),app.indexOf('function PageIntro({'));
  assert.match(table,/盘中数值只覆盖当日候选/);
- assert.match(table,/hasBreadth\?<div className="trend-intraday-cell"/);
+ assert.match(table,/board\?<div className="trend-intraday-cell"/);
  assert.match(table,/className="trend-no-snapshot"/);
  assert.doesNotMatch(table,/未覆盖<\/small>|盘中上涨占比<\/th>|当日广度变化<\/th>/);
  assert.match(table,/className="trend-row-meta"/);
  assert.match(trends,/coveredCount=rows\.filter/);
- assert.match(trends,/hasPlot\?<div className="sector-chart-inset/);
+ assert.match(trends,/board\?<div className="sector-chart-inset/);
  assert.match(trends,/本次没有盘中数值快照/);
  assert.match(trends,/onClick=\{\(\)=>setDetailView\('summary'\)\}/);
  assert.match(refreshCss,/\.trend-ranked-table\{table-layout:fixed;width:100%\}/);

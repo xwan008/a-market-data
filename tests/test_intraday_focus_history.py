@@ -99,12 +99,18 @@ class FocusHistoryTests(unittest.TestCase):
         self.assertIsNotNone(h.cached_history(prev,"sz002815",DATES,"2026-11-09"))
         self.assertIsNone(h.cached_history(prev,"sz002815",DATES,"2026-11-10"))
 
-    def test_archive_preserves_legacy_but_excludes_it_from_current_context(self):
+    def test_archive_rejects_retired_fields_and_preserves_current_observations(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); (root/"research").mkdir()
             path=root/"research/intraday_crossday_archive.json"
             old={"schema_version":1,"result_kind":"a_share_intraday_crossday_archive","days":[
                 {"trade_date":"2026-11-05","trends":{},"stocks":{"002815":{"price_behavior":"normal","scan_at":"old","holding_action":"hold"}}}]}
+            path.write_text(json.dumps(old))
+            rejected, context, status=h.archive_context(root,{},"2026-11-09",["sz002815"])
+            self.assertIsNone(rejected)
+            self.assertEqual(status,"ARCHIVE_UNAVAILABLE")
+            self.assertEqual(context,{"sz002815":[]})
+            old["days"]=[{"trade_date":"2026-11-05","focus_stocks":{}}]
             path.write_text(json.dumps(old))
             previous={"trade_date":"2026-11-06","run_id":"run","slot":"2026-11-06T14:27:00+08:00","stocks":{
                 "sz002815":{"core_gate":"CORE_VALID","components":{"tencent_quote":{"data":{

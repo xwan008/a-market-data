@@ -268,6 +268,23 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         self.assertEqual(x["status"],"LIVE_CROSSCHECKED_CANDIDATE")
         self.assertEqual(x["windows"]["5"]["net_cny_candidate"]["main_net"],1000000)
         self.assertAlmostEqual(x["windows"]["15"]["main_net_pct_candidate"],20)
+        early_minute={**minute,"points":minute["points"][:7]}
+        weak_flow={**flow,"points":flow["points"][:7]}
+        weak_anchor={**weak_flow["points"][-1],"quote_at":times[6].isoformat(),
+                     "amount_cny":7000000,"quality":"LIVE"}
+        weak=f.context_quality.flow_evidence(early_minute,weak_flow,weak_anchor,True)
+        self.assertEqual(weak["comparable_intervals"],6)
+        self.assertEqual(weak["status"],"UNVERIFIED")
+        early_flow={**flow,"points":[
+            {**row,"main_net":400000*(i+1),"large_net":200000*(i+1),
+             "super_net":200000*(i+1),"mid_net":-200000*(i+1),"small_net":-200000*(i+1)}
+            for i,row in enumerate(flow["points"][:7])]}
+        early_anchor={**early_flow["points"][-1],"quote_at":times[6].isoformat(),
+                      "amount_cny":7000000,"quality":"LIVE"}
+        early=f.context_quality.flow_evidence(early_minute,early_flow,early_anchor,True)
+        self.assertEqual(early["comparable_intervals"],6)
+        self.assertEqual(early["status"],"LIVE_CROSSCHECKED_CANDIDATE")
+        self.assertEqual(set(early["windows"]),{"5"})
         self.assertEqual(f.context_quality.flow_evidence(minute,flow,{},True)["status"],"CUMULATIVE_SUPPORTED")
         self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,False)["status"],"UNVERIFIED")
         anchor["main_net"]=99999999
