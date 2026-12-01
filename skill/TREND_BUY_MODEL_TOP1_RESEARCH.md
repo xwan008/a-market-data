@@ -14,7 +14,15 @@
 
 ## 机器交接格式
 顶层：trade_date、source_blob（冻结 admission 文件的 Git blob SHA）、prompt_version（机器契约字段，读取当前 main 的 `scripts/research_model_top1.py` 中 `VERSION` 常量原值，不自行命名或改变）、items（每个冻结 SW3 恰好一项）。
-每项：industry_code、candidate_codes（与原始顺序严格一致）、status、top1_code、reason（含决定性证据、最强竞争者及反证的简述）；COMPLETE 还须 completion_gate（input_verified、five_categories_searched、core_flow_verified、fact_quality_verified、dynamic_comparison_complete、counterevidence_checked，均为 true）、research_matrix（按 code 键控的 A–E 状态和来源；A 必须包含 frozen_fund_ref，精确格式为 fund_flow.groups/行业代码/stocks/股票代码）、dynamic_comparison（按 code 键控，trend_structure、fund_flow、quarterly_profit 均有文本记录）、comparison_reasons（全部非当选股的未选理由）、strongest_counter、falsifier。非 COMPLETE 须 top1_code=null 且有原因。每次新研究的COMPLETE项另附 `entry_assessment`，只在选择锁定后生成，按下节契约；不得改写已锁定选择。
+
+每项：industry_code、candidate_codes（与原始顺序严格一致）、status、top1_code、reason（含决定性证据、最强竞争者及反证的简述）；
+
+COMPLETE 还须 completion_gate（input_verified、five_categories_searched、core_flow_verified、fact_quality_verified、dynamic_comparison_complete、counterevidence_checked，均为 true）、research_matrix（按 code 键控的 A–E 状态和来源；A 必须包含 frozen_fund_ref，精确格式为 fund_flow.groups/行业代码/stocks/股票代码）、dynamic_comparison（按 code 键控，trend_structure、fund_flow、quarterly_profit 均有文本记录）、comparison_reasons（全部非当选股的未选理由）、strongest_counter、falsifier。
+
+非 COMPLETE 须 top1_code=null 且有原因。
+
+每次新研究的COMPLETE项另附 `entry_assessment`，只在选择锁定后生成，按下节契约；不得改写已锁定选择。
+
 下列完整证据规范必须执行；程序校验结构、日期、名单和声明，不能替代真实工具调用及来源事实审计。源SHA绑定冻结名单；开盘前自动故障恢复、人工全量重跑与有效决策保护按主协议第4节执行；人工全量重跑的全部新研究按主协议绑定同一授权ID及新冻结admission SHA。未验收的研究结果不得改标签冒充有效选择。
 
 ## 角色和目标
@@ -68,7 +76,15 @@ E. 风险信息：主动寻找可能推翻判断的证据，包括监管问询�
 2. 每股五类研究实际完成（A为冻结资金读取与核验，B–E为真实外部检索）；B–E的VERIFIED_FACT及按第2.1节记录的NO_NEW_VERIFIED_EVENT均通过，不要求每类有新增事实；每股A核心同日及近5日可比数据已核实。
 3. 所有用于选择的关键证据真实、时点合规、口径可比；未解决的重大冲突或数据缺失可能改变比较结果时，不得输出TOP1。
 4. 对全部候选公平比较，完成第4.1节三个动态维度的实际横向比较、最强竞争者对照、反证检查和最终理由。
-不满足任何一条：status=INCOMPLETE，top1_code=null，列明未完成类别/股票/缺口、已尝试来源及失败原因；即使觉得某股很强也不能给临时TOP1，不能默认Python第一，不能以LOW_CONFIDENCE绕过完成门槛。可选扩展字段（如20日资金、定量一致预期）非关键缺失可披露且降置信度，前提是五类必需研究均完成且不影响结论。完成全部研究仍无法形成有据选择：status=NO_SELECTION，top1_code=null。程序明确标记NO_CANDIDATES的空组是独立例外：核验冻结名单与SKIPPED_NO_CANDIDATES资金状态后，直接记录candidate_codes=[]、status=NO_SELECTION、top1_code=null、reason=INSUFFICIENT_QUALIFIED_PEERS；不搜索不存在的公司，不伪造完成门槛，不补股。该组仍必须出现在全部行业交接中。不要无限搜索，无法核验就诚实终止。
+不满足任何一条：status=INCOMPLETE，top1_code=null，列明未完成类别/股票/缺口、已尝试来源及失败原因；即使觉得某股很强也不能给临时TOP1，不能默认Python第一，不能以LOW_CONFIDENCE绕过完成门槛。
+
+可选扩展字段（如20日资金、定量一致预期）非关键缺失可披露且降置信度，前提是五类必需研究均完成且不影响结论。
+
+完成全部研究仍无法形成有据选择：status=NO_SELECTION，top1_code=null。
+
+程序明确标记NO_CANDIDATES的空组是独立例外：核验冻结名单与SKIPPED_NO_CANDIDATES资金状态后，直接记录candidate_codes=[]、status=NO_SELECTION、top1_code=null、reason=INSUFFICIENT_QUALIFIED_PEERS；不搜索不存在的公司，不伪造完成门槛，不补股。该组仍必须出现在全部行业交接中。
+
+不要无限搜索，无法核验就诚实终止。
 
 ## 4. 独立选择
 严格按本文开头的决策优先级与完成门槛执行：先检查重大反证，再比较趋势延续性和边际资金选择，核心优势接近时才用产业与单季盈利、预期差区分。原始Python排名只用于事后解释与验证，不作为机械加分或兜底；入场位置仅作追高、结构反证，不参与选择排序或交易准入决策。说明胜出与最强竞争者对照、全部非当选理由、最强反证及失效条件。锁定后交独立Python风控，不以交易状态改变选择。
@@ -92,7 +108,9 @@ E. 风险信息：主动寻找可能推翻判断的证据，包括监管问询�
 
 ## 5.1 锁定后的模型入场研判（不参与选股）
 
-每次新研究（首次、用户授权完整重跑、自动恢复的未完成组）仅对本轮锁定的TOP1执行当前入场协议版本，正式决策记录entry_protocol_version；自动恢复已有效锁定组直接保留原决策，不重新计算或改写。依据同日冻结行情、完整历史日K、实际资金证据及此前研究，独立判断近端结构、追高风险、回踩承接或突破机会。先说明为什么适合该形态，不能把低于MA60当作唯一观察逻辑；MA60只是背景和现有独立风控的一部分。不得引用未来行情、重新排序或递补。
+每次新研究（首次、用户授权完整重跑、自动恢复的未完成组）仅对本轮锁定的TOP1执行当前入场协议版本，正式决策记录entry_protocol_version；自动恢复已有效锁定组直接保留原决策，不重新计算或改写。
+
+依据同日冻结行情、完整历史日K、实际资金证据及此前研究，独立判断近端结构、追高风险、回踩承接或突破机会。先说明为什么适合该形态，不能把低于MA60当作唯一观察逻辑；MA60只是背景和现有独立风控的一部分。不得引用未来行情、重新排序或递补。
 
 COMPLETE项的嵌套 `entry_assessment` 字段：
 - code（锁定TOP1代码）、as_of_date（参考交易日）、phase（INITIATING/PULLBACK/REACCELERATING/REPAIRING/COOLING/FAILED/TRANSITION）、mode（BREAKOUT/PULLBACK/NO_SETUP）、confirmation（CONFIRMED/PENDING）。
