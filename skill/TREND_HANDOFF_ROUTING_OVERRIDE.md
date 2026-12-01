@@ -28,7 +28,7 @@ trend_handoff
 3. 若存在人工行业名称别名，它只允许帮助展示或辅助查找，不具有新增行业代码、修改已确认受益范围或放宽正式交接资格的权力。
 4. 数据生产层的Universe以 `data/research/company_industry_index.json` 生成；研究阶段以完成日期及覆盖校验的 `data/low_risk/index.json`、各行业manifest与声明的全部parts为公司事实权威。
 5. Manifest的 `universe_company_codes` 必须与所有parts的公司身份、顺序、总数严格一致；完整读取一次并冻结研究工作集按主协议第2节第3步执行。
-6. Routed行业不在通过完整性校验的index中时标记 `NO_UNIVERSE_MEMBER`；已有映射但日期/manifest/parts校验失败时标记明确数据错误并停止该行业研究。
+6. Routed行业的index存在性、公司数量及异常状态按第3节统一处理；已有映射但日期/manifest/parts校验失败时标记明确数据错误并停止该行业研究，正式发布按主协议的关键数据错误规则阻断。
 7. 多条趋势信号命中同一公司时，保留唯一公司事实及每个趋势的来源上下文。
 
 ---
@@ -38,10 +38,10 @@ trend_handoff
 ## 3. Unresolved / Empty 语义
 
 - handoff 行业映射成功，且 materialized index 明确 company_count == 0：
-  `NO_UNIVERSE_MEMBER`
+  `NO_UNIVERSE_MEMBER`（正式路由阻断；不得视为合法零信号或预筛后的空候选组）
 - 行业有公司但后续全部被公司级硬过滤：
   `NO_ELIGIBLE_COMPANY`
-- 本轮handoff提供的三级行业代码无法与同日正式Registry及有效index共同核验时：
+- 本轮handoff提供的三级行业代码无法与同日正式Registry及有效index共同核验（包括代码缺失于有效index）时：
   `ROUTING_UNRESOLVED`（数据错误，必须BLOCK；**不得通过人工alias、名称猜测或外围概念代码绕过确认/受益Gate**）
 
 
