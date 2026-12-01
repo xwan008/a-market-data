@@ -1,16 +1,21 @@
 """Read-only, point-in-time archive of the two published A-share research products.
 
-Writes ONLY validation/archive/<trade_date>/.  Once archived, a day's files
-are immutable; later source revisions cannot silently rewrite old decisions.
+Writes ONLY validation/archive/<trade_date>/. The original board/universe
+and superseded buy pairs remain immutable. Only the formal publisher may
+stage a verified same-session buy revision; ordinary archiving never replaces it.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
+import subprocess
 import json
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from buy_archive_revision import (PAIR, FORMAL, HANDOFF, sha_blob, read_pair,
+                                  check_manifest, read_effective_formal,
+                                  replacement_audit, promote_revision)
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = {
@@ -20,10 +25,6 @@ SOURCE = {
     "trend_buy_handoff.json": "research/trend_buy_handoff.json",
 }
 ARCHIVE_ROOT = ROOT / "validation" / "archive"
-
-
-def sha_blob(raw: bytes) -> str:
-    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 
 def load(path: Path) -> dict:
@@ -70,7 +71,13 @@ def archive(requested_date: str | None = None) -> str:
         required = [*SOURCE, "universe.json", "manifest.json"]
         if not all((dest / name).is_file() for name in required):
             raise ValueError("PARTIAL_ARCHIVE_EXISTS:" + trade_date)
-        print("VALIDATION_ARCHIVE_EXISTS_IMMUTABLE", trade_date)
+        archived = read_effective_formal(dest)
+        current = load(ROOT / SOURCE[FORMAL])
+        if current.get("trade_date") == trade_date:
+            current_raw = tuple((ROOT / SOURCE[name]).read_bytes() for name in PAIR)
+            if read_pair(dest) != current_raw:
+                raise ValueError("BUY_ARCHIVE_EFFECTIVE_PAIR_OUT_OF_SYNC:" + trade_date)
+        print("VALIDATION_ARCHIVE_EFFECTIVE_EXISTS", trade_date, archived.get("run_id"))
         return "existing"
 
     originals = {}
@@ -150,11 +157,39 @@ def archive(requested_date: str | None = None) -> str:
     return "created"
 
 
+def sync_published_revision() -> str:
+    """Called by formal publisher AFTER existing authorization checks, BEFORE commit."""
+    current = tuple((ROOT / SOURCE[name]).read_bytes() for name in PAIR)
+    formal = json.loads(current[0])
+    if not any(k in formal for k in ("manual_full_rerun", "preopen_recovery")):
+        return "not_revision"
+    day = formal["trade_date"]
+    previous = tuple(subprocess.check_output(["git", "show", "HEAD:" + SOURCE[name]], cwd=ROOT)
+                     for name in PAIR)
+    replacement_audit(previous, current, day)
+    dest = ARCHIVE_ROOT / day
+    if dest.exists():
+        result = promote_revision(dest, previous, current)
+    else:
+        # No original archive was published yet; retain old pair in Git history
+        # and create the first point-in-time archive from the effective new pair.
+        result = archive(day)
+        if result != "created":
+            raise ValueError("BUY_ARCHIVE_REVISION_INITIAL_CAPTURE_FAILED:" + result)
+        check_manifest(dest, load(dest / "manifest.json"), day)
+    print("BUY_ARCHIVE_REVISION_STAGED", day, formal["run_id"], result)
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--trade-date", default=None)
+    parser.add_argument("--sync-published-revision", action="store_true")
     args = parser.parse_args()
-    archive(args.trade_date)
+    if args.sync_published_revision:
+        sync_published_revision()
+    else:
+        archive(args.trade_date)
 
 
 if __name__ == "__main__":

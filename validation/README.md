@@ -4,16 +4,16 @@
 
 ## 目录
 
-- archive/YYYY-MM-DD/：当日正式 trend_registry、trend_handoff、trend_buy_formal_result、trend_buy_handoff 四份原始文件的不可变副本，另有来源 Git blob SHA 的 manifest.json 和**当日冻结**的板块成分 universe.json。
+- archive/YYYY-MM-DD/：当日冻结的 trend_registry、trend_handoff、universe，以及最终有效的 trend_buy_formal_result、trend_buy_handoff 和来源 SHA 的 manifest.json。合法开盘前替代时，旧买点文件及原 manifest 原字节保留在 revisions/<旧run_id>/，manifest.buy_revision_history 记录完整替代链；不计入正式前瞻样本。
 - prices/YYYY-MM-DD.json：以原 data/history_shards 完成日线生成的增量价格快照；记录市场等权日收益代理，仅追踪仍在验证窗口内的股票。
 - results/summary.json、trends.json、stocks.json：由 analyze.py 计算的只读前瞻结果。
-- archive_signals.py：只认同交易日、收盘完整正式研究和通过源 SHA 校验的买点 handoff；已有档案永不修改。
-- analyze.py：价格、市场基准及生命周期计算；原交易判断不被更改。
+- archive_signals.py：只认同交易日、收盘完整正式研究和通过源 SHA 校验的买点 handoff；常规归档不会覆盖有效版本。buy_archive_revision.py 校验原正式对、替代审计、归档 SHA 与版本链；正式发布工作流在已通过原授权、时间和配对 Gate 后，将合法同日替代及归档原子提交。
+- analyze.py：价格、市场基准及生命周期计算，统一读取有效买点版本；修订链或 SHA 错误即阻断，不回退旧结果，不更改原交易判断。
 - test_validation.py：测试归档断档、次日降级和行情缺口。
 
 ## 调度
 
-独立的 .github/workflows/validation-archive.yml 在 main 分支的 research/trend_buy_handoff.json 正式交接文件被提交时尝试自动运行（push/path 触发）；工作日北京时间约 20:10 的 cron 仅用于兜底，并可在 GitHub Actions 手动执行。GitHub 定时运行可能延迟；本模块不修改原正式研究工作流，也不修改原研究文件。若上游由 Actions 默认 GITHUB_TOKEN 提交而未产生 push 触发，20:10 兜底仍会尝试执行。
+独立的 .github/workflows/validation-archive.yml 在正式交接、归档有效版本或验证代码变化时尝试运行（push/path），也监听正式工作流完成事件（GITHUB_TOKEN 提交不触发 push）；工作日北京时间约 20:10 cron 兜底，并可手动执行。正式完成事件按正式参考交易日归档。统计提交只允许 fast-forward，避免将旧归档计算的结果 rebase 到新正式版本之后；冲突时失败，由既有下一轮或手动运行重算。不修改研究文件。
 
 ## 验证口径（第一版）
 
@@ -26,6 +26,6 @@
 ## 边界
 
 - **所有**归档和行情增量写入均在 validation/ 内；原研究文件只读。
-- 每日档案首次写入后不会因榜单更新而覆盖。首次上线前不存在完整正式快照的交易日不冒充历史正式信号。
+- 每日板块和行情快照保持冻结；买点有效版本仅可由现有正式发布的合法开盘前同日替代推进。旧版本原字节保留并可审计，不参与正式收益统计。首次上线前不存在完整正式快照的交易日不冒充历史正式信号。
 - 代码、数据和前端要部署运行后才会产生真实统计结果；没有样本时页面应显示数据积累中。
 - Python 单元测试：python -m unittest discover -s validation -p 'test_*.py' -v。

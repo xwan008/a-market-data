@@ -62,6 +62,8 @@
 
 正式工作流在研究提交、计算及推送前验证授权、输入、时间和原正式配对；成对发布时保留 `manual_full_rerun` 审计记录及被替代结果，授权随原run_id被替代自动失效，不得重复使用。
 
+合法同日替代（人工全量重跑或第4节的故障恢复）在原正式发布 Gate 全部通过后，必须在同一 Git 提交中同步历史有效买点对及 manifest 的替代链；已归档的旧买点对及旧 manifest 原字节保留在 revisions/<旧run_id>/，不得参与正式前瞻统计。归档尚不存在时从新有效结果首次归档，旧正式对仍保留在 Git 历史。不得根据后续价格或收益选择有效版本；归档配对、前序 SHA、上游 handoff 或替代链不一致时阻断，不以旧归档冒充成功。
+
 若授权失效或任何关键步骤失败，保持原正式结果及handoff，不宣布新结果成功。开盘后禁止全量重跑覆盖。不得降低任何业务、数据、证据或风险门槛。
 
 ## 5. 程序预筛与深研边界（唯一生效）
@@ -89,7 +91,7 @@
 
 ## 7. 唯一正式发布与交接
 
-唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py --model-top1-research` 和 `run_model_top1_formal.py`；结果 `python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择及风控。`top1_by_industry` 为每SW3已选且READY/WAIT的执行投影；`top5_by_theme` 仅用于独立非生产研究；历史正式结果通过原 Git 版本及归档验证，不进入当前正式投影或发布程序。`trend_buy_handoff.py` 只传已选TOP1的READY/WAIT，结果与handoff成对原子提交并READBACK，盘中不重新选股。
+唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py --model-top1-research` 和 `run_model_top1_formal.py`；结果 `python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择及风控。`top1_by_industry` 为每SW3已选且READY/WAIT的执行投影；`top5_by_theme` 仅用于独立非生产研究；历史正式结果用于审计与前瞻验证，不作为当前候选或模型选择输入；每日正式历史读取 validation/archive/<参考交易日>/ 的最终有效买点结果及handoff，原被替代版本仅供审计。`trend_buy_handoff.py` 只传已选TOP1的READY/WAIT，结果与handoff成对原子提交并READBACK，盘中不重新选股。
 
 跟踪本节唯一生产工作流的实际Actions运行，核验真实成功、参考交易日及成对run_id、`selection_policy` 与当前main的 `scripts/run_model_top1_formal.py` 中 `POLICY` 常量一致（仅机器校验）、实际Git blob SHA及main READBACK。完整核验 `python_top5_by_industry`、`company_reviews`、`model_top1_selection`、`top1_decisions`、`top1_by_industry`；handoff代码必须恰好对应 `top1_decisions` 中READY/WAIT的TOP1。任一关键环节失败按第4节BLOCKED处理，不以历史或替代产物冒充当日成功。
 

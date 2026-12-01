@@ -2,8 +2,8 @@
   "schema_version": 1,
   "trade_date": "2026-11-30",
   "archived_at": "2026-11-30T19:07:01.296633+08:00",
-  "research_run_id": "trend-buy-formal-main-46406099522",
-  "archive_policy": "immutable_point_in_time_after_close",
+  "research_run_id": "trend-buy-formal-main-46542266745",
+  "archive_policy": "immutable_with_preopen_buy_revisions",
   "constituents_frozen_at_archive": true,
   "sources": {
     "trend_registry.json": {
@@ -16,15 +16,27 @@
     },
     "trend_buy_formal_result.json": {
       "path": "research/trend_buy_formal_result.json",
-      "git_blob_sha": "6d44c084b432fd75ff54f768a4dfb5a3691ff25a"
+      "git_blob_sha": "4514dbaf7b095dbf89fb00a323f1330fb1a4581c"
     },
     "trend_buy_handoff.json": {
       "path": "research/trend_buy_handoff.json",
-      "git_blob_sha": "10a7cbe34c93df379dc55cbb7cf6147701a23122"
+      "git_blob_sha": "a641cbae1b0f701a0da7759e397d600d8c9f44e1"
     }
   },
   "trend_count": 7,
-  "company_research_count": 14,
+  "company_research_count": 13,
   "selection_policy": "MODEL_TOP1_V1_6_R1",
-  "risk_evaluated_count": 3
+  "risk_evaluated_count": 3,
+  "buy_revision_history": [
+    {
+      "run_id": "trend-buy-formal-main-46406099522",
+      "formal_blob_sha": "6d44c084b432fd75ff54f768a4dfb5a3691ff25a",
+      "handoff_blob_sha": "10a7cbe34c93df379dc55cbb7cf6147701a23122",
+      "superseded_by_run_id": "trend-buy-formal-main-46542266745",
+      "revision_kind": "manual_full_rerun",
+      "audit_path": "revisions/trend-buy-formal-main-46406099522",
+      "recorded_at": "2026-12-01T08:06:26+08:00",
+      "publication_commit": "b82b323f74761f03401ab92111a6609974bd4be9"
+    }
+  ]
 }

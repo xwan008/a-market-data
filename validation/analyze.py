@@ -14,6 +14,8 @@ from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
 
+from buy_archive_revision import read_effective_formal
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "validation"
 HORIZONS = (1, 3, 5, 10, 20)
@@ -58,7 +60,7 @@ def collect_prices(base=BASE, root=ROOT, asof=None) -> str:
             universe = load(folder / "universe.json")
             for theme in universe.values():
                 track.update(theme.get("constituents") or [])
-            formal = load(folder / "trend_buy_formal_result.json")
+            formal = read_effective_formal(folder)
             # Include non-selected Python candidates for unbiased forward comparison.
             for group in formal.get("python_top5_by_industry", []):
                 track.update(group["selected_codes"])
@@ -310,7 +312,7 @@ def compile_results(base=BASE) -> dict:
 
     stock_signals = []
     for day, folder in days:
-        formal = load(folder / "trend_buy_formal_result.json")
+        formal = read_effective_formal(folder)
         universe = registry_by_day[day]
         for status in ("ready", "wait", "uncertain", "drop"):
             for item in formal.get(status, []):
