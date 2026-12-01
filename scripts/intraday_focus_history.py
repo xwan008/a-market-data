@@ -251,7 +251,7 @@ def archive_context(root, previous, today, symbols):
                 raise ValueError("ARCHIVE_ROWS")
             if dt.date.fromisoformat(d["trade_date"]).isoformat() != d["trade_date"] or d["trade_date"] > today:
                 raise ValueError("ARCHIVE_DATE")
-            if any(not isinstance(d.get(k, {}), dict) for k in ("trends", "stocks", "focus_stocks", "focus_research")):
+            if any(not isinstance(d.get(k, {}), dict) for k in ("focus_stocks", "focus_research")):
                 raise ValueError("ARCHIVE_ROW_SCHEMA")
         days = {d["trade_date"]: d for d in archive["days"]}
         if len(days) != len(archive["days"]):
@@ -288,7 +288,7 @@ def archive_context(root, previous, today, symbols):
                                      "slot": previous["slot"], "same_time_volume_ratio": ratio,
                                      "basis": "LAST_VALID_FOCUS_SCAN_NOT_OFFICIAL_CLOSE"}
         if observations:
-            entry = days.setdefault(old_day, {"trade_date": old_day, "trends": {}, "stocks": {}})
+            entry = days.setdefault(old_day, {"trade_date": old_day})
             focus = entry.setdefault("focus_stocks", {})
             for code, obs in observations.items():
                 existing = focus.get(code)

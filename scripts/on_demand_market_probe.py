@@ -1,5 +1,4 @@
 """Isolated public quote probe; no portfolio input or production writes."""
-import concurrent.futures as cf
 import datetime as dt
 import json
 import math
@@ -10,7 +9,6 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Shanghai")
-SYMBOL = "sh601328"
 
 def now():
     return dt.datetime.now(TZ)
@@ -86,7 +84,7 @@ def classify(stamp, received):
         return "CLOSE_TEST"
     return "STALE_OR_INVALID"
 
-def quote(provider, symbol=SYMBOL):
+def quote(provider, symbol):
     if provider=="tencent":
         txt, received=get("https://qt.gtimg.cn/q="+symbol,"gb18030")
         row=parse_tencent(txt,symbol)
@@ -170,7 +168,7 @@ def parse_minute(text, received, symbol):
             "excluded_postclose_times":excluded_postclose,"excluded_future_times":excluded_future,
             "excluded_invalid_times":excluded_invalid,"points":rows}
 
-def minute(symbol=SYMBOL):
+def minute(symbol):
     url="https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+symbol
     return retry_session_component(lambda: get(url),lambda text,received:parse_minute(text,received,symbol))
 
@@ -210,7 +208,7 @@ def retry_session_component(fetch, parse):
         raise first_error
     raise ValueError("SESSION_COMPONENT_UNAVAILABLE")
 
-def daily(symbol=SYMBOL):
+def daily(symbol):
     url="https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="+urllib.parse.quote(symbol+",day,,,40,qfq",safe=",")
     txt, received=get(url)
     block=json.loads(txt)["data"][symbol]
@@ -238,7 +236,7 @@ def fetch_eastmoney_flow(symbol, host="push2"):
     return get("https://"+host+".eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
 
 
-def eastmoney_flow(symbol=SYMBOL):
+def eastmoney_flow(symbol):
     # Two bounded logical attempts. Real intraday probes found push2his
     # frequently empty; prefer a fresh primary retry on empty/time/coverage errors,
     # and reserve the alternate host for a primary transport failure.
@@ -319,7 +317,7 @@ def parse_eastmoney_flow(txt,received,symbol):
             "excluded_future_times":excluded_future,"excluded_invalid_times":excluded_invalid,
             "points":rows}
 
-def five_day_history(symbol=SYMBOL):
+def five_day_history(symbol):
     txt,received=get("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+symbol)
     block=json.loads(txt)["data"][symbol]["data"]
     if not isinstance(block,list):
@@ -348,31 +346,3 @@ def five_day_history(symbol=SYMBOL):
     if len(sessions)<3 or len({r["date"] for r in sessions})!=len(sessions):
         raise ValueError("HISTORY_INSUFFICIENT")
     return {"source":"tencent","received_at":received.isoformat(),"sessions":sessions,"volume_semantics_verified":False}
-
-
-def main():
-    start=now()
-    calls={"tencent_quote":lambda:quote("tencent"),"sina_quote":lambda:quote("sina"),"minute":minute,"daily":daily,"fund_flow":eastmoney_flow,"same_time_history":five_day_history}
-    result={"schema_version":1,"result_kind":"public_on_demand_probe","symbol":SYMBOL,"started_at":start.isoformat(),"components":{}}
-    with cf.ThreadPoolExecutor(max_workers=6) as pool:
-        futures={pool.submit(fn):name for name,fn in calls.items()}
-        for future in cf.as_completed(futures):
-            name=futures[future]
-            try:
-                result["components"][name]={"status":"ok","data":future.result()}
-            except Exception as exc:
-                result["components"][name]={"status":"failed","error":str(exc)[:200]}
-    result["finished_at"]=now().isoformat()
-    components=result["components"]
-    result["component_errors"]=[k for k,v in components.items() if v["status"]!="ok"]
-    result["live_probe_passed"]=(not result["component_errors"] and
-        any(components[k]["data"].get("quality")=="LIVE" for k in ("tencent_quote","sina_quote")) and
-        components["minute"]["data"].get("quality")=="LIVE" and
-        not components["minute"]["data"].get("missing_minutes"))
-    result["probe_status"]="LIVE_ENDPOINTS_VALIDATED" if result["live_probe_passed"] else "NOT_LIVE_VALIDATED"
-    print(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(",",":")))
-    # Probe only: no trade recommendation, no portfolio, no production mutation.
-    return result
-
-if __name__=="__main__":
-    main()

@@ -1,6 +1,6 @@
 name: Update Intraday Market Snapshot
 
-# Staged replacement, same Cloudflare dispatch target; SHADOW ONLY until approved.
+# Single scheduled SHADOW collector.
 on:
   workflow_dispatch:
 permissions:
@@ -25,10 +25,10 @@ jobs:
       - name: Test fault isolation and slot gate
         run: |
           python3 -m unittest discover -s tests -p test_intraday_focus_trial.py -v
+          python3 -m unittest discover -s tests -p test_intraday_tencent_fund.py -v
           python3 -m unittest discover -s tests -p test_intraday_focus_history.py -v
       - name: Collect current focus snapshot
         env:
-          FOCUS_MODE: SHADOW
           AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}
           AIRTABLE_BASE_ID: ${{ secrets.AIRTABLE_BASE_ID }}
           FOCUS_HOLDINGS_TABLE_ID: tbl6EE2lzmexvkARz

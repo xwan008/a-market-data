@@ -1,4 +1,4 @@
-"""Single-version intraday reader requires valid V2 result and exact SHA."""
+"""Verify the current intraday collector reads only the actual formal TOP1 projection."""
 import hashlib
 import json
 import sys
@@ -7,120 +7,97 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/"scripts"))
-import build_intraday_snapshot as snap
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import intraday_focus_trial as focus
+import trend_buy_handoff as handoff
 
+DAY="2026-11-27"
 
-def fixtures():
-    row={"rank":1,"code":"600001","trend_name":"示例","company_name":"合成公司","trade_date":"2026-10-09","status":"READY",
-         "wait_reason":None,"market_state":"趋势确认","trend_state":"T1","setup_type":"BREAKOUT","entry_zone":[20.1,20.4],
-         "max_entry_price":20.4,"invalidation_price":19.6,"invalidation_rule":"confirmed failure",
-         "entry_trigger":"breakout close and volume confirmed","initial_risk_pct":4,
-         "exit_plan":{"failed_setup":"exit"}}
-    formal={"schema_version":"trend_buy_result_v2","status":"COMPLETE",
-            "production_eligible":True,"run_id":"formal-20261009","trade_date":"2026-10-09",
-            "ready":[row],"wait":[],
-            "top5_by_theme":[{"trend_name":"示例","items":[{"code":"600001"}]}]}
-    handoff={"schema_version":"trend_buy_handoff_v2","status":"COMPLETE",
-             "shadow":False,"source_run_id":"formal-20261009","source_formal_blob_sha":None,
-             "trade_date":"2026-10-09","items":[row]}
-    return formal,handoff
+def formal_result():
+    row={"code":"600001","company_name":"合成","trend_name":"示例",
+         "industry_code":"S630702","industry_name":"示例行业","status":"READY",
+         "wait_reason":None,"market_state":"趋势确认","trend_state":"T1",
+         "setup_type":"BREAKOUT","entry_zone":[20.1,20.4],"max_entry_price":20.4,
+         "invalidation_price":19.6,"invalidation_rule":"结构失效",
+         "entry_trigger":"突破确认","initial_risk_pct":4,"exit_plan":{"failed_setup":"exit"}}
+    return {"schema_version":"trend_buy_result_v2","status":"COMPLETE","production_eligible":True,
+            "selection_policy":handoff.TOP1_POLICY,"run_id":"formal-test","trade_date":DAY,
+            "ready":[row],"wait":[],"top1_by_industry":[{"industry_code":"S630702","trend_name":"示例",
+                "items":[{"code":"600001"}]}],
+            "top1_decisions":[{"industry_code":"S630702","top1_code":"600001","risk_status":"READY"}]}
 
+class CurrentBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        (self.root/"research").mkdir()
+        self.put("trend_registry.json",{"trade_date":DAY})
+        self.put("trend_handoff.json",{"trade_date":DAY,"signals":[{}]})
+        self.formal=formal_result()
+        self.publish(self.formal)
+        self.enter=patch.object(focus,"ROOT",self.root)
+        self.enter.start()
+        self.addCleanup(self.enter.stop)
+        # Separate sector-pair contract has its own tests; use actual TOP1 projection here.
+        self.pair=patch.object(focus,"validate_pair",return_value=[])
+        self.pair.start()
+        self.addCleanup(self.pair.stop)
 
-class SingleVersionReaderTests(unittest.TestCase):
-    def setup_files(self,folder):
-        formal,handoff=fixtures()
-        fp=Path(folder)/"trend_buy_formal_result.json"
-        hp=Path(folder)/"trend_buy_handoff.json"
-        payload=json.dumps(formal,ensure_ascii=False).encode()
-        fp.write_bytes(payload)
-        sha=hashlib.sha1(b"blob "+str(len(payload)).encode()+b"\0"+payload).hexdigest()
-        handoff=snap.trend_contract.replay_historical_projection(formal,sha)
-        hp.write_text(json.dumps(handoff,ensure_ascii=False))
-        return fp,hp
+    def put(self,name,value):
+        payload=json.dumps(value,ensure_ascii=False).encode()
+        (self.root/"research"/name).write_bytes(payload)
+        return hashlib.sha1(b"blob "+str(len(payload)).encode()+b"\0"+payload).hexdigest()
 
-    def test_only_promoted_v2_can_be_read(self):
-        with tempfile.TemporaryDirectory() as t:
-            fp,hp=self.setup_files(t)
-            with patch.object(snap,"TREND_BUY_FORMAL_PATH",fp),patch.object(snap,"TREND_BUY_PATH",hp):
-                _,rows,kind=snap.active_stock_handoff()
-            self.assertEqual(kind,"trend_buy_v2")
-            self.assertEqual(rows[0]["entry_zone"],[20.1,20.4])
-            self.assertEqual(rows[0]["setup_type"],"BREAKOUT")
+    def publish(self,formal):
+        sha=self.put("trend_buy_formal_result.json",formal)
+        self.handoff=handoff.project(formal,sha,shadow=False)
+        self.put("trend_buy_handoff.json",self.handoff)
 
-    def test_handoff_is_dynamic_top5_not_all_researched_wait(self):
-        with tempfile.TemporaryDirectory() as t:
-            fp,hp=self.setup_files(t)
-            formal=json.loads(fp.read_text())
-            wait_row={**formal["ready"][0], "code":"600002", "rank":2,
-                      "status":"WAIT","wait_reason":"WAIT_CONFIRMATION",
-                      "entry_zone":None,"max_entry_price":None,
-                      "invalidation_price":None,"setup_type":None}
-            formal["wait"].append(wait_row)
-            payload=json.dumps(formal,ensure_ascii=False).encode()
-            fp.write_bytes(payload)
-            h=json.loads(hp.read_text())
-            h["source_formal_blob_sha"]=hashlib.sha1(
-                b"blob "+str(len(payload)).encode()+b"\0"+payload).hexdigest()
-            hp.write_text(json.dumps(h,ensure_ascii=False))
-            with patch.object(snap,"TREND_BUY_FORMAL_PATH",fp),patch.object(snap,"TREND_BUY_PATH",hp):
-                _,items,_=snap.active_stock_handoff()
-            self.assertEqual([r["code"] for r in items],["600001"])
+    def test_current_top1_is_read_by_actual_collector(self):
+        result=focus.baseline(DAY)
+        self.assertEqual(result["scope_status"],"TOP1_AVAILABLE")
+        self.assertEqual(result["symbols"],["sh600001"])
+        self.assertEqual(result["industries"],{"sh600001":"示例行业"})
+        self.assertEqual(result["run_id"],"formal-test")
+        self.assertEqual(result["formal_result_blob_sha"],self.handoff["source_formal_blob_sha"])
 
-    def test_formal_without_dynamic_top5_is_not_current_main_flow(self):
-        with tempfile.TemporaryDirectory() as t:
-            fp,hp=self.setup_files(t)
-            formal=json.loads(fp.read_text())
-            del formal["top5_by_theme"]
-            payload=json.dumps(formal,ensure_ascii=False).encode()
-            fp.write_bytes(payload)
-            h=json.loads(hp.read_text())
-            h["source_formal_blob_sha"]=hashlib.sha1(
-                b"blob "+str(len(payload)).encode()+b"\0"+payload).hexdigest()
-            hp.write_text(json.dumps(h,ensure_ascii=False))
-            with patch.object(snap,"TREND_BUY_FORMAL_PATH",fp),patch.object(snap,"TREND_BUY_PATH",hp):
-                with self.assertRaisesRegex(ValueError,"DYNAMIC_TOP5_MISSING"):
-                    snap.active_stock_handoff()
+    def test_changed_formal_blob_rejected(self):
+        self.put("trend_buy_formal_result.json",{**self.formal,"unpublished_note":"changed"})
+        with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
+            focus.baseline(DAY)
 
-    def test_missing_handoff_prevents_execution(self):
-        with tempfile.TemporaryDirectory() as t:
-            p=Path(t)/"absent.json"
-            with patch.object(snap,"TREND_BUY_PATH",p):
-                with self.assertRaises(FileNotFoundError):
-                    snap.active_stock_handoff()
+    def test_changed_trade_plan_rejected(self):
+        self.handoff["items"][0]["entry_zone"]=[20.2,20.4]
+        self.put("trend_buy_handoff.json",self.handoff)
+        with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
+            focus.baseline(DAY)
 
-    def test_unavailable_baseline_blocks_execution(self):
-        with tempfile.TemporaryDirectory() as t:
-            _,hp=self.setup_files(t)
-            x=json.loads(hp.read_text())
-            x["status"]="BASELINE_UNAVAILABLE"
-            x["source_run_id"]=None
-            hp.write_text(json.dumps(x))
-            with patch.object(snap,"TREND_BUY_PATH",hp):
-                with self.assertRaisesRegex(ValueError,"NO_VALID_TREND_BUY_HANDOFF"):
-                    snap.active_stock_handoff()
+    def test_missing_handoff_rejected(self):
+        (self.root/"research/trend_buy_handoff.json").unlink()
+        with self.assertRaises(FileNotFoundError):
+            focus.baseline(DAY)
 
-    def test_formal_readback_mismatch_blocks_execution(self):
-        with tempfile.TemporaryDirectory() as t:
-            fp,hp=self.setup_files(t)
-            data=json.loads(fp.read_text())
-            data["trade_date"]="2026-10-08"
-            fp.write_text(json.dumps(data))
-            with patch.object(snap,"TREND_BUY_FORMAL_PATH",fp),patch.object(snap,"TREND_BUY_PATH",hp):
-                with self.assertRaisesRegex(ValueError,"MISMATCH"):
-                    snap.active_stock_handoff()
+    def test_stale_or_shadow_handoff_rejected(self):
+        for changed in ({"trade_date":"2026-11-26"},{"shadow":True}):
+            self.put("trend_buy_handoff.json",{**self.handoff,**changed})
+            with self.assertRaisesRegex(ValueError,"BASELINE_BUY_DATE_OR_MODE"):
+                focus.baseline(DAY)
 
-    def test_hand_off_must_match_formal_prices(self):
-        with tempfile.TemporaryDirectory() as t:
-            fp,hp=self.setup_files(t)
-            data=json.loads(hp.read_text())
-            data["items"][0]["entry_zone"]=[20.2,20.4]
-            hp.write_text(json.dumps(data))
-            with patch.object(snap,"TREND_BUY_FORMAL_PATH",fp),patch.object(snap,"TREND_BUY_PATH",hp):
-                with self.assertRaisesRegex(ValueError,"ITEM_MISMATCH"):
-                    snap.active_stock_handoff()
+    def test_legacy_formal_cannot_enter_current_collector(self):
+        old={k:v for k,v in self.formal.items() if k not in ("selection_policy","top1_by_industry","top1_decisions")}
+        old["top5_by_theme"]=[{"trend_name":"示例","items":[{"code":"600001"}]}]
+        self.put("trend_buy_formal_result.json",old)
+        with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
+            focus.baseline(DAY)
 
+    def test_wait_uses_same_current_candidate_scope(self):
+        row=self.formal["ready"].pop()
+        row.update(status="WAIT",wait_reason="WAIT_BREAKOUT")
+        self.formal["wait"]=[row]
+        self.formal["top1_decisions"][0]["risk_status"]="WAIT"
+        self.publish(self.formal)
+        self.assertEqual(focus.baseline(DAY)["symbols"],["sh600001"])
 
 if __name__=="__main__":
     unittest.main()

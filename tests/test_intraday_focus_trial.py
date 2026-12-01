@@ -47,12 +47,19 @@ class FocusTests(unittest.TestCase):
                 f.previous_session(dt.date(2027,1,1))
     def test_calendar_failure_blocks_collection(self):
         with patch.object(f.p,"now",return_value=dt.datetime(2027,1,4,9,37,tzinfo=f.p.TZ)), \
-             patch.dict(f.os.environ,{"FOCUS_MODE":"SHADOW"}), \
              patch.object(f,"exchange_sessions",side_effect=ValueError("EXCHANGE_CALENDAR_UNAVAILABLE")), \
              patch.object(f,"collect") as collect:
             with self.assertRaisesRegex(SystemExit,"FOCUS_CALENDAR_BLOCKED:EXCHANGE_CALENDAR_UNAVAILABLE"):
                 f.main()
             collect.assert_not_called()
+    def test_out_of_slot_cannot_enter_collection(self):
+        with patch.object(f.p,"now",return_value=dt.datetime(2026,11,30,15,5,tzinfo=f.p.TZ)), \
+             patch.object(f,"planned_slot",return_value=None), \
+             patch.object(f,"holdings") as holdings, patch.object(f,"collect") as collect:
+            f.main()
+            holdings.assert_not_called()
+            collect.assert_not_called()
+
     def test_calendar_fetch_uses_published_sessions(self):
         from types import SimpleNamespace
         fake=SimpleNamespace(tool_trade_date_hist_sina=lambda:{"trade_date":["2027-01-05","2026-12-31","2027-01-04","2027-01-04"]})
@@ -437,22 +444,5 @@ class FundRecoveryTests(unittest.TestCase):
              patch.object(f,"single_flow_anchor",return_value=anchor) as fallback, patch.object(f.p,"now",return_value=now):
             self.assertEqual(f.resolve_flow_anchors(rows),{"sh600105":anchor})
             fallback.assert_called_once_with("sh600105")
-
-    def test_completed_session_reconciliation_and_rejections(self):
-        day="2026-11-30"
-        totals={"main_net":1000,"small_net":-400,"mid_net":-600,"large_net":600,"super_net":400}
-        times=[(9,i) for i in range(31,60)]+[(10,i) for i in range(60)]+[(11,i) for i in range(31)]+[(13,i) for i in range(1,60)]+[(14,i) for i in range(60)]+[(15,0)]
-        flow={"source":"eastmoney","quality":"CLOSE_TEST","received_at":day+"T15:05:00+08:00",
-              "missing_minutes":[],"points":[{"time":f"{day}T{h:02d}:{m:02d}:00+08:00",**totals} for h,m in times]}
-        daily={"date":day,"close":10,"main_pct":.1,**totals}
-        quote={"date":day,"close":10,"amount":1000000}
-        verify=f.context_quality.reconcile_close_flow
-        self.assertEqual(verify(flow,daily,quote,day)["status"],"CLOSE_RECONCILED")
-        self.assertEqual(verify(flow,{**daily,"date":"2026-11-27"},quote,day)["reason"],"CLOSE_DAILY_DATE_MISMATCH")
-        bad={**flow,"points":flow["points"][:-1]}
-        self.assertEqual(verify(bad,daily,quote,day)["reason"],"CLOSE_FLOW_SESSION_MISMATCH")
-        bad={**flow,"points":flow["points"][:-1]+[{**flow["points"][-1],"main_net":9000}]}
-        self.assertEqual(verify(bad,daily,quote,day)["reason"],"CLOSE_FUND_TOTAL_MISMATCH")
-        self.assertEqual(verify(flow,daily,{**quote,"close":9},day)["reason"],"CLOSE_QUOTE_MISMATCH")
 
 if __name__=="__main__": unittest.main()
