@@ -13,6 +13,8 @@ import on_demand_market_probe as p
 import intraday_focus_trial as focus
 
 SYMBOLS=("sh601288","sh600460","sz000001","sz002815")
+MINUTE_FIELDS={"main_net":"MainNetInflow","super_net":"SuperNetInflow","large_net":"BigNetInflow","mid_net":"NormalNetInflow","small_net":"SmallNetInflow"}
+SUMMARY_FIELDS={"main_net":"mainNetIn","super_net":"superFlow","large_net":"bigFlow","mid_net":"normalFlow","small_net":"smallFlow"}
 
 def require(ok, reason):
     if not ok:
@@ -44,10 +46,12 @@ def parse_trend(sym, trend, received):
         if stamp>received:
             require(p.minute_boundary_tail(stamp,received,i,len(raw)),"TENCENT_FUTURE")
             excluded.append(label); continue
-        main=frozen.numeric(item["MainNetInflow"])
+        nets={k:frozen.numeric(item[v]) for k,v in MINUTE_FIELDS.items()}
+        main=nets["main_net"]
+        require(abs(main-nets["super_net"]-nets["large_net"])<=2 and abs(main+nets["mid_net"]+nets["small_net"])<=2,"TENCENT_MINUTE_CLASSIFICATION_CONFLICT")
         price=frozen.numeric(item["Price"])
         require(price>0,"TENCENT_PRICE_INVALID")
-        rows.append({"time":stamp.strftime("%H%M"),"main_net":main,"price":price})
+        rows.append({"time":stamp.strftime("%H%M"),**nets,"price":price})
     require(bool(rows),"TENCENT_MINUTE_EMPTY")
     end=dt.datetime.combine(received.date(),dt.datetime.strptime(rows[-1]["time"],"%H%M").time(),p.TZ)
     missing=sorted(set(p.completed_minute_labels(received))-{r["time"] for r in rows})
@@ -73,18 +77,19 @@ def compare(sym, trend, summary, summary_received, minute, sina, tencent, units)
     labels=sorted(set(mp)&set(fp))
     result={"status":"UNVERIFIED","trend_quality":trend["quality"],"asof":trend["asof"],
             "trend_received_at":trend["received_at"],"summary_received_at":summary_received.isoformat(),
-            "summary_provider_timestamp_verified":False,"points":len(rows),"missing_minutes":len(trend["missing_minutes"]),
+            "summary_provider_timestamp_verified":False,"age_seconds":(dt.datetime.fromisoformat(trend["received_at"])-dt.datetime.fromisoformat(trend["asof"])).total_seconds(),"points":len(rows),"missing_minutes":len(trend["missing_minutes"]),
             "excluded_future":trend["excluded_future"],"provider_minute_fields":trend["provider_minute_fields"],
             "volume_units_crosschecked":units,"comparable_intervals":0,"raw_bound_failures":0,"delta_bound_failures":0,
-            "price_matches":False,"summary_matches_endpoint":False,"summary_turnover_matches":False}
-    if not units or trend["quality"]!="LIVE" or any(q.get("quality")!="LIVE" for q in (minute,sina,tencent)) or minute.get("missing_minutes") or trend["missing_minutes"] or not labels:
+            "price_matches":False,"summary_matches_endpoint":False,"summary_turnover_matches":False,"five_class_minute_valid":True,"reason":None}
+    if not units or minute.get("missing_minutes") or trend["missing_minutes"] or not labels:
+        result["reason"]="MISSING_OR_UNVERIFIED_ALIGNED_TURNOVER"
         return result
     quote_stamps=[dt.datetime.fromisoformat(q["quote_at"]) for q in (sina,tencent)]
     stamp=dt.datetime.fromisoformat(trend["asof"])
-    if any(abs((q-stamp).total_seconds())>60 for q in quote_stamps) or abs((summary_received-stamp).total_seconds())>60:
-        return result
+    live_aligned=trend["quality"]=="LIVE" and all(q.get("quality")=="LIVE" for q in (minute,sina,tencent)) and all(abs((q-stamp).total_seconds())<=60 for q in quote_stamps) and abs((summary_received-stamp).total_seconds())<=60
+    result["live_aligned"]=live_aligned
     result["price_matches"]=end["time"] in mp and abs(end["price"]-mp[end["time"]]["price"])<.005
-    result["summary_matches_endpoint"]=abs(summary["mainNetIn"]-end["main_net"])<=2
+    result["summary_matches_endpoint"]=all(abs(summary[v]-end[k])<=2 for k,v in SUMMARY_FIELDS.items())
     amount=frozen.numeric(sina["amount_raw"])
     buy=summary["mainIn"]+summary["retailIn"]; sell=summary["mainOut"]+summary["retailOut"]
     result["summary_turnover_matches"]=amount>0 and max(abs(buy/amount-1),abs(sell/amount-1))<=.01
@@ -95,12 +100,19 @@ def compare(sym, trend, summary, summary_received, minute, sina, tencent, units)
         if turnover<=0: continue
         result["comparable_intervals"]+=1
         result["raw_bound_failures"]+=abs(fp[b]["main_net"])>turnover*1.05
-        result["delta_bound_failures"]+=abs(fp[b]["main_net"]-fp[a]["main_net"])>turnover*1.05
+        result["delta_bound_failures"]+=any(abs(fp[b][k]-fp[a][k])>turnover*1.05 for k in MINUTE_FIELDS)
     n=result["comparable_intervals"]
-    if n>=20 and result["raw_bound_failures"]>=max(3,n*.1) and result["delta_bound_failures"]<=max(1,n*.02) and all(result[k] for k in ("price_matches","summary_matches_endpoint","summary_turnover_matches")):
-        # Summary lacks a verified independent vendor timestamp; other four minute fields
-        # are discovered, not mapped. Never call this LIVE_CROSSCHECKED_CANDIDATE.
-        result["status"]="MAIN_ONLY_CANDIDATE"
+    result["cumulative_supported_diagnostic"]=n>=20 and result["raw_bound_failures"]>=max(3,n*.1) and result["delta_bound_failures"]<=max(1,n*.02)
+    if not live_aligned:
+        result["reason"]="LIVE_TIME_ALIGNMENT_FAILED"
+    elif not result["cumulative_supported_diagnostic"]:
+        result["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
+    elif not all(result[k] for k in ("price_matches","summary_matches_endpoint","summary_turnover_matches")):
+        result["reason"]="SUMMARY_OR_PRICE_MISMATCH"
+    else:
+        # An exact five-category match is only diagnostic until independent
+        # summary timing and completed-session reconciliation are verified.
+        result["status"]="FIVE_CLASS_DIAGNOSTIC_CANDIDATE"
     return result
 
 def probe(sym):
@@ -122,6 +134,8 @@ def probe(sym):
         trend,received=cs["trend"]["data"]; today,summary_received=cs["summary"]["data"]
         t=parse_trend(sym,trend,received); summary=parse_summary(sym,today)
         out["tencent"]=compare(sym,t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
+        out["tencent"]["summary_fields"]=sorted(today)
+        out["tencent"]["summary_time_like_fields"]={k:v for k,v in today.items() if re.search(r"time|date|stamp",k,re.I) and isinstance(v,(str,int,float)) and not isinstance(v,bool) and len(str(v))<=40}
     except (ValueError,KeyError,TypeError,OverflowError) as exc:
         out["tencent"]["reason"]=type(exc).__name__+":"+str(exc)[:100]
     out["finished_at"]=p.now().isoformat()

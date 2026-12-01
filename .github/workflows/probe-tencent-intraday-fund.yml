@@ -21,4 +21,7 @@ jobs:
       - name: Deterministic diagnostic tests
         run: python -m unittest discover -s tests -p test_probe_tencent_intraday_fund.py -v
       - name: Parallel public provider probe (no production writes)
-        run: python scripts/probe_tencent_intraday_fund.py
+        run: |
+          python scripts/probe_tencent_intraday_fund.py
+          sleep 45
+          python scripts/probe_tencent_intraday_fund.py
