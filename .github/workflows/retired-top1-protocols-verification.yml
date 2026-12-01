@@ -1,0 +1,45 @@
+name: Verify retirement of obsolete TOP1 research protocols
+on:
+  push:
+    branches: [research/retired-top1-protocols-verification-20261201]
+    paths: ['.github/workflows/retired-top1-protocols-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit all tracked references before and after
+        run: |
+          python - <<'PY'
+          import subprocess
+          old='2d2659e6f1d566474450e20ebaf60f0842f1512e'
+          new='ce21e51e139a5326010c6dc7a7c5370ffa3db511'
+          deleted={'validation/research/AI_TOP1_REALTIME_PROMPT.md','validation/research/AI_TOP5_RANKING_V1.md','validation/research/top1_fund_flow.py','validation/research/top1_gate_research.py','validation/research/test_top1_fund_flow.py','validation/research/test_top1_gate_research.py','.github/workflows/research-model-top1-tests.yml'}
+          changes=subprocess.check_output(['git','diff','--name-status',old,new],text=True).splitlines()
+          print(changes)
+          assert {s.split('\t')[1] for s in changes if s.startswith('D\t')}==deleted
+          assert len(changes)==10
+          pattern='AI_TOP1_REALTIME_PROMPT|AI_TOP5_RANKING_V1|top1_fund_flow\\.py|top1_gate_research\\.py|from top1_fund_flow|from top1_gate_research|import top1_fund_flow|import top1_gate_research|test_top1_fund_flow|test_top1_gate_research|research-model-top1-tests'
+          for sha in (old,new):
+              r=subprocess.run(['git','grep','-nI','-E',pattern,sha,'--'],text=True,capture_output=True)
+              assert r.returncode in (0,1),r.stderr
+              for line in r.stdout.splitlines():
+                  path=line.split(':',2)[1]
+                  print(line[:500])
+                  assert (sha==old and path in deleted) or (path.endswith('.md') and path.startswith(('research/','validation/research/','docs/'))),path
+          print('NO_ACTIVE_REFERENCES')
+          PY
+      - name: Formal regression
+        run: |
+          python -m pip install 'requests>=2.31,<3'
+          for name in test_trend_buy_admission test_trend_buy_prescreen test_trend_buy_engine test_research_model_top1 test_run_model_top1_formal test_trend_buy_top1_integration test_trend_buy_handoff test_trend_buy_full_pipeline test_frozen_trend_buy_fund_flow test_intraday_focus_trial; do
+            python -m unittest discover -s tests -p "$name.py" -v
+          done
