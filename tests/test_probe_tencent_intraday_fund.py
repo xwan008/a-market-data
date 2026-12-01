@@ -35,6 +35,22 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(m.parse_summary(self.sym,s)["mainNetIn"],5)
         s["bigFlow"]=9
         with self.assertRaisesRegex(ValueError,"CLASSIFICATION_CONFLICT"):m.parse_summary(self.sym,s)
+    def test_offset_diagnostic_does_not_mutate_or_cross_lunch(self):
+        rows=[{"time":"1129","price":10,**{k:0 for k in m.MINUTE_FIELDS}},
+              {"time":"1130","price":11,**{k:0 for k in m.MINUTE_FIELDS}},
+              {"time":"1300","price":12,**{k:0 for k in m.MINUTE_FIELDS}}]
+        minute={"points":[{"time":"1130","price":10,"cumulative_amount_raw":100},
+                          {"time":"1300","price":12,"cumulative_amount_raw":200},
+                          {"time":"1301","price":12,"cumulative_amount_raw":300}]}
+        result=m.offset_diagnostic(rows,minute)
+        self.assertEqual(result["1"]["price_pairs"],2)
+        self.assertEqual(result["1"]["comparable_intervals"],0)
+        self.assertEqual(rows[0]["time"],"1129")
+    def test_close_diagnostic_rejects_intraday(self):
+        t=m.parse_trend(self.sym,self.raw,self.now)
+        r=m.close_diagnostic(self.sym,t,{}, {},{}, {},{},False,self.now)
+        self.assertEqual(r["status"],"UNVERIFIED")
+        self.assertEqual(r["reason"],"NOT_COMPLETED_SESSION")
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)

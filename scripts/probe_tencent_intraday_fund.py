@@ -70,6 +70,57 @@ def parse_summary(sym,today):
     require(all(v[k]>=0 for k in ("mainIn","mainOut","retailIn","retailOut")),"TENCENT_TRADE_TOTAL_INVALID")
     return v
 
+def offset_diagnostic(rows, minute):
+    """Hypotheses only; never shift timestamps in production or select a winning offset."""
+    mp={r["time"]:r for r in minute.get("points",[])}
+    def clock(label): return dt.datetime.strptime(label,"%H%M")
+    def session(label):
+        if "0930"<=label<="1130": return 1
+        if "1300"<=label<="1500": return 2
+        return 0
+    out={}
+    for shift in (-1,0,1):
+        stat={"price_pairs":0,"price_matches":0,"comparable_intervals":0,"delta_bound_failures":0}
+        for i,b in enumerate(rows):
+            label=(clock(b["time"])+dt.timedelta(minutes=shift)).strftime("%H%M")
+            if label not in mp or not session(label) or session(label)!=session(b["time"]): continue
+            stat["price_pairs"]+=1
+            stat["price_matches"]+=abs(b["price"]-mp[label]["price"])<.005
+            if i==0: continue
+            a=rows[i-1]
+            prev=(clock(a["time"])+dt.timedelta(minutes=shift)).strftime("%H%M")
+            if prev not in mp or session(prev)!=session(label) or session(a["time"])!=session(b["time"]) or (clock(b["time"])-clock(a["time"])).total_seconds()!=60: continue
+            turnover=mp[label]["cumulative_amount_raw"]-mp[prev]["cumulative_amount_raw"]
+            if turnover<=0: continue
+            stat["comparable_intervals"]+=1
+            stat["delta_bound_failures"]+=any(abs(b[k]-a[k])>turnover*1.05 for k in MINUTE_FIELDS)
+        out[str(shift)]=stat
+    return out
+
+def close_diagnostic(sym, trend, summary, history, minute, sina, tencent, units, summary_received):
+    """Separate completed-session test; never backfill or promote a live observation."""
+    out={"status":"UNVERIFIED","reason":None}
+    try:
+        stamp=dt.datetime.fromisoformat(trend["asof"])
+        day=stamp.date().isoformat()
+        require(summary_received.date()==stamp.date() and summary_received.time()>=dt.time(15,0),"NOT_COMPLETED_SESSION")
+        require(trend["quality"]=="CLOSE_TEST" and stamp.time()==dt.time(15) and not trend["missing_minutes"] and not trend["excluded_future"],"CLOSE_MINUTES_INCOMPLETE")
+        required=set(p.completed_minute_labels(stamp+dt.timedelta(minutes=1)))
+        require(len(required)==240 and required.issubset({x["time"] for x in trend["rows"]}),"CLOSE_MINUTES_INCOMPLETE")
+        require(units and all(q.get("quality")=="CLOSE_TEST" for q in (sina,tencent)),"CLOSE_QUOTE_UNVERIFIED")
+        require(all(dt.datetime.fromisoformat(q["quote_at"]).date()==stamp.date() and dt.datetime.fromisoformat(q["quote_at"]).time()>=dt.time(15) for q in (sina,tencent)),"CLOSE_QUOTE_DATE_MISMATCH")
+        end=trend["rows"][-1]
+        require(all(abs(end["price"]-q["price"])<.005 for q in (sina,tencent)),"CLOSE_PRICE_CONFLICT")
+        require(all(abs(summary[v]-end[k])<=2 for k,v in SUMMARY_FIELDS.items()),"CLOSE_FIVE_CLASS_CONFLICT")
+        amount=frozen.numeric(sina["amount_raw"])
+        require(amount>0 and max(abs((summary["mainIn"]+summary["retailIn"])/amount-1),abs((summary["mainOut"]+summary["retailOut"])/amount-1))<=.01,"CLOSE_TURNOVER_CONFLICT")
+        h=[r for r in history.get("oneDayKlineList",[]) if r.get("date")==day]
+        require(len(h)==1 and abs(frozen.numeric(h[0]["price"])-end["price"])<.005 and abs(frozen.numeric(h[0]["mainNetIn"])-end["main_net"])<=2,"CLOSE_HISTORY_CONFLICT")
+        out["status"]="CLOSE_RECONCILED_DIAGNOSTIC"
+    except (ValueError,KeyError,TypeError,OverflowError) as exc:
+        out["reason"]=str(exc)[:100]
+    return out
+
 def compare(sym, trend, summary, summary_received, minute, sina, tencent, units):
     rows=trend["rows"]; end=rows[-1]
     mp={r["time"]:r for r in minute.get("points",[])}
@@ -84,6 +135,7 @@ def compare(sym, trend, summary, summary_received, minute, sina, tencent, units)
     if not units or minute.get("missing_minutes") or trend["missing_minutes"] or not labels:
         result["reason"]="MISSING_OR_UNVERIFIED_ALIGNED_TURNOVER"
         return result
+    result["offset_diagnostic_only"]=offset_diagnostic(rows,minute)
     quote_stamps=[dt.datetime.fromisoformat(q["quote_at"]) for q in (sina,tencent)]
     stamp=dt.datetime.fromisoformat(trend["asof"])
     live_aligned=trend["quality"]=="LIVE" and all(q.get("quality")=="LIVE" for q in (minute,sina,tencent)) and all(abs((q-stamp).total_seconds())<=60 for q in quote_stamps) and abs((summary_received-stamp).total_seconds())<=60
@@ -134,6 +186,12 @@ def probe(sym):
         trend,received=cs["trend"]["data"]; today,summary_received=cs["summary"]["data"]
         t=parse_trend(sym,trend,received); summary=parse_summary(sym,today)
         out["tencent"]=compare(sym,t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
+        if summary_received.time()>=dt.time(15,0):
+            try:
+                history,_=qq_read(sym,"historyFundFlow")
+                out["tencent"]["close_diagnostic"]=close_diagnostic(sym,t,summary,history,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"],summary_received)
+            except Exception as exc:
+                out["tencent"]["close_diagnostic"]={"status":"UNVERIFIED","reason":type(exc).__name__}
         out["tencent"]["summary_fields"]=sorted(today)
         out["tencent"]["summary_time_like_fields"]={k:v for k,v in today.items() if re.search(r"time|date|stamp",k,re.I) and isinstance(v,(str,int,float)) and not isinstance(v,bool) and len(str(v))<=40}
     except (ValueError,KeyError,TypeError,OverflowError) as exc:
