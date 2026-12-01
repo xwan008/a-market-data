@@ -120,7 +120,6 @@ class CanonicalAdmissionTests(unittest.TestCase):
                 },
                 "fundamental_score":0.5,
                 "entry_channel_eligible":qualified,
-                "entry_reference_score":(.99-i*.03) if qualified else 0.0,
                 "price_structure_score":0.8 if qualified else 0.0,
             })
         return entries
@@ -150,13 +149,11 @@ class CanonicalAdmissionTests(unittest.TestCase):
                          ["ENTRY_PRIORITY"]*2+["WATCH_FALLBACK"]*3)
         self.assertTrue(audit["entry_proxy_does_not_authorize_ready"])
 
-    def test_top5_uses_structure_and_financial_not_entry_reference(self):
+    def test_top5_uses_only_structure_and_financial_score(self):
         import trend_buy_prescreen_core as core
         entries=self.synthetic_competitors([True]*6)
-        entries[0]["entry_reference_score"]=0.05
         entries[0]["price_structure_score"]=0.9
         entries[0]["fundamental_score"]=0.7
-        entries[5]["entry_reference_score"]=1.0
         entries[5]["price_structure_score"]=0.1
         entries[5]["fundamental_score"]=0.1
         selected,_=core.rank_entry_first(deepcopy(entries))
@@ -164,12 +161,11 @@ class CanonicalAdmissionTests(unittest.TestCase):
         self.assertNotIn("600105",[x["code"] for x in selected])
         self.assertAlmostEqual(selected[0]["entry_channel_score"],.57*.9+.43*.7)
         self.assertEqual(len(selected),5)
-        for e in entries:
-            e["entry_reference_score"]=1-e["entry_reference_score"]
-        reranked,_=core.rank_entry_first(deepcopy(entries))
-        self.assertEqual([x["code"] for x in selected],[x["code"] for x in reranked])
-        self.assertEqual([x["entry_channel_score"] for x in selected],
-                         [x["entry_channel_score"] for x in reranked])
+        for e in selected:
+            self.assertAlmostEqual(e["entry_channel_score"],
+                                   .57*e["price_structure_score"]+.43*e["fundamental_score"],places=6)
+            self.assertEqual(set(e)-set(entries[0]),{"peer_percentiles","leader_channel_score",
+                                                       "entry_channel_score","selected_channel"})
 
     def test_model_rank_can_include_remote_wait_before_nearby_group(self):
         nearby=[shape(f"{600110+i:06d}",i+2,

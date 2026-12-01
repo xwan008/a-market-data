@@ -131,7 +131,6 @@ def select_company_rows(rows, audit_rows, date, root, history_cache,
         # It can enter research only as an explicitly labeled watch fallback.
         entry_observation=previous.get("opportunity") or {}
         entry_eligible=(previous.get("excluded_reason") is None
-                        and number(entry_observation.get("entry_score"))
                         and number(entry_observation.get("price_structure_score")))
         if code in known_unsupported:
             excluded.append({"code":code,"reason":"PREVIOUSLY_VERIFIED_NOT_SUPPORTED"})
@@ -173,7 +172,6 @@ def select_company_rows(rows, audit_rows, date, root, history_cache,
             "entry_channel_eligible":bool(entry_eligible),
             "entry_ineligibility_reason":(None if entry_eligible
                                           else previous.get("excluded_reason") or "ENTRY_EVIDENCE_MISSING"),
-            "entry_reference_score":(entry_observation.get("entry_score") if entry_eligible else 0.0),
             "price_structure_score":(entry_observation.get("price_structure_score") if entry_eligible else 0.0),
             "history":f,
         })
@@ -219,13 +217,11 @@ def rank_entry_first(entries, slots=MAX_RESEARCH_PER_INDUSTRY):
             return [],{"reason":"PEER_PERCENTILE_INCOMPLETE"}
         # The recorded sub-scores remain observable evidence, not two quotas.
         continued=(.40*p["20"]+.30*p["60"]+.20*p["10"]+.10*rank)
-        entry=e["entry_reference_score"]
         structure=e["price_structure_score"]
-        if not all(number(v) for v in (entry,structure)):
+        if not number(structure):
             return [],{"reason":"ENTRY_EVIDENCE_INVALID"}
         e["leader_channel_score"]=round(.80*continued+
                                         .20*e["fundamental_score"],6)
-        # Entry reference remains observable evidence, not a TOP5 ranking weight.
         e["entry_channel_score"]=round(.57*structure+
                                        .43*e["fundamental_score"],6)
     entry_order=sorted((e for e in entries if e["entry_channel_eligible"]),
@@ -267,7 +263,6 @@ def model_deep_review_packets(picked, trade_date):
                 horizon:company["history"]["relative_to_sw3_median_"+horizon+"d_pp"]
                 for horizon in ("10","20","60")},
             "continuity_days_10":company["history"]["positive_days_10"],
-            "current_entry_reference_score":company["entry_reference_score"],
             "financial_basic_score":company["fundamental_score"],
             "core_earnings_growth_available":company["core_profit_growth_verified"],
             "financial_publication_date_verified":company["financial_publication_date_verified"],
