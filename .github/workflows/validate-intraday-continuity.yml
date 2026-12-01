@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - 'scripts/intraday_focus_trial.py'
+      - 'scripts/intraday_tencent_fund.py'
       - 'scripts/on_demand_market_probe.py'
       - 'scripts/intraday_context_quality.py'
       - 'scripts/probe_intraday_fund.py'
       - 'scripts/probe_eastmoney_board_search.py'
       - 'scripts/intraday_focus_history.py'
       - 'tests/test_intraday_focus_trial.py'
+      - 'tests/test_intraday_tencent_fund.py'
       - 'tests/test_intraday_focus_history.py'
       - 'skill/INTRADAY_FOCUS_UPGRADE_DRAFT.md'
       - '.github/workflows/update-intraday-snapshot.yml'
@@ -41,5 +43,6 @@ jobs:
           python -m compileall -q scripts/intraday_focus_history.py scripts/intraday_focus_trial.py tests/test_intraday_focus_history.py
           python -m unittest discover -s tests -p 'test_intraday_focus_history.py' -v
           python -m unittest discover -s tests -p 'test_intraday_focus_trial.py' -v
+          python -m unittest discover -s tests -p 'test_intraday_tencent_fund.py' -v
           python -m unittest discover -s tests -p 'test_intraday_crossday.py' -v
           python -m unittest discover -s tests -p 'test_frozen_trend_buy_fund_flow.py' -v
