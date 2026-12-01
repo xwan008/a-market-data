@@ -129,7 +129,7 @@ def fetch(sym):
             "unit":"CNY_candidate","cumulative_semantics_verified":False,
             "points":points,"summary_anchor":anchor,"tail_provisional":True}
 
-def evidence(minute,flow,units):
+def evidence(minute,flow,units,sina_quote,tencent_quote):
     """Require turnover reconciliation; summary arrival is NOT a vendor timestamp."""
     out={"status":"UNVERIFIED","windows":{},"asof":None,"anchor_checked":False,
          "anchor_matches":False,"provider_timestamp_verified":False,"excluded_intervals":[],
@@ -163,6 +163,8 @@ def evidence(minute,flow,units):
     if n<20 or out["raw_bound_failures"]<max(3,n*.1) or len(bad)>max(1,n*.02):
         return out
     end=labels[-1]
+    if fp[end]["time"]!=flow.get("last_minute_at"):
+        return out
     stamp=dt.datetime.fromisoformat(fp[end]["time"])
     try:
         anchor=flow["summary_anchor"]
@@ -170,6 +172,13 @@ def evidence(minute,flow,units):
         received=dt.datetime.fromisoformat(flow["received_at"])
         # Only reception time is known. Never synthesize quote_at.
         if rx.date()!=stamp.date() or not 0<=(rx-stamp).total_seconds()<=60 or abs((rx-received).total_seconds())>15:
+            return out
+        for quote in (sina_quote,tencent_quote):
+            qs=dt.datetime.fromisoformat(quote["quote_at"])
+            if quote.get("quality")!="LIVE" or qs.date()!=stamp.date() or abs((qs-stamp).total_seconds())>60:
+                return out
+        quote_amount=p.number(sina_quote["amount_raw"])
+        if quote_amount<=0 or abs(anchor["amount_cny"]/quote_amount-1)>.01 or any(abs(anchor[k])>anchor["amount_cny"] for k in MINUTE_FIELDS):
             return out
         extra=anchor["amount_cny"]-mp[end]["cumulative_amount_raw"]
         out["anchor_checked"]=True
