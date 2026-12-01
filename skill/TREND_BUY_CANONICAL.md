@@ -54,7 +54,7 @@
 
 ## 7. 唯一正式发布与交接
 
-唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py --model-top1-research` 和 `run_model_top1_formal.py`；结果 `python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择及风控。`top1_by_industry` 为每SW3已选且READY/WAIT的执行投影；历史归档字段 `top5_by_theme` 仅供切换日前归档的独立只读兼容与非生产研究，不作为任何正式结果或重新发布入口。`trend_buy_handoff.py` 只传已选TOP1的READY/WAIT，结果与handoff成对原子提交并READBACK，盘中不重新选股。
+唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py --model-top1-research` 和 `run_model_top1_formal.py`；结果 `python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择及风控。`top1_by_industry` 为每SW3已选且READY/WAIT的执行投影；`top5_by_theme` 仅用于独立非生产研究；历史正式结果通过原 Git 版本及归档验证，不进入当前正式投影或发布程序。`trend_buy_handoff.py` 只传已选TOP1的READY/WAIT，结果与handoff成对原子提交并READBACK，盘中不重新选股。
 
 跟踪 `.github/workflows/run-trend-buy-formal.yml` 的实际Actions运行，核验真实成功、参考交易日及成对run_id、`selection_policy` 与当前main的 `scripts/run_model_top1_formal.py` 中 `POLICY` 常量一致（仅机器校验）、实际Git blob SHA及main READBACK。完整核验 `python_top5_by_industry`、`company_reviews`、`model_top1_selection`、`top1_decisions`、`top1_by_industry`；handoff代码必须恰好对应 `top1_decisions` 中READY/WAIT的TOP1。任一关键环节失败按第4节BLOCKED处理，不以历史或替代产物冒充当日成功。
 
