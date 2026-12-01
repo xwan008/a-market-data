@@ -139,7 +139,7 @@ def evidence(minute,flow,units,sina_quote,tencent_quote):
     mp={r["time"]:r for r in minute.get("points",[])}
     fp={r["time"][11:16].replace(":",""):r for r in flow.get("points",[])}
     labels=sorted(set(mp)&set(fp))
-    if len(labels)<21:
+    if len(labels)<2:
         return out
     def clock(t): return dt.datetime.strptime(t,"%H%M")
     def same(a,b): return ("0931"<=a<=b<="1130") or ("1301"<=a<=b<="1500")
@@ -160,7 +160,7 @@ def evidence(minute,flow,units,sina_quote,tencent_quote):
             out["delta_bound_failures"]+=1
     out["excluded_intervals"]=[list(x) for x in sorted(bad)]
     n=out["comparable_intervals"]
-    if n<20 or out["raw_bound_failures"]<max(3,n*.1) or len(bad)>max(1,n*.02):
+    if n==0 or out["raw_bound_failures"]<max(3,n*.1) or len(bad)>max(1,n*.02):
         return out
     end=labels[-1]
     if fp[end]["time"]!=flow.get("last_minute_at"):

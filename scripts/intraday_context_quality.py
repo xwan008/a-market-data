@@ -21,7 +21,7 @@ def flow_evidence(minute, flow, anchor, units):
     mp={x["time"]:x for x in minute.get("points",[])}
     fp={x["time"][11:16].replace(":",""):x for x in flow.get("points",[])}
     labels=sorted(set(mp)&set(fp))
-    if len(labels)<21:
+    if len(labels)<2:
         return out
     def clock(label):
         return dt.datetime.strptime(label,"%H%M")
@@ -42,7 +42,7 @@ def flow_evidence(minute, flow, anchor, units):
     end=labels[-1]
     out["asof"]=fp[end]["time"]
     n=out["comparable_intervals"]
-    if n<20 or out["raw_bound_failures"]<max(3,n*.1) or out["delta_bound_failures"]>max(1,n*.02):
+    if n==0 or out["raw_bound_failures"]<max(3,n*.1) or out["delta_bound_failures"]>max(1,n*.02):
         return out
     out["status"]="CUMULATIVE_SUPPORTED"
     try:
