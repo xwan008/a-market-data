@@ -143,6 +143,16 @@ class FocusHistoryTests(unittest.TestCase):
             self.assertIsNone(h.checked_research({**old,"holding_action":"sell"},"2026-11-06"))
             self.assertIsNone(h.checked_research(today,"2026-11-06"))
 
+    def test_archive_research_time_is_not_quote_age(self):
+        day="2026-12-01"
+        record={"basis":"AI_MARKET_HYPOTHESIS_NOT_FACT","source_run_id":"run",
+                "slot":day+"T13:17:00+08:00","scan_at":day+"T13:23:00+08:00",
+                "trend_stage":"CONTINUING","hypothesis_update":"CONFIRMED","flags":[]}
+        self.assertIsNotNone(h.checked_research(record,day))
+        for invalid in ("13:16:59","14:27:00","15:00:00"):
+            self.assertIsNone(h.checked_research({**record,"scan_at":day+"T"+invalid+"+08:00"},day))
+        self.assertIsNone(h.checked_research({**record,"slot":day+"T13:17:01+08:00"},day))
+
     def test_calendar_sessions_and_future_exclusion(self):
         days=tuple(dt.date.fromisoformat(d) for d in DATES+["2026-11-09"])
         self.assertEqual(h.session_dates(days,DATES[-1]),DATES)

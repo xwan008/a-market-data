@@ -163,7 +163,7 @@ def previous_snapshot(root):
         slot = dt.datetime.fromisoformat(row["slot"])
         started = dt.datetime.fromisoformat(row["started_at"])
         finished = dt.datetime.fromisoformat(row["finished_at"])
-        if (slot.date() != day or slot.strftime("%H:%M") not in ("09:37", "10:37", "13:17", "14:27")
+        if (slot.date() != day or slot.strftime("%H:%M") not in probe.SLOTS
                 or not 0 <= (started-slot).total_seconds() <= 150
                 or not 0 <= (finished-started).total_seconds() <= 240):
             return {}
@@ -220,10 +220,21 @@ def checked_research(record, day):
     try:
         slot = dt.datetime.fromisoformat(record["slot"])
         scan = dt.datetime.fromisoformat(record["scan_at"])
-        if (slot.date().isoformat() != day or scan.date().isoformat() != day
-                or slot.tzinfo is None or scan.tzinfo is None
-                or slot.strftime("%H:%M") not in ("09:37", "10:37", "13:17", "14:27")
-                or not 0 <= (scan-slot).total_seconds() <= 300):
+        if slot.tzinfo is None or scan.tzinfo is None:
+            return None
+        slot=slot.astimezone(probe.TZ)
+        scan=scan.astimezone(probe.TZ)
+        label=slot.strftime("%H:%M")
+        if (slot.date().isoformat()!=day or scan.date().isoformat()!=day
+                or label not in probe.SLOTS or slot.second or slot.microsecond or scan<slot):
+            return None
+        # Research time is not the first snapshot-read time.
+        # Quote-relative freshness is verified by the consumer before writing.
+        session_end=dt.time(11,30) if slot.hour<12 else dt.time(15)
+        next_slots=[dt.time.fromisoformat(x) for x in probe.SLOTS
+                    if slot.time()<dt.time.fromisoformat(x)<session_end]
+        cutoff=dt.datetime.combine(slot.date(),min(next_slots+[session_end]),probe.TZ)
+        if scan>=cutoff:
             return None
         if not isinstance(record["source_run_id"], str) or not record["source_run_id"]:
             return None
@@ -297,7 +308,7 @@ def archive_context(root, previous, today, symbols):
     ordered = [days[d] for d in sorted(days)[-ARCHIVE_LIMIT:]]
     archive = {**archive, "days": ordered}
     # Today is retained in the archive but NEVER treated as cross-day evidence.
-    completed = [d for d in ordered if d["trade_date"] < today][-RESEARCH_LIMIT:]
+    completed = [d for d in ordered if d["trade_date"] < today and (d.get("focus_stocks") or d.get("focus_research"))][-RESEARCH_LIMIT:]
     context = {}
     for sym in symbols:
         code = sym[2:]

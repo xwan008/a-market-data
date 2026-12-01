@@ -16,9 +16,6 @@ def emit(kind,**fields):
 def probe_tencent_fallback():
     # Invoke the real production fallback with explicitly unresolved public samples.
     # No primary failure is claimed: it is a controlled fault-injection condition.
-    if not hasattr(f,"fill_tencent_board_fallback"):
-        emit("tencent_fallback",status="NOT_IMPLEMENTED")
-        return
     cases={samples[0]:name for name,samples in CASES.items()}
     cases["sh600460"]="分立器件"
     related={sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in cases}
@@ -51,15 +48,9 @@ def main():
             emit("mapping",name=name,error=type(e).__name__+":"+str(e)[:100])
     if codes:
         try:
-            d,t=f.east_request("ulist.np/get",{"secids":",".join("90."+c for c in codes.values()),
-                 "fltt":2,"fields":"f12,f14,f3,f6,f62,f104,f105,f124"})
-            items=d.get("diff") or []
-            if isinstance(items,dict): items=list(items.values())
-            for x in items:
-                name=x.get("f14")
-                stamp=f.provider_stamp(x.get("f124"))
-                emit("quote",name=name,code=x.get("f12"),identity=codes.get(name)==x.get("f12"),
-                     quality=f.p.classify(stamp,t),quote_at=stamp.isoformat(),received_at=t.isoformat(),change_pct=x.get("f3"))
+            for name,row in f.direct_board_quotes(codes).items():
+                emit("quote",name=name,code=row["board_code"],quality=row["quality"],
+                     quote_at=row["quote_at"],change_pct=row["change_pct_candidate"])
         except Exception as e:
             emit("quote",error=type(e).__name__+":"+str(e)[:100])
     emit("elapsed",seconds=round(time.monotonic()-start,2))

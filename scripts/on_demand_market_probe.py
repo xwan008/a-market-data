@@ -1,4 +1,4 @@
-"""Isolated public quote probe; no portfolio input or production writes."""
+"""Live market-provider transport and parsers for the scheduled collector."""
 import datetime as dt
 import json
 import math
@@ -9,6 +9,7 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Shanghai")
+SLOTS = ("09:37", "10:37", "13:17", "14:27")
 
 def now():
     return dt.datetime.now(TZ)
@@ -78,10 +79,6 @@ def classify(stamp, received):
     age=(received-stamp).total_seconds()
     if 570<=hm<690 or 780<=hm<900:
         return "LIVE" if -2<=age<=60 else "STALE_OR_INVALID"
-    if 690<=hm<780 and stamp.time()>=dt.time(11,29) and stamp.time()<=dt.time(11,30,59):
-        return "LUNCH_LAST_QUOTE"
-    if hm>=900 and dt.time(14,59)<=stamp.time()<=dt.time(15,1):
-        return "CLOSE_TEST"
     return "STALE_OR_INVALID"
 
 def quote(provider, symbol):
@@ -189,8 +186,7 @@ def retry_session_component(fetch, parse):
             if attempt:
                 return partial or result
         except ValueError as exc:
-            if not str(exc).startswith(("MINUTE_FUTURE","MINUTE_DATE_MISMATCH","MINUTE_EMPTY",
-                                        "FLOW_FUTURE","FLOW_DATE_MISMATCH","FLOW_EMPTY")):
+            if not str(exc).startswith(("MINUTE_FUTURE","MINUTE_DATE_MISMATCH","MINUTE_EMPTY")):
                 if partial is not None:
                     return partial
                 raise
@@ -229,38 +225,32 @@ def daily(symbol):
     return {"source":"tencent","adjustment":"qfq","received_at":received.isoformat(),"bars":rows[-30:]}
 
 
-def fetch_eastmoney_flow(symbol, host="push2"):
-    if host not in ("push2","push2his"):
-        raise ValueError("FLOW_HOST_INVALID")
+def fetch_eastmoney_flow(symbol):
     params={"secid":("1." if symbol.startswith("sh") else "0.")+symbol[2:],"klt":"1","lmt":"300","fields1":"f1,f2,f3,f7","fields2":"f51,f52,f53,f54,f55,f56,f57"}
-    return get("https://"+host+".eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
+    return get("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
 
 
 def eastmoney_flow(symbol):
-    # Two bounded logical attempts. Real intraday probes found push2his
-    # frequently empty; prefer a fresh primary retry on empty/time/coverage errors,
-    # and reserve the alternate host for a primary transport failure.
+    # Only the admitted live endpoint, at most one retry.
     partial=None
     errors=[]
-    host="push2"
     for attempt in range(2):
         try:
-            text,received=fetch_eastmoney_flow(symbol,host)
+            text,received=fetch_eastmoney_flow(symbol)
             result=parse_eastmoney_flow(text,received,symbol)
-            result["endpoint"]=host
-            if result["quality"] in ("LIVE","CLOSE_TEST","LUNCH_LAST_QUOTE") and not result["missing_minutes"]:
+            result["endpoint"]="push2"
+            if result["quality"]=="LIVE" and not result["missing_minutes"]:
                 result["endpoint_errors"]=errors
                 return result
-            if result["quality"] in ("LIVE","CLOSE_TEST","LUNCH_LAST_QUOTE") and (partial is None or len(result["missing_minutes"])<len(partial["missing_minutes"])):
+            if result["quality"]=="LIVE" and (partial is None or len(result["missing_minutes"])<len(partial["missing_minutes"])):
                 partial=result
-            errors.append(host+":INCOMPLETE_OR_STALE")
+            errors.append("push2"+":INCOMPLETE_OR_STALE")
         except RuntimeError as exc:
-            errors.append(host+":"+str(exc))
+            errors.append("push2"+":"+str(exc))
             if any(":"+str(code) in str(exc) for code in (401,403,429)):
                 break
-            host="push2his"
         except ValueError as exc:
-            errors.append(host+":"+str(exc)[:100])
+            errors.append("push2"+":"+str(exc)[:100])
             if not str(exc).startswith(("FLOW_EMPTY","FLOW_DATE_MISMATCH","FLOW_FUTURE")):
                 break
         if not attempt:

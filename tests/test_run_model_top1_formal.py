@@ -136,8 +136,6 @@ class FormalTop1Tests(unittest.TestCase):
                 result["trade_date"]=day
                 with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
                     handoff.project(result,"synthetic-sha")
-        with self.assertRaisesRegex(ValueError,"HISTORICAL_LEGACY_READBACK_ONLY"):
-            handoff.replay_historical_projection(result,"synthetic-sha")
 
     def test_ambiguous_new_top5_field_rejected(self):
         result=self.run_formal()

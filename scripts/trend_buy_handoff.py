@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 
 TOP1_POLICY="MODEL_TOP1_V1_6_R1"
-TOP1_CUTOVER_DATE="2026-11-25"
 
 WAIT_REASONS={"WAIT_BREAKOUT","WAIT_PULLBACK","WAIT_CONFIRMATION","WAIT_RISK_REWARD"}
 SETUPS={"BREAKOUT","PULLBACK"}
@@ -34,8 +33,7 @@ def positive(v):
 def validate_items(handoff):
     if handoff.get("schema_version")!="trend_buy_handoff_v2" or handoff.get("status")!="COMPLETE":
         raise ValueError("trend_handoff_invalid_envelope")
-    if (handoff.get("shadow") is False and handoff.get("trade_date", "") >= TOP1_CUTOVER_DATE
-            and handoff.get("selection_policy") != TOP1_POLICY):
+    if (handoff.get("shadow") is False and handoff.get("selection_policy") != TOP1_POLICY):
         raise ValueError("LEGACY_TOP5_HANDOFF_DISABLED")
     rows=handoff.get("items")
     if not isinstance(rows,list):
@@ -111,19 +109,6 @@ def validate_items(handoff):
 
 def project(result, formal_sha, *, shadow=False):
     """Project only current TOP1 for publication; shadow research stays non-production."""
-    return _project(result, formal_sha, shadow=shadow, historical_readback=False)
-
-
-def replay_historical_projection(result, formal_sha):
-    """Read-only compatibility for already-published pre-cutover archives, never a publisher."""
-    day=result.get("trade_date", "")
-    if (not isinstance(day,str) or len(day)!=10 or day>=TOP1_CUTOVER_DATE
-            or result.get("selection_policy")==TOP1_POLICY):
-        raise ValueError("HISTORICAL_LEGACY_READBACK_ONLY")
-    return _project(result, formal_sha, shadow=False, historical_readback=True)
-
-
-def _project(result, formal_sha, *, shadow, historical_readback):
     if result.get("schema_version")!="trend_buy_result_v2" or result.get("status")!="COMPLETE":
         raise ValueError("not_completed_trend_result")
     if result.get("production_eligible") is not True and not shadow:
@@ -133,7 +118,7 @@ def _project(result, formal_sha, *, shadow, historical_readback):
     ready=result.get("ready") or []
     wait=result.get("wait") or []
     top1 = result.get("selection_policy") == TOP1_POLICY
-    if not shadow and not top1 and not historical_readback:
+    if not shadow and not top1:
         raise ValueError("LEGACY_TOP5_FORMAL_DISABLED_USE_MODEL_TOP1")
     if top1 and "top5_by_theme" in result:
         raise ValueError("AMBIGUOUS_LEGACY_TOP5_FIELD")

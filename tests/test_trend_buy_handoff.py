@@ -133,9 +133,10 @@ class ContractTests(unittest.TestCase):
         s["production_eligible"]=True
         with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
             tool.project(s,"verifiedsha",shadow=False)
-        h=tool.replay_historical_projection(s,"verifiedsha")
-        self.assertFalse(h["shadow"])
-        self.assertEqual(h["source_formal_blob_sha"],"verifiedsha")
+        h=tool.project(s,"verifiedsha",shadow=True)
+        h["shadow"]=False
+        with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_HANDOFF_DISABLED"):
+            tool.validate_items(h)
 
 
 if __name__=="__main__":
