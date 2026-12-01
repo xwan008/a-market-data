@@ -16,6 +16,7 @@ import urllib.request
 import on_demand_market_probe as p
 import intraday_focus_history as history
 import intraday_context_quality as context_quality
+import intraday_tencent_fund as tencent_fund
 from trend_buy_handoff import validate_items, project
 from validate_trend_publication_pair import validate as validate_pair
 
@@ -162,7 +163,7 @@ def locked_flow(sym):
 
 def component_calls(sym):
     return {"tencent_quote":lambda:p.quote("tencent",sym),"sina_quote":lambda:p.quote("sina",sym),
-            "minute":lambda:p.minute(sym),"daily":lambda:p.daily(sym),"fund_flow":lambda:locked_flow(sym),
+            "minute":lambda:p.minute(sym),"daily":lambda:p.daily(sym),"fund_flow":lambda:tencent_fund.fetch(sym),
             "same_time_history":lambda:p.five_day_history(sym),"east_quote":lambda:east_quote(sym)}
 
 def data(c,key):
@@ -223,7 +224,29 @@ def collect(symbols):
         tasks={pool.submit(wrapped,fn):(sym,k) for sym in symbols for k,fn in component_calls(sym).items()}
         for future in cf.as_completed(tasks):
             sym,k=tasks[future]; out[sym][k]=future.result()
-    return {sym:{"components":c,"metrics":metrics(c)} for sym,c in out.items()}
+    rows={sym:{"components":c,"metrics":metrics(c)} for sym,c in out.items()}
+    # Validate primary against independently collected current quotes and turnover.
+    # Only a rejected primary requests Eastmoney; never splice providers.
+    def choose(sym,row):
+        cs=row["components"]
+        primary=data(cs,"fund_flow")
+        result=wrapped(lambda:tencent_fund.evidence(data(cs,"minute"),primary,
+            row["metrics"]["volume_units_crosschecked"],data(cs,"sina_quote"),data(cs,"tencent_quote")))
+        evidence=result.get("data",{})
+        ok=evidence.get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
+        row["fund_provider_selection"]={"primary":"tencent","primary_status":"accepted_candidate" if ok else "rejected",
+            "primary_error":cs.get("fund_flow",{}).get("error") or result.get("error"),
+            "primary_diagnostics":{k:v for k,v in evidence.items() if k!="windows"},
+            "fallback_requested":not ok}
+        if ok:
+            row["fund_flow_evidence"]=evidence
+            return
+        cs["fund_flow"]=wrapped(lambda:locked_flow(sym))
+        row["fund_provider_selection"]["fallback_status"]=cs["fund_flow"]["status"]
+    with cf.ThreadPoolExecutor(max_workers=4) as pool:
+        jobs=[pool.submit(choose,sym,row) for sym,row in rows.items()]
+        for job in jobs: job.result()
+    return rows
 
 def summary(row):
     cs=row["components"]
@@ -662,6 +685,9 @@ def anchor_alignment(row,anchor):
 def resolve_flow_anchors(rows):
     # Query after live components, then only supplement missing/misaligned names.
     # An expired common endpoint cannot be rescued by a later quote.
+    rows={sym:row for sym,row in rows.items() if data(row["components"],"fund_flow").get("source")=="eastmoney"}
+    if not rows:
+        return {}
     batch=wrapped(lambda:live_flow_anchors(sorted(rows)))
     candidates=batch.get("data",{})
     out={sym:anchor for sym,anchor in candidates.items() if anchor_alignment(rows[sym],anchor)}
@@ -741,10 +767,13 @@ def main():
         row["crossday_context"]=contexts.get(sym,[])
         hist=row["historical_fund_flow"].get("data",{})
         live=data(row["components"],"fund_flow")
-        anchor=anchors.get("data",{}).get(sym,{})
+        if live.get("source")=="tencent":
+            anchor=live.get("summary_anchor",{})
+        else:
+            anchor=anchors.get("data",{}).get(sym,{})
+            evidence=wrapped(lambda:context_quality.flow_evidence(data(row["components"],"minute"),live,anchor,row["metrics"]["volume_units_crosschecked"]))
+            row["fund_flow_evidence"]=evidence.get("data",{"status":"UNVERIFIED","error":evidence.get("error")})
         row["fund_flow_live_anchor"]=anchor
-        evidence=wrapped(lambda:context_quality.flow_evidence(data(row["components"],"minute"),live,anchor,row["metrics"]["volume_units_crosschecked"]))
-        row["fund_flow_evidence"]=evidence.get("data",{"status":"UNVERIFIED","error":evidence.get("error")})
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
@@ -778,6 +807,7 @@ def main():
             "board_tencent_fallback":board_data.get("tencent_fallback",{"status":"failed"}),
             "board_member_checks":board_data.get("member_checks",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
+            "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
             "board_source_status":board_data.get("direct_status","failed"),"board_source_error":board.get("error") or board_data.get("direct_error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
