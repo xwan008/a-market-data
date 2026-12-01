@@ -430,7 +430,7 @@ class FundRecoveryTests(unittest.TestCase):
         now=dt.datetime(2026,11,30,14,46,20,tzinfo=f.p.TZ)
         stamp="2026-11-30T14:46:00+08:00"
         def row(end):
-            return {"components":{k:{"data":{"quality":"LIVE","last_minute_at":end}} for k in ("minute","fund_flow")}}
+            return {"components":{k:{"data":{"source":"eastmoney" if k=="fund_flow" else "tencent","quality":"LIVE","last_minute_at":end}} for k in ("minute","fund_flow")}}
         rows={"sh600105":row(stamp),"sz000698":row("2026-11-30T14:43:00+08:00")}
         anchor={"quality":"LIVE","quote_at":"2026-11-30T14:46:12+08:00"}
         with patch.object(f,"live_flow_anchors",side_effect=RuntimeError("HTTP_FAILED:URLError")), \
