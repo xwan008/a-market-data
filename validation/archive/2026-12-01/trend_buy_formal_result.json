@@ -1,0 +1,3014 @@
+{
+  "schema_version": "trend_buy_result_v2",
+  "result_kind": "a_share_trend_buy_result",
+  "status": "COMPLETE",
+  "mode": "FORMAL",
+  "production_eligible": true,
+  "selection_policy": "MODEL_TOP1_V1_6_R1",
+  "prescreen_version": "CANONICAL",
+  "run_id": "trend-buy-formal-main-46633345621",
+  "trade_date": "2026-12-01",
+  "structure_trade_date": "2026-12-01",
+  "structure_contract": "a-share-low-risk-price-structure",
+  "publication_audit": {
+    "fresh_company_research": true,
+    "working_set_frozen": true,
+    "pre_screen_coverage": true,
+    "company_research_coverage": true,
+    "structure_same_day": true,
+    "no_future_evidence": true,
+    "json_schema_valid": true
+  },
+  "coverage": {
+    "selected": 10,
+    "judged": 2,
+    "complete": true,
+    "groups": 2
+  },
+  "summary": {
+    "wait": 2,
+    "uncertain": 0,
+    "ready": 0,
+    "drop": 0
+  },
+  "model_thresholds": {
+    "max_entry_risk_pct": 6.0,
+    "max_ma20_distance_pct": 8.0,
+    "min_resistance_reward_R": 1.5,
+    "status": "PROVISIONAL_LIVE_PARAMETERS_MONITOR_AND_REVISE"
+  },
+  "python_top5_by_industry": [
+    {
+      "industry_code": "S270202",
+      "selected_codes": [
+        "000823",
+        "002815",
+        "002141",
+        "605058",
+        "002436"
+      ],
+      "source_hard_eligible_count": 22,
+      "source_financial_provenance_verified_count": 22,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S730205",
+      "selected_codes": [
+        "002491",
+        "601869",
+        "000070",
+        "600522",
+        "603042"
+      ],
+      "source_hard_eligible_count": 7,
+      "source_financial_provenance_verified_count": 7,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    }
+  ],
+  "model_top1_selection": {
+    "trade_date": "2026-12-01",
+    "as_of": "2026-12-01T19:05:00+08:00",
+    "research_started_at": "2026-12-01T18:45:00+08:00",
+    "research_finished_at": "2026-12-01T19:05:00+08:00",
+    "model_version": "GPT-6.2",
+    "source_blob": "079caa0b2ab1ba115434eadd0073c2292c0f134b",
+    "prompt_version": "V1.6-R1",
+    "manual_rerun_request_id": null,
+    "items": [
+      {
+        "trade_date": "2026-12-01",
+        "industry_code": "S270202",
+        "candidate_codes": [
+          "000823",
+          "002815",
+          "002141",
+          "605058",
+          "002436"
+        ],
+        "source_blob": "079caa0b2ab1ba115434eadd0073c2292c0f134b",
+        "prompt_version": "V1.6-R1",
+        "model_version": "GPT-6.2",
+        "status": "COMPLETE",
+        "top1_code": "002815",
+        "reason": "崇达技术近5/10/20日主力净占比5.99%/6.37%/4.98%，近5日4天、近10日8天净流入，连续性明显强于超声电子依赖12月1日单日25.03%突增；近5日涨32.66%且服务器、高速网络PCB订单与产能利用率改善有正式披露支持。虽价格偏离MA20达21.89%、短线追高风险很高，但在1—3日相对延续性比较中，多窗口资金与经营传导联合证据更均衡。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "605058": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh605058",
+                "https://finance.sina.com.cn/realstock/company/sh605058/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh605058&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh605058",
+                "https://finance.sina.com.cn/realstock/company/sh605058/"
+              ],
+              "queried_at": "2026-12-01T18:44:51+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/605058",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": 2437647,
+                  "amount_cny": 999362476,
+                  "net_pct": 0.24392020498476272,
+                  "positive_days": 1
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 165127075,
+                  "amount_cny": 4176929136,
+                  "net_pct": 3.953312819621654,
+                  "positive_days": 3
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 194791280,
+                  "amount_cny": 7404270596,
+                  "net_pct": 2.63079634211683,
+                  "positive_days": 4
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 65701485,
+                  "amount_cny": 16702171745,
+                  "net_pct": 0.39337091010136777,
+                  "positive_days": 7
+                }
+              },
+              "finding": "收盘47.88元，当日2.09%，近5/20日23.98%/-20.73%；主力净占比1/5/10/20日为0.24%/3.95%/2.63%/0.39%，近5日净流入3日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058",
+                  "published_at": "2026-10-27",
+                  "source_name": "澳弘电子三季度报告及上交所公司资料",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "605058 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司属于印制电路板行业，冻结三季报财务营收同比28.77%、扣非同比31.98%，但本轮检索未获得AI服务器PCB订单或收入拆分，主题直接性证据弱于同业。",
+              "limitations": "缺少近期AI服务器PCB订单及收入占比。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058",
+                  "published_at": "2026-10-27",
+                  "source_name": "澳弘电子三季度报告及上交所公司资料",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "605058 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司属于印制电路板行业，冻结三季报财务营收同比28.77%、扣非同比31.98%，但本轮检索未获得AI服务器PCB订单或收入拆分，主题直接性证据弱于同业。",
+              "limitations": "缺少近期AI服务器PCB订单及收入占比。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058",
+                  "published_at": "2026-10-27",
+                  "source_name": "澳弘电子三季度报告及上交所公司资料",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "605058 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "缺少近期AI服务器PCB订单及收入占比。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058",
+                  "published_at": "2026-10-27",
+                  "source_name": "澳弘电子三季度报告及上交所公司资料",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "605058 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若无法形成高端算力PCB客户/订单验证，或资金与价格转弱，则不应视为主题核心受益。",
+              "limitations": "缺少近期AI服务器PCB订单及收入占比。"
+            }
+          },
+          "000823": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz000823",
+                "https://finance.sina.com.cn/realstock/company/sz000823/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000823&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz000823",
+                "https://finance.sina.com.cn/realstock/company/sz000823/"
+              ],
+              "queried_at": "2026-12-01T18:44:49+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/000823",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": 1269891427,
+                  "amount_cny": 5074032949,
+                  "net_pct": 25.027260164920147,
+                  "positive_days": 1
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 811796317,
+                  "amount_cny": 19263126179,
+                  "net_pct": 4.214250114215586,
+                  "positive_days": 2
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 913560536,
+                  "amount_cny": 32257648022,
+                  "net_pct": 2.8320742274109496,
+                  "positive_days": 4
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 987533957,
+                  "amount_cny": 53629401297,
+                  "net_pct": 1.841404030470208,
+                  "positive_days": 7
+                }
+              },
+              "finding": "收盘24.24元，当日9.98%，近5/20日25.47%/35.72%；主力净占比1/5/10/20日为25.03%/4.21%/2.83%/1.84%，近5日净流入2日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                  "published_at": "2026-03-27",
+                  "source_name": "超声电子2025年度报告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416",
+                  "published_at": "2026-05-15",
+                  "source_name": "超声电子投资者关系活动记录",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000823 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司为PCB制造商，公开调研称高算力/服务器相关PCB占比约8%，主题直接性存在但当前占比较低；三季报冻结财务显示营收同比15.21%、扣非同比95.89%。",
+              "limitations": "近期未取得分产品订单金额和可核验一致预期。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                  "published_at": "2026-03-27",
+                  "source_name": "超声电子2025年度报告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416",
+                  "published_at": "2026-05-15",
+                  "source_name": "超声电子投资者关系活动记录",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000823 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司为PCB制造商，公开调研称高算力/服务器相关PCB占比约8%，主题直接性存在但当前占比较低；三季报冻结财务显示营收同比15.21%、扣非同比95.89%。",
+              "limitations": "近期未取得分产品订单金额和可核验一致预期。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                  "published_at": "2026-03-27",
+                  "source_name": "超声电子2025年度报告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416",
+                  "published_at": "2026-05-15",
+                  "source_name": "超声电子投资者关系活动记录",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000823 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "近期未取得分产品订单金额和可核验一致预期。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                  "published_at": "2026-03-27",
+                  "source_name": "超声电子2025年度报告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416",
+                  "published_at": "2026-05-15",
+                  "source_name": "超声电子投资者关系活动记录",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+                "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000823 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若高算力PCB占比未提升、订单验证缺失，且放量涨停后资金迅速逆转，则主题传导与短期领先同时失效。",
+              "limitations": "近期未取得分产品订单金额和可核验一致预期。"
+            }
+          },
+          "002815": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002815",
+                "https://finance.sina.com.cn/realstock/company/sz002815/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002815&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002815",
+                "https://finance.sina.com.cn/realstock/company/sz002815/"
+              ],
+              "queried_at": "2026-12-01T18:44:49+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002815",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": 131762908,
+                  "amount_cny": 3223856077,
+                  "net_pct": 4.087121287455662,
+                  "positive_days": 1
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 856442435,
+                  "amount_cny": 14304077408,
+                  "net_pct": 5.987400728976816,
+                  "positive_days": 4
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 1381431527,
+                  "amount_cny": 21677680167,
+                  "net_pct": 6.372598526953809,
+                  "positive_days": 8
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 1678283970,
+                  "amount_cny": 33720503864,
+                  "net_pct": 4.977042978861699,
+                  "positive_days": 14
+                }
+              },
+              "finding": "收盘18.4元，当日4.60%，近5/20日32.66%/19.64%；主力净占比1/5/10/20日为4.09%/5.99%/6.37%/4.98%，近5日净流入4日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                  "published_at": "2026-10-15",
+                  "source_name": "崇达技术2026年前三季度业绩预告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF",
+                  "published_at": "2026-08-29",
+                  "source_name": "崇达技术2026年半年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002815 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司半年度与业绩预告披露服务器、高速网络等高端PCB需求及客户结构改善，产能利用率提升；冻结财务营收同比35.55%、扣非同比105.98%，主题传导和经营兑现均有支持。",
+              "limitations": "未核实完整历史一致预期，按UNKNOWN处理。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                  "published_at": "2026-10-15",
+                  "source_name": "崇达技术2026年前三季度业绩预告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF",
+                  "published_at": "2026-08-29",
+                  "source_name": "崇达技术2026年半年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002815 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司半年度与业绩预告披露服务器、高速网络等高端PCB需求及客户结构改善，产能利用率提升；冻结财务营收同比35.55%、扣非同比105.98%，主题传导和经营兑现均有支持。",
+              "limitations": "未核实完整历史一致预期，按UNKNOWN处理。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                  "published_at": "2026-10-15",
+                  "source_name": "崇达技术2026年前三季度业绩预告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF",
+                  "published_at": "2026-08-29",
+                  "source_name": "崇达技术2026年半年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002815 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "未核实完整历史一致预期，按UNKNOWN处理。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                  "published_at": "2026-10-15",
+                  "source_name": "崇达技术2026年前三季度业绩预告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF",
+                  "published_at": "2026-08-29",
+                  "source_name": "崇达技术2026年半年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002815 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若服务器/高速网络订单未继续转化、产能利用率或毛利率回落，或多日资金连续转负，则领先依据失效。",
+              "limitations": "未核实完整历史一致预期，按UNKNOWN处理。"
+            }
+          },
+          "002141": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002141",
+                "https://finance.sina.com.cn/realstock/company/sz002141/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002141&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002141",
+                "https://finance.sina.com.cn/realstock/company/sz002141/"
+              ],
+              "queried_at": "2026-12-01T18:44:49+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002141",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -6275900,
+                  "amount_cny": 522300501,
+                  "net_pct": -1.2015879724381118,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 168787224,
+                  "amount_cny": 3189943308,
+                  "net_pct": 5.291229583193584,
+                  "positive_days": 1
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 162283501,
+                  "amount_cny": 4925995964,
+                  "net_pct": 3.294430246918489,
+                  "positive_days": 4
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 51044519,
+                  "amount_cny": 8902765320,
+                  "net_pct": 0.5733557739113806,
+                  "positive_days": 7
+                }
+              },
+              "finding": "收盘4.82元，当日-3.02%，近5/20日14.22%/-5.86%；主力净占比1/5/10/20日为-1.20%/5.29%/3.29%/0.57%，近5日净流入1日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                  "published_at": "2026-07-17",
+                  "source_name": "贤丰控股对外投资暨关联交易公告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF",
+                  "published_at": "2026-04-22",
+                  "source_name": "贤丰控股2025年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002141 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司公告显示新设合资企业拟开展消费电子PCB，现有核心仍偏铜箔/覆铜板；未取得截至本交易日对AI算力高端PCB直接订单或收入占比证据，不能升级为直接受益公司。",
+              "limitations": "缺少AI算力PCB直接客户、订单和收入证据。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                  "published_at": "2026-07-17",
+                  "source_name": "贤丰控股对外投资暨关联交易公告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF",
+                  "published_at": "2026-04-22",
+                  "source_name": "贤丰控股2025年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002141 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：未取得直接受益证据",
+              "limitations": "缺少AI算力PCB直接客户、订单和收入证据。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                  "published_at": "2026-07-17",
+                  "source_name": "贤丰控股对外投资暨关联交易公告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF",
+                  "published_at": "2026-04-22",
+                  "source_name": "贤丰控股2025年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002141 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "缺少AI算力PCB直接客户、订单和收入证据。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                  "published_at": "2026-07-17",
+                  "source_name": "贤丰控股对外投资暨关联交易公告",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF",
+                  "published_at": "2026-04-22",
+                  "source_name": "贤丰控股2025年度报告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002141 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若后续正式公告披露AI服务器/高速网络PCB量产客户与收入，再重审主题传导。",
+              "limitations": "缺少AI算力PCB直接客户、订单和收入证据。"
+            }
+          },
+          "002436": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002436",
+                "https://finance.sina.com.cn/realstock/company/sz002436/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002436&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002436",
+                "https://finance.sina.com.cn/realstock/company/sz002436/"
+              ],
+              "queried_at": "2026-12-01T18:44:51+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S270202/stocks/002436",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -430387329,
+                  "amount_cny": 5415642417,
+                  "net_pct": -7.947114965511579,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 671900990,
+                  "amount_cny": 16914384304,
+                  "net_pct": 3.9723644557437745,
+                  "positive_days": 3
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 776105886,
+                  "amount_cny": 30446378240,
+                  "net_pct": 2.5490909949360203,
+                  "positive_days": 5
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 498539998,
+                  "amount_cny": 61744183274,
+                  "net_pct": 0.8074282816045141,
+                  "positive_days": 10
+                }
+              },
+              "finding": "收盘30.53元，当日5.09%，近5/20日32.16%/9.11%；主力净占比1/5/10/20日为-7.95%/3.97%/2.55%/0.81%，近5日净流入3日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                  "published_at": "2026-10-29",
+                  "source_name": "兴森科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436",
+                  "published_at": "2026-10-15",
+                  "source_name": "兴森科技业绩预告及公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002436 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：三季报显示营收同比26.00%、扣非同比207.35%；业绩材料指向AI基础设施、CSP封装基板及光模块mSAP客户突破与订单改善，产业传导明确，但估值和短线资金反证突出。",
+              "limitations": "未核实完整一致预期及订单绝对金额。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                  "published_at": "2026-10-29",
+                  "source_name": "兴森科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436",
+                  "published_at": "2026-10-15",
+                  "source_name": "兴森科技业绩预告及公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002436 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：三季报显示营收同比26.00%、扣非同比207.35%；业绩材料指向AI基础设施、CSP封装基板及光模块mSAP客户突破与订单改善，产业传导明确，但估值和短线资金反证突出。",
+              "limitations": "未核实完整一致预期及订单绝对金额。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                  "published_at": "2026-10-29",
+                  "source_name": "兴森科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436",
+                  "published_at": "2026-10-15",
+                  "source_name": "兴森科技业绩预告及公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002436 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "未核实完整一致预期及订单绝对金额。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                  "published_at": "2026-10-29",
+                  "source_name": "兴森科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436",
+                  "published_at": "2026-10-15",
+                  "source_name": "兴森科技业绩预告及公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002436 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若高端封装基板/光模块订单交付或良率未兑现，或单日大额流出延续，则主题支持不足以形成短期领先。",
+              "limitations": "未核实完整一致预期及订单绝对金额。"
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "605058": {
+            "trend_structure": "冻结收盘47.88元；当日/5日/20日涨跌2.09%/23.98%/-20.73%，MA20=46.667，偏离2.60%，结构=transition/transition；最新高低点2026-11-24 46.93/2026-11-26 38.38。",
+            "fund_flow": "同口径资金净占比1/5/10/20日0.24%/3.95%/2.63%/0.39%，近5日净流入3天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比28.77%，扣非净利润同比31.98%，每股经营现金流1.139元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "000823": {
+            "trend_structure": "冻结收盘24.24元；当日/5日/20日涨跌9.98%/25.47%/35.72%，MA20=18.911，偏离28.18%，结构=bullish/intact；最新高低点2026-11-12 19.75/2026-11-20 16.29。",
+            "fund_flow": "同口径资金净占比1/5/10/20日25.03%/4.21%/2.83%/1.84%，近5日净流入2天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比15.21%，扣非净利润同比95.89%，每股经营现金流0.699元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "002815": {
+            "trend_structure": "冻结收盘18.4元；当日/5日/20日涨跌4.60%/32.66%/19.64%，MA20=15.096，偏离21.89%，结构=transition/transition；最新高低点2026-11-24 15.86/2026-11-26 13.74。",
+            "fund_flow": "同口径资金净占比1/5/10/20日4.09%/5.99%/6.37%/4.98%，近5日净流入4天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比35.55%，扣非净利润同比105.98%，每股经营现金流0.718元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "002141": {
+            "trend_structure": "冻结收盘4.82元；当日/5日/20日涨跌-3.02%/14.22%/-5.86%，MA20=4.707，偏离2.39%，结构=transition/transition；最新高低点2026-11-24 4.8/2026-11-26 4.22。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-1.20%/5.29%/3.29%/0.57%，近5日净流入1天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比13.43%，扣非净利润同比1653.92%，每股经营现金流0.108元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "002436": {
+            "trend_structure": "冻结收盘30.53元；当日/5日/20日涨跌5.09%/32.16%/9.11%，MA20=26.470，偏离15.34%，结构=bearish/bearish_structure_under_threat；最新高低点2026-11-24 26.8/2026-11-25 23.1。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-7.95%/3.97%/2.55%/0.81%，近5日净流入3天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比26.00%，扣非净利润同比207.35%，每股经营现金流0.067元；公告更新/财务快照日期已核验至2026-11-27。"
+          }
+        },
+        "comparison_reasons": {
+          "605058": "价格更接近MA20且资金窗口为正，但20日跌幅仍-20.73%，高端算力PCB直接证据不足。",
+          "000823": "最强竞争者，结构为bullish且当日净流入25.03%；但近5日仅2天净流入，单日涨停贡献过大、偏离MA20 28.18%，资金持续性不及崇达。",
+          "002141": "当日资金为负、20日价格仍下跌，且未取得AI算力PCB直接订单与收入证据。",
+          "002436": "产业传导和盈利改善较强，但结构仍标记bearish under threat、当日资金净占比-7.95%，短线反证更强。"
+        },
+        "strongest_counter": "超声电子已形成bullish结构、20日涨35.72%，12月1日资金净占比25.03%；若该单日流入转为持续承接，可能很快超过崇达。崇达自身偏离MA20 21.89%，仍存在明显过热回撤风险。",
+        "falsifier": "若崇达技术后续多窗口资金由连续净流入转为连续流出，或高位失守抬升低点且服务器/高速网络PCB订单兑现弱化，则本轮相对领先失效；不因此事后改选。",
+        "confidence": "MEDIUM",
+        "material_conflicts": [],
+        "entry_assessment": {
+          "code": "002815",
+          "as_of_date": "2026-12-01",
+          "phase": "TRANSITION",
+          "mode": "NO_SETUP",
+          "confirmation": "PENDING",
+          "anchor_source": null,
+          "anchor_price": null,
+          "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+          "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+          "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+          "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。"
+        }
+      },
+      {
+        "trade_date": "2026-12-01",
+        "industry_code": "S730205",
+        "candidate_codes": [
+          "002491",
+          "601869",
+          "000070",
+          "600522",
+          "603042"
+        ],
+        "source_blob": "079caa0b2ab1ba115434eadd0073c2292c0f134b",
+        "prompt_version": "V1.6-R1",
+        "model_version": "GPT-6.2",
+        "status": "COMPLETE",
+        "top1_code": "601869",
+        "reason": "长飞光纤近5/10/20日主力净占比3.04%/1.59%/0.63%，多窗口保持正值，近5日上涨29.78%，冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强。通鼎互联当日资金更强但10/20日仍为负，长飞的中短期资金和经营兑现联合证据更稳。12月1日长飞当日资金-1.70%、MA20偏离9.37%，因此只是相对TOP1，不能视为立即买入。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600522": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh600522",
+                "https://finance.sina.com.cn/realstock/company/sh600522/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600522&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh600522",
+                "https://finance.sina.com.cn/realstock/company/sh600522/"
+              ],
+              "queried_at": "2026-12-01T18:45:00+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/600522",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -250995872,
+                  "amount_cny": 3959878837,
+                  "net_pct": -6.338473532441569,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 408393550,
+                  "amount_cny": 16955145181,
+                  "net_pct": 2.4086703218421706,
+                  "positive_days": 2
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 254091681,
+                  "amount_cny": 27302935478,
+                  "net_pct": 0.9306386897655767,
+                  "positive_days": 4
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": -884671470,
+                  "amount_cny": 59136462464,
+                  "net_pct": -1.4959830756507526,
+                  "positive_days": 6
+                }
+              },
+              "finding": "收盘23.88元，当日-2.97%，近5/20日14.86%/-0.71%；主力净占比1/5/10/20日为-6.34%/2.41%/0.93%/-1.50%，近5日净流入2日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+                  "published_at": "2026-12-01",
+                  "source_name": "中天科技上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "600522 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司通信、电力产品与数据中心相关供货具备直接产业关联，三季报营收同比27.56%、扣非同比76.91%；5/10日资金为正但当日明显流出、20日仍负。",
+              "limitations": "业务较多元，缺少AI通信细分收入拆分和一致预期。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+                  "published_at": "2026-12-01",
+                  "source_name": "中天科技上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "600522 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司通信、电力产品与数据中心相关供货具备直接产业关联，三季报营收同比27.56%、扣非同比76.91%；5/10日资金为正但当日明显流出、20日仍负。",
+              "limitations": "业务较多元，缺少AI通信细分收入拆分和一致预期。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+                  "published_at": "2026-12-01",
+                  "source_name": "中天科技上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "600522 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "业务较多元，缺少AI通信细分收入拆分和一致预期。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+                  "published_at": "2026-12-01",
+                  "source_name": "中天科技上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "600522 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若通信订单兑现弱于预期、当日流出扩展为多日流出，或价格失守MA20附近，则短期逻辑失效。",
+              "limitations": "业务较多元，缺少AI通信细分收入拆分和一致预期。"
+            }
+          },
+          "601869": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh601869",
+                "https://finance.sina.com.cn/realstock/company/sh601869/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601869&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh601869",
+                "https://finance.sina.com.cn/realstock/company/sh601869/"
+              ],
+              "queried_at": "2026-12-01T18:44:57+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/601869",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -72031087,
+                  "amount_cny": 4240827387,
+                  "net_pct": -1.6985149459467968,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 390383492,
+                  "amount_cny": 12852120912,
+                  "net_pct": 3.0375024843992846,
+                  "positive_days": 2
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": 362295073,
+                  "amount_cny": 22845938392,
+                  "net_pct": 1.5858183051341217,
+                  "positive_days": 5
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": 361823282,
+                  "amount_cny": 57529265330,
+                  "net_pct": 0.6289377761466366,
+                  "positive_days": 9
+                }
+              },
+              "finding": "收盘257.1元，当日5.55%，近5/20日29.78%/-5.30%；主力净占比1/5/10/20日为-1.70%/3.04%/1.59%/0.63%，近5日净流入2日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                  "published_at": "2026-10-31",
+                  "source_name": "长飞光纤2026年第三季度报告摘要",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+                  "published_at": "2026-12-01",
+                  "source_name": "长飞光纤上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "601869 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司主营光纤光缆及相关产品，三季报冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强；5/10/20日资金均为正，虽当日小幅流出但中期承接优于多数同业。",
+              "limitations": "未核实完整一致预期，且当日资金为负。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                  "published_at": "2026-10-31",
+                  "source_name": "长飞光纤2026年第三季度报告摘要",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+                  "published_at": "2026-12-01",
+                  "source_name": "长飞光纤上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "601869 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司主营光纤光缆及相关产品，三季报冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强；5/10/20日资金均为正，虽当日小幅流出但中期承接优于多数同业。",
+              "limitations": "未核实完整一致预期，且当日资金为负。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                  "published_at": "2026-10-31",
+                  "source_name": "长飞光纤2026年第三季度报告摘要",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+                  "published_at": "2026-12-01",
+                  "source_name": "长飞光纤上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "601869 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "未核实完整一致预期，且当日资金为负。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                  "published_at": "2026-10-31",
+                  "source_name": "长飞光纤2026年第三季度报告摘要",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+                  "published_at": "2026-12-01",
+                  "source_name": "长飞光纤上交所公告检索",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "601869 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若高位修复后资金连续转负、价格失守抬升低点，或盈利改善主要来自不可持续项目，则领先判断失效。",
+              "limitations": "未核实完整一致预期，且当日资金为负。"
+            }
+          },
+          "603042": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh603042",
+                "https://finance.sina.com.cn/realstock/company/sh603042/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603042&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh603042",
+                "https://finance.sina.com.cn/realstock/company/sh603042/"
+              ],
+              "queried_at": "2026-12-01T18:45:00+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/603042",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -15884088,
+                  "amount_cny": 199106123,
+                  "net_pct": -7.9776994100779115,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": -26432838,
+                  "amount_cny": 1146356078,
+                  "net_pct": -2.3058139183172717,
+                  "positive_days": 1
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": -63168090,
+                  "amount_cny": 2425835609,
+                  "net_pct": -2.6039724112236824,
+                  "positive_days": 2
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": -1771466,
+                  "amount_cny": 5203679266,
+                  "net_pct": -0.034042566988601176,
+                  "positive_days": 7
+                }
+              },
+              "finding": "收盘11.86元，当日-1.66%，近5/20日11.89%/-0.59%；主力净占比1/5/10/20日为-7.98%/-2.31%/-2.60%/-0.03%，近5日净流入1日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                  "published_at": "2026-10-31",
+                  "source_name": "华脉科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf",
+                  "published_at": "2026-11-27",
+                  "source_name": "华脉科技对外担保进展公告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "603042 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：三季报显示营收同比20.08%、扣非转正改善，公告与经营材料支持通信线缆订单框架，但经营现金流为负且各资金窗口偏弱，未形成领先证据。",
+              "limitations": "经营现金流为负，缺少高质量订单金额与一致预期。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                  "published_at": "2026-10-31",
+                  "source_name": "华脉科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf",
+                  "published_at": "2026-11-27",
+                  "source_name": "华脉科技对外担保进展公告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "603042 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：三季报显示营收同比20.08%、扣非转正改善，公告与经营材料支持通信线缆订单框架，但经营现金流为负且各资金窗口偏弱，未形成领先证据。",
+              "limitations": "经营现金流为负，缺少高质量订单金额与一致预期。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                  "published_at": "2026-10-31",
+                  "source_name": "华脉科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf",
+                  "published_at": "2026-11-27",
+                  "source_name": "华脉科技对外担保进展公告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "603042 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "经营现金流为负，缺少高质量订单金额与一致预期。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                  "published_at": "2026-10-31",
+                  "source_name": "华脉科技2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf",
+                  "published_at": "2026-11-27",
+                  "source_name": "华脉科技对外担保进展公告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+                "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "603042 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若订单框架未转化为现金流、担保风险扩大或资金持续流出，则主题传导不具备可执行性。",
+              "limitations": "经营现金流为负，缺少高质量订单金额与一致预期。"
+            }
+          },
+          "002491": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002491",
+                "https://finance.sina.com.cn/realstock/company/sz002491/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002491&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002491",
+                "https://finance.sina.com.cn/realstock/company/sz002491/"
+              ],
+              "queried_at": "2026-12-01T18:44:57+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/002491",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": 154935843,
+                  "amount_cny": 2280079005,
+                  "net_pct": 6.795196248035274,
+                  "positive_days": 1
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": 176778927,
+                  "amount_cny": 6609858264,
+                  "net_pct": 2.6744737926198896,
+                  "positive_days": 2
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": -19447649,
+                  "amount_cny": 10823431912,
+                  "net_pct": -0.17968098435061325,
+                  "positive_days": 4
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": -194682908,
+                  "amount_cny": 23866885567,
+                  "net_pct": -0.8157030269134989,
+                  "positive_days": 7
+                }
+              },
+              "finding": "收盘13.99元，当日2.42%，近5/20日24.25%/1.60%；主力净占比1/5/10/20日为6.80%/2.67%/-0.18%/-0.82%，近5日净流入2日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                  "published_at": "2026-10-29",
+                  "source_name": "通鼎互联2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF",
+                  "published_at": "2026-07-15",
+                  "source_name": "通鼎互联半年度业绩预告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002491 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：三季报营收同比55.67%、扣非同比1694.26%，业绩预告披露光通信需求与价格改善；12月1日资金显著转正，但10/20日资金仍为负，持续性尚未确认。",
+              "limitations": "缺少可核验历史一致预期与细分订单金额。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                  "published_at": "2026-10-29",
+                  "source_name": "通鼎互联2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF",
+                  "published_at": "2026-07-15",
+                  "source_name": "通鼎互联半年度业绩预告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002491 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：三季报营收同比55.67%、扣非同比1694.26%，业绩预告披露光通信需求与价格改善；12月1日资金显著转正，但10/20日资金仍为负，持续性尚未确认。",
+              "limitations": "缺少可核验历史一致预期与细分订单金额。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                  "published_at": "2026-10-29",
+                  "source_name": "通鼎互联2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF",
+                  "published_at": "2026-07-15",
+                  "source_name": "通鼎互联半年度业绩预告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002491 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "缺少可核验历史一致预期与细分订单金额。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                  "published_at": "2026-10-29",
+                  "source_name": "通鼎互联2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                },
+                {
+                  "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF",
+                  "published_at": "2026-07-15",
+                  "source_name": "通鼎互联半年度业绩预告",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+                "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "002491 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若光通信价格/订单改善不能持续，或当日净流入未转化为多日连续承接，则短期相对优势失效。",
+              "limitations": "缺少可核验历史一致预期与细分订单金额。"
+            }
+          },
+          "000070": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz000070",
+                "https://finance.sina.com.cn/realstock/company/sz000070/"
+              ],
+              "actual_evidence_refs": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000070&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz000070",
+                "https://finance.sina.com.cn/realstock/company/sz000070/"
+              ],
+              "queried_at": "2026-12-01T18:44:57+08:00",
+              "trade_date": "2026-12-01",
+              "definition": "主力=超大单+大单；腾讯逐笔分类，成交金额≥20万元或成交量≥6万股",
+              "frozen_fund_ref": "fund_flow.groups/S730205/stocks/000070",
+              "windows": {
+                "1": {
+                  "status": "VERIFIED",
+                  "net_cny": -42246788,
+                  "amount_cny": 514893093,
+                  "net_pct": -8.204963044629539,
+                  "positive_days": 0
+                },
+                "5": {
+                  "status": "VERIFIED",
+                  "net_cny": -28768179,
+                  "amount_cny": 2353180042,
+                  "net_pct": -1.2225234995427519,
+                  "positive_days": 1
+                },
+                "10": {
+                  "status": "VERIFIED",
+                  "net_cny": -98611636,
+                  "amount_cny": 4386507862,
+                  "net_pct": -2.2480670068841198,
+                  "positive_days": 2
+                },
+                "20": {
+                  "status": "VERIFIED",
+                  "net_cny": -162079750,
+                  "amount_cny": 9027581550,
+                  "net_pct": -1.795383947542407,
+                  "positive_days": 5
+                }
+              },
+              "finding": "收盘12.28元，当日-1.37%，近5/20日17.40%/-0.32%；主力净占比1/5/10/20日为-8.20%/-1.22%/-2.25%/-1.80%，近5日净流入1日。",
+              "search_completed": true
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                  "published_at": "2026-10-30",
+                  "source_name": "特发信息2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000070 公司公告及财报 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "核验公司公告与财报：公司属于通信设备与光纤光缆链条，三季报营收同比23.38%、扣非同比大幅改善、经营现金流为正；但1/5/10/20日资金全部为负，主题传导不能抵消资金反证。",
+              "limitations": "缺少新增订单与一致预期验证。"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                  "published_at": "2026-10-30",
+                  "source_name": "特发信息2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000070 产业与主题传导 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "产业传导核验：公司属于通信设备与光纤光缆链条，三季报营收同比23.38%、扣非同比大幅改善、经营现金流为正；但1/5/10/20日资金全部为负，主题传导不能抵消资金反证。",
+              "limitations": "缺少新增订单与一致预期验证。"
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                  "published_at": "2026-10-30",
+                  "source_name": "特发信息2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000070 历史一致预期 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": false,
+              "finding": "已检索公司及公开研报线索；未取得可完整交叉核验的历史一致预期序列，相关预期差记为UNKNOWN，不编造目标价。",
+              "limitations": "缺少新增订单与一致预期验证。"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                {
+                  "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+                  "published_at": "2026-10-30",
+                  "source_name": "特发信息2026年第三季度报告全文转载",
+                  "asof": "2026-12-01"
+                }
+              ],
+              "actual_evidence_refs": [
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070"
+              ],
+              "searched_at": "2026-12-01T18:44:49+08:00至19:05:00+08:00",
+              "scope": "截至2026-12-01收盘；核验公司公告、财报、业务传导、公开预期线索及重大反证",
+              "query": "000070 风险与反证 2026",
+              "search_completed": true,
+              "new_verified_evidence_found": true,
+              "finding": "反证与风险核验：若通信业务订单未形成持续利润，或资金继续流出并跌破修复低点，则不具备短期领先条件。",
+              "limitations": "缺少新增订单与一致预期验证。"
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600522": {
+            "trend_structure": "冻结收盘23.88元；当日/5日/20日涨跌-2.97%/14.86%/-0.71%，MA20=22.851，偏离4.51%，结构=transition/transition；最新高低点2026-11-24 23.09/2026-11-26 20.57。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-6.34%/2.41%/0.93%/-1.50%，近5日净流入2天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比27.56%，扣非净利润同比76.91%，每股经营现金流0.602元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "601869": {
+            "trend_structure": "冻结收盘257.1元；当日/5日/20日涨跌5.55%/29.78%/-5.30%，MA20=235.078，偏离9.37%，结构=transition/transition；最新高低点2026-11-24 228.36/2026-11-26 196.58。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-1.70%/3.04%/1.59%/0.63%，近5日净流入2天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比86.12%，扣非净利润同比1846.32%，每股经营现金流5.550元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "603042": {
+            "trend_structure": "冻结收盘11.86元；当日/5日/20日涨跌-1.66%/11.89%/-0.59%，MA20=11.793，偏离0.56%，结构=bearish/bearish_structure_under_threat；最新高低点2026-11-24 11.85/2026-11-26 10.36。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-7.98%/-2.31%/-2.60%/-0.03%，近5日净流入1天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比20.08%，扣非净利润同比147.47%，每股经营现金流-0.159元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "002491": {
+            "trend_structure": "冻结收盘13.99元；当日/5日/20日涨跌2.42%/24.25%/1.60%，MA20=12.979，偏离7.79%，结构=transition/transition；最新高低点2026-11-24 12.92/2026-11-26 11.23。",
+            "fund_flow": "同口径资金净占比1/5/10/20日6.80%/2.67%/-0.18%/-0.82%，近5日净流入2天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比55.67%，扣非净利润同比1694.26%，每股经营现金流0.183元；公告更新/财务快照日期已核验至2026-11-27。"
+          },
+          "000070": {
+            "trend_structure": "冻结收盘12.28元；当日/5日/20日涨跌-1.37%/17.40%/-0.32%，MA20=11.841，偏离3.70%，结构=transition/transition；最新高低点2026-11-24 11.82/2026-11-26 10.44。",
+            "fund_flow": "同口径资金净占比1/5/10/20日-8.20%/-1.22%/-2.25%/-1.80%，近5日净流入1天；分类估算不代表真实机构持仓。",
+            "quarterly_profit": "报告期2026-09-30，营收同比23.38%，扣非净利润同比6901.86%，每股经营现金流0.994元；公告更新/财务快照日期已核验至2026-11-27。"
+          }
+        },
+        "comparison_reasons": {
+          "600522": "5/10日资金为正且估值较低，但当日净占比-6.34%、20日为负，价格承接弱于长飞。",
+          "603042": "价格接近MA20但结构仍偏弱，1/5/10日资金均明显为负、经营现金流为负。",
+          "002491": "最强竞争者，当日净占比+6.80%且营收、扣非改善突出；但10/20日资金仍为负，单日转强尚未证明持续性。",
+          "000070": "财务同比改善但1/5/10/20日资金全部为负，短期核心资金门槛不通过。"
+        },
+        "strongest_counter": "通鼎互联12月1日资金净占比+6.80%，若随后形成连续多日净流入，可能超过长飞；长飞当日资金-1.70%，且近5日涨幅较大、仍可能出现高位回撤。",
+        "falsifier": "若长飞光纤后续5/10日资金转负、价格失守抬升低点，或经营改善被证明缺乏持续性，则本轮相对领先失效；不递补其他公司。",
+        "confidence": "MEDIUM",
+        "material_conflicts": [],
+        "entry_assessment": {
+          "code": "601869",
+          "as_of_date": "2026-12-01",
+          "phase": "TRANSITION",
+          "mode": "NO_SETUP",
+          "confirmation": "PENDING",
+          "anchor_source": null,
+          "anchor_price": null,
+          "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+          "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+          "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+          "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。"
+        }
+      }
+    ]
+  },
+  "top1_decisions": [
+    {
+      "industry_code": "S270202",
+      "candidate_codes": [
+        "000823",
+        "002815",
+        "002141",
+        "605058",
+        "002436"
+      ],
+      "top1_code": "002815",
+      "selection_status": "COMPLETE",
+      "selection_reason": "崇达技术近5/10/20日主力净占比5.99%/6.37%/4.98%，近5日4天、近10日8天净流入，连续性明显强于超声电子依赖12月1日单日25.03%突增；近5日涨32.66%且服务器、高速网络PCB订单与产能利用率改善有正式披露支持。虽价格偏离MA20达21.89%、短线追高风险很高，但在1—3日相对延续性比较中，多窗口资金与经营传导联合证据更均衡。",
+      "risk_status": "WAIT",
+      "risk_result": {
+        "code": "002815",
+        "company_name": "崇达技术",
+        "industry_name": "印制电路板",
+        "current_price": 18.4,
+        "trend_name": "AI算力电子电路",
+        "industry_code": "S270202",
+        "market_state": "趋势确认",
+        "trend_state": "T1",
+        "status": "WAIT",
+        "wait_reason": "WAIT_PULLBACK",
+        "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
+        "transmission": "SUPPORTED",
+        "structure_confirmed": false,
+        "data_date": "2026-12-01",
+        "price_basis": "completed_daily_bar",
+        "research_falsifier": "若服务器/高速网络订单未继续转化、产能利用率或毛利率回落，或多日资金连续转负，则领先依据失效。",
+        "source_review": "公司半年度与业绩预告披露服务器、高速网络等高端PCB需求及客户结构改善，产能利用率提升；冻结财务营收同比35.55%、扣非同比105.98%，主题传导和经营兑现均有支持。",
+        "model_priority": null,
+        "model_reason": null,
+        "research_quality_evidence": {
+          "status": "VERIFIED",
+          "asof_date": "2026-12-01",
+          "score": 86.25,
+          "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+          "components": {
+            "core_profit_yoy_pct": 105.9829,
+            "operating_cashflow_per_share": 0.7183,
+            "core_growth_component": 1.0,
+            "cashflow_component": 1.0,
+            "peer_percentiles": {
+              "10": 0.75,
+              "20": 0.75,
+              "60": 0.5
+            },
+            "negative_cashflow_penalty": 0.0,
+            "score_is_provisional_not_probability": true
+          },
+          "report_date": "2026-09-30",
+          "notice_date": "2026-10-30",
+          "update_date": "2026-10-30"
+        },
+        "trend_phase": "REACCELERATING",
+        "phase_evidence": {
+          "return_3d_pct": 20.58,
+          "return_5d_pct": 27.96,
+          "previous_5d_return_pct": 7.15,
+          "positive_days_5d": 4,
+          "negative_days_5d": 1,
+          "up_day_volume_ratio_5d": 1.831,
+          "down_day_volume_ratio_5d": 1.187,
+          "volume_ratio_1d": 1.748,
+          "volume_ratio_5d": 1.702,
+          "close_location_pct": 79.02,
+          "close_location_3d_avg_pct": 87.69,
+          "max_close_drawdown_10d_pct": -7.29,
+          "prior_5d_high": 17.78,
+          "prior_20d_low": 13.0,
+          "recent_3d_low": 15.58,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        },
+        "technical_context": {
+          "ma20": 15.096,
+          "ma60": 18.3347,
+          "support_invalidation": 18.3347,
+          "breakout_level": null,
+          "prior_60d_high": 26.26,
+          "attention_resistance": {
+            "status": "VERIFIED",
+            "price": 18.87,
+            "date": "2026-07-10",
+            "source": "asof_180bar_confirmed_pivot",
+            "history_points": 180
+          },
+          "recent_acceptance": {
+            "pattern": "NO_RECENT_CLOSE_SUPPORT",
+            "support_close_band": null,
+            "support_dates": [],
+            "support_low": null,
+            "signal_day_low": 16.78,
+            "intraday_support_broken": null,
+            "lookback_trading_days": 3,
+            "data_date": "2026-12-01",
+            "observation_only": true
+          },
+          "first_effective_resistance": {
+            "date": "2026-10-16",
+            "price": 25.58
+          },
+          "distance_to_ma20_pct": 21.89,
+          "chase_risk": "high",
+          "volume_ratio_1d_vs_20d": 1.748,
+          "volume_ratio_5d_vs_20d": 1.702,
+          "relative_strength_20d_vs_market_pct": 31.17,
+          "ma20_slope_5d_pct": 0.96,
+          "close_location_pct": 79.02,
+          "higher_low": false,
+          "trend_phase": "REACCELERATING",
+          "phase_evidence": {
+            "return_3d_pct": 20.58,
+            "return_5d_pct": 27.96,
+            "previous_5d_return_pct": 7.15,
+            "positive_days_5d": 4,
+            "negative_days_5d": 1,
+            "up_day_volume_ratio_5d": 1.831,
+            "down_day_volume_ratio_5d": 1.187,
+            "volume_ratio_1d": 1.748,
+            "volume_ratio_5d": 1.702,
+            "close_location_pct": 79.02,
+            "close_location_3d_avg_pct": 87.69,
+            "max_close_drawdown_10d_pct": -7.29,
+            "prior_5d_high": 17.78,
+            "prior_20d_low": 13.0,
+            "recent_3d_low": 15.58,
+            "fresh_break": true,
+            "pullback_low_holds": true,
+            "weak_close_high_volume": false,
+            "signal_uses_completed_bars_only": true
+          }
+        },
+        "entry_assessment_verification": "NO_SETUP",
+        "entry_research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+            "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+            "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "watch_reference": {
+        "stage": "PRE_TREND_WATCH",
+        "setup_mode": "SETUP_REASSESSMENT",
+        "conditional_trigger": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "NO_SETUP",
+        "model_phase": "TRANSITION",
+        "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+        "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+        "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+        "research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+            "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+            "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "conditional_plan": null,
+      "route": "OBSERVE_ONLY",
+      "entry_protocol_version": "ENTRY_V1",
+      "entry_assessment": {
+        "code": "002815",
+        "as_of_date": "2026-12-01",
+        "phase": "TRANSITION",
+        "mode": "NO_SETUP",
+        "confirmation": "PENDING",
+        "anchor_source": null,
+        "anchor_price": null,
+        "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+        "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+        "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+        "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。"
+      },
+      "entry_assessment_verification": "NO_SETUP"
+    },
+    {
+      "industry_code": "S730205",
+      "candidate_codes": [
+        "002491",
+        "601869",
+        "000070",
+        "600522",
+        "603042"
+      ],
+      "top1_code": "601869",
+      "selection_status": "COMPLETE",
+      "selection_reason": "长飞光纤近5/10/20日主力净占比3.04%/1.59%/0.63%，多窗口保持正值，近5日上涨29.78%，冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强。通鼎互联当日资金更强但10/20日仍为负，长飞的中短期资金和经营兑现联合证据更稳。12月1日长飞当日资金-1.70%、MA20偏离9.37%，因此只是相对TOP1，不能视为立即买入。",
+      "risk_status": "WAIT",
+      "risk_result": {
+        "code": "601869",
+        "company_name": "长飞光纤",
+        "industry_name": "通信线缆及配套",
+        "current_price": 257.1,
+        "trend_name": "新一代通信网",
+        "industry_code": "S730205",
+        "market_state": "趋势确认",
+        "trend_state": "T1",
+        "status": "WAIT",
+        "wait_reason": "WAIT_CONFIRMATION",
+        "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+        "transmission": "SUPPORTED",
+        "structure_confirmed": false,
+        "data_date": "2026-12-01",
+        "price_basis": "completed_daily_bar",
+        "research_falsifier": "若高位修复后资金连续转负、价格失守抬升低点，或盈利改善主要来自不可持续项目，则领先判断失效。",
+        "source_review": "公司主营光纤光缆及相关产品，三季报冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强；5/10/20日资金均为正，虽当日小幅流出但中期承接优于多数同业。",
+        "model_priority": null,
+        "model_reason": null,
+        "research_quality_evidence": {
+          "status": "VERIFIED",
+          "asof_date": "2026-12-01",
+          "score": 65.0,
+          "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+          "components": {
+            "core_profit_yoy_pct": 1846.3219,
+            "operating_cashflow_per_share": 5.5501,
+            "core_growth_component": 1.0,
+            "cashflow_component": 1.0,
+            "peer_percentiles": {
+              "10": 1.0,
+              "20": 0.0,
+              "60": 0.0
+            },
+            "negative_cashflow_penalty": 0.0,
+            "score_is_provisional_not_probability": true
+          },
+          "report_date": "2026-09-30",
+          "notice_date": "2026-10-31",
+          "update_date": "2026-10-31"
+        },
+        "trend_phase": "TRANSITION",
+        "phase_evidence": {
+          "return_3d_pct": 27.71,
+          "return_5d_pct": 23.78,
+          "previous_5d_return_pct": -4.02,
+          "positive_days_5d": 4,
+          "negative_days_5d": 1,
+          "up_day_volume_ratio_5d": 1.024,
+          "down_day_volume_ratio_5d": 0.686,
+          "volume_ratio_1d": 1.388,
+          "volume_ratio_5d": 0.957,
+          "close_location_pct": 41.18,
+          "close_location_3d_avg_pct": 80.39,
+          "max_close_drawdown_10d_pct": -10.44,
+          "prior_5d_high": 243.58,
+          "prior_20d_low": 195.0,
+          "recent_3d_low": 200.81,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        },
+        "technical_context": {
+          "ma20": 235.0775,
+          "ma60": 332.1803,
+          "support_invalidation": 236.57,
+          "breakout_level": null,
+          "prior_60d_high": 483.8,
+          "attention_resistance": {
+            "status": "VERIFIED",
+            "price": 282.0,
+            "date": "2026-11-05",
+            "source": "asof_180bar_confirmed_pivot",
+            "history_points": 180
+          },
+          "recent_acceptance": {
+            "pattern": "NO_RECENT_CLOSE_SUPPORT",
+            "support_close_band": null,
+            "support_dates": [],
+            "support_low": null,
+            "signal_day_low": 250.1,
+            "intraday_support_broken": null,
+            "lookback_trading_days": 3,
+            "data_date": "2026-12-01",
+            "observation_only": true
+          },
+          "first_effective_resistance": {
+            "date": "2026-11-05",
+            "price": 282.0
+          },
+          "distance_to_ma20_pct": 9.37,
+          "chase_risk": "high",
+          "volume_ratio_1d_vs_20d": 1.388,
+          "volume_ratio_5d_vs_20d": 0.957,
+          "relative_strength_20d_vs_market_pct": 7.36,
+          "ma20_slope_5d_pct": -4.69,
+          "close_location_pct": 41.18,
+          "higher_low": false,
+          "trend_phase": "TRANSITION",
+          "phase_evidence": {
+            "return_3d_pct": 27.71,
+            "return_5d_pct": 23.78,
+            "previous_5d_return_pct": -4.02,
+            "positive_days_5d": 4,
+            "negative_days_5d": 1,
+            "up_day_volume_ratio_5d": 1.024,
+            "down_day_volume_ratio_5d": 0.686,
+            "volume_ratio_1d": 1.388,
+            "volume_ratio_5d": 0.957,
+            "close_location_pct": 41.18,
+            "close_location_3d_avg_pct": 80.39,
+            "max_close_drawdown_10d_pct": -10.44,
+            "prior_5d_high": 243.58,
+            "prior_20d_low": 195.0,
+            "recent_3d_low": 200.81,
+            "fresh_break": true,
+            "pullback_low_holds": true,
+            "weak_close_high_volume": false,
+            "signal_uses_completed_bars_only": true
+          }
+        },
+        "entry_assessment_verification": "NO_SETUP",
+        "entry_research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+            "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+            "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "watch_reference": {
+        "stage": "PRE_TREND_WATCH",
+        "setup_mode": "SETUP_REASSESSMENT",
+        "conditional_trigger": "等待独立程序确认可验证回踩承接或新的有效结构。",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "NO_SETUP",
+        "model_phase": "TRANSITION",
+        "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+        "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+        "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+        "research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+            "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+            "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "conditional_plan": null,
+      "route": "OBSERVE_ONLY",
+      "entry_protocol_version": "ENTRY_V1",
+      "entry_assessment": {
+        "code": "601869",
+        "as_of_date": "2026-12-01",
+        "phase": "TRANSITION",
+        "mode": "NO_SETUP",
+        "confirmation": "PENDING",
+        "anchor_source": null,
+        "anchor_price": null,
+        "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+        "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+        "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+        "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。"
+      },
+      "entry_assessment_verification": "NO_SETUP"
+    }
+  ],
+  "company_reviews": [
+    {
+      "code": "000823",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "EARLY_EVIDENCE",
+      "source_review": "公司为PCB制造商，公开调研称高算力/服务器相关PCB占比约8%，主题直接性存在但当前占比较低；三季报冻结财务显示营收同比15.21%、扣非同比95.89%。",
+      "review_basis": "ANNUAL_REPORT_AND_IR_CROSSCHECK",
+      "research_falsifier": "若高算力PCB占比未提升、订单验证缺失，且放量涨停后资金迅速逆转，则主题传导与短期领先同时失效。",
+      "source_materials": [
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225040088.PDF",
+          "published_at": "2026-03-27",
+          "source_name": "超声电子2025年度报告",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://irm.cninfo.com.cn/interview/interview/activityInfo?activityId=1142721790563004416",
+          "published_at": "2026-05-15",
+          "source_name": "超声电子投资者关系活动记录",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "近期未取得分产品订单金额和可核验一致预期。"
+    },
+    {
+      "code": "002141",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "NOT_SUPPORTED",
+      "source_review": "公司公告显示新设合资企业拟开展消费电子PCB，现有核心仍偏铜箔/覆铜板；未取得截至本交易日对AI算力高端PCB直接订单或收入占比证据，不能升级为直接受益公司。",
+      "review_basis": "OFFICIAL_INVESTMENT_ANNOUNCEMENT_AND_ANNUAL_REPORT",
+      "research_falsifier": "若后续正式公告披露AI服务器/高速网络PCB量产客户与收入，再重审主题传导。",
+      "source_materials": [
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428192.PDF",
+          "published_at": "2026-07-17",
+          "source_name": "贤丰控股对外投资暨关联交易公告",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225140922.PDF",
+          "published_at": "2026-04-22",
+          "source_name": "贤丰控股2025年度报告",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "缺少AI算力PCB直接客户、订单和收入证据。"
+    },
+    {
+      "code": "002436",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "三季报显示营收同比26.00%、扣非同比207.35%；业绩材料指向AI基础设施、CSP封装基板及光模块mSAP客户突破与订单改善，产业传导明确，但估值和短线资金反证突出。",
+      "review_basis": "OFFICIAL_Q3_REPORT_AND_FORECAST",
+      "research_falsifier": "若高端封装基板/光模块订单交付或良率未兑现，或单日大额流出延续，则主题支持不足以形成短期领先。",
+      "source_materials": [
+        {
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12669382&stockid=002436",
+          "published_at": "2026-10-29",
+          "source_name": "兴森科技2026年第三季度报告全文转载",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=002436",
+          "published_at": "2026-10-15",
+          "source_name": "兴森科技业绩预告及公告检索",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "未核实完整一致预期及订单绝对金额。"
+    },
+    {
+      "code": "002815",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "公司半年度与业绩预告披露服务器、高速网络等高端PCB需求及客户结构改善，产能利用率提升；冻结财务营收同比35.55%、扣非同比105.98%，主题传导和经营兑现均有支持。",
+      "review_basis": "OFFICIAL_PERIODIC_REPORT_AND_FORECAST",
+      "research_falsifier": "若服务器/高速网络订单未继续转化、产能利用率或毛利率回落，或多日资金连续转负，则领先依据失效。",
+      "source_materials": [
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225604617.PDF",
+          "published_at": "2026-10-15",
+          "source_name": "崇达技术2026年前三季度业绩预告",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528477.PDF",
+          "published_at": "2026-08-29",
+          "source_name": "崇达技术2026年半年度报告",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "未核实完整历史一致预期，按UNKNOWN处理。"
+    },
+    {
+      "code": "605058",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "EARLY_EVIDENCE",
+      "source_review": "公司属于印制电路板行业，冻结三季报财务营收同比28.77%、扣非同比31.98%，但本轮检索未获得AI服务器PCB订单或收入拆分，主题直接性证据弱于同业。",
+      "review_basis": "SSE_PERIODIC_REPORT_AND_COMPANY_PROFILE",
+      "research_falsifier": "若无法形成高端算力PCB客户/订单验证，或资金与价格转弱，则不应视为主题核心受益。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/summary/index.shtml?COMPANY_CODE=605058",
+          "published_at": "2026-10-27",
+          "source_name": "澳弘电子三季度报告及上交所公司资料",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "缺少近期AI服务器PCB订单及收入占比。"
+    },
+    {
+      "code": "000070",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "公司属于通信设备与光纤光缆链条，三季报营收同比23.38%、扣非同比大幅改善、经营现金流为正；但1/5/10/20日资金全部为负，主题传导不能抵消资金反证。",
+      "review_basis": "Q3_REPORT_AND_BUSINESS_SCOPE_CHECK",
+      "research_falsifier": "若通信业务订单未形成持续利润，或资金继续流出并跌破修复低点，则不具备短期领先条件。",
+      "source_materials": [
+        {
+          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12675527&stockid=000070",
+          "published_at": "2026-10-30",
+          "source_name": "特发信息2026年第三季度报告全文转载",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "缺少新增订单与一致预期验证。"
+    },
+    {
+      "code": "002491",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "三季报营收同比55.67%、扣非同比1694.26%，业绩预告披露光通信需求与价格改善；12月1日资金显著转正，但10/20日资金仍为负，持续性尚未确认。",
+      "review_basis": "Q3_REPORT_AND_PERFORMANCE_FORECAST",
+      "research_falsifier": "若光通信价格/订单改善不能持续，或当日净流入未转化为多日连续承接，则短期相对优势失效。",
+      "source_materials": [
+        {
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672602&stockid=002491",
+          "published_at": "2026-10-29",
+          "source_name": "通鼎互联2026年第三季度报告全文转载",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225424701.PDF",
+          "published_at": "2026-07-15",
+          "source_name": "通鼎互联半年度业绩预告",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "缺少可核验历史一致预期与细分订单金额。"
+    },
+    {
+      "code": "600522",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "公司通信、电力产品与数据中心相关供货具备直接产业关联，三季报营收同比27.56%、扣非同比76.91%；5/10日资金为正但当日明显流出、20日仍负。",
+      "review_basis": "SSE_Q3_AND_RECENT_ANNOUNCEMENT_CHECK",
+      "research_falsifier": "若通信订单兑现弱于预期、当日流出扩展为多日流出，或价格失守MA20附近，则短期逻辑失效。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600522",
+          "published_at": "2026-12-01",
+          "source_name": "中天科技上交所公告检索",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "业务较多元，缺少AI通信细分收入拆分和一致预期。"
+    },
+    {
+      "code": "601869",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "SUPPORTED",
+      "source_review": "公司主营光纤光缆及相关产品，三季报冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强；5/10/20日资金均为正，虽当日小幅流出但中期承接优于多数同业。",
+      "review_basis": "SSE_Q3_REPORT_AND_ANNOUNCEMENT_CHECK",
+      "research_falsifier": "若高位修复后资金连续转负、价格失守抬升低点，或盈利改善主要来自不可持续项目，则领先判断失效。",
+      "source_materials": [
+        {
+          "url": "https://www.sse.com.cn/disclosure/listedinfo/summaries/indexDetail.shtml?SEQ=334709682",
+          "published_at": "2026-10-31",
+          "source_name": "长飞光纤2026年第三季度报告摘要",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601869",
+          "published_at": "2026-12-01",
+          "source_name": "长飞光纤上交所公告检索",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "未核实完整一致预期，且当日资金为负。"
+    },
+    {
+      "code": "603042",
+      "review_evidence_date": "2026-12-01",
+      "transmission": "EARLY_EVIDENCE",
+      "source_review": "三季报显示营收同比20.08%、扣非转正改善，公告与经营材料支持通信线缆订单框架，但经营现金流为负且各资金窗口偏弱，未形成领先证据。",
+      "review_basis": "Q3_REPORT_AND_RISK_ANNOUNCEMENT_CHECK",
+      "research_falsifier": "若订单框架未转化为现金流、担保风险扩大或资金持续流出，则主题传导不具备可执行性。",
+      "source_materials": [
+        {
+          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684553&stockid=603042",
+          "published_at": "2026-10-31",
+          "source_name": "华脉科技2026年第三季度报告全文转载",
+          "asof": "2026-12-01"
+        },
+        {
+          "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-11-27/603042_20261127_M2EA.pdf",
+          "published_at": "2026-11-27",
+          "source_name": "华脉科技对外担保进展公告",
+          "asof": "2026-12-01"
+        }
+      ],
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": "经营现金流为负，缺少高质量订单金额与一致预期。"
+    }
+  ],
+  "top1_by_industry": [
+    {
+      "trend_name": "AI算力电子电路",
+      "industry_code": "S270202",
+      "attention_ranking_policy": "MODEL_TOP1_V1_6_R1",
+      "items": [
+        {
+          "code": "002815",
+          "company_name": "崇达技术",
+          "status": "WAIT",
+          "trend_phase": "REACCELERATING",
+          "current_price": 18.4,
+          "attention_rank": 1,
+          "attention_judgement": "崇达技术近5/10/20日主力净占比5.99%/6.37%/4.98%，近5日4天、近10日8天净流入，连续性明显强于超声电子依赖12月1日单日25.03%突增；近5日涨32.66%且服务器、高速网络PCB订单与产能利用率改善有正式披露支持。虽价格偏离MA20达21.89%、短线追高风险很高，但在1—3日相对延续性比较中，多窗口资金与经营传导联合证据更均衡。",
+          "reference": {
+            "stage": "PRE_TREND_WATCH",
+            "setup_mode": "SETUP_REASSESSMENT",
+            "conditional_trigger": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+            "reference_trigger_price": null,
+            "reference_zone": null,
+            "invalidation_price": null,
+            "estimated_price_risk_pct": null,
+            "risk_threshold_pct": 8.0,
+            "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+            "entry_assessment_verification": "NO_SETUP",
+            "model_phase": "TRANSITION",
+            "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+            "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+            "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+            "research_scenarios": [
+              {
+                "verification": "NO_SETUP",
+                "not_buy_order": true,
+                "mode": "NO_SETUP",
+                "confirmation": "PENDING",
+                "anchor_source": null,
+                "anchor_price": null,
+                "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+                "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+                "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+                "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+                "hypothetical_entry_zone": null,
+                "hypothetical_failure_price": null,
+                "hypothetical_risk_pct": null,
+                "hypothetical_reward_R": null,
+                "verified_overhead_price": null,
+                "observation_zone": null,
+                "calculation_status": "NO_GROUNDED_SETUP"
+              }
+            ]
+          },
+          "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
+          "entry_opportunity": "TREND_WATCH_ONLY"
+        }
+      ]
+    },
+    {
+      "trend_name": "新一代通信网",
+      "industry_code": "S730205",
+      "attention_ranking_policy": "MODEL_TOP1_V1_6_R1",
+      "items": [
+        {
+          "code": "601869",
+          "company_name": "长飞光纤",
+          "status": "WAIT",
+          "trend_phase": "TRANSITION",
+          "current_price": 257.1,
+          "attention_rank": 1,
+          "attention_judgement": "长飞光纤近5/10/20日主力净占比3.04%/1.59%/0.63%，多窗口保持正值，近5日上涨29.78%，冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强。通鼎互联当日资金更强但10/20日仍为负，长飞的中短期资金和经营兑现联合证据更稳。12月1日长飞当日资金-1.70%、MA20偏离9.37%，因此只是相对TOP1，不能视为立即买入。",
+          "reference": {
+            "stage": "PRE_TREND_WATCH",
+            "setup_mode": "SETUP_REASSESSMENT",
+            "conditional_trigger": "等待独立程序确认可验证回踩承接或新的有效结构。",
+            "reference_trigger_price": null,
+            "reference_zone": null,
+            "invalidation_price": null,
+            "estimated_price_risk_pct": null,
+            "risk_threshold_pct": 8.0,
+            "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+            "entry_assessment_verification": "NO_SETUP",
+            "model_phase": "TRANSITION",
+            "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+            "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+            "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+            "research_scenarios": [
+              {
+                "verification": "NO_SETUP",
+                "not_buy_order": true,
+                "mode": "NO_SETUP",
+                "confirmation": "PENDING",
+                "anchor_source": null,
+                "anchor_price": null,
+                "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+                "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+                "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+                "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+                "hypothetical_entry_zone": null,
+                "hypothetical_failure_price": null,
+                "hypothetical_risk_pct": null,
+                "hypothetical_reward_R": null,
+                "verified_overhead_price": null,
+                "observation_zone": null,
+                "calculation_status": "NO_GROUNDED_SETUP"
+              }
+            ]
+          },
+          "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+          "entry_opportunity": "TREND_WATCH_ONLY"
+        }
+      ]
+    }
+  ],
+  "focus_watchlist": [
+    {
+      "trend_name": "AI算力电子电路",
+      "industry_code": "S270202",
+      "code": "002815",
+      "status": "EARLY_FOCUS_NOT_READY",
+      "trade_date": "2026-12-01",
+      "decision_reason": "崇达技术近5/10/20日主力净占比5.99%/6.37%/4.98%，近5日4天、近10日8天净流入，连续性明显强于超声电子依赖12月1日单日25.03%突增；近5日涨32.66%且服务器、高速网络PCB订单与产能利用率改善有正式披露支持。虽价格偏离MA20达21.89%、短线追高风险很高，但在1—3日相对延续性比较中，多窗口资金与经营传导联合证据更均衡。",
+      "reference": {
+        "stage": "PRE_TREND_WATCH",
+        "setup_mode": "SETUP_REASSESSMENT",
+        "conditional_trigger": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "NO_SETUP",
+        "model_phase": "TRANSITION",
+        "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+        "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+        "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+        "research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+            "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+            "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "not_buy_order": true
+    },
+    {
+      "trend_name": "新一代通信网",
+      "industry_code": "S730205",
+      "code": "601869",
+      "status": "EARLY_FOCUS_NOT_READY",
+      "trade_date": "2026-12-01",
+      "decision_reason": "长飞光纤近5/10/20日主力净占比3.04%/1.59%/0.63%，多窗口保持正值，近5日上涨29.78%，冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强。通鼎互联当日资金更强但10/20日仍为负，长飞的中短期资金和经营兑现联合证据更稳。12月1日长飞当日资金-1.70%、MA20偏离9.37%，因此只是相对TOP1，不能视为立即买入。",
+      "reference": {
+        "stage": "PRE_TREND_WATCH",
+        "setup_mode": "SETUP_REASSESSMENT",
+        "conditional_trigger": "等待独立程序确认可验证回踩承接或新的有效结构。",
+        "reference_trigger_price": null,
+        "reference_zone": null,
+        "invalidation_price": null,
+        "estimated_price_risk_pct": null,
+        "risk_threshold_pct": 8.0,
+        "price_basis": "同日冻结结构核验的观察参考，不是入场、止损或自动升级条件",
+        "entry_assessment_verification": "NO_SETUP",
+        "model_phase": "TRANSITION",
+        "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+        "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+        "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+        "research_scenarios": [
+          {
+            "verification": "NO_SETUP",
+            "not_buy_order": true,
+            "mode": "NO_SETUP",
+            "confirmation": "PENDING",
+            "anchor_source": null,
+            "anchor_price": null,
+            "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+            "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+            "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+            "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+            "hypothetical_entry_zone": null,
+            "hypothetical_failure_price": null,
+            "hypothetical_risk_pct": null,
+            "hypothetical_reward_R": null,
+            "verified_overhead_price": null,
+            "observation_zone": null,
+            "calculation_status": "NO_GROUNDED_SETUP"
+          }
+        ]
+      },
+      "not_buy_order": true
+    }
+  ],
+  "wait": [
+    {
+      "code": "002815",
+      "company_name": "崇达技术",
+      "industry_name": "印制电路板",
+      "current_price": 18.4,
+      "trend_name": "AI算力电子电路",
+      "industry_code": "S270202",
+      "market_state": "趋势确认",
+      "trend_state": "T1",
+      "status": "WAIT",
+      "wait_reason": "WAIT_PULLBACK",
+      "decision_reason": "已有趋势观察价值，但尚未确认本次突破或回踩承接；缺对应的交易失效位，不能虚构入场区",
+      "transmission": "SUPPORTED",
+      "structure_confirmed": false,
+      "data_date": "2026-12-01",
+      "price_basis": "completed_daily_bar",
+      "research_falsifier": "若服务器/高速网络订单未继续转化、产能利用率或毛利率回落，或多日资金连续转负，则领先依据失效。",
+      "source_review": "公司半年度与业绩预告披露服务器、高速网络等高端PCB需求及客户结构改善，产能利用率提升；冻结财务营收同比35.55%、扣非同比105.98%，主题传导和经营兑现均有支持。",
+      "model_priority": null,
+      "model_reason": null,
+      "research_quality_evidence": {
+        "status": "VERIFIED",
+        "asof_date": "2026-12-01",
+        "score": 86.25,
+        "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+        "components": {
+          "core_profit_yoy_pct": 105.9829,
+          "operating_cashflow_per_share": 0.7183,
+          "core_growth_component": 1.0,
+          "cashflow_component": 1.0,
+          "peer_percentiles": {
+            "10": 0.75,
+            "20": 0.75,
+            "60": 0.5
+          },
+          "negative_cashflow_penalty": 0.0,
+          "score_is_provisional_not_probability": true
+        },
+        "report_date": "2026-09-30",
+        "notice_date": "2026-10-30",
+        "update_date": "2026-10-30"
+      },
+      "trend_phase": "REACCELERATING",
+      "phase_evidence": {
+        "return_3d_pct": 20.58,
+        "return_5d_pct": 27.96,
+        "previous_5d_return_pct": 7.15,
+        "positive_days_5d": 4,
+        "negative_days_5d": 1,
+        "up_day_volume_ratio_5d": 1.831,
+        "down_day_volume_ratio_5d": 1.187,
+        "volume_ratio_1d": 1.748,
+        "volume_ratio_5d": 1.702,
+        "close_location_pct": 79.02,
+        "close_location_3d_avg_pct": 87.69,
+        "max_close_drawdown_10d_pct": -7.29,
+        "prior_5d_high": 17.78,
+        "prior_20d_low": 13.0,
+        "recent_3d_low": 15.58,
+        "fresh_break": true,
+        "pullback_low_holds": true,
+        "weak_close_high_volume": false,
+        "signal_uses_completed_bars_only": true
+      },
+      "technical_context": {
+        "ma20": 15.096,
+        "ma60": 18.3347,
+        "support_invalidation": 18.3347,
+        "breakout_level": null,
+        "prior_60d_high": 26.26,
+        "attention_resistance": {
+          "status": "VERIFIED",
+          "price": 18.87,
+          "date": "2026-07-10",
+          "source": "asof_180bar_confirmed_pivot",
+          "history_points": 180
+        },
+        "recent_acceptance": {
+          "pattern": "NO_RECENT_CLOSE_SUPPORT",
+          "support_close_band": null,
+          "support_dates": [],
+          "support_low": null,
+          "signal_day_low": 16.78,
+          "intraday_support_broken": null,
+          "lookback_trading_days": 3,
+          "data_date": "2026-12-01",
+          "observation_only": true
+        },
+        "first_effective_resistance": {
+          "date": "2026-10-16",
+          "price": 25.58
+        },
+        "distance_to_ma20_pct": 21.89,
+        "chase_risk": "high",
+        "volume_ratio_1d_vs_20d": 1.748,
+        "volume_ratio_5d_vs_20d": 1.702,
+        "relative_strength_20d_vs_market_pct": 31.17,
+        "ma20_slope_5d_pct": 0.96,
+        "close_location_pct": 79.02,
+        "higher_low": false,
+        "trend_phase": "REACCELERATING",
+        "phase_evidence": {
+          "return_3d_pct": 20.58,
+          "return_5d_pct": 27.96,
+          "previous_5d_return_pct": 7.15,
+          "positive_days_5d": 4,
+          "negative_days_5d": 1,
+          "up_day_volume_ratio_5d": 1.831,
+          "down_day_volume_ratio_5d": 1.187,
+          "volume_ratio_1d": 1.748,
+          "volume_ratio_5d": 1.702,
+          "close_location_pct": 79.02,
+          "close_location_3d_avg_pct": 87.69,
+          "max_close_drawdown_10d_pct": -7.29,
+          "prior_5d_high": 17.78,
+          "prior_20d_low": 13.0,
+          "recent_3d_low": 15.58,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        }
+      },
+      "entry_assessment_verification": "NO_SETUP",
+      "entry_research_scenarios": [
+        {
+          "verification": "NO_SETUP",
+          "not_buy_order": true,
+          "mode": "NO_SETUP",
+          "confirmation": "PENDING",
+          "anchor_source": null,
+          "anchor_price": null,
+          "entry_basis": "价格偏离MA20约21.89%，本轮没有可独立确认的低风险入场结构，只锁定研究选择。",
+          "failure_basis": "高位回落失守抬升低点或资金持续转负时，不具备执行条件。",
+          "confirmation_condition": "等待独立程序识别回踩承接或新的有效结构后再判断。",
+          "avoid_condition": "远离MA20继续加速、放量滞涨或多日资金转负时避免追高。",
+          "hypothetical_entry_zone": null,
+          "hypothetical_failure_price": null,
+          "hypothetical_risk_pct": null,
+          "hypothetical_reward_R": null,
+          "verified_overhead_price": null,
+          "observation_zone": null,
+          "calculation_status": "NO_GROUNDED_SETUP"
+        }
+      ],
+      "setup_type": null,
+      "entry_zone": null,
+      "max_entry_price": null,
+      "entry_trigger": null,
+      "invalidation_price": null,
+      "invalidation_rule": null,
+      "initial_risk_pct": null,
+      "upside_to_resistance_R": null,
+      "exit_plan": null,
+      "rank": 1
+    },
+    {
+      "code": "601869",
+      "company_name": "长飞光纤",
+      "industry_name": "通信线缆及配套",
+      "current_price": 257.1,
+      "trend_name": "新一代通信网",
+      "industry_code": "S730205",
+      "market_state": "趋势确认",
+      "trend_state": "T1",
+      "status": "WAIT",
+      "wait_reason": "WAIT_CONFIRMATION",
+      "decision_reason": "MA60下方仍可观察启动或修复；尚未形成经确认的低风险入场条件",
+      "transmission": "SUPPORTED",
+      "structure_confirmed": false,
+      "data_date": "2026-12-01",
+      "price_basis": "completed_daily_bar",
+      "research_falsifier": "若高位修复后资金连续转负、价格失守抬升低点，或盈利改善主要来自不可持续项目，则领先判断失效。",
+      "source_review": "公司主营光纤光缆及相关产品，三季报冻结财务营收同比86.12%、扣非同比1846.32%、经营现金流较强；5/10/20日资金均为正，虽当日小幅流出但中期承接优于多数同业。",
+      "model_priority": null,
+      "model_reason": null,
+      "research_quality_evidence": {
+        "status": "VERIFIED",
+        "asof_date": "2026-12-01",
+        "score": 65.0,
+        "source": "FROZEN_F10_AND_COMPLETED_HISTORY_V1",
+        "components": {
+          "core_profit_yoy_pct": 1846.3219,
+          "operating_cashflow_per_share": 5.5501,
+          "core_growth_component": 1.0,
+          "cashflow_component": 1.0,
+          "peer_percentiles": {
+            "10": 1.0,
+            "20": 0.0,
+            "60": 0.0
+          },
+          "negative_cashflow_penalty": 0.0,
+          "score_is_provisional_not_probability": true
+        },
+        "report_date": "2026-09-30",
+        "notice_date": "2026-10-31",
+        "update_date": "2026-10-31"
+      },
+      "trend_phase": "TRANSITION",
+      "phase_evidence": {
+        "return_3d_pct": 27.71,
+        "return_5d_pct": 23.78,
+        "previous_5d_return_pct": -4.02,
+        "positive_days_5d": 4,
+        "negative_days_5d": 1,
+        "up_day_volume_ratio_5d": 1.024,
+        "down_day_volume_ratio_5d": 0.686,
+        "volume_ratio_1d": 1.388,
+        "volume_ratio_5d": 0.957,
+        "close_location_pct": 41.18,
+        "close_location_3d_avg_pct": 80.39,
+        "max_close_drawdown_10d_pct": -10.44,
+        "prior_5d_high": 243.58,
+        "prior_20d_low": 195.0,
+        "recent_3d_low": 200.81,
+        "fresh_break": true,
+        "pullback_low_holds": true,
+        "weak_close_high_volume": false,
+        "signal_uses_completed_bars_only": true
+      },
+      "technical_context": {
+        "ma20": 235.0775,
+        "ma60": 332.1803,
+        "support_invalidation": 236.57,
+        "breakout_level": null,
+        "prior_60d_high": 483.8,
+        "attention_resistance": {
+          "status": "VERIFIED",
+          "price": 282.0,
+          "date": "2026-11-05",
+          "source": "asof_180bar_confirmed_pivot",
+          "history_points": 180
+        },
+        "recent_acceptance": {
+          "pattern": "NO_RECENT_CLOSE_SUPPORT",
+          "support_close_band": null,
+          "support_dates": [],
+          "support_low": null,
+          "signal_day_low": 250.1,
+          "intraday_support_broken": null,
+          "lookback_trading_days": 3,
+          "data_date": "2026-12-01",
+          "observation_only": true
+        },
+        "first_effective_resistance": {
+          "date": "2026-11-05",
+          "price": 282.0
+        },
+        "distance_to_ma20_pct": 9.37,
+        "chase_risk": "high",
+        "volume_ratio_1d_vs_20d": 1.388,
+        "volume_ratio_5d_vs_20d": 0.957,
+        "relative_strength_20d_vs_market_pct": 7.36,
+        "ma20_slope_5d_pct": -4.69,
+        "close_location_pct": 41.18,
+        "higher_low": false,
+        "trend_phase": "TRANSITION",
+        "phase_evidence": {
+          "return_3d_pct": 27.71,
+          "return_5d_pct": 23.78,
+          "previous_5d_return_pct": -4.02,
+          "positive_days_5d": 4,
+          "negative_days_5d": 1,
+          "up_day_volume_ratio_5d": 1.024,
+          "down_day_volume_ratio_5d": 0.686,
+          "volume_ratio_1d": 1.388,
+          "volume_ratio_5d": 0.957,
+          "close_location_pct": 41.18,
+          "close_location_3d_avg_pct": 80.39,
+          "max_close_drawdown_10d_pct": -10.44,
+          "prior_5d_high": 243.58,
+          "prior_20d_low": 195.0,
+          "recent_3d_low": 200.81,
+          "fresh_break": true,
+          "pullback_low_holds": true,
+          "weak_close_high_volume": false,
+          "signal_uses_completed_bars_only": true
+        }
+      },
+      "entry_assessment_verification": "NO_SETUP",
+      "entry_research_scenarios": [
+        {
+          "verification": "NO_SETUP",
+          "not_buy_order": true,
+          "mode": "NO_SETUP",
+          "confirmation": "PENDING",
+          "anchor_source": null,
+          "anchor_price": null,
+          "entry_basis": "近5日快速上涨且偏离MA20约9.37%，未形成低风险确认结构，仅锁定相对研究选择。",
+          "failure_basis": "资金连续转负或修复结构低点失守时，不具备执行条件。",
+          "confirmation_condition": "等待独立程序确认可验证回踩承接或新的有效结构。",
+          "avoid_condition": "高位加速、放量滞涨、资金继续流出或风险收益不足时避免追高。",
+          "hypothetical_entry_zone": null,
+          "hypothetical_failure_price": null,
+          "hypothetical_risk_pct": null,
+          "hypothetical_reward_R": null,
+          "verified_overhead_price": null,
+          "observation_zone": null,
+          "calculation_status": "NO_GROUNDED_SETUP"
+        }
+      ],
+      "setup_type": null,
+      "entry_zone": null,
+      "max_entry_price": null,
+      "entry_trigger": null,
+      "invalidation_price": null,
+      "invalidation_rule": null,
+      "initial_risk_pct": null,
+      "upside_to_resistance_R": null,
+      "exit_plan": null,
+      "rank": 2
+    }
+  ],
+  "uncertain": [],
+  "ready": [],
+  "drop": [],
+  "fresh_mainline_provenance": {
+    "source_trade_date": "2026-12-01",
+    "run": "frozen_top5_locked_model_top1_independent_risk",
+    "old_formal_or_replay_used_as_input": false,
+    "github_actions_run_id": "46633345621",
+    "technical_rebuilt_at": "2026-12-01T19:08:05.520416+08:00",
+    "industry_handoff_sha": "7b50a7f3f865dd4ede35ef9a08702ada2299f20f",
+    "frozen_company_index_sha": "1efb356ce57be3e686fad1990f19dad1f3f6377f",
+    "company_review_sha": "25eb71afd319e166d90635c1436bfc429e934de5",
+    "company_research_admission_sha": "079caa0b2ab1ba115434eadd0073c2292c0f134b"
+  }
+}
