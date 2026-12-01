@@ -1,0 +1,63 @@
+name: Market data provider health (read-only)
+on:
+  schedule:
+    # UTC; China local 09:50, 11:00, 13:40, 14:40, 15:20.
+    - cron: '50 1 * * 1-5'
+    - cron: '0 3 * * 1-5'
+    - cron: '40 5,6 * * 1-5'
+    - cron: '20 7 * * 1-5'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/market-data-health-watch.yml'
+permissions:
+  contents: read
+concurrency:
+  group: independent-market-data-health
+  cancel-in-progress: false
+jobs:
+  read_only_health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check out reviewed diagnostic revision only
+        uses: actions/checkout@v4
+        with:
+          ref: 904d9874cd64c9c084ddd8bb9c50674c8632b18d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Verify diagnostic tests
+        run: python -m unittest discover -s tests -p test_probe_tencent_intraday_fund.py -v
+      - name: Verify actual calendar and session before public probes
+        id: session
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import sys
+          import datetime as dt
+          sys.path.insert(0, "scripts")
+          import intraday_focus_trial as f
+          now=f.p.now()
+          if now.date() not in f.covered_sessions(now.date()):
+              print("mode=skip")
+          elif dt.time(9,30)<=now.time()<dt.time(11,30) or dt.time(13,0)<=now.time()<dt.time(15,0):
+              print("mode=live")
+          elif dt.time(15,10)<=now.time()<dt.time(17,0):
+              print("mode=close")
+          else:
+              print("mode=skip")
+          PY
+      - name: Compare public fund providers
+        if: steps.session.outputs.mode == 'live' || steps.session.outputs.mode == 'close'
+        run: python scripts/probe_tencent_intraday_fund.py
+      - name: Check public board mapping and live board quotes
+        if: steps.session.outputs.mode == 'live'
+        run: python scripts/probe_eastmoney_board_search.py
+      - name: Explain diagnostic scope
+        if: always()
+        run: |
+          echo 'Read-only diagnostic. Successful workflow means execution, NOT that provider quality passed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'No production snapshots, archives, portfolio, credentials, trades, or source switch.' >> "$GITHUB_STEP_SUMMARY"
