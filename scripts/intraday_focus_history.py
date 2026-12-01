@@ -262,6 +262,8 @@ def archive_context(root, previous, today, symbols):
                 raise ValueError("ARCHIVE_ROWS")
             if dt.date.fromisoformat(d["trade_date"]).isoformat() != d["trade_date"] or d["trade_date"] > today:
                 raise ValueError("ARCHIVE_DATE")
+            if set(d)-{"trade_date","focus_stocks","focus_research"}:
+                raise ValueError("ARCHIVE_ROW_SCHEMA")
             if any(not isinstance(d.get(k, {}), dict) for k in ("focus_stocks", "focus_research")):
                 raise ValueError("ARCHIVE_ROW_SCHEMA")
         days = {d["trade_date"]: d for d in archive["days"]}

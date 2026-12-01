@@ -46,7 +46,7 @@ export default function TodayLeader({snapshot,buy,portfolio,status,tradeDate}) {
   </div>}
   <div className="today-leader-visual" title={leader?'第'+slot+'节点 · '+fmtTime(leader.last.scan_at)+' · 同节点覆盖 '+coveredCount+'/'+poolCount+'只 · '+source:'候选 '+poolCount+' 只，等待同日快照'}>
    <div className="today-leader-plot-head"><span>计划时点分时价</span><small>{leader?leader.scans.length:0}/4</small></div>
-   {leader?<FourNodeChart points={leader.scans} change={rate}/>:<span className="today-leader-chart-empty">— · — · — · —</span>}
+   {leader&&leader.scans.length?<FourNodeChart points={leader.scans} change={rate}/>:<span className="today-leader-chart-empty">— · — · — · —</span>}
   </div>
  </section>;
 }

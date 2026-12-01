@@ -303,3 +303,14 @@ test('缺失计划时点不得补造；无效行情不触发风险计划',()=>{
  assert.equal(focusQuote(x,'600988',today),null);
  assert.equal(assessHoldingRisk(owned(),x,today).state,'not_covered');
 });
+
+test('现行三级行业排名只认正式路由名次，不给未上榜行业造排名',()=>{
+ const registry={trends:[{trend_name:'主题',market_state:'趋势确认',industry_assessments:[
+  {industry_code:'S1',industry_name:'甲',market_state:'观察'},
+  {industry_code:'S2',industry_name:'乙',market_state:'趋势确认'},
+  {industry_code:'S3',industry_name:'丙',market_state:'失效'}
+ ]}]};
+ const handoff={signals:[{trend_name:'主题',rank:1,industry_codes:['S2']}]};
+ const rows=rankedIndustryTrendRows(registry,handoff,'state');
+ assert.deepEqual(rows.map(x=>[x.industry_code,x.priorityRank]),[['S2',1],['S1',null]]);
+});

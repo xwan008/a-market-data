@@ -132,7 +132,8 @@ function SnapshotPlot({rows,field,label,unit='%',scale=1,bounds=null,compact=fal
  const xp=item=>xMax===xMin?(left+w-right)/2:left+(item.at-xMin)/(xMax-xMin)*(w-left-right);
  const yp=item=>top+(high-item.value)/(high-low)*(h-top-bottom);
  const pts=data.map(x=>[xp(x),yp(x)]);
- const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ');
+ const contiguous=(i)=>i>0&&data[i].row.slot===data[i-1].row.slot+1;
+ const path=pts.map((p,i)=>(contiguous(i)?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ');
  const area=path+' L'+pts.at(-1)[0].toFixed(2)+' '+(h-bottom)+' L'+pts[0][0].toFixed(2)+' '+(h-bottom)+' Z';
  const display=value=>fixed(value,unit==='元'?2:1)+unit;
  const net=data.length>1?data.at(-1).value-data[0].value:null;
@@ -146,7 +147,7 @@ function SnapshotPlot({rows,field,label,unit='%',scale=1,bounds=null,compact=fal
    <svg viewBox={'0 0 '+w+' '+h} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label+'：'+data.map(d=>fmtTime(d.scan_at)+' '+display(d.value)).join('，')}>
     <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={toneColor} stopOpacity=".22"/><stop offset="100%" stopColor={toneColor} stopOpacity="0"/></linearGradient></defs>
     {!compact&&[0,.5,1].map((t,i)=><g key={i}><line x1={left} y1={top+t*(h-top-bottom)} x2={w-right} y2={top+t*(h-top-bottom)} className="plot-grid"/><text x={left-8} y={top+t*(h-top-bottom)+4} textAnchor="end" className="plot-axis">{display(high-t*(high-low))}</text></g>)}
-    {data.length>=2&&<path d={area} fill={'url(#'+id+')'}/>}
+    {data.length>=2&&data.slice(1).every((_,i)=>contiguous(i+1))&&<path d={area} fill={'url(#'+id+')'}/>}
     {data.length>=2&&<path className={'plot-line plot-line-'+direction} d={path} fill="none" strokeWidth={compact?2.3:2.5} strokeLinecap="round" strokeLinejoin="round"/>}
     {data.map((d,i)=>{
      const latest=i===data.length-1;
@@ -330,7 +331,7 @@ function Trends({registry,trendHandoff,snapshot,selected,setSelected}){
    <div className="sector-detail-body" role="region" aria-label={detailTabs.find(tab=>tab.id===detailView)?.label+'详情'}>
     {detailView==='chart'&&(board?<div className="sector-chart-inset sector-chart-focus"><strong>{board.name} · {pct(board.change_pct)}</strong><p>{fmtTime(board.quote_at)} · {board.source} 代理截面，非申万三级指数；不合成板块时间序列。</p></div>:<div className="sector-chart-empty"><div className="sector-chart-empty-symbol"><Activity size={19}/></div><strong>本次没有盘中数值快照</strong><p>行业独立研判、D1–D3 及历史状态仍可查看。</p><button type="button" onClick={()=>setDetailView('summary')}>查看研究研判 <ArrowRight size={14}/></button></div>)}
     {(detailView==='summary'||detailView==='evidence'||detailView==='history')&&<TrendInspector item={focus} view={detailView}/>}
-    {detailView==='crossday'&&<div className="sector-crossday-inset"><p className="muted">当前采集仅发布板块代理截面，不生成跨日板块行情序列。以下为正式行业状态历史。</p><HistoryStrip events={trendEvents(focus)}/></div>}
+    {detailView==='crossday'&&<div className="sector-crossday-inset"><p className="muted">当前采集仅发布板块代理截面，不生成跨日板块行情序列。以下为正式行业状态历史。</p><HistoryStrip events={focus?.state_history}/></div>}
 
    </div>
   </section>
