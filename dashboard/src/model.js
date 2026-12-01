@@ -4,24 +4,6 @@ export const fixed = (value,digits=2) => typeof value === 'number' && Number.isF
 export const shanghaiDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 export const fmtTime = value => { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date); };
 export const pct = number => typeof number === 'number' && Number.isFinite(number) ? `${number > 0 ? '+' : ''}${fixed(number)}%` : '—';
-export const extractRecords = history => {
-  if (Array.isArray(history)) return history;
-  if (!history || typeof history !== 'object') return [];
-  return Object.entries(history).flatMap(([key, item]) => {
-    if (Array.isArray(item)) return item;
-    if (item && typeof item === 'object') return [{...item, key}];
-    return [];
-  });
-};
-// 同一板块/个股在一天中可能存在多轮记录，只展示该分组最新的已归档轮次。
-export const latestMonitorRecords = history => {
-  if (Array.isArray(history)) return history;
-  if (!history || typeof history !== 'object') return [];
-  return Object.entries(history).flatMap(([key,record]) => {
-    const latest = Array.isArray(record) ? record.at(-1) : record;
-    return latest && typeof latest === 'object' ? [{...latest,key}] : [];
-  });
-};
 // Current published SHADOW envelope only. UI observations are not live execution prices.
 const FOCUS_SLOTS=['0937','1037','1317','1427'];
 const positive=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;
@@ -178,24 +160,6 @@ export function summarizeTrades(rawRecords) {
 export const formatSource = state => ({OK:'已连接',NOT_PUBLISHED:'尚未发布',NOT_CONFIGURED:'待配置',UNAUTHORIZED:'无访问权限',UNEXPECTED_SCHEMA:'结构不匹配',PAGINATION_INCOMPLETE:'分页读取未完成'}[state] || (state ? '暂不可用' : '未检查'));
 
 
-// 仅根据文件中真实的同交易日有效扫描绘图；不插值、不生成合成评分。
-export function validSnapshots(history, tradeDate) {
-  if (!Array.isArray(history) || !/^\d{4}-\d{2}-\d{2}$/.test(String(tradeDate||''))) return [];
-  const byTime = new Map();
-  for (const item of history) {
-    if (!item || item.data_quality !== 'READY' || typeof item.scan_at !== 'string' ||
-        !item.scan_at.startsWith(tradeDate) || Number.isNaN(Date.parse(item.scan_at))) continue;
-    byTime.set(item.scan_at, item);
-  }
-  return [...byTime.values()].sort((a,b)=>Date.parse(a.scan_at)-Date.parse(b.scan_at));
-}
-
-export const snapshotChange = (rows, field, multiplier=1) => {
-  const samples=rows.filter(row=>typeof row?.[field]==='number' && Number.isFinite(row[field]));
-  if(samples.length<2)return null;
-  return (samples.at(-1)[field]-samples[0][field])*multiplier;
-};
-
 // 正式研究状态排序独立于 handoff rank，其他未知状态放最后；额外的「趋势扩散」归入确认级。
 const MARKET_STATE_ORDER=new Map([['趋势确认',0],['趋势扩散',0],['候选趋势',1],['观察',2],['新异动',3],['高潮/衰退',4],['失效',5]]);
 const BUY_STATUS_ORDER={READY:0,WAIT:1};
@@ -208,36 +172,8 @@ export function rankedBuyRows(items){
     return x===y?0:x-y;
   });
 }
-// 只有 trend_handoff 中明确提供的 rank 才是正式名次，其余标为未上榜。
-export function rankedTrendRows(registry, handoff, history, tradeDate, mode='formal') {
-  const priority=new Map((Array.isArray(handoff?.signals)?handoff.signals:[])
-    .filter(x=>Number.isInteger(x?.rank)&&x.rank>0&&x.trend_name)
-    .map(x=>[x.trend_name,x.rank]));
-  const items=(Array.isArray(registry?.trends)?registry.trends:[])
-    .filter(item=>['趋势确认','候选趋势','观察'].includes(item?.market_state)&&item?.lifecycle_status!=='已失效')
-    .map((item,index)=>{
-    const records=validSnapshots(history?.[item.trend_name],tradeDate);
-    return {...item,priorityRank:priority.get(item.trend_name)??null,
-      intradayDelta:snapshotChange(records,'up_ratio',100),originalIndex:index};
-  });
-  const formal=(a,b)=>(a.priorityRank??Infinity)-(b.priorityRank??Infinity) || a.originalIndex-b.originalIndex;
-  if(mode==='state')return items.sort((a,b)=>
-    (MARKET_STATE_ORDER.get(a.market_state)??6)-(MARKET_STATE_ORDER.get(b.market_state)??6) || formal(a,b));
-  if(mode==='change') return items.sort((a,b)=>{
-    const aa=a.intradayDelta==null?-1:Math.abs(a.intradayDelta);
-    const bb=b.intradayDelta==null?-1:Math.abs(b.intradayDelta);
-    return bb-aa || formal(a,b);
-  });
-  return items.sort(formal);
-}
-
-
 // 新版板块趋势榜以真实申万三级行业展示，保留原主题为研究容器。
-// 历史归档尚未具备独立SW3生命周期时，继续使用旧主题行，绝不事后重写。
-export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, mode='formal') {
-  if (String(registry?.trade_date||'') < '2026-11-16') {
-    return rankedTrendRows(registry, handoff, history, tradeDate, mode);
-  }
+export function rankedIndustryTrendRows(registry, handoff, mode='formal') {
   const priorities=new Map((Array.isArray(handoff?.signals)?handoff.signals:[])
     .filter(x=>Number.isInteger(x?.rank)&&x.rank>0&&x.trend_name)
     .map(x=>[x.trend_name,x]));
@@ -251,8 +187,6 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
       const episodes=assessment?.industry_lifecycle?.episodes||[];
       const episode=episodes.at(-1)||{};
       const isRouted=signal?.industry_codes?.includes(assessment.industry_code)===true;
-      // 盘中主题聚合数据不得冒充三级行业独立行情。
-      const records=validSnapshots(history?.[assessment.industry_code],tradeDate);
       items.push({
         ...theme,
         trend_name:theme.trend_name+' - '+assessment.industry_name,
@@ -271,7 +205,6 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
         last_verified_trade_date:assessment.evidence_trade_date||theme.last_verified_trade_date,
         priorityRank:isRouted?signal.rank:null,
         prioritySubRank:isRouted?signal.industry_codes.indexOf(assessment.industry_code)+1:null,
-        intradayDelta:snapshotChange(records,'up_ratio',100),
         originalIndex:items.length,
       });
     }
@@ -281,11 +214,6 @@ export function rankedIndustryTrendRows(registry, handoff, history, tradeDate, m
     || a.originalIndex-b.originalIndex;
   if(mode==='state')return items.sort((a,b)=>
     (MARKET_STATE_ORDER.get(a.market_state)??6)-(MARKET_STATE_ORDER.get(b.market_state)??6)||formal(a,b));
-  if(mode==='change')return items.sort((a,b)=>{
-    const aa=a.intradayDelta==null?-1:Math.abs(a.intradayDelta);
-    const bb=b.intradayDelta==null?-1:Math.abs(b.intradayDelta);
-    return bb-aa||formal(a,b);
-  });
   return items.sort(formal);
 }
 

@@ -210,7 +210,7 @@ function holdingIntradayPresentation(assessment){
 function Overview({registry,trendHandoff,buy,snapshot,portfolio,status,onSection,monitorUi,setMonitorUi}){
  const day=shanghaiDay();
  const current=status.focusSnapshot==='OK'&&focusSnapshotValid(snapshot,day);
- const ranked=rankedIndustryTrendRows(registry,trendHandoff,{},null);
+ const ranked=rankedIndustryTrendRows(registry,trendHandoff);
  const official=ranked.filter(x=>x.priorityRank!=null).slice(0,5);
  const trendOptions=current?focusBoards(snapshot,day).map(b=>({...b,id:[b.source,b.board_code,b.taxonomy].join('|')})):[];
  const active=trendOptions.find(x=>x.id===monitorUi.sector)||trendOptions[0];
@@ -307,7 +307,7 @@ function Trends({registry,trendHandoff,snapshot,selected,setSelected}){
  const [sortMode,setSortMode]=useState('state');
  const [detailView,setDetailView]=useState('chart');
  const day=focusSnapshotValid(snapshot,shanghaiDay())?shanghaiDay():null;
- const rows=rankedIndustryTrendRows(registry,trendHandoff,{},null,sortMode);
+ const rows=rankedIndustryTrendRows(registry,trendHandoff,sortMode);
  const officialCount=rows.filter(x=>x.priorityRank!=null).length;
  const focus=rows.find(i=>i.trend_name===selected?.trend_name)||rows[0];
  const board=focusIndustryBoard(snapshot,focus?.industry_names?.[0],day);
