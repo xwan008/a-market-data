@@ -1,10 +1,12 @@
 """Regression of effective archive versioning, no live quotes or model calls."""
 import json
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 
 from analyze import compile_results
+from archive_signals import sync_published
 from buy_archive_revision import (FORMAL, HANDOFF, PAIR, sha_blob, pair_identity,
                                   promote_revision, read_effective_formal,
                                   verify_effective_archive, write_json)
@@ -17,14 +19,14 @@ def raw(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
 
 
-def make_pair(run, code, previous=None, kind="manual_full_rerun", day=DAY):
+def make_pair(run, code, previous=None, kind="manual_full_rerun", day=DAY, upstream=UPSTREAM):
     item = {"code": code, "company_name": code, "trend_name": "PCB", "rank": 1}
     f = {"trade_date": day, "run_id": run, "mode": "FORMAL", "status": "COMPLETE",
          "production_eligible": True, "selection_policy": "MODEL_TOP1_V1_6_R1",
          "top1_decisions": [{"top1_code": code, "risk_status": "WAIT"}],
          "python_top5_by_industry": [{"selected_codes": [code]}],
          "ready": [], "wait": [item], "uncertain": [], "drop": [],
-         "fresh_mainline_provenance": {"industry_handoff_sha": UPSTREAM}}
+         "fresh_mainline_provenance": {"industry_handoff_sha": upstream}}
     if previous is not None:
         identity = pair_identity(previous, day)
         audit = {"supersedes_run_id": identity["run_id"],
@@ -77,7 +79,9 @@ class BuyArchiveRevisionTests(unittest.TestCase):
         self.assertEqual((backup / FORMAL).read_bytes(), self.first[0])
         self.assertEqual((backup / HANDOFF).read_bytes(), self.first[1])
         self.assertEqual((backup / "manifest.json").read_bytes(), original_manifest)
-        self.assertEqual(read_effective_formal(self.folder)["run_id"], "second")
+        effective = read_effective_formal(self.folder)
+        self.assertEqual(effective["run_id"], "second")
+        self.assertEqual(effective["python_top5_by_industry"][0]["selected_codes"], ["002916"])
         self.assertEqual(promote_revision(self.folder, self.first, self.second), "existing")
         summary = compile_results(self.base)
         self.assertEqual(summary["stock_signals"], 1)
@@ -120,12 +124,85 @@ class BuyArchiveRevisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_effective_formal(self.folder)
 
+    def test_independent_reader_replays_missed_publications_and_is_idempotent(self):
+        root = self.base
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        def g(*args):
+            return subprocess.check_output(["git", "-C", str(root), *args]).decode().strip()
+        g("config", "user.email", "test@example.com")
+        g("config", "user.name", "test")
+        research = root / "research"
+        research.mkdir()
+        validation = root / "validation"
+        folder = validation / "archive" / DAY
+        board = raw({"trade_date": DAY, "result_kind": "a_share_trend_handoff"})
+        (research / "trend_handoff.json").write_bytes(board)
+        upstream = sha_blob(board)
+        first = make_pair("first", "002913", upstream=upstream)
+        second = make_pair("second", "002916", first, upstream=upstream)
+        seed(folder, first)
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        manifest["sources"]["trend_handoff.json"]["git_blob_sha"] = upstream
+        write_json(folder / "manifest.json", manifest)
+        def commit(pair, message):
+            for name, data in zip(PAIR, pair):
+                (research / name).write_bytes(data)
+            g("add", "research")
+            g("commit", "-qm", message)
+            return g("rev-parse", "HEAD")
+        anchor = commit(first, "first publication")
+        write_json(validation / "archive_sync_state.json",
+                   {"schema_version": 1, "last_scanned_main_commit": anchor})
+        middle = commit(second, "authorized rerun")
+        changed_board = raw({"trade_date": DAY, "result_kind": "a_share_trend_handoff",
+                             "revision": 2})
+        (research / "trend_handoff.json").write_bytes(changed_board)
+        third = make_pair("third", "002815", second, "preopen_recovery",
+                          upstream=sha_blob(changed_board))
+        head = commit(third, "recovered publication")
+        # Next-day production state must not cause the reader to miss earlier
+        # same-day revisions; the pinned first-parent commits are authoritative.
+        sync_published(root, validation)
+        self.assertEqual(read_effective_formal(folder)["run_id"], "third")
+        m = json.loads((folder / "manifest.json").read_bytes())
+        self.assertEqual([r["publication_commit"] for r in m["buy_revision_history"]],
+                         [middle, head])
+        self.assertEqual(m["buy_source_industry_handoff_sha"], sha_blob(changed_board))
+        self.assertEqual(m["sources"]["trend_handoff.json"]["git_blob_sha"], upstream)
+        self.assertEqual(json.loads((validation / "archive_sync_state.json").read_bytes())
+                         ["last_scanned_main_commit"], head)
+        sync_published(root, validation)
+        self.assertEqual(len(json.loads((folder / "manifest.json").read_bytes())
+                             ["buy_revision_history"]), 2)
+        compile_results(validation)
+        rows = json.loads((validation / "results" / "stocks.json").read_bytes())["items"]
+        self.assertEqual([r["code"] for r in rows], ["002815"])
+        self.assertEqual(rows[0]["horizons"]["1"]["sector_benchmark_reason"],
+                         "buy_upstream_differs_from_frozen_board_archive")
+
+    def test_independent_reader_rejects_missing_checkpoint_without_writing(self):
+        root = self.base
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.email=test@example.com",
+                        "-c", "user.name=test", "commit", "--allow-empty", "-qm", "anchor"],
+                       check=True)
+        validation = root / "validation"
+        validation.mkdir()
+        state = validation / "archive_sync_state.json"
+        write_json(state, {"last_scanned_main_commit": "a" * 40})
+        original = state.read_bytes()
+        with self.assertRaises(ValueError):
+            sync_published(root, validation)
+        self.assertEqual(state.read_bytes(), original)
+
     def test_real_20261130_migration(self):
         folder = Path(__file__).resolve().parent / "archive" / DAY
         effective = verify_effective_archive(folder)
         self.assertEqual(effective["run_id"], "trend-buy-formal-main-46542266745")
         pcb = next(g for g in effective["top1_by_industry"] if g["industry_code"] == "S270202")
         self.assertEqual(pcb["items"][0]["code"], "002916")
+        selected = next(g for g in effective["python_top5_by_industry"] if g["industry_code"] == "S270202")
+        self.assertEqual(selected["selected_codes"], ["002913", "002916", "603386", "603920", "002384"])
         old = folder / "revisions" / "trend-buy-formal-main-46406099522"
         self.assertEqual(sha_blob((old / FORMAL).read_bytes()),
                          "6d44c084b432fd75ff54f768a4dfb5a3691ff25a")

@@ -176,11 +176,7 @@ jobs:
           if manual:
               assert all(f['manual_full_rerun'].get(k)==value for k,value in manual.items()),'MANUAL_RERUN_AUDIT_MISMATCH'
           PY
-          # Same-session revisions advance the effective historical archive in
-          # the very same commit; original pairs are retained under revisions/.
-          python validation/archive_signals.py --sync-published-revision
           git add research/trend_buy_formal_result.json research/trend_buy_handoff.json
-          git add -- validation/archive/
           git commit -m "research: sole formal locked TOP1 result and handoff"
           python - <<'PY'
           import json,sys
@@ -193,11 +189,6 @@ jobs:
           for p in research/trend_buy_formal_result.json research/trend_buy_handoff.json; do
             git show "origin/main:$p" | cmp - "$p"
           done
-          while IFS= read -r p; do
-            if [[ "$p" == validation/archive/* ]]; then
-              git show "origin/main:$p" | cmp - "$p"
-            fi
-          done < <(git diff-tree --no-commit-id --name-only -r HEAD)
           python - <<'PY'
           import json,subprocess
           from pathlib import Path

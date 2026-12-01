@@ -314,6 +314,10 @@ def compile_results(base=BASE) -> dict:
     for day, folder in days:
         formal = read_effective_formal(folder)
         universe = registry_by_day[day]
+        manifest = load(folder / "manifest.json")
+        upstream = manifest.get("buy_source_industry_handoff_sha")
+        original_upstream = manifest.get("sources", {}).get("trend_handoff.json", {}).get("git_blob_sha")
+        same_sector_basis = not upstream or upstream == original_upstream
         for status in ("ready", "wait", "uncertain", "drop"):
             for item in formal.get(status, []):
                 code = str(item.get("code", "")).zfill(6)
@@ -328,7 +332,7 @@ def compile_results(base=BASE) -> dict:
                 for horizon in HORIZONS:
                     result = (future_result(code, day, horizon, snapshots, calendar, last_price_day)
                               if last_price_day else {"state": "pending"})
-                    frozen = universe.get(sector, {})
+                    frozen = universe.get(sector, {}) if same_sector_basis else {}
                     benchmark = (basket_result(frozen.get("constituents", [])
                                                if frozen.get("constituents_usable") else [],
                                                day, horizon, snapshots, calendar, last_price_day)
@@ -338,6 +342,8 @@ def compile_results(base=BASE) -> dict:
                             result["return_pct"] - benchmark["return_pct"], 3)
                     else:
                         result["excess_vs_sector_pct"] = None
+                        if not same_sector_basis:
+                            result["sector_benchmark_reason"] = "buy_upstream_differs_from_frozen_board_archive"
                     r["horizons"][str(horizon)] = result
                 stock_signals.append(r)
 

@@ -11,6 +11,7 @@ on:
       - "validation/archive_signals.py"
       - "validation/buy_archive_revision.py"
       - "validation/analyze.py"
+      - ".github/workflows/validation-archive.yml"
   # GITHUB_TOKEN commits from the formal workflow do not trigger push workflows.
   # Observe the workflow completion instead; archive_signals.py independently
   # verifies that all four official files form a complete same-day publication.
@@ -39,20 +40,14 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Test validation logic without invoking research jobs
         run: python -m unittest discover -s validation -p 'test_*.py' -v
-      - name: Archive verified formal results for the reference session
-        shell: bash
-        run: |
-          if [[ "${{ github.event_name }}" == workflow_run || "${{ github.event_name }}" == push ]]; then
-            day=$(python -c 'import json; print(json.load(open("research/trend_buy_formal_result.json"))["trade_date"])')
-            python validation/archive_signals.py --trade-date "$day"
-          else
-            python validation/archive_signals.py
-          fi
+      - name: Reconcile published formal pairs from pinned main history
+        run: python validation/archive_signals.py
       - name: Capture completed-day prices and recompute analysis
         run: python validation/analyze.py
       - name: Verify writes are isolated to validation directory

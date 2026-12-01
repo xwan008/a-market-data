@@ -1,8 +1,8 @@
 """Effective historical buy pair; immutable prior versions retained for audit.
 
-Only the already-authorized formal publication path may promote a revision.
-Validation consumes the canonical pair, never re-ranks companies or reads prices
-to decide which version is effective.
+Only the independent reader of already-authorized main publications promotes
+a revision. Validation never re-ranks companies or reads prices to decide
+which version is effective.
 """
 from __future__ import annotations
 
@@ -144,12 +144,12 @@ def read_effective_formal(folder):
     return json.loads((folder / FORMAL).read_bytes())
 
 
-def promote_revision(folder, previous, current, recorded_at=None):
-    """Stage a verified revision for the SAME atomic Git commit as publication.
+def promote_revision(folder, previous, current, recorded_at=None, publication_commit=None):
+    """Reconcile an already-published main revision with its exact predecessor.
 
-    previous must be the actual HEAD pair, not a model-provided or historical
-    reconstruction. The calling formal workflow already rechecks authorization
-    and the exchange preopen window before publishing/pushing.
+    The caller verifies the pinned publication and its actual upstream handoff.
+    The original board/universe remains frozen even if the board was corrected
+    before the buy rerun; analysis must not mix that different board benchmark.
     """
     day = folder.name
     prior, new, kind = replacement_audit(previous, current, day)
@@ -164,11 +164,8 @@ def promote_revision(folder, previous, current, recorded_at=None):
     require(archived == previous and archived_id == prior,
             "BUY_ARCHIVE_PREDECESSOR_NOT_EFFECTIVE")
     f = json.loads(current[0])
-    # The original board/universe archive stays frozen; do not mix a different
-    # upstream handoff into that point-in-time archive.
-    require(f.get("fresh_mainline_provenance", {}).get("industry_handoff_sha")
-            == manifest["sources"]["trend_handoff.json"]["git_blob_sha"],
-            "BUY_ARCHIVE_UPSTREAM_HANDOFF_CHANGED")
+    upstream = f.get("fresh_mainline_provenance", {}).get("industry_handoff_sha")
+    require(bool(upstream), "BUY_ARCHIVE_PUBLICATION_UPSTREAM_MISSING")
     saved = folder / "revisions" / prior["run_id"]
     require(not saved.exists(), "BUY_ARCHIVE_REVISION_ALREADY_EXISTS")
     original_manifest = (folder / "manifest.json").read_bytes()
@@ -179,6 +176,10 @@ def promote_revision(folder, previous, current, recorded_at=None):
     row = {**prior, "superseded_by_run_id": new["run_id"],
            "revision_kind": kind, "audit_path": "revisions/" + prior["run_id"],
            "recorded_at": recorded_at or datetime.now(TZ).isoformat()}
+    if publication_commit is not None:
+        row["publication_commit"] = publication_commit
+        manifest["buy_publication_commit"] = publication_commit
+    manifest["buy_source_industry_handoff_sha"] = upstream
     manifest.setdefault("buy_revision_history", []).append(row)
     manifest["archive_policy"] = "immutable_with_preopen_buy_revisions"
     manifest["research_run_id"] = new["run_id"]
