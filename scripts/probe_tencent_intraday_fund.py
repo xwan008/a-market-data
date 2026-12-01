@@ -121,6 +121,29 @@ def close_diagnostic(sym, trend, summary, history, minute, sina, tencent, units,
         out["reason"]=str(exc)[:100]
     return out
 
+def lunch_diagnostic(trend, summary, summary_received, minute, sina, tencent, units):
+    """Stable midday pause comparison. Not a LIVE or completed-session acceptance."""
+    result={"status":"UNVERIFIED","reason":None}
+    try:
+        stamp=dt.datetime.fromisoformat(trend["asof"])
+        require(dt.time(11,35)<=summary_received.time()<dt.time(12,55),"NOT_STABLE_LUNCH_WINDOW")
+        require(stamp.date()==summary_received.date() and trend["quality"]=="LUNCH_LAST_QUOTE" and stamp.time() in (dt.time(11,29),dt.time(11,30)),"LUNCH_TREND_NOT_CURRENT")
+        require(not trend["missing_minutes"] and not trend["excluded_future"],"LUNCH_TREND_INCOMPLETE")
+        require(units and all(q.get("quality")=="LUNCH_LAST_QUOTE" for q in (minute,sina,tencent)),"LUNCH_QUOTE_UNVERIFIED")
+        end=trend["rows"][-1]
+        result["price_matches"]=all(abs(end["price"]-q["price"])<.005 for q in (sina,tencent))
+        result["class_differences_cny"]={k:summary[v]-end[k] for k,v in SUMMARY_FIELDS.items()}
+        amount=frozen.numeric(sina["amount_raw"])
+        result["summary_turnover_matches"]=amount>0 and max(abs((summary["mainIn"]+summary["retailIn"])/amount-1),abs((summary["mainOut"]+summary["retailOut"])/amount-1))<=.01
+        result["summary_matches_endpoint"]=all(abs(v)<=2 for v in result["class_differences_cny"].values())
+        if result["price_matches"] and result["summary_turnover_matches"] and result["summary_matches_endpoint"]:
+            result["status"]="LUNCH_RECONCILED_DIAGNOSTIC"
+        else:
+            result["reason"]="LUNCH_SUMMARY_OR_PRICE_MISMATCH"
+    except (ValueError,KeyError,TypeError,OverflowError) as exc:
+        result["reason"]=str(exc)[:100]
+    return result
+
 def compare(sym, trend, summary, summary_received, minute, sina, tencent, units):
     rows=trend["rows"]; end=rows[-1]
     mp={r["time"]:r for r in minute.get("points",[])}
@@ -186,6 +209,8 @@ def probe(sym):
         trend,received=cs["trend"]["data"]; today,summary_received=cs["summary"]["data"]
         t=parse_trend(sym,trend,received); summary=parse_summary(sym,today)
         out["tencent"]=compare(sym,t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
+        if dt.time(11,35)<=summary_received.time()<dt.time(12,55):
+            out["tencent"]["lunch_diagnostic"]=lunch_diagnostic(t,summary,summary_received,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"])
         if summary_received.time()>=dt.time(15,0):
             try:
                 history,_=qq_read(sym,"historyFundFlow")

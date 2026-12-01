@@ -51,6 +51,11 @@ class ProbeTest(unittest.TestCase):
         r=m.close_diagnostic(self.sym,t,{}, {},{}, {},{},False,self.now)
         self.assertEqual(r["status"],"UNVERIFIED")
         self.assertEqual(r["reason"],"NOT_COMPLETED_SESSION")
+    def test_lunch_diagnostic_never_promotes_intraday(self):
+        t=m.parse_trend(self.sym,self.raw,self.now)
+        r=m.lunch_diagnostic(t,{},self.now,{}, {},{},False)
+        self.assertEqual(r["status"],"UNVERIFIED")
+        self.assertEqual(r["reason"],"NOT_STABLE_LUNCH_WINDOW")
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)
