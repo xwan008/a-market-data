@@ -127,6 +127,37 @@ def offset_diagnostic(rows, minute):
         out[str(shift)]=stat
     return out
 
+def session_boundary_diagnostic(trend, minute):
+    """Read-only audit; a repeated boundary value is not a new trading minute."""
+    fp={r["time"]:r for r in trend["rows"]}
+    mp={r["time"]:r for r in minute.get("points",[])}
+    keys=tuple(MINUTE_FIELDS)
+    labels=("1127","1128","1129","1130","1300","1301","1302","1303","1458","1459","1500")
+    def boundary(a,b):
+        if a not in fp or b not in fp:
+            return {"status":"NOT_PRESENT"}
+        diff={k:fp[b][k]-fp[a][k] for k in keys}
+        price_diff=round(fp[b]["price"]-fp[a]["price"],6)
+        return {"status":"EXACT_REPEAT" if all(v==0 for v in diff.values()) and abs(price_diff)<.005 else "DISTINCT_VALUES",
+                "five_class_delta_cny":diff,"price_delta":price_diff}
+    out={"production_eligible":False,"raw_boundary_rows":{k:fp[k] for k in labels if k in fp},
+         "quote_boundary_rows":{k:mp[k] for k in labels if k in mp},
+         "lunch_boundary":boundary("1129","1130"),"close_boundary":boundary("1459","1500"),
+         "sessions":{}}
+    for name,begin,end in (("AM","0930","1130"),("PM","1300","1500")):
+        rows=[r for r in trend["rows"] if begin<=r["time"]<=end]
+        quotes=[r for r in minute.get("points",[]) if begin<=r["time"]<=end]
+        if rows:
+            out["sessions"][name]={"count":len(rows),"first":rows[0]["time"],"last":rows[-1]["time"],
+                 "offsets":offset_diagnostic(rows,{"points":quotes})}
+    if "1130" in mp and "1129" in fp:
+        out["1129_matches_morning_close_price"]=abs(fp["1129"]["price"]-mp["1130"]["price"])<.005
+    if "1130" in mp and "1130" in fp:
+        out["1130_matches_morning_close_price"]=abs(fp["1130"]["price"]-mp["1130"]["price"])<.005
+    if "1130" in mp and "1300" in mp:
+        out["quote_lunch_turnover_change_cny"]=mp["1300"]["cumulative_amount_raw"]-mp["1130"]["cumulative_amount_raw"]
+    return out
+
 def close_diagnostic(sym, trend, summary, history, minute, sina, tencent, units, summary_received):
     """Separate completed-session test; never backfill or promote a live observation."""
     out={"status":"UNVERIFIED","reason":None}
@@ -303,6 +334,7 @@ def probe(sym):
                 out["tencent"]["close_diagnostic"]=close_diagnostic(sym,t,summary,history,focus.data(cs,"minute"),focus.data(cs,"sina_quote"),focus.data(cs,"tencent_quote"),focus.metrics(cs)["volume_units_crosschecked"],summary_received)
             except Exception as exc:
                 out["tencent"]["close_diagnostic"]={"status":"UNVERIFIED","reason":type(exc).__name__}
+        out["tencent"]["boundary_diagnostic"]=session_boundary_diagnostic(t,focus.data(cs,"minute"))
         # The raw diagnostic remains visible; compatible results are a separate, non-admitted candidate.
         try:
             norm=normalize_start_labeled(t)

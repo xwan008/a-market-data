@@ -127,6 +127,18 @@ class ProbeTest(unittest.TestCase):
         summary["mainNetIn"]=1010
         self.assertEqual(m.lunch_diagnostic(n,summary,now,q,q,q,True)["status"],"UNVERIFIED")
 
+    def test_boundary_repeat_and_revision_distinguished(self):
+        now=dt.datetime(2026,12,1,13,10,10,tzinfo=m.p.TZ)
+        raw={"stockCode":self.sym,"minList":[self.point("202612011129",100),self.point("202612011130",100),self.point("202612011300",200)]}
+        result=m.session_boundary_diagnostic(m.parse_trend(self.sym,raw,now),{})
+        self.assertEqual(result["lunch_boundary"]["status"],"EXACT_REPEAT")
+        self.assertEqual(result["sessions"]["AM"]["count"],2)
+        self.assertFalse(result["production_eligible"])
+        raw["minList"][1]=self.point("202612011130",150)
+        result=m.session_boundary_diagnostic(m.parse_trend(self.sym,raw,now),{})
+        self.assertEqual(result["lunch_boundary"]["status"],"DISTINCT_VALUES")
+        self.assertEqual(result["lunch_boundary"]["five_class_delta_cny"]["main_net"],50)
+
     def test_no_production_promotion(self):
         t=m.parse_trend(self.sym,self.raw,self.now)
         r=m.compare(self.sym,t,{},self.now,{}, {},{},False)
