@@ -290,8 +290,9 @@ test('当前快照同日校验、真实计划点、前复权日K与代理分开�
  assert.equal(focusIndustryBoard(x,'黄金',today).name,'黄金代理');
  assert.equal(focusIndustryBoard(x,'其他行业',today),null);
  assert.equal(focusQuote(x,'600988','2026-10-13'),null);
- assert.equal(focusQuote({...x,mode:'FORMAL'},'600988',today),null);
- assert.equal(focusQuote({...x,production_eligible:true},'600988',today),null);
+ assert.equal(focusQuote({...x,mode:'SHADOW'},'600988',today),null);
+ assert.equal(focusQuote({...x,research_only:false},'600988',today),null);
+ assert.equal(focusQuote({...x,schema_version:2,result_kind:'a_share_intraday_focus_shadow',mode:'SHADOW',production_eligible:false},'600988',today),null);
  x.stocks.sh600988.components.tencent_quote.data.received_at=today+'T14:29:00+08:00';
  assert.equal(focusQuote(x,'600988',today),null);
 });
