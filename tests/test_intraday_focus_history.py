@@ -150,5 +150,17 @@ class FocusHistoryTests(unittest.TestCase):
             h.session_dates(days,"2026-11-07")
 
 
+    def test_upstream_stock_summary_adds_7d_without_breaking_research(self):
+        from build_history import build_stock_summary
+        rows = [{"date": f"2026-09-{d:02d}", "close": 100 + d,
+                 "high": 101 + d, "low": 99 + d, "confidence": "high"}
+                for d in range(15, 23)]
+        data = build_stock_summary({"history": rows}, expected_trade_date="2026-09-22")
+        self.assertAlmostEqual(data["close_change_7d_pct"], (122 / 115 - 1) * 100, places=4)
+        self.assertIn("close_change_5d_pct", data)  # Other formal research remains untouched.
+        self.assertEqual(build_stock_summary({"history": rows[:-1]},
+                         expected_trade_date="2026-09-21")["close_change_7d_pct"], None)
+
+
 if __name__ == "__main__":
     unittest.main()

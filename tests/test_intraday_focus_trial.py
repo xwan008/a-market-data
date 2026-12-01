@@ -47,12 +47,19 @@ class FocusTests(unittest.TestCase):
                 f.previous_session(dt.date(2027,1,1))
     def test_calendar_failure_blocks_collection(self):
         with patch.object(f.p,"now",return_value=dt.datetime(2027,1,4,9,37,tzinfo=f.p.TZ)), \
-             patch.dict(f.os.environ,{"FOCUS_MODE":"SHADOW"}), \
              patch.object(f,"exchange_sessions",side_effect=ValueError("EXCHANGE_CALENDAR_UNAVAILABLE")), \
              patch.object(f,"collect") as collect:
             with self.assertRaisesRegex(SystemExit,"FOCUS_CALENDAR_BLOCKED:EXCHANGE_CALENDAR_UNAVAILABLE"):
                 f.main()
             collect.assert_not_called()
+    def test_out_of_slot_cannot_enter_collection(self):
+        with patch.object(f.p,"now",return_value=dt.datetime(2026,11,30,15,5,tzinfo=f.p.TZ)), \
+             patch.object(f,"planned_slot",return_value=None), \
+             patch.object(f,"holdings") as holdings, patch.object(f,"collect") as collect:
+            f.main()
+            holdings.assert_not_called()
+            collect.assert_not_called()
+
     def test_calendar_fetch_uses_published_sessions(self):
         from types import SimpleNamespace
         fake=SimpleNamespace(tool_trade_date_hist_sina=lambda:{"trade_date":["2027-01-05","2026-12-31","2027-01-04","2027-01-04"]})
