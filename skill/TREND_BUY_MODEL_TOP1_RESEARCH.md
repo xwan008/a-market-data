@@ -98,7 +98,7 @@ COMPLETE 还须 completion_gate（input_verified、five_categories_searched、co
 
 每次新研究的COMPLETE项另附 `entry_assessment`，只在选择锁定后生成，按第5.1节契约；不得改写已锁定选择。
 
-下列完整证据规范必须执行；程序校验结构、日期、名单和声明，不能替代真实工具调用及来源事实审计。源SHA绑定冻结名单；开盘前自动故障恢复、人工全量重跑与有效决策保护按主协议第4节执行；人工全量重跑的全部新研究按主协议绑定同一授权ID及新冻结admission SHA。未验收的研究结果不得改标签冒充有效选择。
+本协议第0–4.1节的完整研究与证据规范必须执行；程序校验结构、日期、名单和声明，不能替代真实工具调用及来源事实审计。源SHA绑定冻结名单；开盘前自动故障恢复、人工全量重跑与有效决策保护按主协议第4节执行；人工全量重跑的全部新研究按主协议绑定同一授权ID及新冻结admission SHA。未验收的研究结果不得改标签冒充有效选择。
 
 ### 研究记录与审计字段
 - trade_date, as_of, research_started_at, research_finished_at, industry_code, candidate_codes（初筛原始顺序）, source_blob, prompt_version（按上文机器契约填写）、model_version（实际运行模型技术标识，未知则UNKNOWN）。
