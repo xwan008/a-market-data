@@ -713,23 +713,17 @@ def resolve_flow_anchors(rows):
 
 def main():
     start=p.now()
-    shadow=os.environ.get("FOCUS_MODE")=="SHADOW"
-    if shadow:
-        try:
-            slot=planned_slot(start)
-            if slot is None:
-                print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
-                return
-            expected=previous_session(start.date())
-        except ValueError as exc:
-            raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
-        # Calendar I/O may take time; never collect outside the original slot window.
-        if not 0<=(p.now()-slot).total_seconds()<=150:
-            print("FOCUS_SKIP_SLOT_EXPIRED_AFTER_CALENDAR")
+    try:
+        slot=planned_slot(start)
+        if slot is None:
+            print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
             return
-    else:
-        slot=None
-        expected=os.environ.get("EXPECTED_BASELINE_DATE")
+        expected=previous_session(start.date())
+    except ValueError as exc:
+        raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
+    if not 0<=(p.now()-slot).total_seconds()<=150:
+        print("FOCUS_SKIP_SLOT_EXPIRED_AFTER_CALENDAR")
+        return
     if not expected:
         raise SystemExit("EXPECTED_BASELINE_DATE_REQUIRED")
     previous=history.previous_snapshot(ROOT)
@@ -777,7 +771,7 @@ def main():
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
-    if shadow and archive is not None:
+    if archive is not None:
         # Only public previous-scan observations; no new personalized research or orders.
         target=ROOT/"research/intraday_crossday_archive.json"
         if archive!=history.load(target):
@@ -787,15 +781,15 @@ def main():
     board_data=board.get("data",{})
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
     for row in rows.values():
-        row["core_gate"]=stock_gate(row,expected) if shadow else "CLOSE_TEST_ONLY"
+        row["core_gate"]=stock_gate(row,expected)
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
-    status="CLOSE_TEST_ONLY" if not shadow else ("NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED"))
-    if shadow and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and not data(row["components"],"fund_flow").get("missing_minutes") and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
+    status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED")
+    if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and not data(row["components"],"fund_flow").get("missing_minutes") and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status="CORE_AND_CONTEXT_AVAILABLE_SHADOW"
     # The only portfolio metadata is source availability; never embed private records.
-    result={"schema_version":2,"result_kind":"a_share_intraday_focus_shadow" if shadow else "focus_pipeline_trial","mode":"SHADOW" if shadow else "CLOSE_TEST",
-            "slot":slot.isoformat() if slot else None,"expected_baseline_date":expected,
+    result={"schema_version":2,"result_kind":"a_share_intraday_focus_shadow","mode":"SHADOW",
+            "slot":slot.isoformat(),"expected_baseline_date":expected,
             "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
             "started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
