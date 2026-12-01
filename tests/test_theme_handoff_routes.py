@@ -152,11 +152,12 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertEqual(formal.count("git push origin HEAD:main"), 1)
         self.assertIn("check_theme_routes(trend,index,registry)", direct)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", direct)
-        # The sole collector enforces the slot gate and emits the SHADOW envelope itself.
+        # The sole collector enforces the slot gate and emits the formal research envelope itself.
         # Keep deployment boundary and readback checks; runtime behavior is tested below.
         self.assertNotIn("FOCUS_MODE:", snapshot)
         self.assertNotIn("EXPECTED_BASELINE_DATE:", snapshot)
-        self.assertIn("focus_shadow:", snapshot)
+        self.assertIn("focus_formal:", snapshot)
+        self.assertNotIn("focus_shadow:", snapshot)
         self.assertIn("python3 scripts/intraday_focus_trial.py", snapshot)
         self.assertIn("test_intraday_focus_trial.py", snapshot)
         self.assertIn("git add research/intraday_focus_snapshot.json", snapshot)
@@ -164,7 +165,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertNotIn("git add research/trend_buy_formal_result.json", snapshot)
         self.assertNotIn("git add research/trend_buy_handoff.json", snapshot)
 
-    def test_shadow_baseline_checks_actual_paired_inputs(self):
+    def test_intraday_baseline_checks_actual_paired_inputs(self):
         day = "2026-11-27"
         registry = {"schema_version": 2, "result_kind": "a_share_trend_registry",
                     "status": "COMPLETE", "trade_date": day,
