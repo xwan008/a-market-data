@@ -1,6 +1,6 @@
 # AI TOP1 V1.1 开发集验证｜非生产
 
-截至2026-11-24。协议见 AI_TOP5_RANKING_V1.md（V1.1）。仅离线研究，不是正式榜单，禁止写入handoff、盘中监测或执行交易。本记录先冻结选择，再读取收益数值。
+截至2026-11-24。当时研究协议的最后归档版本见 [Git 历史](https://github.com/xwan008/a-market-data/blob/2d2659e6f1d566474450e20ebaf60f0842f1512e/validation/research/AI_TOP5_RANKING_V1.md)；该文件并非本次 V1.1 的精确版本，不是现行规则。仅离线研究，不是正式榜单，禁止写入handoff、盘中监测或执行交易。本记录先冻结选择，再读取收益数值。
 
 ## 数据审计
 validation/results/stocks.json blob 9df05dc647e5d89a06e329d11a89508f9bd90716 有20个归档交易日、518条个股记录（并非518个独立组）。本次核验2026-11-16至11-24的7个实际归档日、26组、128个候选记录。历史初筛文件通过当时公司review提交读取；历史程序 core blob 3493d5d82f3cccca467176352933206796e32689、prepare blob abf451e4bf695c0c7d91d9d1a8ba2bd19b901b31（11/16–23所查6日一致）证明 entry_order 按分数降序、leader分/代码破同分，watch fallback顺序追加；research_codes 保留 picked 顺序、selected_codes 保留 research_codes 顺序。因此基准A可以从对应日期冻结候选首位恢复，不再认为数组顺序语义未知。
