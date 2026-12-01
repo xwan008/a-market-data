@@ -444,6 +444,69 @@ def checked_board_cache(previous,today):
         pass
     return out
 
+# Reviewed SW2021 exact-name parent mappings, restricted to real-probed groups.
+# Code/name/level are also validated at every quote request. Unknown groups stay missing.
+SW_PARENT_QUOTES={
+    "印制电路板":(("801083","元件",2),("801080","电子",1)),
+    "通信线缆及配套":(("801102","通信设备",2),("801770","通信",1)),
+    "铜":(("801055","工业金属",2),("801050","有色金属",1)),
+    "炼油化工":(("801963","炼化及贸易",2),("801960","石油石化",1)),
+    "分立器件":(("801081","半导体",2),("801080","电子",1)),
+}
+
+def parse_tencent_board_quotes(raw,received,wanted,today):
+    out={}
+    for code,name,level in wanted:
+        sym="pt01"+code
+        matches=re.findall(r'v_'+sym+r'="([^"]*)"',raw)
+        if len(matches)!=1:
+            continue
+        fields=matches[0].split("~")
+        try:
+            if len(fields)<38 or fields[1]!=name or fields[2]!=sym[2:] or "BK-HY-"+str(level) not in fields:
+                continue
+            stamp=dt.datetime.strptime(fields[30],"%Y%m%d%H%M%S").replace(tzinfo=p.TZ)
+            if received.date().isoformat()!=today or p.classify(stamp,received)!="LIVE":
+                continue
+            price,prev,pct,high,low,volume,amount=map(p.number,(fields[3],fields[4],fields[32],fields[33],fields[34],fields[36],fields[37]))
+            if min(price,prev,high,low,volume,amount)<=0 or not low<=price<=high or abs((price/prev-1)*100-pct)>.015:
+                continue
+            out[code]={"source":"tencent","board_code":code,"name":name,"sw_level":level,
+                       "change_pct_candidate":pct,"quote_at":stamp.isoformat(),"received_at":received.isoformat(),
+                       "quality":"LIVE","lookup":"sw2021_parent_index_identity_checked"}
+        except (ValueError,TypeError,IndexError,OverflowError):
+            continue
+    return out
+
+def tencent_board_quotes(wanted,today):
+    if not wanted:
+        return {}
+    # One bounded request; only unresolved targets, never the entire industry universe.
+    if len(wanted)>10:
+        raise ValueError("TENCENT_BOARD_LIMIT")
+    raw,received=p.get("https://qt.gtimg.cn/q="+",".join("pt01"+code for code,_,_ in sorted(wanted)),"gb18030")
+    return parse_tencent_board_quotes(raw,received,wanted,today)
+
+def fill_tencent_board_fallback(related,industries,today):
+    pending={sym:SW_PARENT_QUOTES[industries[sym]] for sym,row in related.items()
+             if row["status"]=="UNRESOLVED" and industries.get(sym) in SW_PARENT_QUOTES}
+    if not pending:
+        return {"status":"not_needed","requested":0,"resolved":0}
+    wanted={entry for entries in pending.values() for entry in entries}
+    result=wrapped(lambda:tencent_board_quotes(wanted,today))
+    quotes=result.get("data",{})
+    resolved=0
+    for sym,entries in pending.items():
+        for code,name,level in entries:
+            q=quotes.get(code)
+            if q and q.get("quality")=="LIVE" and q.get("name")==name and q.get("sw_level")==level:
+                related[sym]={"taxonomy":"tencent_SW"+str(level)+"_parent_proxy_not_SW3",
+                              "data":q,"status":"PROXY_ONLY"}
+                resolved+=1
+                break
+    return {"status":result["status"],"requested":len(pending),"resolved":resolved,
+            "error":result.get("error")}
+
 def resolve_board_context(rows,formal,previous,indexes,today):
     industries=target_industries(rows,formal)
     provider={}
@@ -528,8 +591,9 @@ def resolve_board_context(rows,formal,previous,indexes,today):
             related[sym]={"taxonomy":"CSI_BANK_PROXY_NOT_SW3","data":bank["data"],"status":"PROXY_ONLY"}
         else:
             related[sym]={"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"}
+    fallback=fill_tencent_board_fallback(related,industries,today)
     cache={name:item for name,item in sorted(cache.items(),key=lambda x:(x[1]["verified_on"],x[0]),reverse=True)[:BOARD_CACHE_LIMIT]}
-    return {"related":related,"cache":cache,"direct_status":direct["status"],"discovery":discovery,
+    return {"related":related,"tencent_fallback":fallback,"cache":cache,"direct_status":direct["status"],"discovery":discovery,
             "member_checks":{"attempted":len(checks),"successful":sum(r["status"]=="ok" for _,r in member_results.values())},
             "direct_error":direct.get("error")}
 
@@ -711,6 +775,7 @@ def main():
             "market_activity_candidate":activity,"board_direct_lookup_status":board_data.get("direct_status","failed"),
             "board_mapping_cache":board_data.get("cache",checked_board_cache(previous,today)),
             "board_discovery":board_data.get("discovery",{"status":"failed"}),
+            "board_tencent_fallback":board_data.get("tencent_fallback",{"status":"failed"}),
             "board_member_checks":board_data.get("member_checks",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "board_source_status":board_data.get("direct_status","failed"),"board_source_error":board.get("error") or board_data.get("direct_error"),

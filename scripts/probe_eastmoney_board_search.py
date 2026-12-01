@@ -13,8 +13,28 @@ CASES={
 def emit(kind,**fields):
     print("BOARD_PROBE",json.dumps({"kind":kind,**fields},ensure_ascii=False),flush=True)
 
+def probe_tencent_fallback():
+    # Invoke the real production fallback with explicitly unresolved public samples.
+    # No primary failure is claimed: it is a controlled fault-injection condition.
+    if not hasattr(f,"fill_tencent_board_fallback"):
+        emit("tencent_fallback",status="NOT_IMPLEMENTED")
+        return
+    cases={samples[0]:name for name,samples in CASES.items()}
+    cases["sh600460"]="分立器件"
+    related={sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in cases}
+    start=f.p.now()
+    result=f.fill_tencent_board_fallback(related,cases,start.date().isoformat())
+    end=f.p.now()
+    emit("tencent_fallback",controlled_primary_failure=True,started_at=start.isoformat(),
+         finished_at=end.isoformat(),production_write=False,result=result,related=related)
+    for row in related.values():
+        if row["status"]!="UNRESOLVED":
+            assert row["status"]=="PROXY_ONLY" and row["data"]["source"]=="tencent"
+            assert row["data"]["sw_level"] in (1,2) and row["data"]["quality"]=="LIVE"
+
 def main():
     start=time.monotonic()
+    probe_tencent_fallback()
     codes={}
     for name,samples in CASES.items():
         try:

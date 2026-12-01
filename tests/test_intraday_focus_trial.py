@@ -335,10 +335,50 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         previous={"board_mapping_cache":{"印制电路板":entry},"related_boards":{sym:{"data":{"quality":"LIVE","name":"旧报价"}}}}
         self.assertEqual(f.checked_board_cache(previous,"2026-11-30"),{})
         entry["verified_on"]="2026-11-29"
-        with patch.object(f,"target_industries",return_value={sym:"印制电路板"}), patch.object(f,"direct_board_quotes",side_effect=OSError):
+        with patch.object(f,"target_industries",return_value={sym:"印制电路板"}), patch.object(f,"direct_board_quotes",side_effect=OSError), patch.object(f,"tencent_board_quotes",return_value={}):
             x=f.resolve_board_context(rows,{},previous,{},"2026-11-30")
         self.assertEqual(x["related"][sym]["status"],"UNRESOLVED")
         self.assertIn("印制电路板",x["cache"])
+
+    def test_tencent_parent_quote_checks_identity_level_time_and_nonzero(self):
+        stamp=dt.datetime(2026,12,1,11,25,44,tzinfo=f.p.TZ)
+        wanted={("801083","元件",2),("801080","电子",1)}
+        def raw(code,name,level,when="20261201112536",amount="100",high="102",pct="1"):
+            x=["0"]*60
+            for k,v in {1:name,2:"01"+code,3:"101",4:"100",30:when,32:pct,33:high,34:"99",36:"100",37:amount,59:"BK-HY-"+str(level)}.items():
+                x[k]=v
+            return 'v_pt01'+code+'="'+ '~'.join(x)+'";'
+        valid=raw("801083","元件",2)
+        self.assertEqual(f.parse_tencent_board_quotes(valid,stamp,wanted,"2026-12-01")["801083"]["change_pct_candidate"],1)
+        for bad in (raw("801083","错误",2),raw("801083","元件",1),
+                    raw("801083","元件",2,amount="0"),raw("801083","元件",2,high="0"),
+                    raw("801083","元件",2,pct="9"),raw("801083","元件",2,when="20261201112300"),
+                    raw("801083","元件",2,when="20261130112536"),valid+valid):
+            self.assertEqual(f.parse_tencent_board_quotes(bad,stamp,wanted,"2026-12-01"),{})
+        self.assertEqual(f.parse_tencent_board_quotes(valid,stamp,wanted,"2026-11-30"),{})
+
+    def test_tencent_parent_fallback_only_unresolved_and_no_false_fine(self):
+        rel={"a":{"status":"UNRESOLVED","data":None},"b":{"status":"ok","data":{"source":"eastmoney"}},
+             "c":{"status":"UNRESOLVED","data":None},"d":{"status":"UNRESOLVED","data":None}}
+        industries={"a":"印制电路板","b":"印制电路板","c":"未验收行业","d":"分立器件"}
+        q={"801083":{"quality":"LIVE","name":"元件","sw_level":2},"801080":{"quality":"LIVE","name":"电子","sw_level":1}}
+        with patch.object(f,"tencent_board_quotes",return_value=q) as m:
+            x=f.fill_tencent_board_fallback(rel,industries,"2026-12-01")
+        self.assertEqual(x["resolved"],2)
+        self.assertEqual(rel["a"]["taxonomy"],"tencent_SW2_parent_proxy_not_SW3")
+        self.assertEqual(rel["d"]["taxonomy"],"tencent_SW1_parent_proxy_not_SW3")
+        self.assertEqual(rel["a"]["status"],"PROXY_ONLY")
+        self.assertEqual(rel["b"]["data"]["source"],"eastmoney")
+        self.assertEqual(rel["c"]["status"],"UNRESOLVED")
+        m.assert_called_once()
+        self.assertEqual(len(m.call_args.args[0]),3)
+
+    def test_tencent_parent_failure_isolated(self):
+        rel={"a":{"status":"UNRESOLVED","data":None}}
+        with patch.object(f,"tencent_board_quotes",side_effect=OSError):
+            out=f.fill_tencent_board_fallback(rel,{"a":"铜"},"2026-12-01")
+        self.assertEqual(out["status"],"failed")
+        self.assertEqual(rel["a"]["status"],"UNRESOLVED")
 
     def test_activity_scope_and_timestamp(self):
         html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>
