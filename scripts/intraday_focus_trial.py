@@ -731,8 +731,8 @@ def main():
         return
     if not expected:
         raise SystemExit("EXPECTED_BASELINE_DATE_REQUIRED")
-    previous=history.previous_snapshot(ROOT)
     today=start.date().isoformat()
+    previous=history.previous_snapshot(ROOT,today)
     # History is optional context; run it in parallel with live quote collection
     # rather than extending the critical quote collection path serially.
     with cf.ThreadPoolExecutor(max_workers=6) as pool, cf.ThreadPoolExecutor(max_workers=4) as hist_pool:
@@ -791,9 +791,9 @@ def main():
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
     status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED")
     if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
-        status="CORE_AND_CONTEXT_AVAILABLE_SHADOW"
+        status=history.FOCUS_COMPLETE_STATUS
     # The only portfolio metadata is source availability; never embed private records.
-    result={"schema_version":2,"result_kind":"a_share_intraday_focus_shadow","mode":"SHADOW",
+    result={"schema_version":history.FOCUS_SCHEMA_VERSION,"result_kind":history.FOCUS_RESULT_KIND,"mode":history.FOCUS_MODE,
             "slot":slot.isoformat(),"expected_baseline_date":expected,
             "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
             "started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
@@ -810,7 +810,7 @@ def main():
             "board_source_error":board.get("error") or board_data.get("direct_error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
-            "publication_prepared_at":p.now().isoformat(),"production_eligible":False}
+            "publication_prepared_at":p.now().isoformat(),"research_only":True}
     assert set(result["stocks"])==public|private
     text=json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(",",":"))
     assert json.loads(text)==result
