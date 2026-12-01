@@ -7,7 +7,7 @@ permissions: {}
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
       - name: Query known SW2021 industry index candidates directly (no external package)
         run: |
@@ -17,7 +17,7 @@ jobs:
           tz=ZoneInfo("Asia/Shanghai")
           # SW2021 index-code/name references: https://tushare.pro/document/2?doc_id=181
           # Tencent prefix is a candidate derived from the returned electronic/panel control symbols.
-          expected={"850822":"印制电路板","851025":"通信线缆及配套","850552":"铜","859631":"炼油化工","850812":"分立器件","801080":"电子","850831":"面板"}
+          expected={"850822":"印制电路板","851025":"通信线缆及配套","850552":"铜","859631":"炼油化工","850812":"分立器件","801083":"元件","801102":"通信设备","801055":"工业金属","801963":"炼化及贸易","801081":"半导体","801080":"电子","801770":"通信","801050":"有色金属","801960":"石油石化"}
           symbols=["pt01"+c for c in expected]
           url="https://qt.gtimg.cn/q="+",".join(symbols)
           def probe():
@@ -53,4 +53,39 @@ jobs:
               probe()
           except Exception as e:
               print("TENCENT_BATCH_ERROR",type(e).__name__,str(e)[:160],flush=True)
+          PY
+      - name: Direct publisher and Sina feasibility (bounded public read-only requests)
+        run: |
+          python3 - <<'PY'
+          import datetime as dt,json,re,urllib.parse,urllib.request
+          from zoneinfo import ZoneInfo
+          from concurrent.futures import ThreadPoolExecutor
+          tz=ZoneInfo("Asia/Shanghai")
+          cases={"850822":"印制电路板","851025":"通信线缆及配套","850552":"铜","859631":"炼油化工","850812":"分立器件","801083":"元件"}
+          def read(url,referer):
+              req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Referer":referer,"Accept":"application/json, text/plain, */*"})
+              with urllib.request.urlopen(req,timeout=8) as r:
+                  raw=r.read(500000)
+              return raw,dt.datetime.now(tz)
+          def emit(kind,**row): print(kind,json.dumps(row,ensure_ascii=False,allow_nan=False),flush=True)
+          def sw(case):
+              code,name=case
+              try:
+                  url="https://www.swsresearch.com/institute-sw/api/index_publish/details/timelines/?"+urllib.parse.urlencode({"swindexcode":code})
+                  raw,received=read(url,"https://www.swsresearch.com/institute_sw/allIndex/releasedIndex")
+                  obj=json.loads(raw)
+                  rows=obj.get("data")
+                  if not isinstance(rows,list) or not rows:
+                      emit("SW_PUBLISHER",code=code,name=name,received_at=received.isoformat(),status="NO_TIMELINES",response_keys=sorted(obj),data_type=type(rows).__name__);return
+                  first,last=rows[0],rows[-1]
+                  emit("SW_PUBLISHER",code=code,name=name,received_at=received.isoformat(),count=len(rows),first=first,last=last,status="RESPONSE_ONLY_NOT_ADMITTED")
+              except Exception as e: emit("SW_PUBLISHER",code=code,name=name,status="UNVERIFIED",error=type(e).__name__+":"+str(e)[:120])
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              list(pool.map(sw,cases.items()))
+          # Candidate symbol prefixes, not a documented Sina industry mapping.
+          try:
+              syms=[prefix+code for prefix in ("sh","sw") for code in cases]
+              raw,received=read("https://hq.sinajs.cn/list="+",".join(syms),"https://finance.sina.com.cn/")
+              emit("SINA_CANDIDATE",received_at=received.isoformat(),response=raw.decode("gb18030",errors="replace")[:6000])
+          except Exception as e: emit("SINA_CANDIDATE",status="UNVERIFIED",error=type(e).__name__+":"+str(e)[:120])
           PY
