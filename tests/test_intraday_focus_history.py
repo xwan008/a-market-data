@@ -18,6 +18,34 @@ def row(code="002815", dates=DATES, provider="tencent"):
 
 
 class FocusHistoryTests(unittest.TestCase):
+    def test_formal_snapshot_and_historical_only_legacy_transition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "research").mkdir()
+            path = root / "research/intraday_focus_snapshot.json"
+            row = {"schema_version": h.FOCUS_SCHEMA_VERSION, "result_kind": h.FOCUS_RESULT_KIND,
+                   "mode": h.FOCUS_MODE, "research_only": True,
+                   "trade_date": "2026-12-01", "slot": "2026-12-01T09:37:00+08:00",
+                   "started_at": "2026-12-01T09:37:10+08:00",
+                   "finished_at": "2026-12-01T09:38:00+08:00", "run_id": "123-1", "stocks": {}}
+            def write(value):
+                path.write_text(json.dumps(value), encoding="utf-8")
+            write(row)
+            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), row)
+            self.assertEqual(h.previous_snapshot(root, "2026-11-30"), {})
+            write({**row, "research_only": False})
+            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), {})
+            legacy = {**row, "schema_version": 2, "result_kind": "a_share_intraday_focus_shadow",
+                      "mode": "SHADOW", "production_eligible": False}
+            legacy.pop("research_only")
+            write(legacy)
+            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), {})
+            self.assertEqual(h.previous_snapshot(root), {})
+            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), legacy)
+            self.assertIsNone(h.cached_history(legacy, "sz002815", DATES, "2026-12-02"))
+            write({**legacy, "production_eligible": True})
+            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), {})
+
     def test_valid_partial_windows(self):
         x = h.checked_history(row(), "sz002815", DATES, "FORMAL_FROZEN_ADMISSION")
         self.assertEqual(x["coverage"], "PARTIAL")
