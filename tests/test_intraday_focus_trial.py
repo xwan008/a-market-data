@@ -216,13 +216,13 @@ class IntradayBoundaryTests(unittest.TestCase):
     def test_time_error_bounded_retry(self):
         from unittest.mock import Mock
         fetch=Mock(return_value=("payload",self.received))
-        parse=Mock(side_effect=[ValueError("FLOW_DATE_MISMATCH"),{"quality":"LIVE","points":[1]}])
+        parse=Mock(side_effect=[ValueError("MINUTE_DATE_MISMATCH"),{"quality":"LIVE","points":[1]}])
         with patch.object(f.p.time,"sleep"):
             self.assertEqual(f.p.retry_session_component(fetch,parse)["points"],[1])
         self.assertEqual(fetch.call_count,2)
         fetch.reset_mock()
-        parse=Mock(side_effect=ValueError("FLOW_FUTURE"))
-        with patch.object(f.p.time,"sleep"), self.assertRaisesRegex(ValueError,"FLOW_FUTURE"):
+        parse=Mock(side_effect=ValueError("MINUTE_FUTURE"))
+        with patch.object(f.p.time,"sleep"), self.assertRaisesRegex(ValueError,"MINUTE_FUTURE"):
             f.p.retry_session_component(fetch,parse)
         self.assertEqual(fetch.call_count,2)
 
