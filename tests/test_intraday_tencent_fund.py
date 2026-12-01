@@ -45,6 +45,26 @@ class TencentEvidenceTests(unittest.TestCase):
         self.assertEqual(set(out["windows"]),{"5","15"})
         self.assertEqual(out["windows"]["5"]["net_cny_candidate"]["main_net"],500)
 
+    def test_opening_slot_with_six_intervals_uses_only_available_windows(self):
+        mn,flow,q=fixture()
+        for i,row in enumerate(flow["points"][:7]):
+            t=stamp("0931")+dt.timedelta(minutes=i)
+            row["time"]=t.isoformat()
+            row["provider_time"]=(t-dt.timedelta(minutes=1)).strftime("%H%M")
+            mn["points"][i]["time"]=t.strftime("%H%M")
+        flow["points"]=flow["points"][:7]
+        mn["points"]=mn["points"][:7]
+        flow["last_minute_at"]=stamp("0937").isoformat()
+        flow["received_at"]=stamp("0937",18).isoformat()
+        flow["summary_anchor"].update(net(10680),amount_cny=106300,received_at=stamp("0937",17).isoformat())
+        q.update(quote_at=stamp("0937",18).isoformat(),amount_raw=106300)
+        out=m.evidence(mn,flow,True,q,q)
+        self.assertEqual(out["comparable_intervals"],6)
+        self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
+        self.assertEqual(set(out["windows"]),{"5"})
+        flow["summary_anchor"].update(net(12000))
+        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+
     def test_excess_anchor_difference_rejected(self):
         mn,flow,q=fixture()
         flow["summary_anchor"].update(net(13400))

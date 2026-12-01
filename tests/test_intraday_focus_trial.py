@@ -268,6 +268,14 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         self.assertEqual(x["status"],"LIVE_CROSSCHECKED_CANDIDATE")
         self.assertEqual(x["windows"]["5"]["net_cny_candidate"]["main_net"],1000000)
         self.assertAlmostEqual(x["windows"]["15"]["main_net_pct_candidate"],20)
+        early_minute={**minute,"points":minute["points"][:7]}
+        early_flow={**flow,"points":flow["points"][:7]}
+        early_anchor={**early_flow["points"][-1],"quote_at":times[6].isoformat(),
+                      "amount_cny":7000000,"quality":"LIVE"}
+        early=f.context_quality.flow_evidence(early_minute,early_flow,early_anchor,True)
+        self.assertEqual(early["comparable_intervals"],6)
+        self.assertEqual(early["status"],"LIVE_CROSSCHECKED_CANDIDATE")
+        self.assertEqual(set(early["windows"]),{"5"})
         self.assertEqual(f.context_quality.flow_evidence(minute,flow,{},True)["status"],"CUMULATIVE_SUPPORTED")
         self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,False)["status"],"UNVERIFIED")
         anchor["main_net"]=99999999
