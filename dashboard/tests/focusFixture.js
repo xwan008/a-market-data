@@ -10,5 +10,5 @@ export function focusFixture(day='2026-10-12',prices={'600988':39.28},slot='14:2
   related_boards[sym]={status:'PROXY_ONLY',taxonomy:'tencent_SW2_parent_proxy_not_SW3',data:{name:'黄金代理',board_code:'801053',source:'tencent',quality:'LIVE',quote_at:stamp,change_pct_candidate:-4}};
   industries[sym]='黄金';
  }
- return {schema_version:2,result_kind:'a_share_intraday_focus_shadow',mode:'SHADOW',production_eligible:false,trade_date:day,expected_baseline_date:'2026-10-09',slot:stamp,started_at:stamp,finished_at:received,run_id:'test-1',baseline:{status:'ok',data:{run_id:'formal-1',industries}},stocks,related_boards};
+ return {schema_version:3,result_kind:'a_share_intraday_focus',mode:'FORMAL',research_only:true,trade_date:day,expected_baseline_date:'2026-10-09',slot:stamp,started_at:stamp,finished_at:received,run_id:'test-1',baseline:{status:'ok',data:{run_id:'formal-1',industries}},stocks,related_boards};
 }

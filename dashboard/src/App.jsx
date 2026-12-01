@@ -243,7 +243,7 @@ function Overview({registry,trendHandoff,buy,snapshot,portfolio,status,onSection
    </div>
    <div className="overview-brief-monitor">
     <span className="overview-brief-label"><Activity size={13}/>盘中观察</span>
-    {current?<span className="overview-brief-signals">有效个股 {stockOptions.length}/{Object.keys(snapshot.stocks).length} · 板块代理 {trendOptions.length}<span className="overview-brief-timestamp"> · {fmtTime(snapshot.finished_at)}（SHADOW）</span></span>:<span className="overview-brief-signals">今日尚无有效盘中快照</span>}
+    {current?<span className="overview-brief-signals">有效个股 {stockOptions.length}/{Object.keys(snapshot.stocks).length} · 板块代理 {trendOptions.length}<span className="overview-brief-timestamp"> · {fmtTime(snapshot.finished_at)}（研究快照）</span></span>:<span className="overview-brief-signals">今日尚无有效盘中快照</span>}
    </div>
   </div>
   <TodayLeader snapshot={snapshot} buy={buy} portfolio={portfolio} status={status} tradeDate={day}/>

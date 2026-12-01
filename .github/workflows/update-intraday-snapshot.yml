@@ -1,6 +1,6 @@
 name: Update Intraday Market Snapshot
 
-# Single scheduled SHADOW collector.
+# Single scheduled formal intraday research collector.
 on:
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ concurrency:
   group: update-intraday-market-snapshot
   cancel-in-progress: false
 jobs:
-  focus_shadow:
+  focus_formal:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -35,7 +35,7 @@ jobs:
         run: |
           rm -f focus_trial_public.json focus_trial_archive.json
           python3 scripts/intraday_focus_trial.py
-      - name: Publish only the current shadow result and verify GitHub readback
+      - name: Publish only the current formal research snapshot and verify GitHub readback
         shell: bash
         run: |
           if [ ! -s focus_trial_public.json ]; then
@@ -50,7 +50,7 @@ jobs:
             cp focus_trial_archive.json research/intraday_crossday_archive.json
             git add research/intraday_crossday_archive.json
           fi
-          git commit -m "data: publish focus shadow $GITHUB_RUN_ID"
+          git commit -m "data: publish intraday research $GITHUB_RUN_ID"
           git pull --rebase origin main
           git push origin HEAD:main
           git fetch origin main

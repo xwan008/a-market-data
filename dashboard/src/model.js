@@ -4,15 +4,15 @@ export const fixed = (value,digits=2) => typeof value === 'number' && Number.isF
 export const shanghaiDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 export const fmtTime = value => { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date); };
 export const pct = number => typeof number === 'number' && Number.isFinite(number) ? `${number > 0 ? '+' : ''}${fixed(number)}%` : '—';
-// Current published SHADOW envelope only. UI observations are not live execution prices.
+// Current formal research envelope only. UI observations are not live execution prices.
 const FOCUS_SLOTS=['0937','1037','1317','1427'];
 const positive=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const timestamp=(v,day)=>typeof v==='string'&&v.startsWith(day+'T')&&v.endsWith('+08:00')&&Number.isFinite(Date.parse(v));
 export function focusSnapshotValid(snapshot,day){
  const slot=snapshot?.slot;
- if(snapshot?.schema_version!==2||snapshot?.result_kind!=='a_share_intraday_focus_shadow'||
-    snapshot?.mode!=='SHADOW'||snapshot?.production_eligible!==false||snapshot?.trade_date!==day||
+ if(snapshot?.schema_version!==3||snapshot?.result_kind!=='a_share_intraday_focus'||
+    snapshot?.mode!=='FORMAL'||snapshot?.research_only!==true||snapshot?.trade_date!==day||
     typeof snapshot?.run_id!=='string'||!snapshot.run_id||!snapshot.stocks||typeof snapshot.stocks!=='object'||
     !timestamp(slot,day)||!FOCUS_SLOTS.includes(slot.slice(11,16).replace(':',''))||
     slot.slice(17,19)!=='00'||!timestamp(snapshot.started_at,day)||!timestamp(snapshot.finished_at,day))return false;

@@ -26,7 +26,7 @@ scheduled handler and does not publish a public HTTP endpoint.
 5. At the next trading-day slot, verify the Worker invocation succeeded, the
    GitHub run has event `workflow_dispatch` and conclusion `success`, and
    `research/intraday_focus_snapshot.json` has the corresponding current slot,
-   run ID, SHADOW envelope, and per-stock quality gates. ChatGPT reads at
+   run ID, formal research envelope (schema 3, FORMAL, research_only=true), and per-stock quality gates. ChatGPT reads at
    09:39, 10:39, 13:19 and 14:29 Beijing time; follow
    `skill/INTRADAY_FOCUS_UPGRADE_DRAFT.md` for the current contract.
 
