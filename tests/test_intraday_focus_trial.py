@@ -247,6 +247,13 @@ class IntradayBoundaryTests(unittest.TestCase):
 
 
 class AuxiliaryEvidenceTests(unittest.TestCase):
+    def test_context_requires_crosschecked_window(self):
+        for status in ("UNVERIFIED","CUMULATIVE_SUPPORTED"):
+            self.assertFalse(f.usable_fund_context({"fund_flow_evidence":{"status":status,"windows":{"5":{}}}}))
+        for status in ("LIVE_CROSSCHECKED_CANDIDATE","TENCENT_TURNOVER_BOUNDED_CANDIDATE"):
+            self.assertFalse(f.usable_fund_context({"fund_flow_evidence":{"status":status,"windows":{}}}))
+            self.assertTrue(f.usable_fund_context({"fund_flow_evidence":{"status":status,"windows":{"5":{"turnover_cny":1000}}}}))
+
     def test_flow_semantics_crosscheck_and_windows(self):
         start=dt.datetime(2026,11,30,9,31,tzinfo=f.p.TZ)
         times=[start+dt.timedelta(minutes=i) for i in range(31)]
@@ -403,18 +410,18 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
 
 
 class FundRecoveryTests(unittest.TestCase):
-    def test_empty_primary_retries_and_transport_switches(self):
+    def test_only_admitted_eastmoney_endpoint_retries(self):
         received=dt.datetime(2026,11,30,14,46,15,tzinfo=f.p.TZ)
         good={"quality":"LIVE","missing_minutes":[],"points":[1]}
         with patch.object(f.p,"fetch_eastmoney_flow",return_value=("payload",received)) as fetch, \
              patch.object(f.p,"parse_eastmoney_flow",side_effect=[ValueError("FLOW_EMPTY"),good.copy()]), \
              patch.object(f.p.time,"sleep"):
             self.assertEqual(f.p.eastmoney_flow("sh600105")["endpoint"],"push2")
-            self.assertEqual([x.args[1] for x in fetch.call_args_list],["push2","push2"])
+            self.assertEqual([x.args for x in fetch.call_args_list],[("sh600105",),("sh600105",)])
         with patch.object(f.p,"fetch_eastmoney_flow",side_effect=[RuntimeError("HTTP_FAILED:URLError"),("payload",received)]) as fetch, \
              patch.object(f.p,"parse_eastmoney_flow",return_value=good.copy()), patch.object(f.p.time,"sleep"):
-            self.assertEqual(f.p.eastmoney_flow("sh600105")["endpoint"],"push2his")
-            self.assertEqual([x.args[1] for x in fetch.call_args_list],["push2","push2his"])
+            self.assertEqual(f.p.eastmoney_flow("sh600105")["endpoint"],"push2")
+            self.assertEqual([x.args for x in fetch.call_args_list],[("sh600105",),("sh600105",)])
         with patch.object(f.p,"fetch_eastmoney_flow",side_effect=RuntimeError("HTTP_FAILED:HTTPError:429")) as fetch, \
              self.assertRaisesRegex(ValueError,"FLOW_ENDPOINTS_UNAVAILABLE"):
             f.p.eastmoney_flow("sh600105")

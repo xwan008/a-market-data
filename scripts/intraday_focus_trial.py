@@ -1,4 +1,4 @@
-"""Focused read-only trial: real public quotes, private portfolio never printed."""
+"""Scheduled intraday collector: real public quotes, private portfolio never printed."""
 from __future__ import annotations
 import concurrent.futures as cf
 import datetime as dt
@@ -21,7 +21,6 @@ from trend_buy_handoff import validate_items, project
 from validate_trend_publication_pair import validate as validate_pair
 
 ROOT=Path(__file__).resolve().parents[1]
-SLOTS=("09:37","10:37","13:17","14:27")
 INDEXES={"sh000001":"上证指数","sz399001":"深证成指","sz399006":"创业板指","sz399986":"中证银行指数（板块代理）"}
 FIELDS=("股票代码","持仓股数","数据状态","持仓状态")
 EAST_LOCK=threading.BoundedSemaphore(2)
@@ -286,7 +285,7 @@ def covered_sessions(day):
 def planned_slot(start):
     if start.weekday()>=5:
         return None
-    for slot in SLOTS:
+    for slot in p.SLOTS:
         scheduled=dt.datetime.combine(start.date(),dt.time.fromisoformat(slot),p.TZ)
         if 0<=(start-scheduled).total_seconds()<=150:
             return scheduled if start.date() in covered_sessions(start.date()) else None
@@ -711,6 +710,12 @@ def resolve_flow_anchors(rows):
                 out[sym]=anchor
     return out
 
+def usable_fund_context(row):
+    """Transport success is not usable financial evidence."""
+    evidence=row.get("fund_flow_evidence",{})
+    return (evidence.get("status") in ("LIVE_CROSSCHECKED_CANDIDATE","TENCENT_TURNOVER_BOUNDED_CANDIDATE")
+            and bool(evidence.get("windows")))
+
 def main():
     start=p.now()
     try:
@@ -785,7 +790,7 @@ def main():
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
     status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED")
-    if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(data(row["components"],"fund_flow").get("quality")=="LIVE" and not data(row["components"],"fund_flow").get("missing_minutes") and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
+    if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status="CORE_AND_CONTEXT_AVAILABLE_SHADOW"
     # The only portfolio metadata is source availability; never embed private records.
     result={"schema_version":2,"result_kind":"a_share_intraday_focus_shadow","mode":"SHADOW",
@@ -795,14 +800,14 @@ def main():
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
-            "market_activity_candidate":activity,"board_direct_lookup_status":board_data.get("direct_status","failed"),
+            "market_activity_candidate":activity,"board_source_status":board_data.get("direct_status","failed"),
             "board_mapping_cache":board_data.get("cache",checked_board_cache(previous,today)),
             "board_discovery":board_data.get("discovery",{"status":"failed"}),
             "board_tencent_fallback":board_data.get("tencent_fallback",{"status":"failed"}),
             "board_member_checks":board_data.get("member_checks",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
-            "board_source_status":board_data.get("direct_status","failed"),"board_source_error":board.get("error") or board_data.get("direct_error"),
+            "board_source_error":board.get("error") or board_data.get("direct_error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,"completed_history_baseline":expected,
             "publication_prepared_at":p.now().isoformat(),"production_eligible":False}
