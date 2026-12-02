@@ -362,7 +362,6 @@ def base_metrics(code: str, name: str, rows: list[dict], quote: dict, reference_
     prev120_high = max(r["high"] for r in rows[-121:-1]) if len(rows) >= 120 else None
     ratio1, ratio5, close_loc = volume_metrics(rows)
     phase = trend_phase_metrics(rows, ma20, ma60, current, ratio1, ratio5, close_loc)
-    transition_quality = transition_quality_evidence(rows, phase["trend_phase"])
 
     resistance = None
     above = [p for p in highs if p["price"] > current * 1.005]
@@ -386,7 +385,6 @@ def base_metrics(code: str, name: str, rows: list[dict], quote: dict, reference_
         "data_date": rows[-1]["date"],
         "history_points": len(rows),
         **phase,
-        **({"prescreen_transition_quality": transition_quality} if transition_quality else {}),
         "recent_acceptance": recent_closing_acceptance(rows, 3),
         "current_price": round(current, 4),
         "ma20": round(ma20, 4),
