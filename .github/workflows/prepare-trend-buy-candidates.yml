@@ -26,6 +26,7 @@ on:
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_run_model_top1_formal.py'
       - 'tests/test_trend_buy_admission.py'
+      - 'tests/replay_transition_76_frozen_industry.py'
       - '.github/workflows/prepare-trend-buy-candidates.yml'
 
 permissions:
@@ -273,6 +274,28 @@ jobs:
           for g in new["industries"]:
               assert {k:v for k,v in g.items() if k!="selected_codes"}=={k:v for k,v in old_by[g["industry_code"]].items() if k!="selected_codes"},"ADMISSION_INVARIANT_CHANGED"
           PY
+      - name: Historical game and pharmacy transition-76 read-only replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r sha day industry slots finance; do
+            git fetch --no-tags --depth=1 origin "$sha"
+            replay_dir="$(mktemp -d)"
+            git worktree add --detach "$replay_dir" FETCH_HEAD
+            trap 'git worktree remove --force "$replay_dir"' EXIT
+            python tests/replay_transition_76_frozen_industry.py "$replay_dir" "$day" "$industry" "$slots" "$finance"
+            if [ "$day" = "2026-11-05" ]; then
+              python tests/replay_transition_76_frozen_industry.py "$replay_dir" "$day" "$industry" "$slots" frozen
+            fi
+            git worktree remove --force "$replay_dir"
+            trap - EXIT
+          done <<'SAMPLES'
+          78b3606f42682ae0430aef2bc5c25ba21ed6134d 2026-11-03 S720401 5 historical_fields
+          2f0a88dd833a1b580edd64235b620d580835c03e 2026-11-04 S720401 5 historical_fields
+          2766e8a328e4df0ec5a11edf591d13dfd85c1b97 2026-11-05 S720401 5 historical_fields
+          a65d6852e2115ecf186865cc41ed90e890e08093 2026-11-17 S370403 4 frozen
+          8a03bba7bf8a7482f0262eccbdf0c257cec4f6bc 2026-11-18 S370403 4 frozen
+          SAMPLES
       - name: Live same-session read-only verification
         run: |
           python - <<'PY'
