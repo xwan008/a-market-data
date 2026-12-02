@@ -196,6 +196,26 @@ class CanonicalAdmissionTests(unittest.TestCase):
                                              "data_date": "2026-12-01"}}, day)
         self.assertAlmostEqual(stale["price_structure_score"], .65*.42+.35)
 
+    def test_prescreen_quality_does_not_enter_shared_technical_structure(self):
+        from unittest.mock import Mock
+        from price_inputs import SelectedStockStructures
+        service = SelectedStockStructures.__new__(SelectedStockStructures)
+        service.trade_date = "2026-12-02"
+        service.market_ret20 = 0
+        service._rows_for = Mock(return_value=[{"date":service.trade_date}]*65)
+        service._base_metrics = Mock(return_value={
+            "data_status":"verified","trend_phase":"TRANSITION","current_price":10})
+        service._classify = Mock(side_effect=lambda base, _: dict(base))
+        service._attention_resistance = Mock(return_value={"status":"UNVERIFIED"})
+        evidence = {"kind":"PRICE_BREAKOUT_ADVANCE","data_date":service.trade_date}
+        service._transition_quality_evidence = Mock(return_value=evidence)
+        plain = service.get("600100",{})
+        service._transition_quality_evidence.assert_not_called()
+        enriched = service.get("600100",{},for_prescreen=True)
+        service._transition_quality_evidence.assert_called_once()
+        self.assertEqual(enriched.pop("prescreen_transition_quality"),evidence)
+        self.assertEqual(enriched,plain)
+
     def test_transition_quality_real_phase_and_price_boundaries(self):
         from datetime import date, timedelta
         from build_full_market_price_structure import (
