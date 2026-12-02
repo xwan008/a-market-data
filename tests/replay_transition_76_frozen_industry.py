@@ -62,9 +62,12 @@ def replay(root, day, industry, expected_slots, finance_mode):
         bars = [r for r in technical.rows_for(code) if r["date"] <= day][-65:]
         shape = technical.base_metrics(code, row["name"], bars,
                                        {"price": row["price"]}, day, min_points=65)
-        old_shape = {k: v for k, v in shape.items() if k != "prescreen_transition_quality"}
-        old, old_reason = builder.compact_opportunity(old_shape, day)
-        new, new_reason = builder.compact_opportunity(shape, day)
+        assert "prescreen_transition_quality" not in shape
+        old, old_reason = builder.compact_opportunity(shape, day)
+        quality = (technical.transition_quality_evidence(bars, shape["trend_phase"])
+                   if shape.get("data_status")=="verified" else None)
+        enriched = {**shape, **({"prescreen_transition_quality":quality} if quality else {})}
+        new, new_reason = builder.compact_opportunity(enriched, day)
         if shape.get("data_status") == "verified" and (
             not builder.pos(row.get("price")) or
             abs(row["price"]-shape["current_price"]) > max(.011,row["price"]*.001)
