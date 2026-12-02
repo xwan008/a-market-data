@@ -54,10 +54,11 @@ class SelectedStockStructures:
     """Compute 65-day technical signals for hard-filtered companies only."""
 
     def __init__(self, trade_date: str, shard_dir="data/shards"):
-        from build_full_market_price_structure import base_metrics, classify, rows_for
+        from build_full_market_price_structure import base_metrics, classify, rows_for, transition_quality_evidence
         self._base_metrics = base_metrics
         self._classify = classify
         self._rows_for = rows_for
+        self._transition_quality_evidence = transition_quality_evidence
         self.trade_date = trade_date
         snapshot = load_momentum_shards(trade_date, shard_dir)
         returns = [
@@ -90,7 +91,7 @@ class SelectedStockStructures:
                 "date": nearest["date"], "source": "asof_180bar_confirmed_pivot",
                 "history_points": len(rows)}
 
-    def get(self, code: str, company: dict) -> dict:
+    def get(self, code: str, company: dict, *, for_prescreen=False) -> dict:
         # Keep original 65-bar trading indicators; longer history is ONLY
         # for the separate attention/resistance annotation.
         full_rows = [r for r in self._rows_for(code)
@@ -102,4 +103,8 @@ class SelectedStockStructures:
         if assessed.get("data_status") == "verified":
             assessed["attention_resistance"] = self._attention_resistance(
                 full_rows, assessed["current_price"], self.trade_date)
+            if for_prescreen:
+                evidence = self._transition_quality_evidence(full_rows[-65:], assessed["trend_phase"])
+                if evidence:
+                    assessed["prescreen_transition_quality"] = evidence
         return assessed
