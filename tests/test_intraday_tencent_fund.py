@@ -31,13 +31,13 @@ def fixture():
           "summary_anchor":{"source":"tencent","provider_timestamp_verified":False,
               "received_at":stamp("1331",17).isoformat(),"amount_cny":130300,**net(13080)}}
     mn={"quality":"LIVE","missing_minutes":[],"points":minute}
-    q={"quality":"LIVE","quote_at":rx.isoformat(),"amount_raw":130300}
+    q={"quality":"LIVE","quote_at":rx.isoformat(),"amount_raw":13.03}
     return mn,flow,q
 
 class TencentEvidenceTests(unittest.TestCase):
     def test_bounded_anchor_candidate_and_tail_exclusion(self):
         mn,flow,q=fixture()
-        out=m.evidence(mn,flow,True,q,q)
+        out=m.evidence(mn,flow,True,q)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertTrue(out["anchor_matches"])
         self.assertFalse(out["provider_timestamp_verified"])
@@ -57,28 +57,28 @@ class TencentEvidenceTests(unittest.TestCase):
         flow["last_minute_at"]=stamp("0937").isoformat()
         flow["received_at"]=stamp("0937",18).isoformat()
         flow["summary_anchor"].update(net(10680),amount_cny=106300,received_at=stamp("0937",17).isoformat())
-        q.update(quote_at=stamp("0937",18).isoformat(),amount_raw=106300)
-        out=m.evidence(mn,flow,True,q,q)
+        q.update(quote_at=stamp("0937",18).isoformat(),amount_raw=10.63)
+        out=m.evidence(mn,flow,True,q)
         self.assertEqual(out["comparable_intervals"],6)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertEqual(set(out["windows"]),{"5"})
         flow["summary_anchor"].update(net(12000))
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_excess_anchor_difference_rejected(self):
         mn,flow,q=fixture()
         flow["summary_anchor"].update(net(13400))
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_stale_anchor_rejected(self):
         mn,flow,q=fixture()
         flow["summary_anchor"]["received_at"]=stamp("1330").isoformat()
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_turnover_quote_mismatch_rejected(self):
         mn,flow,q=fixture()
-        q["amount_raw"]=150000
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        q["amount_raw"]=15
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_single_bad_interval_isolated(self):
         mn,flow,q=fixture()
@@ -86,7 +86,7 @@ class TencentEvidenceTests(unittest.TestCase):
         for row in flow["points"][26:]:
             row.update(net(row["main_net"]+2000))
         flow["summary_anchor"].update(net(15080))
-        out=m.evidence(mn,flow,True,q,q)
+        out=m.evidence(mn,flow,True,q)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertEqual(out["excluded_intervals"],[["1326","1327"]])
         self.assertEqual(out["windows"],{})
@@ -96,7 +96,7 @@ class TencentEvidenceTests(unittest.TestCase):
         for row in flow["points"][5:]:
             row.update(net(row["main_net"]+2000))
         flow["summary_anchor"].update(net(15080))
-        out=m.evidence(mn,flow,True,q,q)
+        out=m.evidence(mn,flow,True,q)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertEqual(out["excluded_intervals"],[["1305","1306"]])
         self.assertEqual(set(out["windows"]),{"5","15"})
@@ -104,12 +104,12 @@ class TencentEvidenceTests(unittest.TestCase):
     def test_mismatched_latest_endpoint_rejected(self):
         mn,flow,q=fixture()
         mn["points"].pop()
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_missing_minutes_rejected(self):
         mn,flow,q=fixture()
         flow["missing_minutes"]=["1310"]
-        self.assertEqual(m.evidence(mn,flow,True,q,q)["status"],"UNVERIFIED")
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
     def test_normalization_lunch_duplicate_and_unfinished_tail(self):
         rows=[{"time":t,"price":10,**net(v)} for t,v in
@@ -135,6 +135,7 @@ class TencentEvidenceTests(unittest.TestCase):
         with patch.object(trial,"component_calls",calls),patch.object(trial,"metrics",return_value={"volume_units_crosschecked":True}),patch.object(trial,"locked_flow") as east:
             out=trial.collect(["sz000001"])["sz000001"]
         east.assert_not_called()
+        self.assertEqual(out["components"]["sina_quote"]["status"],"skipped")
         self.assertEqual(trial.data(out["components"],"fund_flow")["source"],"tencent")
         self.assertEqual(out["fund_flow_evidence"]["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
 

@@ -46,10 +46,12 @@ def parse_tencent(text, symbol):
         raise ValueError("QUOTE_SCHEMA")
     stamp = dt.datetime.strptime(f[30], "%Y%m%d%H%M%S").replace(tzinfo=TZ)
     p, prev = number(f[3]), number(f[4])
-    if p <= 0 or prev <= 0:
+    state=f[40].strip() if len(f)>40 else ""
+    halted=state=="S" and number(f[36])==0 and number(f[37])==0
+    if prev <= 0 or (p <= 0 and not halted):
         raise ValueError("QUOTE_PRICE")
-    return {"source":"tencent","symbol":symbol,"name":f[1],"quote_at":stamp.isoformat(),
-            "price":p,"prev_close":prev,"open":number(f[5]),"change_pct":(p/prev-1)*100,
+    return {"provider_trade_status":state,"suspension_marker":halted,"source":"tencent","symbol":symbol,"name":f[1],"quote_at":stamp.isoformat(),
+            "price":p if p>0 else None,"prev_close":prev,"open":number(f[5]),"change_pct":(p/prev-1)*100 if p>0 else None,
             "high":number(f[33]),"low":number(f[34]),"turnover_pct":number(f[38]) if f[38] not in ("","-") else None,
             "volume_raw":f[36],"amount_raw":f[37],
             "volume_ratio_candidate":number(f[49]) if len(f)>49 and re.fullmatch(r"\d+(?:\.\d+)?",f[49]) else None,
@@ -65,10 +67,12 @@ def parse_sina(text, symbol):
         raise ValueError("QUOTE_SCHEMA")
     stamp = dt.datetime.fromisoformat(f[30]+"T"+f[31]).replace(tzinfo=TZ)
     p, prev = number(f[3]), number(f[2])
-    if p <= 0 or prev <= 0:
+    state=f[32].strip() if len(f)>32 else ""
+    halted=state in ("02","03") and number(f[8])==0 and number(f[9])==0
+    if prev <= 0 or (p <= 0 and not halted):
         raise ValueError("QUOTE_PRICE")
-    return {"source":"sina","symbol":symbol,"name":f[0],"quote_at":stamp.isoformat(),
-            "price":p,"prev_close":prev,"open":number(f[1]),"change_pct":(p/prev-1)*100,
+    return {"provider_trade_status":state,"suspension_marker":halted,"source":"sina","symbol":symbol,"name":f[0],"quote_at":stamp.isoformat(),
+            "price":p if p>0 else None,"prev_close":prev,"open":number(f[1]),"change_pct":(p/prev-1)*100 if p>0 else None,
             "high":number(f[4]),"low":number(f[5]),"volume_raw":f[8],"amount_raw":f[9],
             "raw_field_units_unverified":True}
 
@@ -89,7 +93,12 @@ def quote(provider, symbol):
         txt, received=get("https://hq.sinajs.cn/list="+symbol,"gb18030","https://finance.sina.com.cn/")
         row=parse_sina(txt,symbol)
     stamp=dt.datetime.fromisoformat(row["quote_at"])
-    row.update(received_at=received.isoformat(),age_seconds=(received-stamp).total_seconds(),quality=classify(stamp,received))
+    quality=classify(stamp,received)
+    if stamp.date()==received.date() and stamp<=received+dt.timedelta(seconds=2) and row.get("suspension_marker"):
+        quality="SUSPENDED"
+    elif quality=="LIVE" and (number(row["volume_raw"])<=0 or number(row["amount_raw"])<=0):
+        quality="NO_TRADE_UNVERIFIED"
+    row.update(received_at=received.isoformat(),age_seconds=(received-stamp).total_seconds(),quality=quality)
     return row
 
 def minute_boundary_tail(stamp, received, index, count):

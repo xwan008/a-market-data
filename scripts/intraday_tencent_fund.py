@@ -129,13 +129,17 @@ def fetch(sym):
             "unit":"CNY_candidate","cumulative_semantics_verified":False,
             "points":points,"summary_anchor":anchor,"tail_provisional":True}
 
-def evidence(minute,flow,units,sina_quote,tencent_quote):
+def evidence(minute,flow,units,tencent_quote):
     """Require turnover reconciliation; summary arrival is NOT a vendor timestamp."""
     out={"status":"UNVERIFIED","windows":{},"asof":None,"anchor_checked":False,
          "anchor_matches":False,"provider_timestamp_verified":False,"excluded_intervals":[],
-         "comparable_intervals":0,"raw_bound_failures":0,"delta_bound_failures":0}
-    if not units or minute.get("quality")!="LIVE" or flow.get("quality")!="LIVE" or minute.get("missing_minutes") or flow.get("missing_minutes"):
+         "comparable_intervals":0,"raw_bound_failures":0,"delta_bound_failures":0,"reason":"TURNOVER_ALIGNMENT_UNVERIFIED"}
+    if not units:
         return out
+    out["reason"]="MINUTE_OR_FLOW_COVERAGE_UNVERIFIED"
+    if minute.get("quality")!="LIVE" or flow.get("quality")!="LIVE" or minute.get("missing_minutes") or flow.get("missing_minutes"):
+        return out
+    out["reason"]="COMPARABLE_INTERVALS_INSUFFICIENT"
     mp={r["time"]:r for r in minute.get("points",[])}
     fp={r["time"][11:16].replace(":",""):r for r in flow.get("points",[])}
     labels=sorted(set(mp)&set(fp))
@@ -160,8 +164,10 @@ def evidence(minute,flow,units,sina_quote,tencent_quote):
             out["delta_bound_failures"]+=1
     out["excluded_intervals"]=[list(x) for x in sorted(bad)]
     n=out["comparable_intervals"]
+    out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
     if n==0 or out["raw_bound_failures"]<max(3,n*.1) or len(bad)>max(1,n*.02):
         return out
+    out["reason"]="FLOW_MINUTE_ENDPOINT_MISMATCH"
     end=labels[-1]
     if fp[end]["time"]!=flow.get("last_minute_at"):
         return out
@@ -171,14 +177,15 @@ def evidence(minute,flow,units,sina_quote,tencent_quote):
         rx=dt.datetime.fromisoformat(anchor["received_at"])
         received=dt.datetime.fromisoformat(flow["received_at"])
         # Only reception time is known. Never synthesize quote_at.
+        out["reason"]="ANCHOR_TIME_MISMATCH"
         if rx.date()!=stamp.date() or not 0<=(rx-stamp).total_seconds()<=60 or abs((rx-received).total_seconds())>15:
             return out
-        for quote in (sina_quote,tencent_quote):
-            qs=dt.datetime.fromisoformat(quote["quote_at"])
-            if quote.get("quality")!="LIVE" or qs.date()!=stamp.date() or abs((qs-stamp).total_seconds())>60:
-                return out
-        quote_amount=p.number(sina_quote["amount_raw"])
-        if quote_amount<=0 or abs(anchor["amount_cny"]/quote_amount-1)>.01 or any(abs(anchor[k])>anchor["amount_cny"] for k in MINUTE_FIELDS):
+        qs=dt.datetime.fromisoformat(tencent_quote["quote_at"])
+        if tencent_quote.get("quality")!="LIVE" or qs.date()!=stamp.date() or not 0<=(qs-stamp).total_seconds()<=60:
+            return out
+        out["reason"]="ANCHOR_TURNOVER_MISMATCH"
+        quote_amount=p.number(tencent_quote["amount_raw"])*10000
+        if quote_amount<=0 or abs(anchor["amount_cny"]-quote_amount)>max(10000,quote_amount*.01) or any(abs(anchor[k])>anchor["amount_cny"] for k in MINUTE_FIELDS):
             return out
         extra=anchor["amount_cny"]-mp[end]["cumulative_amount_raw"]
         out["anchor_checked"]=True
@@ -188,7 +195,9 @@ def evidence(minute,flow,units,sina_quote,tencent_quote):
     except (ValueError,TypeError,KeyError):
         return out
     if not out["anchor_matches"]:
+        out["reason"]="ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER"
         return out
+    out["reason"]=None
     # This is lower than LIVE_CROSSCHECKED_CANDIDATE: the anchor has no
     # provider timestamp, and the most recent completed minute can be revised.
     out["status"]="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
