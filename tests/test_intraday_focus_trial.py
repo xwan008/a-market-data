@@ -229,8 +229,8 @@ class IntradayBoundaryTests(unittest.TestCase):
     def test_independent_windows_no_early_fifteen_minute_or_gap_fill(self):
         m=self.minute(self.minute_rows())
         c={"minute":{"data":m},
-           "sina_quote":{"data":{"volume_raw":"80000","amount_raw":"800000"}},
-           "tencent_quote":{"data":{"volume_raw":"800"}}}
+           "tencent_quote":{"data":{"source":"tencent","quality":"LIVE","quote_at":self.received.isoformat(),
+                                     "volume_raw":"800","amount_raw":"80","low":10,"high":10}}}
         metric=f.metrics(c)
         self.assertTrue(metric["volume_units_crosschecked"])
         self.assertEqual(metric["vwap_candidate"],10)
@@ -240,11 +240,53 @@ class IntradayBoundaryTests(unittest.TestCase):
         metric=f.metrics(c)
         self.assertEqual(metric["vwap_candidate"],10)
         self.assertIsNone(metric["window_volume_lots"]["5"])
-        c["sina_quote"]["data"]["volume_raw"]="999999"
+        c["tencent_quote"]["data"]["volume_raw"]="999999"
         metric=f.metrics(c)
         self.assertFalse(metric["volume_units_crosschecked"])
         self.assertIsNone(metric["vwap_candidate"])
 
+
+class PrimaryQuoteAndAlignmentTests(unittest.TestCase):
+    def test_real_opening_cumulative_endpoints(self):
+        for v,a,mv,ma,lo,hi in [
+            (25496,68245,24038,642821201.44,262.01,272.45),
+            (174728,42586,167545,408366781,24.0,24.5),
+            (243778,44068,233712,422248706.58,17.5,18.5)]:
+            quote={"source":"tencent","quality":"LIVE","quote_at":"2026-12-02T09:37:34+08:00",
+                   "volume_raw":str(v),"amount_raw":str(a),"low":lo,"high":hi}
+            minute={"quality":"LIVE","last_minute_at":"2026-12-02T09:37:00+08:00",
+                    "points":[{"cumulative_volume_raw":mv,"cumulative_amount_raw":ma}]}
+            cs={"tencent_quote":{"data":quote},"minute":{"data":minute}}
+            self.assertEqual(f.turnover_alignment(cs)["status"],"VERIFIED")
+            quote["quote_at"]="2026-12-02T09:36:59+08:00"
+            self.assertEqual(f.turnover_alignment(cs)["reason"],"ENDPOINT_TIME_MISMATCH")
+
+    def test_suspension_and_zero_without_marker(self):
+        from unittest.mock import Mock
+        primary=Mock(return_value={"quality":"SUSPENDED"})
+        backup=Mock()
+        fund=Mock()
+        with patch.object(f,"component_calls",return_value={"tencent_quote":primary,"sina_quote":backup,"fund_flow":fund}):
+            row=f.collect(["sz000698"])["sz000698"]
+        backup.assert_not_called()
+        fund.assert_not_called()
+        self.assertEqual(f.stock_gate(row,"2026-12-01"),"SUSPENDED")
+        self.assertEqual(row["fund_flow_evidence"]["status"],"NOT_APPLICABLE")
+        self.assertEqual(f.stock_gate({"components":{"tencent_quote":{"data":{"quality":"NO_TRADE_UNVERIFIED"}}}},"2026-12-01"),"NO_TRADE_UNVERIFIED")
+
+    def test_sina_status_explicit_not_inferred_from_zero(self):
+        fields=["0"]*33
+        fields[0]="sample"
+        fields[2]="4.37"
+        fields[30]="2026-12-02"
+        fields[31]="09:37:30"
+        fields[32]="02"
+        raw='var hq_str_sz000698="'+",".join(fields)+'";'
+        self.assertTrue(f.p.parse_sina(raw,"sz000698")["suspension_marker"])
+        fields[32]="00"
+        raw='var hq_str_sz000698="'+",".join(fields)+'";'
+        with self.assertRaisesRegex(ValueError,"QUOTE_PRICE"):
+            f.p.parse_sina(raw,"sz000698")
 
 class AuxiliaryEvidenceTests(unittest.TestCase):
     def test_context_requires_crosschecked_window(self):

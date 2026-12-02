@@ -168,19 +168,52 @@ def component_calls(sym):
 def data(c,key):
     return c.get(key,{}).get("data") or {}
 
-def metrics(c):
-    m=data(c,"minute"); h=data(c,"same_time_history"); q=data(c,"sina_quote"); tq=data(c,"tencent_quote")
+def turnover_alignment(c):
+    """Check cumulative endpoints in time order, with quote rounding and price bounds."""
+    m=data(c,"minute")
+    q=data(c,"tencent_quote")
+    if q.get("quality")!="LIVE":
+        q=data(c,"sina_quote")
     points=m.get("points") or []
-    # Validate units on contemporaneous endpoints; do not assume historical or vendor flow semantics.
-    units=False
-    if points and q and tq:
-        try:
-            v=float(q["volume_raw"]); tv=float(tq["volume_raw"])*100; mv=points[-1]["cumulative_volume_raw"]*100
-            a=float(q["amount_raw"]); ma=points[-1]["cumulative_amount_raw"]
-            units=(v>0 and a>0 and abs(tv-v)/v<.02 and abs(mv-v)/v<.02 and abs(ma-a)/a<.02)
-        except (ValueError,TypeError,KeyError,ZeroDivisionError):
-            pass
-    result={"volume_units_crosschecked":units,"same_time_volume_ratio":None,"same_time_sample_count":0,
+    out={"status":"UNVERIFIED","reason":"QUOTE_OR_MINUTE_UNAVAILABLE"}
+    if not points or q.get("quality")!="LIVE" or m.get("quality")!="LIVE":
+        return out
+    try:
+        qt=dt.datetime.fromisoformat(q["quote_at"])
+        mt=dt.datetime.fromisoformat(m["last_minute_at"])
+        out.update(quote_at=qt.isoformat(),minute_at=mt.isoformat(),quote_source=q["source"])
+        if qt.date()!=mt.date() or not 0<=(qt-mt).total_seconds()<=60:
+            return {**out,"reason":"ENDPOINT_TIME_MISMATCH"}
+        tencent=q["source"]=="tencent"
+        v=p.number(q["volume_raw"])*(100 if tencent else 1)
+        a=p.number(q["amount_raw"])*(10000 if tencent else 1)
+        mv=p.number(points[-1]["cumulative_volume_raw"])*100
+        ma=p.number(points[-1]["cumulative_amount_raw"])
+        low,high=p.number(q["low"]),p.number(q["high"])
+        if not (0<low<=high and min(v,a,mv,ma)>0):
+            return {**out,"reason":"TURNOVER_OR_PRICE_INVALID"}
+        # Tencent quote quantization: at most one lot / one ten-thousand-yuan unit.
+        # A later cumulative quote can legitimately exceed the completed minute.
+        ve,ae=(100,10000) if tencent else (0,2)
+        tolerance=ae+ve*high+2
+        dv,da=v-mv,a-ma
+        out.update(quote_volume_shares=v,quote_amount_cny=a,minute_volume_shares=mv,minute_amount_cny=ma,
+                   delta_volume_shares=dv,delta_amount_cny=da)
+        if dv < -ve or da < -ae:
+            return {**out,"reason":"CUMULATIVE_REVERSED"}
+        if not (mv*low-2<=ma<=mv*high+2 and v*low-tolerance<=a<=v*high+tolerance
+                and dv*low-tolerance<=da<=dv*high+tolerance):
+            return {**out,"reason":"TURNOVER_PRICE_BOUND_FAILED"}
+        return {**out,"status":"VERIFIED","reason":None}
+    except (ValueError,TypeError,KeyError,OverflowError):
+        return {**out,"reason":"TURNOVER_SCHEMA_INVALID"}
+
+def metrics(c):
+    m=data(c,"minute"); h=data(c,"same_time_history")
+    points=m.get("points") or []
+    alignment=turnover_alignment(c)
+    units=alignment["status"]=="VERIFIED"
+    result={"volume_units_crosschecked":units,"turnover_alignment":alignment,"same_time_volume_ratio":None,"same_time_sample_count":0,
             "vwap_candidate":None,"window_volume_lots":{"5":None,"15":None},
             "minute_missing_count":len(m.get("missing_minutes") or []),
             "minute_future_excluded_count":len(m.get("excluded_future_times") or [])}
@@ -219,18 +252,55 @@ def metrics(c):
 
 def collect(symbols):
     out={sym:{} for sym in symbols}
+    calls={sym:component_calls(sym) for sym in symbols}
+    # Quotes first: do not request Sina for an accepted Tencent quote.
     with cf.ThreadPoolExecutor(max_workers=12) as pool:
-        tasks={pool.submit(wrapped,fn):(sym,k) for sym in symbols for k,fn in component_calls(sym).items()}
+        def select_quote(sym):
+            fs=calls[sym]
+            if "tencent_quote" not in fs:
+                return
+            c=out[sym]
+            c["tencent_quote"]=wrapped(fs.pop("tencent_quote"))
+            fallback=fs.pop("sina_quote",None)
+            if data(c,"tencent_quote").get("quality") not in ("LIVE","SUSPENDED") and fallback:
+                c["sina_quote"]=wrapped(fallback)
+            else:
+                c["sina_quote"]={"status":"skipped","reason":"PRIMARY_ACCEPTED"}
+        for job in [pool.submit(select_quote,sym) for sym in symbols]:
+            job.result()
+        for sym in symbols:
+            if any(data(out[sym],k).get("quality")=="SUSPENDED" for k in ("tencent_quote","sina_quote")):
+                for k in calls[sym]:
+                    out[sym][k]={"status":"skipped","reason":"SUSPENDED"}
+                calls[sym].clear()
+        tasks={pool.submit(wrapped,fn):(sym,k) for sym in symbols for k,fn in calls[sym].items()}
         for future in cf.as_completed(tasks):
             sym,k=tasks[future]; out[sym][k]=future.result()
-    rows={sym:{"components":c,"metrics":metrics(c)} for sym,c in out.items()}
+    # A new minute can arrive after the initial quote; retry only its chosen source once.
+    def align(sym,c):
+        metric=metrics(c)
+        if metric.get("turnover_alignment",{}).get("reason")=="ENDPOINT_TIME_MISMATCH":
+            key=next((k for k in ("tencent_quote","sina_quote") if data(c,k).get("quality")=="LIVE"),None)
+            if key:
+                new=wrapped(lambda:p.quote(key.split("_")[0],sym))
+                if new.get("data",{}).get("quality")=="LIVE":
+                    c[key]=new
+                    metric=metrics(c)
+        return {"components":c,"metrics":metric}
+    with cf.ThreadPoolExecutor(max_workers=4) as pool:
+        futures={sym:pool.submit(align,sym,c) for sym,c in out.items()}
+        rows={sym:job.result() for sym,job in futures.items()}
     # Validate primary against independently collected current quotes and turnover.
     # Only a rejected primary requests Eastmoney; never splice providers.
     def choose(sym,row):
         cs=row["components"]
+        if any(data(cs,k).get("quality")=="SUSPENDED" for k in ("tencent_quote","sina_quote")):
+            row["fund_provider_selection"]={"primary":"tencent","primary_status":"skipped","reason":"SUSPENDED","fallback_requested":False}
+            row["fund_flow_evidence"]={"status":"NOT_APPLICABLE","reason":"SUSPENDED","windows":{}}
+            return
         primary=data(cs,"fund_flow")
         result=wrapped(lambda:tencent_fund.evidence(data(cs,"minute"),primary,
-            row["metrics"]["volume_units_crosschecked"],data(cs,"sina_quote"),data(cs,"tencent_quote")))
+            row["metrics"]["volume_units_crosschecked"],data(cs,"tencent_quote")))
         evidence=result.get("data",{})
         ok=evidence.get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
         row["fund_provider_selection"]={"primary":"tencent","primary_status":"accepted_candidate" if ok else "rejected",
@@ -302,9 +372,11 @@ def previous_session(day):
 
 def stock_gate(row,expected):
     c=row["components"]
+    if any(data(c,k).get("quality")=="SUSPENDED" for k in ("tencent_quote","sina_quote")):
+        return "SUSPENDED"
     live=[data(c,k) for k in ("tencent_quote","sina_quote") if data(c,k).get("quality")=="LIVE"]
     if not live:
-        return "QUOTE_UNAVAILABLE"
+        return "NO_TRADE_UNVERIFIED" if any(data(c,k).get("quality")=="NO_TRADE_UNVERIFIED" for k in ("tencent_quote","sina_quote")) else "QUOTE_UNAVAILABLE"
     if len(live)==2:
         a,b=live
         if abs(a["prev_close"]-b["prev_close"])>.005 or abs(a["price"]-b["price"])>max(.02,a["price"]*.005):
@@ -766,7 +838,9 @@ def main():
         row["crossday_context"]=contexts.get(sym,[])
         hist=row["historical_fund_flow"].get("data",{})
         live=data(row["components"],"fund_flow")
-        if live.get("source")=="tencent":
+        if row.get("fund_flow_evidence",{}).get("status")=="NOT_APPLICABLE":
+            anchor={}
+        elif live.get("source")=="tencent":
             anchor=live.get("summary_anchor",{})
         else:
             anchor=anchors.get("data",{}).get(sym,{})
@@ -789,7 +863,8 @@ def main():
         row["core_gate"]=stock_gate(row,expected)
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
-    status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count else "FAILED")
+    suspended_count=sum(row["core_gate"]=="SUSPENDED" for row in rows.values())
+    status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count or suspended_count else "FAILED")
     if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status=history.FOCUS_COMPLETE_STATUS
     # The only portfolio metadata is source availability; never embed private records.
