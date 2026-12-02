@@ -167,6 +167,83 @@ class CanonicalAdmissionTests(unittest.TestCase):
             self.assertEqual(set(e)-set(entries[0]),{"peer_percentiles","leader_channel_score",
                                                        "entry_channel_score","selected_channel"})
 
+    def test_transition_quality_is_only_a_phase_score_override(self):
+        day = "2026-12-02"
+        base = {"data_status": "verified", "data_date": day,
+                "history_points": 65, "low_risk_eligible": True,
+                "current_price": 10.4, "ma20": 10.0, "ma60": 11.0,
+                "higher_low": True, "phase_evidence": {"fresh_break": True}}
+        for phase, q in (("TRANSITION", .42), ("REPAIRING", .80),
+                         ("INITIATING", .92), ("REACCELERATING", 1.0),
+                         ("PULLBACK", .72)):
+            plain, why = builder.compact_opportunity({**base, "trend_phase": phase}, day)
+            self.assertIsNone(why)
+            self.assertAlmostEqual(plain["price_structure_score"], .65*q+.35)
+            for kind in ("PRICE_BREAKOUT_ADVANCE", "REPAIR_ACCEPTANCE"):
+                newer, why = builder.compact_opportunity({**base, "trend_phase": phase,
+                    "prescreen_transition_quality": {"kind": kind, "data_date": day}}, day)
+                self.assertIsNone(why)
+                self.assertEqual(newer["trend_phase"], phase)
+                self.assertAlmostEqual(newer["price_structure_score"],
+                                       .65*(.76 if phase=="TRANSITION" else q)+.35)
+                self.assertTrue(newer["reference_is_not_buy_signal"])
+        for phase in ("COOLING", "FAILED"):
+            self.assertIsNone(builder.compact_opportunity({**base, "trend_phase": phase,
+                "prescreen_transition_quality": {"kind": "PRICE_BREAKOUT_ADVANCE",
+                                                  "data_date": day}}, day)[0])
+        stale, _ = builder.compact_opportunity({**base, "trend_phase": "TRANSITION",
+            "prescreen_transition_quality": {"kind": "PRICE_BREAKOUT_ADVANCE",
+                                             "data_date": "2026-12-01"}}, day)
+        self.assertAlmostEqual(stale["price_structure_score"], .65*.42+.35)
+
+    def test_transition_quality_real_phase_and_price_boundaries(self):
+        from datetime import date, timedelta
+        from build_full_market_price_structure import (
+            transition_quality_evidence, trend_phase_metrics, volume_metrics, sma)
+        def bars(values, volumes=None):
+            return [{"date": str(date(2026, 8, 1)+timedelta(days=i)),
+                     "close": v, "high": v+.05, "low": v-.05, "open": v,
+                     "volume": volumes[i] if volumes else 100}
+                    for i,v in enumerate(values)]
+        def phase(rows):
+            closes = [r["close"] for r in rows]
+            a,b,c = volume_metrics(rows)
+            return trend_phase_metrics(rows,sma(closes,20),sma(closes,60),
+                                       closes[-1],a,b,c)
+        # Flat background; a raw price breakout without a volume confirmation.
+        rows = bars([10.0]*64+[10.2])
+        self.assertEqual(phase(rows)["trend_phase"],"TRANSITION")
+        self.assertEqual(transition_quality_evidence(rows,"TRANSITION")["kind"],
+                         "PRICE_BREAKOUT_ADVANCE")
+        self.assertIsNone(transition_quality_evidence(rows,"REPAIRING"))
+        self.assertIsNone(transition_quality_evidence(rows[:61],"TRANSITION"))
+        # Exactly 1% improvement is insufficient even with a fresh break.
+        rows = bars([10.0]*64+[10.1])
+        self.assertIsNone(transition_quality_evidence(rows,"TRANSITION"))
+        # Exactly the 0.2% breakout threshold does not count.
+        rows = bars([10.0]*64+[10.2])
+        rows[-2]["high"] = rows[-1]["close"]/1.002
+        rows[-1]["close"] = rows[-2]["high"]*1.002
+        self.assertIsNone(transition_quality_evidence(rows,"TRANSITION"))
+        # Historical repairing: high long-term average; recent low closes;
+        # repair day breaks the five-bar high with volume, then volume cools.
+        rows = bars([12.0]*40+[9.5]*23+[10.4,10.3], [100]*63+[160,10])
+        old = phase(rows[:-1])
+        self.assertEqual(old["trend_phase"],"REPAIRING")
+        self.assertTrue(old["phase_evidence"]["fresh_break"])
+        self.assertEqual(phase(rows)["trend_phase"],"TRANSITION")
+        evidence = transition_quality_evidence(rows,"TRANSITION")
+        self.assertEqual(evidence["kind"],"REPAIR_ACCEPTANCE")
+        self.assertEqual(evidence["repair_date"],rows[-2]["date"])
+        self.assertAlmostEqual(evidence["breakout_anchor"],9.55)
+        # Two-bar lookback succeeds, three-bar lookback does not.
+        two = rows + bars([10.3],[10])
+        two[-1]["date"] = str(date.fromisoformat(rows[-1]["date"])+timedelta(days=1))
+        self.assertEqual(transition_quality_evidence(two,"TRANSITION")["repair_date"],rows[-2]["date"])
+        three = two + bars([10.3],[10])
+        three[-1]["date"] = str(date.fromisoformat(two[-1]["date"])+timedelta(days=1))
+        self.assertIsNone(transition_quality_evidence(three,"TRANSITION"))
+
     def test_model_rank_can_include_remote_wait_before_nearby_group(self):
         nearby=[shape(f"{600110+i:06d}",i+2,
                       "同日已确认公司公告和主营逻辑，仍应由风险Gate限制交易执行")
