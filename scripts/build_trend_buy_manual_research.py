@@ -177,7 +177,6 @@ def compact_opportunity(structure, trade_date):
         +.15*int(context.get("fresh_break") is True))
     return {"trend_phase":phase,
             "price_structure_score":round(price_score,4),
-            **({"transition_quality_kind": transition["kind"]} if improved else {}),
             "reference_is_not_buy_signal":True}, None
 
 
