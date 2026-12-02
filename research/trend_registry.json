@@ -2,8 +2,8 @@
   "schema_version": 2,
   "result_kind": "a_share_trend_registry",
   "status": "COMPLETE",
-  "trade_date": "2026-12-01",
-  "generated_at": "2026-12-01T18:52:00+08:00",
+  "trade_date": "2026-12-02",
+  "generated_at": "2026-12-02T18:30:00+08:00",
   "timezone": "Asia/Shanghai",
   "trends": [
     {
@@ -29,9 +29,9 @@
           "industry_name": "空调",
           "benefit_level": "CORE",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "空调制造直接受统一补贴、出口需求与产品结构升级影响。",
-          "market_reason": "空调有效样本4只：当日+0.107%、相对主板映射样本中位+0.734%、当日广度50.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.240%/广度50.00%、5日-1.135%/广度25.00%、量比0.885。",
+          "market_reason": "空调有效样本4只：当日-0.676%、相对主板映射样本中位-1.119%、当日广度25.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.855%/广度25.00%、5日-2.090%/广度25.00%、量比0.813。",
           "industry_lifecycle": {
             "episodes": [],
             "cutover_baseline": {
@@ -82,6 +82,13 @@
                   "to": "观察",
                   "event": "daily_review",
                   "reason": "空调当日+0.107%、相对主板中位+0.734%，但3日-0.240%、5日-1.135%，且无样本收于前日高点之上；存量确认行业继续观察。"
+                },
+                {
+                  "trade_date": "2026-12-02",
+                  "from": "观察",
+                  "to": "观察",
+                  "event": "daily_review",
+                  "reason": "空调当日中位-0.676%、相对主板中位-1.119%，仅1/4上涨，3日和5日中位收益继续为负；存量确认行业维持观察，不作新仓交接。"
                 }
               ],
               "phase_origin": "LEGACY_THEME_D123",
@@ -430,7 +437,7 @@
       "participation_timing": "D1仅观察，等待后续有效收盘的承接、相对强度和产业证据；不追单日强势。",
       "in_new_position_priority": false,
       "priority_rank": null,
-      "change_reason": "空调当日+0.107%、相对主板中位+0.734%，但3日-0.240%、5日-1.135%，且无样本收于前日高点之上；存量确认行业继续观察。",
+      "change_reason": "空调当日中位-0.676%、相对主板中位-1.119%，仅1/4上涨，3日和5日中位收益继续为负；存量确认行业维持观察，不作新仓交接。",
       "state_history": [
         {
           "trade_date": "2026-10-30",
@@ -483,10 +490,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "OTHER",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -498,10 +505,10 @@
           "S330106"
         ],
         "strongest_counter": "空调有效样本4只：当日-0.813%、相对主板映射样本中位+1.863%、当日广度25.00%、收盘高于前一日高点1/4、低于前一日低点1/4、3日-1.125%/广度0.00%、5日-0.390%/广度50.00%、量比0.919。",
-        "decision_reason": "空调当日+0.107%、相对主板中位+0.734%，但3日-0.240%、5日-1.135%，且无样本收于前日高点之上；存量确认行业继续观察。",
+        "decision_reason": "空调当日中位-0.676%、相对主板中位-1.119%，仅1/4上涨，3日和5日中位收益继续为负；存量确认行业维持观察，不作新仓交接。",
         "decision_state": "观察",
         "first_sufficient_evidence_trade_date": "2026-11-18",
-        "specific_blocker": "绝对结构尚未修复，需核验家电补贴和出口需求能否转化为订单、盈利及价格承接。"
+        "specific_blocker": "核心价格、广度和相对强度均未恢复；仍需核验补贴、出口订单和盈利传导。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -518,7 +525,8 @@
       "d123_decision_trade_date": "2026-11-03",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01"
+      "last_verified_trade_date": "2026-12-02",
+      "priority_exclusion_reason": "当前行业状态仍为观察。"
     },
     {
       "episode_id": "核电运营#2026-11-16",
@@ -742,7 +750,7 @@
       "participation_timing": "D1不追涨，等待后续有效收盘承接及产业兑现复核。",
       "in_new_position_priority": false,
       "priority_rank": null,
-      "change_reason": "核电运营现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+      "change_reason": "核电运营现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
       "state_history": [
         {
           "trade_date": "2026-11-16",
@@ -774,10 +782,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -788,10 +796,10 @@
           "S410108"
         ],
         "strongest_counter": "核力发电有效样本3只：当日-1.393%、相对主板映射样本中位+1.283%、当日广度33.33%、收盘高于前一日高点0/3、低于前一日低点1/3、3日-0.700%/广度0.00%、5日-1.190%/广度33.33%、量比1.036。",
-        "decision_reason": "核电运营现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+        "decision_reason": "核电运营现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
         "decision_state": "候选趋势",
         "first_sufficient_evidence_trade_date": "2026-11-18",
-        "specific_blocker": "核电运营现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。"
+        "specific_blocker": "核电运营现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -808,7 +816,7 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-11-18",
       "d123_backfill_audit": null,
-      "last_verified_trade_date": "2026-12-01",
+      "last_verified_trade_date": "2026-12-02",
       "discovery_source": "MODEL_ONLY"
     },
     {
@@ -1092,7 +1100,7 @@
       "participation_timing": "D1仅观察或候选跟踪，等待后续有效收盘承接及产业兑现；不追单日强势。",
       "in_new_position_priority": false,
       "priority_rank": null,
-      "change_reason": "航空运输/机场现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+      "change_reason": "航空运输/机场现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
       "state_history": [
         {
           "trade_date": "2026-11-03",
@@ -1138,10 +1146,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "OTHER",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -1153,9 +1161,9 @@
           "S421002"
         ],
         "strongest_counter": "航空运输有效样本8只：当日-1.396%、相对主板映射样本中位+1.280%、当日广度12.50%、收盘高于前一日高点0/8、低于前一日低点5/8、3日+0.145%/广度50.00%、5日-0.370%/广度25.00%、量比0.752。",
-        "decision_reason": "航空运输/机场现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+        "decision_reason": "航空运输/机场现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
         "decision_state": "观察",
-        "specific_blocker": "航空运输/机场现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。"
+        "specific_blocker": "航空运输/机场现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -1172,7 +1180,7 @@
       "d123_decision_trade_date": "2026-11-05",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01"
+      "last_verified_trade_date": "2026-12-02"
     },
     {
       "episode_id": "AI算力电子电路#2026-11-27",
@@ -1197,9 +1205,9 @@
           "industry_name": "印制电路板",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "印制电路板直接受AI服务器、高速互联和高端算力板层数升级及订单传导影响。",
-          "market_reason": "印制电路板有效样本24只：当日-0.405%、相对主板映射样本中位+0.222%、当日广度37.50%、收盘高于前一日高点6/24、低于前一日低点1/24、3日+15.970%/广度100.00%、5日+14.780%/广度100.00%、量比1.068。",
+          "market_reason": "印制电路板有效样本24只：当日+2.982%、相对主板映射样本中位+2.539%、当日广度91.67%、收盘高于前一日高点11/24、低于前一日低点0/24、3日+9.690%/广度95.65%、5日+25.530%/广度100.00%、量比0.986。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1236,6 +1244,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "印制电路板24只样本当日中位-0.405%、相对市场+0.222%，仅1只跌破前日低点；3日和5日广度均为100%，结合电子电路制造利润同比+81.6%，视为确认趋势内普通分歧。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "印制电路板24只样本当日中位+2.982%、相对市场+2.539%，22/24上涨且无样本跌破前日低点；12月1日分歧后承接恢复，确认状态延续，但5日累计+25.530%提示追高风险。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1412,6 +1427,15 @@
           "source": "https://www.stats.gov.cn/xxgk/jd/sjjd2020/202611/t20261127_1965950.html",
           "finding": "国家统计局披露1—10月电子电路制造利润同比增长81.6%。",
           "industry_code": "S270202"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+          "finding": "印制电路板有效样本24只：当日+2.982%、相对主板映射样本中位+2.539%、当日广度91.67%、收盘高于前一日高点11/24、低于前一日低点0/24、3日+9.690%/广度95.65%、5日+25.530%/广度100.00%、量比0.986。",
+          "industry_code": "S270202"
         }
       ],
       "contrary_evidence": [
@@ -1435,7 +1459,7 @@
       "participation_timing": "11月27日为政策驱动全面加速日，不追涨；等待事件后缩量回踩不破并出现核心行业承接。",
       "in_new_position_priority": true,
       "priority_rank": 1,
-      "change_reason": "印制电路板24只样本当日中位-0.405%、相对市场+0.222%，仅1只跌破前日低点；3日和5日广度均为100%，结合电子电路制造利润同比+81.6%，视为确认趋势内普通分歧。",
+      "change_reason": "印制电路板24只样本当日中位+2.982%、相对市场+2.539%，22/24上涨且无样本跌破前日低点；12月1日分歧后承接恢复，确认状态延续，但5日累计+25.530%提示追高风险。",
       "state_history": [
         {
           "trade_date": "2026-11-27",
@@ -1446,10 +1470,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -1460,7 +1484,7 @@
           "S270202"
         ],
         "strongest_counter": "今日全市场中位涨幅5.171%，政策冲击可能放大涨停广度；若PCB事件后无法承接或电子电路利润改善不能延续，确认将降级。",
-        "decision_reason": "印制电路板24只样本当日中位-0.405%、相对市场+0.222%，仅1只跌破前日低点；3日和5日广度均为100%，结合电子电路制造利润同比+81.6%，视为确认趋势内普通分歧。",
+        "decision_reason": "印制电路板24只样本当日中位+2.982%、相对市场+2.539%，22/24上涨且无样本跌破前日低点；12月1日分歧后承接恢复，确认状态延续，但5日累计+25.530%提示追高风险。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-11-27"
       },
@@ -1480,7 +1504,7 @@
       "d123_decision_trade_date": "2026-11-27",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01",
+      "last_verified_trade_date": "2026-12-02",
       "discovery_source": "BOTH"
     },
     {
@@ -1506,9 +1530,9 @@
           "industry_name": "通信线缆及配套",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "通信线缆直接受光纤光缆需求、5G-A承载网和全光网络建设影响。",
-          "market_reason": "通信线缆及配套有效样本8只：当日-0.923%、相对主板映射样本中位-0.295%、当日广度25.00%、收盘高于前一日高点2/8、低于前一日低点0/8、3日+17.170%/广度100.00%、5日+12.640%/广度100.00%、量比1.343。",
+          "market_reason": "通信线缆及配套有效样本8只：当日+4.254%、相对主板映射样本中位+3.810%、当日广度100.00%、收盘高于前一日高点6/8、低于前一日低点0/8、3日+10.605%/广度100.00%、5日+23.905%/广度100.00%、量比1.210。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1545,6 +1569,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "通信线缆8只样本当日中位-0.923%、相对市场-0.295%，但无样本跌破前日低点，3日/5日广度仍100%；政策和网络建设驱动未被证伪，确认状态暂维持并提高回撤警惕。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "通信线缆8只样本当日中位+4.254%、相对市场+3.810%，8/8上涨、6/8收于前日高点之上；分歧后承接恢复，确认趋势延续，但5日累计+23.905%已偏拥挤。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1589,9 +1620,9 @@
           "industry_name": "通信网络设备及器件",
           "benefit_level": "CORE",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "网络设备直接受5G-A、6G、算力网络和卫星互联网建设预期影响，但仍需招标订单兑现。",
-          "market_reason": "通信网络设备及器件有效样本13只：当日-1.744%、相对主板映射样本中位-1.117%、当日广度15.38%、收盘高于前一日高点2/13、低于前一日低点1/13、3日+15.410%/广度100.00%、5日+9.910%/广度100.00%、量比1.330。",
+          "market_reason": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1633,6 +1664,34 @@
                 "d123_stage": "D3",
                 "d123_decision": "NOT_CONFIRMED",
                 "d123_decision_trade_date": "2026-12-01",
+                "d123_backfill_audit": null,
+                "confirmation_evidence": null
+              },
+              {
+                "episode_id": "S730204#2026-12-02",
+                "trigger_trade_date": "2026-12-02",
+                "initial_discovery_basis": "CONTINUING_STRUCTURE",
+                "trigger_evidence": {
+                  "dimension": "MARKET_STRUCTURE",
+                  "direction": "SUPPORT",
+                  "impact": "STRUCTURAL",
+                  "trade_date": "2026-12-02",
+                  "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+                  "finding": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。",
+                  "industry_code": "S730204"
+                },
+                "state_history": [
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": null,
+                    "to": "候选趋势",
+                    "event": "new_industry_signal",
+                    "reason": "通信网络设备13只样本当日中位+4.849%、相对市场+4.406%，13/13上涨、9/13收于前日高点之上；中兴通讯披露智算服务器、RoCE交换机和数据中心项目进展，但传统运营商无线/有线收入仍承压，新周期D1仅列候选。"
+                  }
+                ],
+                "d123_stage": "D1",
+                "d123_decision": "PENDING",
+                "d123_decision_trade_date": null,
                 "d123_backfill_audit": null,
                 "confirmation_evidence": null
               }
@@ -1703,6 +1762,33 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b741c937ce621f7da8392d42454b3941b3c75d0c/data/research/sector_discovery_audit.json",
           "finding": "通信线缆及配套有效样本8只：当日+7.566%、相对主板映射样本中位+5.555%、当日广度100.00%、收盘高于前一日高点8/8、低于前一日低点0/8、3日+20.165%/广度100.00%、5日+12.620%/广度100.00%、量比1.486。",
           "industry_code": "S730205"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+          "finding": "通信线缆及配套有效样本8只：当日+4.254%、相对主板映射样本中位+3.810%、当日广度100.00%、收盘高于前一日高点6/8、低于前一日低点0/8、3日+10.605%/广度100.00%、5日+23.905%/广度100.00%、量比1.210。",
+          "industry_code": "S730205"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+          "finding": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。",
+          "industry_code": "S730204"
+        },
+        {
+          "dimension": "INDUSTRY_FUNDAMENTALS",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-02",
+          "source": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12517312&stockid=000063",
+          "finding": "中兴通讯2026年半年报披露智算类服务器、RoCE交换机中标及数据中心项目进展，同时提示传统运营商网络收入承压。",
+          "industry_code": "S730204"
         }
       ],
       "contrary_evidence": [
@@ -1735,7 +1821,7 @@
       "participation_timing": "11月27日为政策驱动全面加速日，不追涨；等待事件后缩量回踩不破并出现核心行业承接。",
       "in_new_position_priority": true,
       "priority_rank": 2,
-      "change_reason": "通信线缆8只样本当日中位-0.923%、相对市场-0.295%，但无样本跌破前日低点，3日/5日广度仍100%；政策和网络建设驱动未被证伪，确认状态暂维持并提高回撤警惕。",
+      "change_reason": "通信线缆8只样本当日中位+4.254%、相对市场+3.810%，8/8上涨、6/8收于前日高点之上；分歧后承接恢复，确认趋势延续，但5日累计+23.905%已偏拥挤。",
       "state_history": [
         {
           "trade_date": "2026-11-27",
@@ -1746,10 +1832,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -1760,7 +1846,7 @@
           "S730205"
         ],
         "strongest_counter": "政策预期尚未等同资本开支和订单兑现；今日全面涨停环境可能夸大持续性。",
-        "decision_reason": "通信线缆8只样本当日中位-0.923%、相对市场-0.295%，但无样本跌破前日低点，3日/5日广度仍100%；政策和网络建设驱动未被证伪，确认状态暂维持并提高回撤警惕。",
+        "decision_reason": "通信线缆8只样本当日中位+4.254%、相对市场+3.810%，8/8上涨、6/8收于前日高点之上；分歧后承接恢复，确认趋势延续，但5日累计+23.905%已偏拥挤。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-11-27"
       },
@@ -1780,7 +1866,7 @@
       "d123_decision_trade_date": "2026-11-27",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01",
+      "last_verified_trade_date": "2026-12-02",
       "discovery_source": "BOTH"
     },
     {
@@ -1804,9 +1890,9 @@
           "industry_name": "分立器件",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "分立器件直接受功率半导体、工业与新能源需求和产品结构改善影响。",
-          "market_reason": "分立器件有效样本5只：当日-2.232%、相对主板映射样本中位-1.605%、当日广度0.00%、收盘高于前一日高点0/5、低于前一日低点1/5、3日+14.500%/广度100.00%、5日+7.760%/广度100.00%、量比1.230。",
+          "market_reason": "分立器件有效样本5只：当日+1.090%、相对主板映射样本中位+0.647%、当日广度80.00%、收盘高于前一日高点1/5、低于前一日低点1/5、3日+5.250%/广度80.00%、5日+16.730%/广度100.00%、量比0.878。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1843,6 +1929,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "分立器件5只样本当日全部下跌、中位-2.232%、相对市场-1.605%，但仅1只跌破前日低点，3日/5日广度仍100%；这是确认后的首个强分歧日，暂不据单日波动判失效，取消新仓优先并等待承接。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "分立器件5只样本当日中位+1.090%、相对市场+0.647%，4/5上涨，但仅1/5收于前日高点之上且另1只跌破前日低点；确认状态维持，修复强度弱于PCB、通信线缆和封测。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -1987,7 +2080,7 @@
       "participation_timing": "11月27日为政策驱动全面加速日，不追涨；等待事件后缩量回踩不破并出现核心行业承接。",
       "in_new_position_priority": false,
       "priority_rank": null,
-      "change_reason": "分立器件5只样本当日全部下跌、中位-2.232%、相对市场-1.605%，但仅1只跌破前日低点，3日/5日广度仍100%；这是确认后的首个强分歧日，暂不据单日波动判失效，取消新仓优先并等待承接。",
+      "change_reason": "分立器件5只样本当日中位+1.090%、相对市场+0.647%，4/5上涨，但仅1/5收于前日高点之上且另1只跌破前日低点；确认状态维持，修复强度弱于PCB、通信线缆和封测。",
       "state_history": [
         {
           "trade_date": "2026-11-27",
@@ -2005,10 +2098,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -2019,7 +2112,7 @@
           "S270102"
         ],
         "strongest_counter": "11月25日行业中位跌幅超过8%，今日修复仍未证明事件后承接；需D2/D3验证订单、价格和结构持续性。",
-        "decision_reason": "分立器件5只样本当日全部下跌、中位-2.232%、相对市场-1.605%，但仅1只跌破前日低点，3日/5日广度仍100%；这是确认后的首个强分歧日，暂不据单日波动判失效，取消新仓优先并等待承接。",
+        "decision_reason": "分立器件5只样本当日中位+1.090%、相对市场+0.647%，4/5上涨，但仅1/5收于前日高点之上且另1只跌破前日低点；确认状态维持，修复强度弱于PCB、通信线缆和封测。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-11-30"
       },
@@ -2039,9 +2132,9 @@
       "d123_decision_trade_date": "2026-11-30",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01",
+      "last_verified_trade_date": "2026-12-02",
       "discovery_source": "BOTH",
-      "priority_exclusion_reason": "确认后首个强分歧日，5/5下跌且相对市场显著偏弱，先核验承接。"
+      "priority_exclusion_reason": "分歧后仅弱修复，核心突破与成交参与不及前三方向。"
     },
     {
       "episode_id": "半导体制造链盈利扩散#2026-11-30",
@@ -2074,9 +2167,9 @@
           "industry_name": "半导体材料",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "电子专用材料是半导体制造直接投入，官方利润增长提供产业锚。",
-          "market_reason": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。",
+          "market_reason": "半导体材料有效样本6只：当日+2.869%、相对主板映射样本中位+2.426%、当日广度83.33%、收盘高于前一日高点2/6、低于前一日低点0/6、3日+13.585%/广度100.00%、5日+21.510%/广度100.00%、量比1.144。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2106,6 +2199,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "半导体材料6只样本当日中位+1.215%、相对市场+1.842%，5/6上涨且5只收于前日高点上方，D1以来连续结构成立；国家统计局电子专用材料制造利润同比增长2.2倍，D2确认。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "半导体材料6只样本当日中位+2.869%、相对市场+2.426%，5/6上涨且无样本跌破前日低点；已确认结构延续，但3日+13.585%、5日+21.510%提示位置偏高。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -2149,10 +2249,10 @@
           "industry_code": "S270107",
           "industry_name": "集成电路封测",
           "benefit_level": "DIRECT",
-          "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-01",
+          "market_state": "趋势确认",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "封测直接承接集成电路产量增长，但本轮缺少自身订单和利润口径。",
-          "market_reason": "集成电路封测有效样本5只：当日-2.414%、相对主板映射样本中位-1.787%、当日广度20.00%、收盘高于前一日高点1/5、低于前一日低点1/5、3日+16.640%/广度100.00%、5日+6.590%/广度100.00%、量比1.195。",
+          "market_reason": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2182,13 +2282,48 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "封测D2当日中位-2.414%、相对市场-1.787%；3日结构仍强但缺该细分自身订单和利润，继续候选。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "候选趋势",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "封测D3当日5/5上涨，中位+3.192%、相对市场+2.749%，3/5收于前日高点之上；长电科技三季报披露前三季度扣非净利同比+99.2%、运算电子收入同比+54%，市场与经营证据共振，D3确认。"
                   }
                 ],
-                "d123_stage": "D2",
-                "d123_decision": "PENDING",
-                "d123_decision_trade_date": null,
+                "d123_stage": "D3",
+                "d123_decision": "CONFIRMED",
+                "d123_decision_trade_date": "2026-12-02",
                 "d123_backfill_audit": null,
-                "confirmation_evidence": null
+                "confirmation_evidence": [
+                  {
+                    "dimension": "MARKET_STRUCTURE",
+                    "direction": "SUPPORT",
+                    "impact": "STRUCTURAL",
+                    "trade_date": "2026-12-02",
+                    "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+                    "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+                    "industry_code": "S270107"
+                  },
+                  {
+                    "dimension": "MARKET_BREADTH",
+                    "direction": "SUPPORT",
+                    "impact": "NORMAL",
+                    "trade_date": "2026-12-02",
+                    "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+                    "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+                    "industry_code": "S270107"
+                  },
+                  {
+                    "dimension": "RELATIVE_STRENGTH",
+                    "direction": "SUPPORT",
+                    "impact": "NORMAL",
+                    "trade_date": "2026-12-02",
+                    "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+                    "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+                    "industry_code": "S270107"
+                  }
+                ]
               }
             ]
           }
@@ -2198,9 +2333,9 @@
           "industry_name": "半导体设备",
           "benefit_level": "DIRECT",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "设备直接受制造投资和产能建设影响，但本轮缺少自身订单兑现。",
-          "market_reason": "半导体设备有效样本5只：当日-2.654%、相对主板映射样本中位-2.027%、当日广度20.00%、收盘高于前一日高点1/5、低于前一日低点0/5、3日+17.650%/广度100.00%、5日+5.920%/广度100.00%、量比1.002。",
+          "market_reason": "半导体设备有效样本5只：当日+2.115%、相对主板映射样本中位+1.672%、当日广度100.00%、收盘高于前一日高点1/5、低于前一日低点0/5、3日+9.090%/广度100.00%、5日+18.450%/广度100.00%、量比1.039。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2230,11 +2365,18 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "半导体设备D2当日中位-2.654%、相对市场-2.027%；投资逻辑存在但缺设备订单兑现，继续候选。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "半导体设备D3当日5/5上涨、中位+2.115%，但仅1/5收于前日高点之上；北方华创三季度收入同比仅+1.31%，行业样本订单与盈利扩散证据不足，D3冻结NOT_CONFIRMED。"
                   }
                 ],
-                "d123_stage": "D2",
-                "d123_decision": "PENDING",
-                "d123_decision_trade_date": null,
+                "d123_stage": "D3",
+                "d123_decision": "NOT_CONFIRMED",
+                "d123_decision_trade_date": "2026-12-02",
                 "d123_backfill_audit": null,
                 "confirmation_evidence": null
               }
@@ -2246,9 +2388,9 @@
           "industry_name": "数字芯片设计",
           "benefit_level": "DIRECT",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "设计环节受集成电路景气影响，但产品与客户结构差异大，需核验业绩兑现。",
-          "market_reason": "数字芯片设计有效样本7只：当日+0.020%、相对主板映射样本中位+0.647%、当日广度57.14%、收盘高于前一日高点2/7、低于前一日低点0/7、3日+17.060%/广度100.00%、5日+9.100%/广度85.71%、量比1.405。",
+          "market_reason": "数字芯片设计有效样本7只：当日+1.368%、相对主板映射样本中位+0.925%、当日广度85.71%、收盘高于前一日高点0/7、低于前一日低点1/7、3日+9.410%/广度85.71%、5日+20.210%/广度85.71%、量比1.038。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2278,11 +2420,18 @@
                     "to": "观察",
                     "event": "daily_review",
                     "reason": "数字芯片设计D2当日接近平收且相对市场+0.647%，但客户、产品和盈利传导分化，继续观察。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "观察",
+                    "to": "观察",
+                    "event": "daily_review",
+                    "reason": "数字芯片设计D3当日中位+1.368%、相对市场+0.925%，但0/7收于前日高点之上且1只跌破前日低点；客户、产品与盈利传导分化，D3冻结NOT_CONFIRMED。"
                   }
                 ],
-                "d123_stage": "D2",
-                "d123_decision": "PENDING",
-                "d123_decision_trade_date": null,
+                "d123_stage": "D3",
+                "d123_decision": "NOT_CONFIRMED",
+                "d123_decision_trade_date": "2026-12-02",
                 "d123_backfill_audit": null,
                 "confirmation_evidence": null
               }
@@ -2294,9 +2443,9 @@
           "industry_name": "模拟芯片设计",
           "benefit_level": "DIRECT",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "模拟芯片需求分散，需核验价格、库存和订单改善是否普遍。",
-          "market_reason": "模拟芯片设计有效样本5只：当日-2.071%、相对主板映射样本中位-1.444%、当日广度20.00%、收盘高于前一日高点1/5、低于前一日低点0/5、3日+11.100%/广度100.00%、5日+2.120%/广度80.00%、量比0.996。",
+          "market_reason": "模拟芯片设计有效样本5只：当日+2.315%、相对主板映射样本中位+1.872%、当日广度80.00%、收盘高于前一日高点2/5、低于前一日低点1/5、3日+5.700%/广度100.00%、5日+13.540%/广度100.00%、量比0.914。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2326,11 +2475,18 @@
                     "to": "观察",
                     "event": "daily_review",
                     "reason": "模拟芯片设计D2当日中位-2.071%、相对市场-1.444%，缺价格库存和订单改善证据，继续观察。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "观察",
+                    "to": "观察",
+                    "event": "daily_review",
+                    "reason": "模拟芯片设计D3当日中位+2.315%、4/5上涨，但仅2/5收于前日高点之上且1只跌破前日低点；未取得价格、库存和订单一致改善，D3冻结NOT_CONFIRMED。"
                   }
                 ],
-                "d123_stage": "D2",
-                "d123_decision": "PENDING",
-                "d123_decision_trade_date": null,
+                "d123_stage": "D3",
+                "d123_decision": "NOT_CONFIRMED",
+                "d123_decision_trade_date": "2026-12-02",
                 "d123_backfill_audit": null,
                 "confirmation_evidence": null
               }
@@ -2342,9 +2498,9 @@
           "industry_name": "电子化学品Ⅲ",
           "benefit_level": "DIRECT",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-01",
+          "evidence_trade_date": "2026-12-02",
           "benefit_reason": "部分电子化学品是半导体制造直接投入，但本三级行业成分受益纯度仍需逐项核验。",
-          "market_reason": "电子化学品Ⅲ有效样本8只：当日+0.970%、相对主板映射样本中位+1.597%、当日广度62.50%、收盘高于前一日高点4/8、低于前一日低点0/8、3日+18.295%/广度100.00%、5日+11.725%/广度87.50%、量比1.131。",
+          "market_reason": "电子化学品Ⅲ有效样本8只：当日+0.913%、相对主板映射样本中位+0.470%、当日广度50.00%、收盘高于前一日高点1/8、低于前一日低点0/8、3日+9.840%/广度87.50%、5日+22.815%/广度100.00%、量比0.968。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2367,9 +2523,16 @@
                     "to": "候选趋势",
                     "event": "new_industry_signal",
                     "reason": "电子化学品8只样本当日中位+0.970%、相对市场+1.597%，3日广度100%；电子专用材料利润同比增长2.2倍提供产业锚，但三级行业成分并非全部半导体材料，D1仅列候选。"
+                  },
+                  {
+                    "trade_date": "2026-12-02",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "电子化学品D2当日中位+0.913%、相对市场+0.470%，仅4/8上涨、1/8收于前日高点之上；3日结构仍强但成分受益纯度和产品级订单待核验，继续候选至D3。"
                   }
                 ],
-                "d123_stage": "D1",
+                "d123_stage": "D2",
                 "d123_decision": "PENDING",
                 "d123_decision_trade_date": null,
                 "d123_backfill_audit": null,
@@ -2442,6 +2605,33 @@
           "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
           "finding": "电子化学品Ⅲ有效样本8只：当日+0.970%、相对主板映射样本中位+1.597%、当日广度62.50%、收盘高于前一日高点4/8、低于前一日低点0/8、3日+18.295%/广度100.00%、5日+11.725%/广度87.50%、量比1.131。",
           "industry_code": "S270601"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+          "finding": "半导体材料有效样本6只：当日+2.869%、相对主板映射样本中位+2.426%、当日广度83.33%、收盘高于前一日高点2/6、低于前一日低点0/6、3日+13.585%/广度100.00%、5日+21.510%/广度100.00%、量比1.144。",
+          "industry_code": "S270103"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+          "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+          "industry_code": "S270107"
+        },
+        {
+          "dimension": "INDUSTRY_FUNDAMENTALS",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-02",
+          "source": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225617213.PDF",
+          "finding": "长电科技2026年前三季度扣非净利润15.6亿元、同比增长99.2%，运算电子收入同比增长54%。",
+          "industry_code": "S270107"
         }
       ],
       "contrary_evidence": [
@@ -2453,6 +2643,15 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b741c937ce621f7da8392d42454b3941b3c75d0c/data/research/sector_discovery_audit.json",
           "finding": "11月25日制造链多细分全样本显著下跌，当前为急跌后两日V形修复且处全市场普涨环境。",
           "industry_code": "S270103"
+        },
+        {
+          "dimension": "INDUSTRY_FUNDAMENTALS",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-02",
+          "source": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225641389.PDF",
+          "finding": "北方华创2026年第三季度营业收入同比增长1.31%，单家公司数据不足以证明设备三级行业订单与盈利同步扩散。",
+          "industry_code": "S270108"
         }
       ],
       "invalidation_conditions": [
@@ -2463,9 +2662,9 @@
         "半导体/芯片主题ETF（仅作参与工具）"
       ],
       "participation_timing": "当前两日急涨、接近涨停扩散，不追高；等待回踩承接及设备/封测订单证据。",
-      "in_new_position_priority": false,
-      "priority_rank": null,
-      "change_reason": "半导体材料6只样本当日中位+1.215%、相对市场+1.842%，5/6上涨且5只收于前日高点上方，D1以来连续结构成立；国家统计局电子专用材料制造利润同比增长2.2倍，D2确认。",
+      "in_new_position_priority": true,
+      "priority_rank": 3,
+      "change_reason": "封测D3当日5/5上涨，中位+3.192%、相对市场+2.749%，3/5收于前日高点之上；长电科技三季报披露前三季度扣非净利同比+99.2%、运算电子收入同比+54%，市场与经营证据共振，D3确认。",
       "state_history": [
         {
           "trade_date": "2026-11-30",
@@ -2483,10 +2682,10 @@
         }
       ],
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-01",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位-0.627%，331个三级行业中仅83个中位收益为正，市场环境偏弱且结构分化。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-02",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "3138只已映射沪深主板样本当日收益中位+0.443%，331个三级行业中225个中位收益为正；市场广泛反弹，通信和半导体相对强势更突出。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -2494,10 +2693,11 @@
         "catalyst_source": "https://www.stats.gov.cn/xxgk/jd/sjjd2020/202611/t20261127_1965950.html",
         "catalyst_available_at": "2026-11-27T09:30:00+08:00",
         "core_industry_codes": [
-          "S270103"
+          "S270103",
+          "S270107"
         ],
         "strongest_counter": "11月25日全链急跌后仅两个收盘日修复，设备、封测和设计仍缺直接订单/利润验证。",
-        "decision_reason": "半导体材料6只样本当日中位+1.215%、相对市场+1.842%，5/6上涨且5只收于前日高点上方，D1以来连续结构成立；国家统计局电子专用材料制造利润同比增长2.2倍，D2确认。",
+        "decision_reason": "封测D3当日5/5上涨，中位+3.192%、相对市场+2.749%，3/5收于前日高点之上；长电科技三季报披露前三季度扣非净利同比+99.2%、运算电子收入同比+54%，市场与经营证据共振，D3确认。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-12-01"
       },
@@ -2517,9 +2717,8 @@
       "d123_decision_trade_date": "2026-12-01",
       "d123_backfill_audit": null,
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-01",
-      "discovery_source": "MODEL_INDEPENDENT",
-      "priority_exclusion_reason": "材料D2确认但3日中位涨幅22.225%，位置透支；其他细分仍为候选/观察。"
+      "last_verified_trade_date": "2026-12-02",
+      "discovery_source": "MODEL_INDEPENDENT"
     }
   ],
   "invalidated_history": [
@@ -3760,528 +3959,472 @@
     }
   ],
   "recheck_queue": [
-    "印制电路板：核验回调承接、电子电路利润延续与AI服务器订单传导。",
-    "通信线缆及配套：核验回撤是否扩大、运营商招标和盈利兑现。",
-    "分立器件：确认后首个强分歧，重点核验是否出现第二日结构破坏。",
-    "半导体材料：D2确认后核验过热、材料利润与价格/订单；电子化学品D2核验成分受益纯度。",
-    "封测、设备、数字/模拟设计：D3前逐项核验订单、价格库存、盈利与承接。",
-    "空调：复核绝对结构、补贴与出口订单传导。",
-    "磁性材料、物业管理、煤炭、小金属、航运、化工新材料：仅量价线索或反证未解，等待各自第一锚。"
+    "通信线缆及配套：核验高位分歧承接、数据中心/运营商订单与盈利；网络设备新D1进入D2。",
+    "印制电路板：核验5日高位后的回撤承接、电子电路利润与AI服务器订单传导。",
+    "半导体材料与封测：确认后核验过热、订单和利润延续；电子化学品下个有效收盘必须D3终局。",
+    "分立器件：核验弱修复是否转为核心突破和成交参与。",
+    "空调：复核绝对结构、补贴、出口订单与盈利传导。",
+    "稀土、软件、计算机设备、通用设备、化工细分：量价线索存在但产业第一锚或真实主营传导未完成。"
   ],
   "scan_audit": {
     "mode": "full_close",
-    "trade_date": "2026-12-01",
+    "trade_date": "2026-12-02",
     "full_market_scan_completed": true,
     "prior_baseline_mode": "formal_close_readback_validated",
-    "source_latest_blob_sha": "43b3378a85f0196357e98c6be427f932678d7d31",
+    "source_latest_blob_sha": "60f37970c235736297d1ac818e6ec002ecabe4ab",
     "quote_universe_count": 3138,
     "valid_quote_count": 3138,
     "industry_mapped_count": 3138,
-    "independent_discovery_frozen_at": "2026-12-01T18:39:00+08:00",
-    "independent_discovery_count": 6,
+    "independent_discovery_frozen_at": "2026-12-02T18:30:00+08:00",
+    "independent_discovery_count": 3,
     "auxiliary_snapshot_status": "COMPLETE",
-    "auxiliary_snapshot_trade_date": "2026-12-01",
-    "notes": "完成3138只沪深主板映射股票、331个申万三级行业全量扫描；先冻结六组独立发现，再读取同日程序交叉验证与11月30日正式账本。创业板、科创板、北交所不在口径。",
+    "auxiliary_snapshot_trade_date": "2026-12-02",
+    "notes": "完成3138只沪深主板映射股票、331个申万三级行业全量扫描；先冻结三组独立方向，再读取同日辅助交叉验证与12月1日正式账本。创业板、科创板、北交所不在口径。",
     "candidate_disposition_audit": [
       {
-        "candidate_name": "半导体制造链盈利扩散",
+        "candidate_name": "AI光通信与网络设备",
         "covered_industries": [
-          "半导体材料",
-          "电子化学品Ⅲ",
-          "集成电路封测",
-          "半导体设备",
-          "数字芯片设计",
-          "模拟芯片设计"
+          "通信网络设备及器件",
+          "通信线缆及配套",
+          "通信工程及服务"
         ],
         "origin": "MODEL_INDEPENDENT",
         "decision": "MERGED_WITH_EXISTING_AND_EXTENDED",
         "supporting_evidence": [
           {
-            "source": "https://www.stats.gov.cn/xxgk/jd/sjjd2020/202611/t20261127_1965950.html",
-            "finding": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。"
+            "source": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12517312&stockid=000063",
+            "finding": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。"
           }
         ],
-        "market_assessment": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。",
-        "industry_assessment": "电子专用材料利润同比增长2.2倍，材料直接受益；其余环节需独立验证。",
-        "decisive_reason": "半导体材料6只样本当日中位+1.215%、相对市场+1.842%，5/6上涨且5只收于前日高点上方，D1以来连续结构成立；国家统计局电子专用材料制造利润同比增长2.2倍，D2确认。",
-        "missing_evidence": "封测、设备和芯片设计缺自身订单/价格/利润；电子化学品成分纯度需核验。",
-        "recheck_trigger": "D2/D3逐项核验订单利润、正常回撤承接及受益纯度。"
+        "market_assessment": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。",
+        "industry_assessment": "AI数据中心、高速光网络与智算基础设施构成真实需求方向，但传统运营商网络业务仍承压。",
+        "decisive_reason": "线缆确认延续，网络设备以新D1候选进入；工程服务缺订单和利润传导，不新增。",
+        "missing_evidence": "工程服务缺少新增订单、现金流和利润证据。",
+        "recheck_trigger": "核验运营商/数据中心订单、正常回撤承接和盈利兑现。"
       },
       {
-        "candidate_name": "物业管理与商业地产修复",
+        "candidate_name": "半导体制造链与材料",
         "covered_industries": [
-          "物业管理",
-          "商业地产"
-        ],
-        "origin": "MODEL_INDEPENDENT",
-        "decision": "NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://www.stats.gov.cn/sj/zxfb/202611/t20261114_1965894.html",
-            "finding": "物业管理有效样本7只：当日+3.333%、相对主板映射样本中位+3.961%、当日广度85.71%、收盘高于前一日高点6/7、低于前一日低点0/7、3日+10.860%/广度100.00%、5日+9.930%/广度100.00%、量比1.823。"
-          }
-        ],
-        "market_assessment": "物业管理有效样本7只：当日+3.333%、相对主板映射样本中位+3.961%、当日广度85.71%、收盘高于前一日高点6/7、低于前一日低点0/7、3日+10.860%/广度100.00%、5日+9.930%/广度100.00%、量比1.823。",
-        "industry_assessment": "国家统计局1—10月房地产开发投资同比下降21.6%，新建商品房销售面积下降13.7%。",
-        "decisive_reason": "量价反弹与房地产基本面下行相冲突，尚无物业收费、出租率或现金流改善证据。",
-        "missing_evidence": "缺物业收费率、出租率、租金和现金流改善证据。",
-        "recheck_trigger": "出现经营现金流/租金/销售改善并维持结构时复核。"
-      },
-      {
-        "candidate_name": "化工新材料结构改善",
-        "covered_industries": [
-          "聚氨酯",
-          "纺织化学制品",
-          "膜材料",
-          "涂料油墨",
-          "胶黏剂及胶带"
-        ],
-        "origin": "MODEL_INDEPENDENT",
-        "decision": "NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-            "finding": "聚氨酯有效样本5只：当日+1.269%、相对主板映射样本中位+1.896%、当日广度100.00%、收盘高于前一日高点5/5、低于前一日低点0/5、3日+9.480%/广度100.00%、5日+3.400%/广度100.00%、量比1.152。"
-          }
-        ],
-        "market_assessment": "聚氨酯有效样本5只：当日+1.269%、相对主板映射样本中位+1.896%、当日广度100.00%、收盘高于前一日高点5/5、低于前一日低点0/5、3日+9.480%/广度100.00%、5日+3.400%/广度100.00%、量比1.152。",
-        "industry_assessment": "若干细分量价改善，但未取得截至18:30可核验的产品价格、价差、库存或供需第一锚。",
-        "decisive_reason": "缺少与各细分主营匹配的产品价差和库存供需，不能由股价共振反推产业景气。",
-        "missing_evidence": "缺产品价格/价差、库存、开工率和订单。",
-        "recheck_trigger": "获得产品级第一锚及利润传导后复核。"
-      },
-      {
-        "candidate_name": "电力公用事业",
-        "covered_industries": [
-          "火力发电",
-          "水力发电",
-          "核力发电"
-        ],
-        "origin": "MODEL_INDEPENDENT",
-        "decision": "NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://www.nea.gov.cn/20261120/edb83820f11a4816b6d6e36300d9b5bb/c.html",
-            "finding": "火力发电有效样本29只：当日+0.862%、相对主板映射样本中位+1.489%、当日广度65.52%、收盘高于前一日高点10/29、低于前一日低点1/29、3日+3.890%/广度86.21%、5日+1.800%/广度82.76%、量比1.107。"
-          }
-        ],
-        "market_assessment": "火力发电有效样本29只：当日+0.862%、相对主板映射样本中位+1.489%、当日广度65.52%、收盘高于前一日高点10/29、低于前一日低点1/29、3日+3.890%/广度86.21%、5日+1.800%/广度82.76%、量比1.107。",
-        "industry_assessment": "国家能源局披露1—10月全社会用电量同比增长3.7%，但该需求事实未直接证明火电、水电利润改善。",
-        "decisive_reason": "市场结构温和，缺煤价/电价、来水、利用小时和利润的细分传导。",
-        "missing_evidence": "缺电价、燃料成本、来水与利用小时对盈利的净影响。",
-        "recheck_trigger": "成本与利用小时共同改善且市场结构延续时复核。"
-      },
-      {
-        "candidate_name": "电池化学品与膜材料",
-        "covered_industries": [
-          "电池化学品",
-          "膜材料",
-          "电池综合服务"
-        ],
-        "origin": "MODEL_INDEPENDENT",
-        "decision": "NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-            "finding": "电池化学品有效样本14只：当日+0.439%、相对主板映射样本中位+1.066%、当日广度71.43%、收盘高于前一日高点4/14、低于前一日低点0/14、3日+9.845%/广度100.00%、5日+1.645%/广度85.71%、量比0.992。"
-          }
-        ],
-        "market_assessment": "电池化学品有效样本14只：当日+0.439%、相对主板映射样本中位+1.066%、当日广度71.43%、收盘高于前一日高点4/14、低于前一日低点0/14、3日+9.845%/广度100.00%、5日+1.645%/广度85.71%、量比0.992。",
-        "industry_assessment": "量价线索存在，但未取得锂盐/材料价格、库存、排产、订单和盈利改善的一致证据。",
-        "decisive_reason": "缺少产品级供需与盈利第一锚。",
-        "missing_evidence": "缺价格、库存、排产、订单和利润率。",
-        "recheck_trigger": "取得产品级证据并验证受益传导后复核。"
-      },
-      {
-        "candidate_name": "其他运输设备与轨交",
-        "covered_industries": [
-          "其他运输设备",
-          "轨交设备"
-        ],
-        "origin": "MODEL_INDEPENDENT",
-        "decision": "NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-            "finding": "其他运输设备有效样本5只：当日+2.098%、相对主板映射样本中位+2.725%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+7.580%/广度80.00%、5日+1.810%/广度60.00%、量比1.055。"
-          }
-        ],
-        "market_assessment": "其他运输设备有效样本5只：当日+2.098%、相对主板映射样本中位+2.725%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+7.580%/广度80.00%、5日+1.810%/广度60.00%、量比1.055。",
-        "industry_assessment": "两个三级行业商业模式不同，不能以同步上涨合并为共同产业趋势。",
-        "decisive_reason": "未核实摩托车/其他运输设备与轨交设备的共同订单和盈利驱动。",
-        "missing_evidence": "缺细分订单、交付和利润证据。",
-        "recheck_trigger": "分别取得各自订单/交付与盈利改善后复核。"
-      },
-      {
-        "candidate_name": "房地产服务",
-        "covered_industries": [
-          "物业管理",
-          "房产租赁经纪",
-          "房地产综合服务"
-        ],
-        "origin": "AUXILIARY_CROSSCHECK",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "物业管理:当日+3.333%、3日10.86%、5日9.93%；房产租赁经纪:当日+1.754%、3日9.95%、5日5.94%；房地产综合服务:当日+0.351%、3日None%、5日None%"
-          }
-        ],
-        "market_assessment": "物业管理:当日+3.333%、3日10.86%、5日9.93%；房产租赁经纪:当日+1.754%、3日9.95%、5日5.94%；房地产综合服务:当日+0.351%、3日None%、5日None%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
-        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
-      },
-      {
-        "candidate_name": "煤炭",
-        "covered_industries": [
-          "动力煤",
-          "焦煤"
-        ],
-        "origin": "AUXILIARY_CROSSCHECK",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "动力煤:当日+0.847%、3日0.61%、5日2.82%；焦煤:当日+0.375%、3日0.38%、5日2.69%"
-          }
-        ],
-        "market_assessment": "动力煤:当日+0.847%、3日0.61%、5日2.82%；焦煤:当日+0.375%、3日0.38%、5日2.69%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
-        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
-      },
-      {
-        "candidate_name": "小金属",
-        "covered_industries": [
-          "稀土",
-          "钨",
-          "其他小金属",
-          "钼"
-        ],
-        "origin": "AUXILIARY_CROSSCHECK",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "稀土:当日+10.000%、3日None%、5日None%；钨:当日+6.189%、3日22.67%、5日17.555%；其他小金属:当日-0.018%、3日12.03%、5日9.11%；钼:当日+0.762%、3日None%、5日None%"
-          }
-        ],
-        "market_assessment": "稀土:当日+10.000%、3日None%、5日None%；钨:当日+6.189%、3日22.67%、5日17.555%；其他小金属:当日-0.018%、3日12.03%、5日9.11%；钼:当日+0.762%、3日None%、5日None%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
-        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
-      },
-      {
-        "candidate_name": "航运/港口",
-        "covered_industries": [
-          "航运",
-          "港口"
-        ],
-        "origin": "AUXILIARY_CROSSCHECK",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "航运:当日+0.774%、3日3.045%、5日2.635%；港口:当日+0.637%、3日0.875%、5日0.665%"
-          }
-        ],
-        "market_assessment": "航运:当日+0.774%、3日3.045%、5日2.635%；港口:当日+0.637%、3日0.875%、5日0.665%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
-        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
-      },
-      {
-        "candidate_name": "电子化学品",
-        "covered_industries": [
+          "半导体材料",
+          "集成电路封测",
+          "半导体设备",
+          "数字芯片设计",
+          "模拟芯片设计",
           "电子化学品Ⅲ"
+        ],
+        "origin": "MODEL_INDEPENDENT",
+        "decision": "MERGED_WITH_EXISTING_AND_D3_RESOLVED",
+        "supporting_evidence": [
+          {
+            "source": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225617213.PDF",
+            "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。"
+          }
+        ],
+        "market_assessment": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+        "industry_assessment": "封测已有经营兑现，材料延续确认；其余细分必须独立判断。",
+        "decisive_reason": "封测D3确认；设备、数字和模拟D3未确认；电子化学品D2候选。",
+        "missing_evidence": "设备订单扩散、芯片设计价格库存、电子化学品受益纯度仍待核验。",
+        "recheck_trigger": "按各细分订单、价格库存、盈利和承接独立复核。"
+      },
+      {
+        "candidate_name": "稀土",
+        "covered_industries": [
+          "稀土"
+        ],
+        "origin": "MODEL_INDEPENDENT",
+        "decision": "NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=600111",
+            "finding": "稀土有效样本4只：当日+1.525%、相对主板映射样本中位+1.082%、当日广度50.00%、收盘高于前一日高点2/4、低于前一日低点0/4、3日+11.980%/广度不可得、5日+22.580%/广度不可得、量比3.282。"
+          }
+        ],
+        "market_assessment": "稀土有效样本4只：当日+1.525%、相对主板映射样本中位+1.082%、当日广度50.00%、收盘高于前一日高点2/4、低于前一日低点0/4、3日+11.980%/广度不可得、5日+22.580%/广度不可得、量比3.282。",
+        "industry_assessment": "北方稀土此前披露精矿交易价格与业绩改善，但当前仅4只主板样本。",
+        "decisive_reason": "12月2日广度降至50%，短期成交拥挤，未核验到当日新的商品第一锚和供需变化。",
+        "missing_evidence": "缺截至18:30的最新产品报价、库存供需与价格向利润的新增传导。",
+        "recheck_trigger": "获得产品级第一锚且正常环境结构延续后复核。"
+      },
+      {
+        "candidate_name": "通信设备",
+        "covered_industries": [
+          "通信网络设备及器件",
+          "通信线缆及配套",
+          "通信终端及配件",
+          "其他通信设备"
         ],
         "origin": "AUXILIARY_CROSSCHECK",
         "decision": "MERGED_WITH_FORMAL_RESEARCH",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "电子化学品Ⅲ:当日+0.970%、3日18.295%、5日11.725%"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "通信网络设备及器件:当日+4.849%、3日9.65%、5日22.66%；通信线缆及配套:当日+4.254%、3日10.605%、5日23.905%；通信终端及配件:当日+3.156%、3日4.85%、5日17.62%；其他通信设备:当日+3.779%、3日None%、5日None%"
           }
         ],
-        "market_assessment": "电子化学品Ⅲ:当日+0.970%、3日18.295%、5日11.725%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "与正式方向或连续复核重合，行情同源不重复计为独立证据。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
+        "market_assessment": "通信网络设备及器件:当日+4.849%、3日9.65%、5日22.66%；通信线缆及配套:当日+4.254%、3日10.605%、5日23.905%；通信终端及配件:当日+3.156%、3日4.85%、5日17.62%；其他通信设备:当日+3.779%、3日None%、5日None%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "与正式方向重合，行情同源不重复计证据。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
         "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "环境治理",
+        "candidate_name": "软件开发",
         "covered_industries": [
-          "大气治理",
-          "水务及水治理",
-          "固废治理",
-          "综合环境治理"
+          "垂直应用软件",
+          "横向通用软件"
         ],
         "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "大气治理:当日+1.185%、3日9.96%、5日4.43%；水务及水治理:当日+0.793%、3日4.53%、5日3.11%；固废治理:当日+0.450%、3日5.045%、5日3.4%；综合环境治理:当日-1.522%、3日9.36%、5日4.78%"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "垂直应用软件:当日+2.944%、3日3.62%、5日10.96%；横向通用软件:当日+4.330%、3日4.76%、5日13.195%"
           }
         ],
-        "market_assessment": "大气治理:当日+1.185%、3日9.96%、5日4.43%；水务及水治理:当日+0.793%、3日4.53%、5日3.11%；固废治理:当日+0.450%、3日5.045%、5日3.4%；综合环境治理:当日-1.522%、3日9.36%、5日4.78%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
+        "market_assessment": "垂直应用软件:当日+2.944%、3日3.62%、5日10.96%；横向通用软件:当日+4.330%、3日4.76%、5日13.195%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
         "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "轨交设备",
+        "candidate_name": "计算机设备",
         "covered_industries": [
-          "轨交设备Ⅲ"
+          "安防设备",
+          "其他计算机设备"
         ],
         "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "轨交设备Ⅲ:当日+0.655%、3日8.47%、5日3.85%"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "安防设备:当日+2.199%、3日3.63%、5日7.59%；其他计算机设备:当日+4.101%、3日7.59%、5日16.04%"
           }
         ],
-        "market_assessment": "轨交设备Ⅲ:当日+0.655%、3日8.47%、5日3.85%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
+        "market_assessment": "安防设备:当日+2.199%、3日3.63%、5日7.59%；其他计算机设备:当日+4.101%、3日7.59%、5日16.04%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
         "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "摩托车及其他",
+        "candidate_name": "CPO/光模块",
         "covered_industries": [
-          "其他运输设备",
-          "摩托车"
+          "通信网络设备及器件"
+        ],
+        "origin": "AUXILIARY_CROSSCHECK",
+        "decision": "MERGED_WITH_FORMAL_RESEARCH",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "通信网络设备及器件:当日+4.849%、3日9.65%、5日22.66%"
+          }
+        ],
+        "market_assessment": "通信网络设备及器件:当日+4.849%、3日9.65%、5日22.66%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "与正式方向重合，行情同源不重复计证据。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
+        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
+      },
+      {
+        "candidate_name": "IT服务",
+        "covered_industries": [
+          "IT服务Ⅲ"
         ],
         "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "其他运输设备:当日+2.098%、3日7.58%、5日1.81%；摩托车:当日+0.061%、3日6.44%、5日1.93%"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "IT服务Ⅲ:当日+3.560%、3日5.305%、5日15.145%"
           }
         ],
-        "market_assessment": "其他运输设备:当日+2.098%、3日7.58%、5日1.81%；摩托车:当日+0.061%、3日6.44%、5日1.93%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
+        "market_assessment": "IT服务Ⅲ:当日+3.560%、3日5.305%、5日15.145%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
         "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "白酒",
+        "candidate_name": "半导体",
         "covered_industries": [
-          "白酒Ⅲ"
+          "分立器件",
+          "半导体材料",
+          "数字芯片设计",
+          "模拟芯片设计",
+          "集成电路封测",
+          "半导体设备"
+        ],
+        "origin": "AUXILIARY_CROSSCHECK",
+        "decision": "MERGED_WITH_FORMAL_RESEARCH",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "分立器件:当日+1.090%、3日5.25%、5日16.73%；半导体材料:当日+2.869%、3日13.585%、5日21.51%；数字芯片设计:当日+1.368%、3日9.41%、5日20.21%；模拟芯片设计:当日+2.315%、3日5.7%、5日13.54%；集成电路封测:当日+3.192%、3日8.77%、5日19.52%；半导体设备:当日+2.115%、3日9.09%、5日18.45%"
+          }
+        ],
+        "market_assessment": "分立器件:当日+1.090%、3日5.25%、5日16.73%；半导体材料:当日+2.869%、3日13.585%、5日21.51%；数字芯片设计:当日+1.368%、3日9.41%、5日20.21%；模拟芯片设计:当日+2.315%、3日5.7%、5日13.54%；集成电路封测:当日+3.192%、3日8.77%、5日19.52%；半导体设备:当日+2.115%、3日9.09%、5日18.45%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "与正式方向重合，行情同源不重复计证据。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
+        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
+      },
+      {
+        "candidate_name": "通用设备",
+        "covered_industries": [
+          "机床工具",
+          "磨具磨料",
+          "制冷空调设备",
+          "其他通用设备",
+          "仪器仪表",
+          "金属制品"
         ],
         "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "白酒Ⅲ:当日+0.433%、3日3.15%、5日1.82%"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "机床工具:当日+0.812%、3日6.315%、5日14.58%；磨具磨料:当日+1.560%、3日4.47%、5日10.48%；制冷空调设备:当日+1.340%、3日2.53%、5日10.415%；其他通用设备:当日+2.355%、3日4.06%、5日10.71%；仪器仪表:当日+1.515%、3日5.2%、5日12.91%；金属制品:当日+1.413%、3日4.43%、5日10.81%"
           }
         ],
-        "market_assessment": "白酒Ⅲ:当日+0.433%、3日3.15%、5日1.82%",
-        "industry_assessment": "程序只提供客观复核优先级，不直接决定趋势状态。",
-        "decisive_reason": "程序量价线索缺少可核验的独立产业驱动或主营盈利传导，未机械建档。",
-        "missing_evidence": "缺少订单、供需、价格/价差或盈利的独立验证。",
+        "market_assessment": "机床工具:当日+0.812%、3日6.315%、5日14.58%；磨具磨料:当日+1.560%、3日4.47%、5日10.48%；制冷空调设备:当日+1.340%、3日2.53%、5日10.415%；其他通用设备:当日+2.355%、3日4.06%、5日10.71%；仪器仪表:当日+1.515%、3日5.2%、5日12.91%；金属制品:当日+1.413%、3日4.43%、5日10.81%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
         "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "其他化学原料",
+        "candidate_name": "光学光电子",
         "covered_industries": [
-          "其他化学原料"
+          "面板",
+          "LED",
+          "光学元件"
         ],
-        "origin": "SW3_INDEPENDENT_HINT",
+        "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "其他化学原料:当日+0.826%、相对市场+1.454%、上涨广度66.67%、3日5.09%、5日7.01%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "面板:当日+1.598%、3日2.565%、5日10.145%；LED:当日+1.338%、3日2.58%、5日10.82%；光学元件:当日+2.204%、3日6.51%、5日13.84%"
           }
         ],
-        "market_assessment": "其他化学原料:当日+0.826%、相对市场+1.454%、上涨广度66.67%、3日5.09%、5日7.01%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+        "market_assessment": "面板:当日+1.598%、3日2.565%、5日10.145%；LED:当日+1.338%、3日2.58%、5日10.82%；光学元件:当日+2.204%、3日6.51%、5日13.84%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
+        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "涂料油墨",
+        "candidate_name": "一般零售",
         "covered_industries": [
-          "涂料油墨"
+          "百货",
+          "超市",
+          "多业态零售",
+          "商业物业经营"
         ],
-        "origin": "SW3_INDEPENDENT_HINT",
+        "origin": "AUXILIARY_CROSSCHECK",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "涂料油墨:当日+0.581%、相对市场+1.209%、上涨广度60.00%、3日9.5%、5日4.91%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "百货:当日+1.621%、3日2.35%、5日5.015%；超市:当日+3.947%、3日3.84%、5日9.22%；多业态零售:当日+0.727%、3日0.5%、5日6.0%；商业物业经营:当日-0.091%、3日-0.115%、5日4.285%"
           }
         ],
-        "market_assessment": "涂料油墨:当日+0.581%、相对市场+1.209%、上涨广度60.00%、3日9.5%、5日4.91%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+        "market_assessment": "百货:当日+1.621%、3日2.35%、5日5.015%；超市:当日+3.947%、3日3.84%、5日9.22%；多业态零售:当日+0.727%、3日0.5%、5日6.0%；商业物业经营:当日-0.091%、3日-0.115%、5日4.285%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "缺少可核验的统一产业驱动与真实主营盈利传导，未机械建档。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
+        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
       },
       {
-        "candidate_name": "民爆制品",
+        "candidate_name": "半导体设备/材料",
         "covered_industries": [
-          "民爆制品"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "民爆制品:当日+0.521%、相对市场+1.148%、上涨广度61.54%、3日8.02%、5日6.4%。"
-          }
-        ],
-        "market_assessment": "民爆制品:当日+0.521%、相对市场+1.148%、上涨广度61.54%、3日8.02%、5日6.4%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "纺织化学制品",
-        "covered_industries": [
-          "纺织化学制品"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "纺织化学制品:当日+0.596%、相对市场+1.223%、上涨广度87.50%、3日9.05%、5日5.015000000000001%。"
-          }
-        ],
-        "market_assessment": "纺织化学制品:当日+0.596%、相对市场+1.223%、上涨广度87.50%、3日9.05%、5日5.015000000000001%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "聚氨酯",
-        "covered_industries": [
-          "聚氨酯"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "聚氨酯:当日+1.269%、相对市场+1.896%、上涨广度100.00%、3日9.48%、5日3.4%。"
-          }
-        ],
-        "market_assessment": "聚氨酯:当日+1.269%、相对市场+1.896%、上涨广度100.00%、3日9.48%、5日3.4%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "膜材料",
-        "covered_industries": [
-          "膜材料"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "膜材料:当日+0.727%、相对市场+1.354%、上涨广度66.67%、3日10.145%、5日5.074999999999999%。"
-          }
-        ],
-        "market_assessment": "膜材料:当日+0.727%、相对市场+1.354%、上涨广度66.67%、3日10.145%、5日5.074999999999999%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "铁矿石",
-        "covered_industries": [
-          "铁矿石"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "铁矿石:当日+0.431%、相对市场+1.058%、上涨广度100.00%、3日4.675000000000001%、5日3.87%。"
-          }
-        ],
-        "market_assessment": "铁矿石:当日+0.431%、相对市场+1.058%、上涨广度100.00%、3日4.675000000000001%、5日3.87%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "磁性材料",
-        "covered_industries": [
-          "磁性材料"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "磁性材料:当日+8.665%、相对市场+9.293%、上涨广度100.00%、3日19.38%、5日11.865%。"
-          }
-        ],
-        "market_assessment": "磁性材料:当日+8.665%、相对市场+9.293%、上涨广度100.00%、3日19.38%、5日11.865%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "铝",
-        "covered_industries": [
-          "铝"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "铝:当日+0.440%、相对市场+1.067%、上涨广度62.96%、3日6.46%、5日3.08%。"
-          }
-        ],
-        "market_assessment": "铝:当日+0.440%、相对市场+1.067%、上涨广度62.96%、3日6.46%、5日3.08%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "半导体材料",
-        "covered_industries": [
+          "半导体设备",
           "半导体材料"
         ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "COVERED_BY_FORMAL_THEME",
+        "origin": "AUXILIARY_CROSSCHECK",
+        "decision": "MERGED_WITH_FORMAL_RESEARCH",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "半导体材料:当日+1.215%、相对市场+1.842%、上涨广度83.33%、3日22.225%、5日11.905000000000001%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "半导体设备:当日+2.115%、3日9.09%、5日18.45%；半导体材料:当日+2.869%、3日13.585%、5日21.51%"
           }
         ],
-        "market_assessment": "半导体材料:当日+1.215%、相对市场+1.842%、上涨广度83.33%、3日22.225%、5日11.905000000000001%。",
+        "market_assessment": "半导体设备:当日+2.115%、3日9.09%、5日18.45%；半导体材料:当日+2.869%、3日13.585%、5日21.51%",
+        "industry_assessment": "辅助结果仅提供客观复核优先级，不直接决定状态。",
+        "decisive_reason": "与正式方向重合，行情同源不重复计证据。",
+        "missing_evidence": "缺订单、供需、价格/价差或盈利的独立验证。",
+        "recheck_trigger": "取得产业第一锚并维持正常环境结构时复核。"
+      },
+      {
+        "candidate_name": "其他种植业",
+        "covered_industries": [
+          "其他种植业"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "其他种植业:当日+1.866%、相对市场+1.423%、上涨广度83.33%、3日3.97%、5日8.754999999999999%。"
+          }
+        ],
+        "market_assessment": "其他种植业:当日+1.866%、相对市场+1.423%、上涨广度83.33%、3日3.97%、5日8.754999999999999%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "已在正式趋势中逐日复核。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "林业Ⅲ",
+        "covered_industries": [
+          "林业Ⅲ"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "林业Ⅲ:当日+1.724%、相对市场+1.281%、上涨广度100.00%、3日1.7850000000000001%、5日6.45%。"
+          }
+        ],
+        "market_assessment": "林业Ⅲ:当日+1.724%、相对市场+1.281%、上涨广度100.00%、3日1.7850000000000001%、5日6.45%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "水产饲料",
+        "covered_industries": [
+          "水产饲料"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "水产饲料:当日+1.272%、相对市场+0.829%、上涨广度100.00%、3日2.24%、5日3.695%。"
+          }
+        ],
+        "market_assessment": "水产饲料:当日+1.272%、相对市场+0.829%、上涨广度100.00%、3日2.24%、5日3.695%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "有机硅",
+        "covered_industries": [
+          "有机硅"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "有机硅:当日+1.945%、相对市场+1.502%、上涨广度83.33%、3日4.1049999999999995%、5日9.235%。"
+          }
+        ],
+        "market_assessment": "有机硅:当日+1.945%、相对市场+1.502%、上涨广度83.33%、3日4.1049999999999995%、5日9.235%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "胶黏剂及胶带",
+        "covered_industries": [
+          "胶黏剂及胶带"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "胶黏剂及胶带:当日+2.082%、相对市场+1.639%、上涨广度100.00%、3日8.379999999999999%、5日17.81%。"
+          }
+        ],
+        "market_assessment": "胶黏剂及胶带:当日+2.082%、相对市场+1.639%、上涨广度100.00%、3日8.379999999999999%、5日17.81%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "涤纶",
+        "covered_industries": [
+          "涤纶"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "涤纶:当日+1.762%、相对市场+1.319%、上涨广度71.43%、3日1.93%、5日5.97%。"
+          }
+        ],
+        "market_assessment": "涤纶:当日+1.762%、相对市场+1.319%、上涨广度71.43%、3日1.93%、5日5.97%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "其他金属新材料",
+        "covered_industries": [
+          "其他金属新材料"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "其他金属新材料:当日+1.588%、相对市场+1.145%、上涨广度100.00%、3日5.6850000000000005%、5日12.31%。"
+          }
+        ],
+        "market_assessment": "其他金属新材料:当日+1.588%、相对市场+1.145%、上涨广度100.00%、3日5.6850000000000005%、5日12.31%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "清洁小家电",
+        "covered_industries": [
+          "清洁小家电"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "清洁小家电:当日+1.614%、相对市场+1.171%、上涨广度100.00%、3日0.57%、5日6.985%。"
+          }
+        ],
+        "market_assessment": "清洁小家电:当日+1.614%、相对市场+1.171%、上涨广度100.00%、3日0.57%、5日6.985%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "卫浴电器",
+        "covered_industries": [
+          "卫浴电器"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "卫浴电器:当日+0.805%、相对市场+0.362%、上涨广度66.67%、3日2.45%、5日1.87%。"
+          }
+        ],
+        "market_assessment": "卫浴电器:当日+0.805%、相对市场+0.362%、上涨广度66.67%、3日2.45%、5日1.87%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
@@ -4293,242 +4436,261 @@
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "保健品:当日+0.639%、相对市场+1.266%、上涨广度60.00%、3日5.725%、5日2.3899999999999997%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "保健品:当日+1.342%、相对市场+0.899%、上涨广度80.00%、3日2.4699999999999998%、5日4.115%。"
           }
         ],
-        "market_assessment": "保健品:当日+0.639%、相对市场+1.266%、上涨广度60.00%、3日5.725%、5日2.3899999999999997%。",
+        "market_assessment": "保健品:当日+1.342%、相对市场+0.899%、上涨广度80.00%、3日2.4699999999999998%、5日4.115%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "棉纺",
+        "candidate_name": "印染",
         "covered_industries": [
-          "棉纺"
+          "印染"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "棉纺:当日+0.724%、相对市场+1.351%、上涨广度62.50%、3日5.605%、5日3.455%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "印染:当日+2.136%、相对市场+1.693%、上涨广度100.00%、3日4.77%、5日10.835%。"
           }
         ],
-        "market_assessment": "棉纺:当日+0.724%、相对市场+1.351%、上涨广度62.50%、3日5.605%、5日3.455%。",
+        "market_assessment": "印染:当日+2.136%、相对市场+1.693%、上涨广度100.00%、3日4.77%、5日10.835%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "辅料",
+        "candidate_name": "鞋帽及其他",
         "covered_industries": [
-          "辅料"
+          "鞋帽及其他"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "辅料:当日+1.462%、相对市场+2.089%、上涨广度100.00%、3日6.93%、5日2.88%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "鞋帽及其他:当日+1.577%、相对市场+1.134%、上涨广度87.50%、3日4.46%、5日10.17%。"
           }
         ],
-        "market_assessment": "辅料:当日+1.462%、相对市场+2.089%、上涨广度100.00%、3日6.93%、5日2.88%。",
+        "market_assessment": "鞋帽及其他:当日+1.577%、相对市场+1.134%、上涨广度87.50%、3日4.46%、5日10.17%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "家纺",
+        "candidate_name": "印刷",
         "covered_industries": [
-          "家纺"
+          "印刷"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "家纺:当日+0.809%、相对市场+1.436%、上涨广度66.67%、3日4.12%、5日2.305%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "印刷:当日+2.144%、相对市场+1.701%、上涨广度100.00%、3日1.55%、5日6.72%。"
           }
         ],
-        "market_assessment": "家纺:当日+0.809%、相对市场+1.436%、上涨广度66.67%、3日4.12%、5日2.305%。",
+        "market_assessment": "印刷:当日+2.144%、相对市场+1.701%、上涨广度100.00%、3日1.55%、5日6.72%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "定制家居",
+        "candidate_name": "娱乐用品",
         "covered_industries": [
-          "定制家居"
+          "娱乐用品"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "定制家居:当日+0.577%、相对市场+1.204%、上涨广度70.00%、3日8.094999999999999%、5日3.145%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "娱乐用品:当日+1.522%、相对市场+1.079%、上涨广度80.00%、3日2.44%、5日5.545%。"
           }
         ],
-        "market_assessment": "定制家居:当日+0.577%、相对市场+1.204%、上涨广度70.00%、3日8.094999999999999%、5日3.145%。",
+        "market_assessment": "娱乐用品:当日+1.522%、相对市场+1.079%、上涨广度80.00%、3日2.44%、5日5.545%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "火力发电",
+        "candidate_name": "光伏发电",
         "covered_industries": [
-          "火力发电"
+          "光伏发电"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "火力发电:当日+0.862%、相对市场+1.489%、上涨广度65.52%、3日3.89%、5日1.8%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "光伏发电:当日+1.786%、相对市场+1.343%、上涨广度81.82%、3日1.28%、5日9.18%。"
           }
         ],
-        "market_assessment": "火力发电:当日+0.862%、相对市场+1.489%、上涨广度65.52%、3日3.89%、5日1.8%。",
+        "market_assessment": "光伏发电:当日+1.786%、相对市场+1.343%、上涨广度81.82%、3日1.28%、5日9.18%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "水力发电",
+        "candidate_name": "中间产品及消费品供应链服务",
         "covered_industries": [
-          "水力发电"
+          "中间产品及消费品供应链服务"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "水力发电:当日+1.108%、相对市场+1.735%、上涨广度66.67%、3日4.415%、5日3.0300000000000002%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "中间产品及消费品供应链服务:当日+1.362%、相对市场+0.919%、上涨广度100.00%、3日2.56%、5日8.32%。"
           }
         ],
-        "market_assessment": "水力发电:当日+1.108%、相对市场+1.735%、上涨广度66.67%、3日4.415%、5日3.0300000000000002%。",
+        "market_assessment": "中间产品及消费品供应链服务:当日+1.362%、相对市场+0.919%、上涨广度100.00%、3日2.56%、5日8.32%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "核力发电",
+        "candidate_name": "公交",
         "covered_industries": [
-          "核力发电"
-        ],
-        "origin": "SW3_INDEPENDENT_HINT",
-        "decision": "COVERED_BY_FORMAL_THEME",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "核力发电:当日+1.238%、相对市场+1.866%、上涨广度100.00%、3日2.01%、5日-0.78%。"
-          }
-        ],
-        "market_assessment": "核力发电:当日+1.238%、相对市场+1.866%、上涨广度100.00%、3日2.01%、5日-0.78%。",
-        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "已在正式趋势中逐日复核。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
-        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
-      },
-      {
-        "candidate_name": "高速公路",
-        "covered_industries": [
-          "高速公路"
+          "公交"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "高速公路:当日+0.625%、相对市场+1.252%、上涨广度70.00%、3日0.62%、5日1.22%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "公交:当日+1.941%、相对市场+1.498%、上涨广度100.00%、3日-0.015000000000000013%、5日5.76%。"
           }
         ],
-        "market_assessment": "高速公路:当日+0.625%、相对市场+1.252%、上涨广度70.00%、3日0.62%、5日1.22%。",
+        "market_assessment": "公交:当日+1.941%、相对市场+1.498%、上涨广度100.00%、3日-0.015000000000000013%、5日5.76%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "商业地产",
+        "candidate_name": "跨境电商",
         "covered_industries": [
-          "商业地产"
+          "跨境电商"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "商业地产:当日+1.526%、相对市场+2.153%、上涨广度80.00%、3日5.12%、5日2.67%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "跨境电商:当日+2.113%、相对市场+1.670%、上涨广度100.00%、3日1.77%、5日6.62%。"
           }
         ],
-        "market_assessment": "商业地产:当日+1.526%、相对市场+2.153%、上涨广度80.00%、3日5.12%、5日2.67%。",
+        "market_assessment": "跨境电商:当日+2.113%、相对市场+1.670%、上涨广度100.00%、3日1.77%、5日6.62%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "管材",
+        "candidate_name": "期货",
         "covered_industries": [
-          "管材"
+          "期货"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "管材:当日+1.917%、相对市场+2.544%、上涨广度60.00%、3日5.62%、5日4.98%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "期货:当日+1.390%、相对市场+0.947%、上涨广度75.00%、3日0.15999999999999998%、5日7.17%。"
           }
         ],
-        "market_assessment": "管材:当日+1.917%、相对市场+2.544%、上涨广度60.00%、3日5.62%、5日4.98%。",
+        "market_assessment": "期货:当日+1.390%、相对市场+0.947%、上涨广度75.00%、3日0.15999999999999998%、5日7.17%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "国际工程",
+        "candidate_name": "其他专业工程",
         "covered_industries": [
-          "国际工程"
+          "其他专业工程"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "国际工程:当日+0.404%、相对市场+1.031%、上涨广度75.00%、3日4.63%、5日2.49%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "其他专业工程:当日+2.178%、相对市场+1.735%、上涨广度71.43%、3日6.575%、5日17.759999999999998%。"
           }
         ],
-        "market_assessment": "国际工程:当日+0.404%、相对市场+1.031%、上涨广度75.00%、3日4.63%、5日2.49%。",
+        "market_assessment": "其他专业工程:当日+2.178%、相对市场+1.735%、上涨广度71.43%、3日6.575%、5日17.759999999999998%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "电池化学品",
+        "candidate_name": "硅料硅片",
         "covered_industries": [
-          "电池化学品"
+          "硅料硅片"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "电池化学品:当日+0.439%、相对市场+1.066%、上涨广度71.43%、3日9.844999999999999%、5日1.645%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "硅料硅片:当日+1.272%、相对市场+0.829%、上涨广度80.00%、3日2.54%、5日7.11%。"
           }
         ],
-        "market_assessment": "电池化学品:当日+0.439%、相对市场+1.066%、上涨广度71.43%、3日9.844999999999999%、5日1.645%。",
+        "market_assessment": "硅料硅片:当日+1.272%、相对市场+0.829%、上涨广度80.00%、3日2.54%、5日7.11%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "配电设备",
+        "covered_industries": [
+          "配电设备"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "配电设备:当日+1.279%、相对市场+0.836%、上涨广度78.57%、3日3.375%、5日10.28%。"
+          }
+        ],
+        "market_assessment": "配电设备:当日+1.279%、相对市场+0.836%、上涨广度78.57%、3日3.375%、5日10.28%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "纺织服装设备",
+        "covered_industries": [
+          "纺织服装设备"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "纺织服装设备:当日+1.718%、相对市场+1.275%、上涨广度88.89%、3日3.75%、5日9.67%。"
+          }
+        ],
+        "market_assessment": "纺织服装设备:当日+1.718%、相对市场+1.275%、上涨广度88.89%、3日3.75%、5日9.67%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
@@ -4540,41 +4702,79 @@
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "农用机械:当日+1.193%、相对市场+1.820%、上涨广度75.00%、3日9.495000000000001%、5日4.155%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "农用机械:当日+1.507%、相对市场+1.064%、上涨广度75.00%、3日4.505%、5日9.934999999999999%。"
           }
         ],
-        "market_assessment": "农用机械:当日+1.193%、相对市场+1.820%、上涨广度75.00%、3日9.495000000000001%、5日4.155%。",
+        "market_assessment": "农用机械:当日+1.507%、相对市场+1.064%、上涨广度75.00%、3日4.505%、5日9.934999999999999%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       },
       {
-        "candidate_name": "电信运营商",
+        "candidate_name": "影视动漫制作",
         "covered_industries": [
-          "电信运营商"
+          "影视动漫制作"
         ],
         "origin": "SW3_INDEPENDENT_HINT",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/f8c5f271d384eac84658db3b0fba3a55b828692d/data/research/theme_evidence_snapshot.json",
-            "finding": "电信运营商:当日+0.584%、相对市场+1.211%、上涨广度100.00%、3日-4.17%、5日-1.71%。"
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "影视动漫制作:当日+1.289%、相对市场+0.846%、上涨广度66.67%、3日0.73%、5日4.875%。"
           }
         ],
-        "market_assessment": "电信运营商:当日+0.584%、相对市场+1.211%、上涨广度100.00%、3日-4.17%、5日-1.71%。",
+        "market_assessment": "影视动漫制作:当日+1.289%、相对市场+0.846%、上涨广度66.67%、3日0.73%、5日4.875%。",
         "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
-        "decisive_reason": "三级强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
-        "missing_evidence": "缺少与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "大气治理",
+        "covered_industries": [
+          "大气治理"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "大气治理:当日+1.458%、相对市场+1.015%、上涨广度100.00%、3日3.73%、5日10.74%。"
+          }
+        ],
+        "market_assessment": "大气治理:当日+1.458%、相对市场+1.015%、上涨广度100.00%、3日3.73%、5日10.74%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
+        "recheck_trigger": "取得独立产业事实并保持结构时复核。"
+      },
+      {
+        "candidate_name": "生活用纸",
+        "covered_industries": [
+          "生活用纸"
+        ],
+        "origin": "SW3_INDEPENDENT_HINT",
+        "decision": "REVIEWED_NOT_ADMITTED",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/44e798deadd0014d5ca383a4bd498db3269015e5/data/research/theme_evidence_snapshot.json",
+            "finding": "生活用纸:当日+1.933%、相对市场+1.490%、上涨广度75.00%、3日4.105%、5日5.68%。"
+          }
+        ],
+        "market_assessment": "生活用纸:当日+1.933%、相对市场+1.490%、上涨广度75.00%、3日4.105%、5日5.68%。",
+        "industry_assessment": "三级分化提示只作查漏，不自动构成趋势。",
+        "decisive_reason": "强势提示尚未同时取得可信产业驱动、真实受益与独立持续性。",
+        "missing_evidence": "缺与真实主营匹配的产业催化、订单/价格/盈利及非同源验证。",
         "recheck_trigger": "取得独立产业事实并保持结构时复核。"
       }
     ],
     "state_migration_gate": {
       "mode": "full_close",
-      "previous_registry_trade_date": "2026-11-30",
-      "current_trade_date": "2026-12-01",
-      "previous_registry_blob_sha": "54963c1ebb0cf2755876bd37c0c531170fb9bf66",
+      "previous_registry_trade_date": "2026-12-01",
+      "current_trade_date": "2026-12-02",
+      "previous_registry_blob_sha": "9c5973af57ec0bb9a2b6bcdc1ca6fe17f960c897",
       "reviews": [
         {
           "episode_id": "白色家电#2026-10-30",
@@ -4583,24 +4783,24 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "空调当日+0.107%、相对主板中位+0.734%，但3日-0.240%、5日-1.135%，且无样本收于前日高点之上；存量确认行业继续观察。",
+          "reason": "空调当日中位-0.676%、相对主板中位-1.119%，仅1/4上涨，3日和5日中位收益继续为负；存量确认行业维持观察，不作新仓交接。",
           "evidence": [
-            {
-              "dimension": "RELATIVE_STRENGTH",
-              "direction": "SUPPORT",
-              "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "空调有效样本4只：当日+0.107%、相对主板映射样本中位+0.734%、当日广度50.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.240%/广度50.00%、5日-1.135%/广度25.00%、量比0.885。",
-              "industry_code": "S330102"
-            },
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
+              "impact": "STRUCTURAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "空调有效样本4只：当日-0.676%、相对主板映射样本中位-1.119%、当日广度25.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.855%/广度25.00%、5日-2.090%/广度25.00%、量比0.813。",
+              "industry_code": "S330102"
+            },
+            {
+              "dimension": "RELATIVE_STRENGTH",
+              "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "空调有效样本4只：当日+0.107%、相对主板映射样本中位+0.734%、当日广度50.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.240%/广度50.00%、5日-1.135%/广度25.00%、量比0.885。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "空调有效样本4只：当日-0.676%、相对主板映射样本中位-1.119%、当日广度25.00%、收盘高于前一日高点0/4、低于前一日低点0/4、3日-0.855%/广度25.00%、5日-2.090%/广度25.00%、量比0.813。",
               "industry_code": "S330102"
             }
           ]
@@ -4612,15 +4812,15 @@
           "proposed_market_state": "候选趋势",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "核电运营现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+          "reason": "核电运营现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
           "evidence": [
             {
               "dimension": "INDUSTRY_FUNDAMENTALS",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "核电运营现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "核电运营现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
               "industry_code": "S410108"
             }
           ]
@@ -4632,15 +4832,15 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "航空运输/机场现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+          "reason": "航空运输/机场现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
           "evidence": [
             {
               "dimension": "INDUSTRY_FUNDAMENTALS",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "航空运输/机场现有行业episode已不在有效连续复核工作集；当日结构未伴随足以证明新周期的新增产业事实，不重启D1。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "航空运输/机场现有行业episode不在有效工作集；本轮未取得足以建立新周期的新增产业事实与核心结构，不重启D1。",
               "industry_code": "S421001"
             }
           ]
@@ -4652,25 +4852,25 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "印制电路板24只样本当日中位-0.405%、相对市场+0.222%，仅1只跌破前日低点；3日和5日广度均为100%，结合电子电路制造利润同比+81.6%，视为确认趋势内普通分歧。",
+          "reason": "印制电路板24只样本当日中位+2.982%、相对市场+2.539%，22/24上涨且无样本跌破前日低点；12月1日分歧后承接恢复，确认状态延续，但5日累计+25.530%提示追高风险。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "印制电路板有效样本24只：当日-0.405%、相对主板映射样本中位+0.222%、当日广度37.50%、收盘高于前一日高点6/24、低于前一日低点1/24、3日+15.970%/广度100.00%、5日+14.780%/广度100.00%、量比1.068。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "印制电路板有效样本24只：当日+2.982%、相对主板映射样本中位+2.539%、当日广度91.67%、收盘高于前一日高点11/24、低于前一日低点0/24、3日+9.690%/广度95.65%、5日+25.530%/广度100.00%、量比0.986。",
               "industry_code": "S270202"
             },
             {
-              "dimension": "INDUSTRY_FUNDAMENTALS",
-              "direction": "COUNTER",
+              "dimension": "MARKET_BREADTH",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "被动元件D3当日相对市场+0.493%、3日广度100%，但本轮仍未取得该细分自身产品价格、订单或利润改善证据；市场结构不能替代真实驱动，D3冻结NOT_CONFIRMED。",
-              "industry_code": "S270203"
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "印制电路板有效样本24只：当日+2.982%、相对主板映射样本中位+2.539%、当日广度91.67%、收盘高于前一日高点11/24、低于前一日低点0/24、3日+9.690%/广度95.65%、5日+25.530%/广度100.00%、量比0.986。",
+              "industry_code": "S270202"
             }
           ]
         },
@@ -4681,24 +4881,33 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "通信线缆8只样本当日中位-0.923%、相对市场-0.295%，但无样本跌破前日低点，3日/5日广度仍100%；政策和网络建设驱动未被证伪，确认状态暂维持并提高回撤警惕。",
+          "reason": "通信线缆8只样本当日中位+4.254%、相对市场+3.810%，8/8上涨、6/8收于前日高点之上；分歧后承接恢复，确认趋势延续，但5日累计+23.905%已偏拥挤。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "SUPPORT",
-              "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "通信线缆及配套有效样本8只：当日-0.923%、相对主板映射样本中位-0.295%、当日广度25.00%、收盘高于前一日高点2/8、低于前一日低点0/8、3日+17.170%/广度100.00%、5日+12.640%/广度100.00%、量比1.343。",
+              "impact": "STRUCTURAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "通信线缆及配套有效样本8只：当日+4.254%、相对主板映射样本中位+3.810%、当日广度100.00%、收盘高于前一日高点6/8、低于前一日低点0/8、3日+10.605%/广度100.00%、5日+23.905%/广度100.00%、量比1.210。",
               "industry_code": "S730205"
             },
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "通信网络设备及器件有效样本13只：当日-1.744%、相对主板映射样本中位-1.117%、当日广度15.38%、收盘高于前一日高点2/13、低于前一日低点1/13、3日+15.410%/广度100.00%、5日+9.910%/广度100.00%、量比1.330。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "通信网络设备及器件有效样本13只：当日+4.849%、相对主板映射样本中位+4.406%、当日广度100.00%、收盘高于前一日高点9/13、低于前一日低点0/13、3日+9.650%/广度100.00%、5日+22.660%/广度100.00%、量比1.279。",
+              "industry_code": "S730204"
+            },
+            {
+              "dimension": "INDUSTRY_FUNDAMENTALS",
+              "direction": "SUPPORT",
+              "impact": "NORMAL",
+              "trade_date": "2026-12-02",
+              "source": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12517312&stockid=000063",
+              "finding": "通信网络设备13只样本当日中位+4.849%、相对市场+4.406%，13/13上涨、9/13收于前日高点之上；中兴通讯披露智算服务器、RoCE交换机和数据中心项目进展，但传统运营商无线/有线收入仍承压，新周期D1仅列候选。",
               "industry_code": "S730204"
             }
           ]
@@ -4710,72 +4919,90 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "分立器件5只样本当日全部下跌、中位-2.232%、相对市场-1.605%，但仅1只跌破前日低点，3日/5日广度仍100%；这是确认后的首个强分歧日，暂不据单日波动判失效，取消新仓优先并等待承接。",
+          "reason": "分立器件5只样本当日中位+1.090%、相对市场+0.647%，4/5上涨，但仅1/5收于前日高点之上且另1只跌破前日低点；确认状态维持，修复强度弱于PCB、通信线缆和封测。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
+              "direction": "SUPPORT",
+              "impact": "NORMAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "分立器件有效样本5只：当日+1.090%、相对主板映射样本中位+0.647%、当日广度80.00%、收盘高于前一日高点1/5、低于前一日低点1/5、3日+5.250%/广度80.00%、5日+16.730%/广度100.00%、量比0.878。",
+              "industry_code": "S270102"
+            },
+            {
+              "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
-              "impact": "STRUCTURAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "分立器件有效样本5只：当日-2.232%、相对主板映射样本中位-1.605%、当日广度0.00%、收盘高于前一日高点0/5、低于前一日低点1/5、3日+14.500%/广度100.00%、5日+7.760%/广度100.00%、量比1.230。",
+              "impact": "NORMAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "分立器件虽4/5上涨，但仅1/5收于前日高点上方且1/5跌破前日低点，修复的核心突破仍不足。",
               "industry_code": "S270102"
             }
           ]
         },
         {
           "episode_id": "半导体制造链盈利扩散#2026-11-30",
-          "decision": "CHANGE",
-          "previous_market_state": "候选趋势",
+          "decision": "HOLD",
+          "previous_market_state": "趋势确认",
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "半导体材料6只样本当日中位+1.215%、相对市场+1.842%，5/6上涨且5只收于前日高点上方，D1以来连续结构成立；国家统计局电子专用材料制造利润同比增长2.2倍，D2确认。",
+          "reason": "封测D3当日5/5上涨，中位+3.192%、相对市场+2.749%，3/5收于前日高点之上；长电科技三季报披露前三季度扣非净利同比+99.2%、运算电子收入同比+54%，市场与经营证据共振，D3确认。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。",
-              "industry_code": "S270103"
-            },
-            {
-              "dimension": "MARKET_BREADTH",
-              "direction": "SUPPORT",
-              "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。",
-              "industry_code": "S270103"
-            },
-            {
-              "dimension": "RELATIVE_STRENGTH",
-              "direction": "SUPPORT",
-              "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "半导体材料有效样本6只：当日+1.215%、相对主板映射样本中位+1.842%、当日广度83.33%、收盘高于前一日高点5/6、低于前一日低点0/6、3日+22.225%/广度100.00%、5日+11.905%/广度100.00%、量比1.322。",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "半导体材料有效样本6只：当日+2.869%、相对主板映射样本中位+2.426%、当日广度83.33%、收盘高于前一日高点2/6、低于前一日低点0/6、3日+13.585%/广度100.00%、5日+21.510%/广度100.00%、量比1.144。",
               "industry_code": "S270103"
             },
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "电子化学品Ⅲ有效样本8只：当日+0.970%、相对主板映射样本中位+1.597%、当日广度62.50%、收盘高于前一日高点4/8、低于前一日低点0/8、3日+18.295%/广度100.00%、5日+11.725%/广度87.50%、量比1.131。",
-              "industry_code": "S270601"
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "集成电路封测有效样本5只：当日+3.192%、相对主板映射样本中位+2.749%、当日广度100.00%、收盘高于前一日高点3/5、低于前一日低点0/5、3日+8.770%/广度80.00%、5日+19.520%/广度100.00%、量比1.293。",
+              "industry_code": "S270107"
             },
             {
-              "dimension": "RELATIVE_STRENGTH",
+              "dimension": "INDUSTRY_FUNDAMENTALS",
+              "direction": "SUPPORT",
+              "impact": "STRUCTURAL",
+              "trade_date": "2026-12-02",
+              "source": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225617213.PDF",
+              "finding": "封测D3当日5/5上涨，中位+3.192%、相对市场+2.749%，3/5收于前日高点之上；长电科技三季报披露前三季度扣非净利同比+99.2%、运算电子收入同比+54%，市场与经营证据共振，D3确认。",
+              "industry_code": "S270107"
+            },
+            {
+              "dimension": "INDUSTRY_FUNDAMENTALS",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-01",
-              "source": "https://github.com/xwan008/a-market-data/blob/43b3378a85f0196357e98c6be427f932678d7d31/data/research/sector_discovery_audit.json",
-              "finding": "集成电路封测有效样本5只：当日-2.414%、相对主板映射样本中位-1.787%、当日广度20.00%、收盘高于前一日高点1/5、低于前一日低点1/5、3日+16.640%/广度100.00%、5日+6.590%/广度100.00%、量比1.195。",
-              "industry_code": "S270107"
+              "trade_date": "2026-12-02",
+              "source": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225641389.PDF",
+              "finding": "半导体设备D3当日5/5上涨、中位+2.115%，但仅1/5收于前日高点之上；北方华创三季度收入同比仅+1.31%，行业样本订单与盈利扩散证据不足，D3冻结NOT_CONFIRMED。",
+              "industry_code": "S270108"
+            },
+            {
+              "dimension": "MARKET_STRUCTURE",
+              "direction": "COUNTER",
+              "impact": "NORMAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "数字芯片设计D3当日中位+1.368%、相对市场+0.925%，但0/7收于前日高点之上且1只跌破前日低点；客户、产品与盈利传导分化，D3冻结NOT_CONFIRMED。",
+              "industry_code": "S270104"
+            },
+            {
+              "dimension": "INDUSTRY_FUNDAMENTALS",
+              "direction": "COUNTER",
+              "impact": "NORMAL",
+              "trade_date": "2026-12-02",
+              "source": "https://github.com/xwan008/a-market-data/blob/60f37970c235736297d1ac818e6ec002ecabe4ab/data/research/sector_discovery_audit.json",
+              "finding": "模拟芯片设计D3当日中位+2.315%、4/5上涨，但仅2/5收于前日高点之上且1只跌破前日低点；未取得价格、库存和订单一致改善，D3冻结NOT_CONFIRMED。",
+              "industry_code": "S270105"
             }
           ]
         }
