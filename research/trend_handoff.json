@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "result_kind": "a_share_trend_handoff",
-  "trade_date": "2026-12-01",
-  "generated_at": "2026-12-01T18:52:00+08:00",
+  "trade_date": "2026-12-02",
+  "generated_at": "2026-12-02T18:30:00+08:00",
   "source": {
     "task": "A股板块趋势榜",
     "logic_unchanged": true
@@ -20,7 +20,7 @@
         "印制电路板"
       ],
       "mapping_status": "resolved",
-      "mapping_note": "仅交接已确认的印制电路板；被动元件D3未确认。",
+      "mapping_note": "仅交接已确认的印制电路板；被动元件旧D3未确认。",
       "theme_market_state": "趋势确认",
       "industry_display_names": [
         "AI算力电子电路 - 印制电路板"
@@ -47,7 +47,7 @@
         "通信线缆及配套"
       ],
       "mapping_status": "resolved",
-      "mapping_note": "仅交接已确认的通信线缆及配套；网络设备D3未确认。",
+      "mapping_note": "仅交接已确认的通信线缆及配套；网络设备新D1候选不交接。",
       "theme_market_state": "趋势确认",
       "industry_display_names": [
         "新一代通信网 - 通信线缆及配套"
@@ -59,6 +59,43 @@
           "d123_stage": "D1",
           "d123_decision": "CONFIRMED",
           "d123_decision_trade_date": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "trend_name": "半导体制造链盈利扩散",
+      "trend_state": "T1",
+      "market_state": "趋势确认",
+      "industry_codes": [
+        "S270103",
+        "S270107"
+      ],
+      "industry_names": [
+        "半导体材料",
+        "集成电路封测"
+      ],
+      "mapping_status": "resolved",
+      "mapping_note": "交接已确认的半导体材料与本轮D3确认的集成电路封测；设备、数字、模拟D3未确认，电子化学品仍候选。",
+      "theme_market_state": "趋势确认",
+      "industry_display_names": [
+        "半导体制造链盈利扩散 - 半导体材料",
+        "半导体制造链盈利扩散 - 集成电路封测"
+      ],
+      "industry_lifecycles": [
+        {
+          "industry_code": "S270103",
+          "episode_id": "S270103#2026-11-30",
+          "d123_stage": "D2",
+          "d123_decision": "CONFIRMED",
+          "d123_decision_trade_date": "2026-12-01"
+        },
+        {
+          "industry_code": "S270107",
+          "episode_id": "S270107#2026-11-30",
+          "d123_stage": "D3",
+          "d123_decision": "CONFIRMED",
+          "d123_decision_trade_date": "2026-12-02"
         }
       ]
     }
