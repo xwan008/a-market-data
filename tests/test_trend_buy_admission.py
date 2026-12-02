@@ -227,7 +227,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
         self.assertIsNone(transition_quality_evidence(rows,"TRANSITION"))
         # Historical repairing: high long-term average; recent low closes;
         # repair day breaks the five-bar high with volume, then volume cools.
-        rows = bars([12.0]*40+[9.5]*23+[10.4,10.3], [100]*63+[160,10])
+        rows = bars([12.0]*40+[9.5]*21+[9.6,9.7,10.4,10.3], [100]*63+[160,10])
         old = phase(rows[:-1])
         self.assertEqual(old["trend_phase"],"REPAIRING")
         self.assertTrue(old["phase_evidence"]["fresh_break"])
@@ -235,7 +235,13 @@ class CanonicalAdmissionTests(unittest.TestCase):
         evidence = transition_quality_evidence(rows,"TRANSITION")
         self.assertEqual(evidence["kind"],"REPAIR_ACCEPTANCE")
         self.assertEqual(evidence["repair_date"],rows[-2]["date"])
-        self.assertAlmostEqual(evidence["breakout_anchor"],9.55)
+        self.assertAlmostEqual(evidence["breakout_anchor"],9.75)
+        at_anchor = deepcopy(rows)
+        at_anchor[-3]["high"] = 10.2
+        at_anchor[-1].update(close=10.2, high=10.25, low=10.15)
+        self.assertEqual(transition_quality_evidence(at_anchor,"TRANSITION")["kind"],"REPAIR_ACCEPTANCE")
+        at_anchor[-1].update(close=10.19, high=10.24, low=10.14)
+        self.assertIsNone(transition_quality_evidence(at_anchor,"TRANSITION"))
         # Two-bar lookback succeeds, three-bar lookback does not.
         two = rows + bars([10.3],[10])
         two[-1]["date"] = str(date.fromisoformat(rows[-1]["date"])+timedelta(days=1))
