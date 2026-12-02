@@ -257,7 +257,7 @@ jobs:
           assert old["industries"]==frozen["industries"],"IMMUTABLE_BASELINE_MISMATCH"
           assert old["source"]==frozen["source"]
           assert sum(g["source_hard_eligible_count"] for g in old["industries"])==39
-          for name in ("scripts/build_full_market_price_structure.py","scripts/build_trend_buy_manual_research.py"):
+          for name in ("scripts/build_full_market_price_structure.py","scripts/build_trend_buy_manual_research.py","scripts/price_inputs.py"):
               (root/name).write_bytes((branch/name).read_bytes())
           new=prepare()
           assert new["source"]==old["source"] and new["checks"]==old["checks"]
