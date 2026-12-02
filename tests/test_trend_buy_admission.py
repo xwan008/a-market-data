@@ -184,6 +184,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
                     "prescreen_transition_quality": {"kind": kind, "data_date": day}}, day)
                 self.assertIsNone(why)
                 self.assertEqual(newer["trend_phase"], phase)
+                self.assertEqual(set(newer),set(plain))
                 self.assertAlmostEqual(newer["price_structure_score"],
                                        .65*(.76 if phase=="TRANSITION" else q)+.35)
                 self.assertTrue(newer["reference_is_not_buy_signal"])
