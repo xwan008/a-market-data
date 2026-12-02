@@ -166,11 +166,18 @@ def compact_opportunity(structure, trade_date):
     context=structure.get("phase_evidence") or {}
     phase_quality={"REACCELERATING":1.0,"INITIATING":.92,"REPAIRING":.80,
                    "PULLBACK":.72,"TRANSITION":.42}[phase]
+    transition = structure.get("prescreen_transition_quality")
+    improved = (phase == "TRANSITION" and isinstance(transition, dict)
+                and transition.get("data_date") == trade_date
+                and transition.get("kind") in ("PRICE_BREAKOUT_ADVANCE", "REPAIR_ACCEPTANCE"))
+    if improved:
+        phase_quality = .76
     price_score=(.65*phase_quality
         +.20*int(structure.get("higher_low") is True)
         +.15*int(context.get("fresh_break") is True))
     return {"trend_phase":phase,
             "price_structure_score":round(price_score,4),
+            **({"transition_quality_kind": transition["kind"]} if improved else {}),
             "reference_is_not_buy_signal":True}, None
 
 
