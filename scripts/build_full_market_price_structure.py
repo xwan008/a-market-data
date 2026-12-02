@@ -129,6 +129,10 @@ def volume_metrics(rows: list[dict]):
 
 
 
+def fresh_price_break(current, previous5_high):
+    return current > previous5_high * 1.002
+
+
 def trend_phase_metrics(rows, ma20, ma60, current, ratio1, ratio5, close_location):
     """Compute compact, past-only price/volume evidence once in the data layer.
 
@@ -177,7 +181,7 @@ def trend_phase_metrics(rows, ma20, ma60, current, ratio1, ratio5, close_locatio
     improving = (recent_3d_return is not None and recent_3d_return > 1
                  and positive_days >= 2 and (ratio5 or 0) >= 1.05)
     prior_advance = earlier_5d_return is not None and earlier_5d_return > 4
-    fresh_break = current > previous5_high * 1.002
+    fresh_break = fresh_price_break(current, previous5_high)
     short_advance = recent_5d_return is not None and recent_5d_return > 10
     cooling_signal = (
         (short_advance or current > ma20 * 1.08)
@@ -228,6 +232,36 @@ def trend_phase_metrics(rows, ma20, ma60, current, ratio1, ratio5, close_locatio
             "signal_uses_completed_bars_only": True
         }
     }
+
+def transition_quality_evidence(rows, original_phase):
+    """Price-only TOP5 evidence; never changes the original phase or risk flags.
+
+    Use completed, ordered stock trading bars and the unrounded price basis.
+    Reconstruct only the two prior original phases, never a persistent state.
+    """
+    if original_phase != "TRANSITION" or len(rows) < 62:
+        return None
+    closes = [r["close"] for r in rows]
+    current = closes[-1]
+    if not (current > sma(closes, 20) and current > closes[-4] * 1.01):
+        return None
+    if fresh_price_break(current, max(r["high"] for r in rows[-6:-1])):
+        return {"kind": "PRICE_BREAKOUT_ADVANCE", "data_date": rows[-1]["date"]}
+    for offset in (1, 2):
+        prior = rows[:-offset]
+        prior_closes = closes[:-offset]
+        ratio1, ratio5, location = volume_metrics(prior)
+        old = trend_phase_metrics(prior, sma(prior_closes, 20),
+                                  sma(prior_closes, 60), prior_closes[-1],
+                                  ratio1, ratio5, location)
+        anchor = max(r["high"] for r in prior[-6:-1])
+        if (old["trend_phase"] == "REPAIRING"
+                and old["phase_evidence"]["fresh_break"] is True
+                and current >= anchor):
+            return {"kind": "REPAIR_ACCEPTANCE", "data_date": rows[-1]["date"],
+                    "repair_date": prior[-1]["date"], "breakout_anchor": anchor}
+    return None
+
 
 def recent_closing_acceptance(rows: list[dict], lookback: int = 3):
     """As-of 1–3-day CLOSE support context for Top5 ranking, NOT a trade stop.

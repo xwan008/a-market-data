@@ -166,6 +166,12 @@ def compact_opportunity(structure, trade_date):
     context=structure.get("phase_evidence") or {}
     phase_quality={"REACCELERATING":1.0,"INITIATING":.92,"REPAIRING":.80,
                    "PULLBACK":.72,"TRANSITION":.42}[phase]
+    transition = structure.get("prescreen_transition_quality")
+    improved = (phase == "TRANSITION" and isinstance(transition, dict)
+                and transition.get("data_date") == trade_date
+                and transition.get("kind") in ("PRICE_BREAKOUT_ADVANCE", "REPAIR_ACCEPTANCE"))
+    if improved:
+        phase_quality = .76
     price_score=(.65*phase_quality
         +.20*int(structure.get("higher_low") is True)
         +.15*int(context.get("fresh_break") is True))
@@ -293,9 +299,10 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         audited_entries=[]
         for c,metric in zip(valid,financial_scores):
             price_structure=((structure.get("companies") or {}).get(c["code"])
-                             if structure is not None else scoped.get(c["code"],c))
+                             if structure is not None else scoped.get(c["code"],c,for_prescreen=True))
             if technical_cache is not None:
-                technical_cache[c["code"]] = price_structure
+                technical_cache[c["code"]] = {k:v for k,v in price_structure.items()
+                                               if k!="prescreen_transition_quality"}
             opportunity,reason=compact_opportunity(price_structure,day)
             if price_structure and price_structure.get("data_status")=="verified" and (
                 not pos(c.get("price")) or
@@ -460,7 +467,9 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                      "companies":selected_structures,
                      "source":"data/low_risk + data/shards + on_demand_65d_history"}
         else:
-            payload=structure
+            payload={**structure,"companies":{
+                code:{k:v for k,v in row.items() if k!="prescreen_transition_quality"}
+                for code,row in (structure.get("companies") or {}).items()}}
         target=Path(structure_output_path)
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
