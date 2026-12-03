@@ -29,6 +29,12 @@ S6 按第5节验收并输出；不足则降级，不将未检查说成无更新�
 - 必要字段：指数点位、涨跌幅、交易日、收盘/盘中类型（盘中需明确时点）、来源；收益率百分比、日期及类型；外汇/商品价格、币种、单位、交易日及报价时点或明确收盘/结算类型、现货/期货/CFD属性、来源。辅助字段：非核心比较所需的期货具体月份、收益率变动基点及外汇/商品涨跌幅（可得时），缺失注明。若用于跨合约或涨跌比较支撑结论，月份及同口径涨跌幅升级为必要字段；未确认则不作该比较。不能以“走强/走弱”代替必要数值。
 - 聚合首选：Investing 全球指数 https://www.investing.com/indices/major-indices、商品 https://www.investing.com/commodities/real-time-futures；备用 Trading Economics https://tradingeconomics.com/markets、Yahoo Finance及Reuters；A股成交广度和行业优先东方财富/澎湃或界面收盘综述，备用交易所/可靠财经收盘汇总；东方财富隔夜市场汇总作为外汇、商品、美债备用，MarketScreener等保留历史版本的合法转载只作历史补查，非日常依赖。仓库market_state.json仅作跟踪样本补充。实时表缺时区或超T则改用历史记录/明确时点报价。标为derived/CFD的报价须注明性质，不冒充交易所官方收盘或结算。原始核验入口：上交所 sse.com.cn、深交所 szse.cn、中证指数 csindex.com.cn、恒生指数 hsi.com.hk、港交所 hkex.com.hk、JPX jpx.co.jp、Nikkei indexes.nikkei.co.jp、KRX krx.co.kr、STOXX stoxx.com、Deutsche Börse/dax-indices.com、FTSE Russell lseg.com、S&P DJI spglobal.com/spdji、Nasdaq nasdaq.com；美国财政部 home.treasury.gov（收益率）、ICE theice.com（DXY/Brent）、CME cmegroup.com（WTI/金银铜期货）、CFETS chinamoney.com.cn；备用 Reuters、可信公开行情供应商（如 Yahoo Finance、Investing.com）；优先同一固定口径，跨源冲突核验时间与合约。
 - 中国/亚洲以T前已结束的交易日收盘为主；美股以T前最近常规收盘为主；欧洲未收盘则用明确时刻的盘中快照或最近收盘（不得冒充当日收盘）。期货/现货必须区分；无可靠T前盘中值，可使用最近有效且明确日期的收盘/结算价或带时点的前一交易时段报价，标注滞后，不当作最新盘中价；若用于当天盘中方向判断则须当日合格报价，否则不得作该判断。周末节假日列最近有效交易日。T后查询只能选可证明T前可获得的数据。
+- 固定缺口路由（沿用现有M1检查项和核验标准，不新增数据标的）：全球指数表首轮批量提取后，A股收盘综述须一次映射上证、深证成指、创业板指、科创50及成交额/涨跌家数/行业；港股收盘综述同时映射恒生、恒生科技。若缺少指定指数或日期、点位、涨跌幅，直接读取下列固定历史行情页，不重新进行泛搜索：
+  - M1-03 创业板指（CNT，非创业板综）：https://www.investing.com/indices/chinext-price-historical-data
+  - M1-04 科创50（STAR50，非科创综指）：https://cn.investing.com/indices/sse-star-50-historical-data
+  - M1-11 恒生科技（HSTECH）：https://hk.investing.com/indices/hang-seng-tech-historical-data
+  - M1-14 STOXX Europe 600：https://www.investing.com/indices/stoxx-600-historical-data 。该入口可能标为Real-time derived，必须注明报价性质；仅取T前已结束交易日历史行或经验证的T前盘中快照，不将当日未收盘行当作收盘；必要时以STOXX官方或可靠市场收盘综述核验。
+- 上述入口为定向备用，不增加每日逐页访问义务；收盘综述已提供合格字段则不重复读取。按交易日行、指数身份、点位、涨跌幅与收盘状态核验，不能凭文章发布日期判定行情交易日，不能把午间收盘当全天收盘。近3日沪深成交额从同口径市场收盘综述取得，不能以单指数成交量替代。未取得必要字段按S4有界补查，仍失败标GAP。
 - 不用未证实的资金流叙事替代真实指标；不把单日变化认定为中期趋势。
 
 ### M2 国内外宏观经济
