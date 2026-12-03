@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'scripts/intraday_focus_trial.py'
+      - 'scripts/intraday_suspension.py'
+      - 'research/intraday_suspension_evidence.json'
       - 'scripts/intraday_tencent_fund.py'
       - 'scripts/on_demand_market_probe.py'
       - 'scripts/intraday_context_quality.py'
@@ -76,7 +78,7 @@ jobs:
         run: python scripts/probe_eastmoney_board_search.py
       - run: python -m pip install -r requirements.txt
       - run: |
-          python -m compileall -q scripts/intraday_focus_history.py scripts/intraday_focus_trial.py tests/test_intraday_focus_history.py
+          python -m compileall -q scripts/intraday_focus_history.py scripts/intraday_focus_trial.py scripts/intraday_suspension.py tests/test_intraday_focus_history.py tests/test_intraday_focus_trial.py
           python -m unittest discover -s tests -p 'test_intraday_focus_history.py' -v
           python -m unittest discover -s tests -p 'test_intraday_focus_trial.py' -v
           python -m unittest discover -s tests -p 'test_intraday_tencent_fund.py' -v
