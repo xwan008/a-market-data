@@ -1,5 +1,5 @@
 # 全球重要资讯与趋势研判日报研究协议
-版本：v1.0-rc1（候选，正式切换前必须通过完整试运行）
+版本：v1.0-rc2（聚合优先候选，正式切换前必须通过完整试运行）
 适用任务：全球趋势研判日报；每日北京时间18:00（含节假日）。
 本协议为候选独立规则，不改变A股板块趋势榜、买点榜、盘中监测任何规则或代码。
 
@@ -10,16 +10,16 @@
 
 ## 2. 执行状态机（不得跳步）
 S0 读取完整协议、确定T及两窗口、尝试获取上期判断；无法读取协议则停止并报告。
-S1 建立本轮覆盖账本，按M1→M6完成基础扫描。每个强制子项均须留痕；不得在全部模块首轮扫描之前消耗大量研究资源追一条新闻。可批量查询，但不得以一条综合新闻替代多个子项扫描。
+S1 建立本轮覆盖账本，按M1→M6从第3节的聚合入口批量提取信息。每张表或新闻集合一次读取、分配给多个既有检查项，逐项校验字段和时间；不按机构或标的逐个搜索，不把聚合页面可访问等同于覆盖通过。先用聚合平台完成全部模块首轮覆盖，再进入深查。
 S2 对候选事件排序去重；重要性按实际影响范围、持续性、新增证据强度和用户关联判断，不按媒体热度。选约5–10项关键增量新闻，不设各模块必须有新闻的虚假配额。
-S3 追溯一手证据、核验行情和日历；重大争议或未经证实的事件至少寻求独立第二来源；仍存分歧则保留分歧。
-S4 覆盖检查并对未通过项补查：先原始信源直接定位，再独立备用信源/官方站点限定查询；记录至少两次有实质区别的尝试（源不可用时记录原因）；不无限重试，不用多条同源转载冒充独立证据。
+S3 只对入选重要事件、新增宏观数据、官方日历事件、缺字段或冲突项定向核验；有来源、统计期、发布日期且已有可复核官方基准的未更新统计可沿用基准，不每天重搜。行情可采用符合时点及口径的可靠聚合报价。重要科技新闻仍须一手原文，重大争议或未经证实事件寻求独立第二来源；仍存分歧则保留分歧。
+S4 覆盖检查并仅对GAP补查：先第二聚合入口或其具体数据页，再针对仍缺失项目定位原始信源；可按同类缺口合并查询。记录至少两次有实质区别的尝试（源不可用时记录原因）；不无限重试，不用多条同源转载冒充独立证据。
 S5 只有在完成S4后进入综合研判：事实→变化→可能机制→竞争性解释/反证→趋势强弱、条件与观察指标→普通人与个人影响。
 S6 按第5节验收、生成报告并发送。失败时降级交付，不将部分报告称为完整，不隐瞒或捏造缺项。
 若资源受限，先覆盖全部必查项、核验关键事实并输出真实缺口；缩减可选专题和图表，不能省掉社会扫描或把未知说成无更新。
 
 ## 3. 固定扫描矩阵（最小范围，不是研究上限）
-以下列出的每组为强制检查项。来源按首选→备用；机构入口是发现路径，不是具体事实的引用，引用必须指向对应原文/数据页。首选失败则采用合法可访问的可靠备用来源，不绕过权限。每个模块既完成基础扫描，又主动发现矩阵以外有实质影响的事件。
+以下既有数据标的、指标、主题、地区和日程范围保持不变，信源是可替代的获取路径，不是新增逐站访问任务。先读聚合表或新闻分类页，再按遗漏项补查；必须逐检查项记录覆盖证据。机构入口是发现或核验路径，不是具体事实的引用，引用必须指向对应原文/数据页。不绕过访问限制。聚合新闻须展开被选事件的原文，不能仅凭标题判断。T后抓取的实时表、滚动新闻及修订数据不能直接作为T时点快照；需验证交易日、时区、原始发布/修订时间或历史记录。
 
 ### M1 全球金融市场
 必查资产/字段：
@@ -27,34 +27,34 @@ S6 按第5节验收、生成报告并发送。失败时降级交付，不将部�
 - 亚洲：日经225、韩国KOSPI；欧洲：STOXX Europe 600、德国DAX、英国FTSE100；美国：标普500、纳斯达克综合指数、道琼斯工业指数。
 - 美元指数DXY、USD/CNY或USD/CNH（区分在岸离岸，不以中间价代替市场价）、美国10年期国债收益率；黄金、白银、铜、Brent、WTI。
 - 指数每项必须有点位、涨跌幅、交易日、报价时刻/数据类型、来源。收益率标注百分比与变动基点（可得时）；外汇/商品有报价、币种、单位、涨跌幅（可得时）、现货或合约及月份（期货）、报价时刻。不可得字段明确缺失，不以“走强/走弱”代替数值。
-- 首选：上交所 sse.com.cn、深交所 szse.cn、中证指数 csindex.com.cn、恒生指数 hsi.com.hk、港交所 hkex.com.hk、JPX jpx.co.jp、Nikkei indexes.nikkei.co.jp、KRX krx.co.kr、STOXX stoxx.com、Deutsche Börse/dax-indices.com、FTSE Russell lseg.com、S&P DJI spglobal.com/spdji、Nasdaq nasdaq.com；美国财政部 home.treasury.gov（收益率）、ICE theice.com（DXY/Brent）、CME cmegroup.com（WTI/金银铜期货）、CFETS chinamoney.com.cn；备用 Reuters、可信公开行情供应商（如 Yahoo Finance、Investing.com）；优先同一固定口径，跨源冲突核验时间与合约。
+- 聚合首选：Investing 全球指数 https://www.investing.com/indices/major-indices、商品 https://www.investing.com/commodities/real-time-futures；备用 Trading Economics https://tradingeconomics.com/markets、Yahoo Finance及Reuters；A股成交广度和行业使用可靠收盘综述，仓库market_state.json仅作跟踪样本补充。实时表缺时区或超T则改用历史记录/明确时点报价。标为derived/CFD的报价须注明性质，不冒充交易所官方收盘或结算。原始核验入口：上交所 sse.com.cn、深交所 szse.cn、中证指数 csindex.com.cn、恒生指数 hsi.com.hk、港交所 hkex.com.hk、JPX jpx.co.jp、Nikkei indexes.nikkei.co.jp、KRX krx.co.kr、STOXX stoxx.com、Deutsche Börse/dax-indices.com、FTSE Russell lseg.com、S&P DJI spglobal.com/spdji、Nasdaq nasdaq.com；美国财政部 home.treasury.gov（收益率）、ICE theice.com（DXY/Brent）、CME cmegroup.com（WTI/金银铜期货）、CFETS chinamoney.com.cn；备用 Reuters、可信公开行情供应商（如 Yahoo Finance、Investing.com）；优先同一固定口径，跨源冲突核验时间与合约。
 - 中国/亚洲以T前已结束的交易日收盘为主；美股以T前最近常规收盘为主；欧洲未收盘则用明确时刻的盘中快照或最近收盘（不得冒充当日收盘）。期货/现货必须区分；无可靠T前盘中值则明确缺口，可列上一结算价但不得当作最新盘中价。周末节假日列最近有效交易日。T后查询只能选可证明T前可获得的数据。
 - 不用未证实的资金流叙事替代真实指标；不把单日变化认定为中期趋势。
 
 ### M2 国内外宏观经济
-- 中国必查：国家统计局 stats.gov.cn/sj/、data.stats.gov.cn（GDP、CPI、PPI、PMI、城镇调查失业率、工业生产、零售、投资、房地产）；人民银行 pbc.gov.cn（社融、人民币贷款、M2、货币政策/利率、LPR相关公布）；海关总署 customs.gov.cn（进出口）；财政部 mof.gov.cn（财政）；发改委 ndrc.gov.cn、国务院 gov.cn（重大经济政策）。各指标记录最近一期、发布日期、统计期、是否本窗口新增、下次官方日程如有。无更新也必须确认最近有效期，不重复大篇幅介绍旧数据。
+- 聚合首选：Trading Economics 中国、美国、欧元区、日本、英国 indicators 页面（https://tradingeconomics.com/china/indicators 等），配合经济日历；先批量提取既有指标，不新增指标。汇总页无统计期/来源时点则跟随具体指标链接核验；区分官方PMI与民间PMI、政策利率定义等。中国必查指标及原始核验入口：国家统计局 stats.gov.cn/sj/、data.stats.gov.cn（GDP、CPI、PPI、PMI、城镇调查失业率、工业生产、零售、投资、房地产）；人民银行 pbc.gov.cn（社融、人民币贷款、M2、货币政策/利率、LPR相关公布）；海关总署 customs.gov.cn（进出口）；财政部 mof.gov.cn（财政）；发改委 ndrc.gov.cn、国务院 gov.cn（重大经济政策）。各指标记录最近一期、发布日期、统计期、是否本窗口新增、下次官方日程如有。无更新也必须确认最近有效期，不重复大篇幅介绍旧数据。
 - 海外必查：Fed federalreserve.gov（利率/声明）、BLS bls.gov（CPI、就业）、BEA bea.gov（GDP、PCE）、美国财政部/ Census census.gov；ECB ecb.europa.eu、Eurostat ec.europa.eu/eurostat；BOJ boj.or.jp、日本统计局 stat.go.jp；英国央行 bankofengland.co.uk、ONS ons.gov.uk；重大全球政策/预测补查 IMF imf.org、OECD oecd.org。重点扫描通胀、增长、就业、政策利率与重大贸易/财政事件；区域无新发布也记录已查。
-- 首选具体官方发布/数据表；备用权威媒体准确引述及明确统计期。仅媒体引述时标记原文缺口，不冒充官方核验。统计值与市场预期分开、同比环比和季调口径分开。
+- 对新增数据、口径冲突、缺字段及首次建立基准，查具体官方发布/数据表；备用权威媒体准确引述及明确统计期。仅媒体引述时标记原文缺口，不冒充官方核验。未更新指标可沿用已核验基准，但须用本轮聚合扫描确认无更新。统计值与市场预期分开、同比环比和季调口径分开。
 
 ### M3 科技与产业
-每轮分组扫描：（a）AI模型/Agent与应用（OpenAI openai.com/news、Anthropic anthropic.com/news、Google blog.google/technology/ai、Microsoft blogs.microsoft.com、Meta ai.meta.com、国内阿里/腾讯/百度/字节官方发布）；（b）半导体/算力（NVIDIA newsroom.nvidia.com、AMD amd.com、Intel newsroom、TSMC 官方公告）；（c）机器人、能源及消费科技（主要企业官方 newsroom、Apple apple.com/newsroom、Samsung news.samsung.com、监管/交易所披露、研究机构及论文）。各组先看官方发布，再以 Reuters/AP/可信科技媒体补充发现线索。
+每轮分组扫描：（a）AI模型/Agent与应用（OpenAI openai.com/news、Anthropic anthropic.com/news、Google blog.google/technology/ai、Microsoft blogs.microsoft.com、Meta ai.meta.com、国内阿里/腾讯/百度/字节官方发布）；（b）半导体/算力（NVIDIA newsroom.nvidia.com、AMD amd.com、Intel newsroom、TSMC 官方公告）；（c）机器人、能源及消费科技（主要企业官方 newsroom、Apple apple.com/newsroom、Samsung news.samsung.com、监管/交易所披露、研究机构及论文）。各组先读 Techmeme https://www.techmeme.com/、Google News科技分类及国内科技聚合资讯，再对入选重要新闻和未覆盖主题定向查询上述官方来源。历史快照入口若失败则采用带绝对发布时间的文章索引或站点限定搜索。
 - 重要新闻须追溯公告、论文、技术文档、产品发行说明或监管文件；明确原文发布日期与实际发布/可用日期。无一手原文的传闻标注“媒体报道/待确认”，不进入已证实事实，不因缺官方原文就自动忽略有价值的待核实线索。
 - 发布、演示、可购买/使用、签约、量产、真实采用/生产率证据分层；不把厂商宣传当独立验证。解释就业、应用与商业模式变化，按证据强弱排序。
 
 ### M4 中国社会发展
-- 每轮独立扫描：新华网 xinhuanet.com、央视新闻 news.cctv.com、澎湃 thepaper.cn、财新 caixin.com（仅可访问内容）；中国政府网、国家统计局及相应主管机构。按主题补查民政部 mca.gov.cn、人社部 mohrss.gov.cn、教育部 moe.gov.cn、住建部 mohurd.gov.cn、国家卫健委 nhc.gov.cn、医保局 nhsa.gov.cn。
+- 每轮独立扫描：新浪新闻国内/社会栏目 https://news.sina.com.cn/、Google News中文分类或国内综合新闻聚合页先批量发现线索，再按五主题检查缺口；原始核验及备用来源：新华网 xinhuanet.com、央视新闻 news.cctv.com、澎湃 thepaper.cn、财新 caixin.com（仅可访问内容）；中国政府网、国家统计局及相应主管机构。按主题补查民政部 mca.gov.cn、人社部 mohrss.gov.cn、教育部 moe.gov.cn、住建部 mohurd.gov.cn、国家卫健委 nhc.gov.cn、医保局 nhsa.gov.cn。
 - 主题组必须分别覆盖：就业/收入/职业结构；人口/婚育/家庭/养老；教育/住房/城市迁移；公共服务/医疗/社会保障/公共健康；消费/工作方式/数字社会/生活观念/制度变化。检索关键词结合本轮日期与近24小时新增事件。
 - 重大社会事件（政策、公共服务、群体生活变化、重大灾害等）按实际影响筛选；不得以财经新闻替代社会扫描，不强制映射投资。
 - 对社会长期趋势结合多期官方统计、可信调查或学术研究，区分地区、人群和群体差异；单个新闻不足以证明结构性变化。
 
 ### M5 国际社会与地缘政治
-- 独立扫描 Reuters reuters.com、AP apnews.com、BBC bbc.com/news；区域补充联合国 news.un.org、WHO who.int、ILO ilo.org、UNHCR unhcr.org、OECD及相关政府/统计部门。不能只扫描美国。
+- 独立扫描 Google News国际分类及Reuters/AP世界新闻汇总页，先分地区提取线索；按覆盖缺口或重点事件使用 Reuters reuters.com、AP apnews.com、BBC bbc.com/news；区域补充联合国 news.un.org、WHO who.int、ILO ilo.org、UNHCR unhcr.org、OECD及相关政府/统计部门。不能只扫描美国。
 - 按中国以外的北美、欧洲、亚洲（含中东）、其他地区分组检查；主题覆盖就业生活成本、教育住房人口、医疗养老、公共治理/社会保障、迁移与冲突/灾害、国际制度和政策变化。
 - 区分事实、各方主张与未证实报道；重大冲突或争议采用多方来源，避免将立场当事实。说明对人的真实生活影响；不把社会新闻降格为股市影响。
 - M4/M5有新增重要社会证据优先写入社会独立章节。确认无重大增量时，可复核已有长期社会主题，但必须以真实新证据或清楚标明已核验历史基准、无新增证据；不得用历史专题掩盖扫描失败。社会结构趋势解释近3–12个月和未来1–5年影响、受影响群体、竞争性解释、反证及转折指标。
 
 ### M6 未来七天日程
-- 强制扫描官方日历：国家统计局 https://www.stats.gov.cn/sj/fbrc/、人民银行及中国重大政策官方公告；Fed https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm、BLS https://www.bls.gov/schedule/、BEA bea.gov/news/schedule、ECB、Eurostat、BOJ、BOE官方日历；主要企业IR/官方发布活动、重大国际会议或社会政策实施官方公告。
+- 聚合首选 Trading Economics https://tradingeconomics.com/calendar、Investing https://www.investing.com/economic-calendar；优先读取未来七天列表，筛选现有研究范围。若页面仅返回筛选器或只显示当天，则换备用日历或定向查未来七天。只对拟纳入事件、未覆盖日历定向查官方确认，不要求逐个访问所有机构首页。原始核验入口：国家统计局 https://www.stats.gov.cn/sj/fbrc/、人民银行及中国重大政策官方公告；Fed https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm、BLS https://www.bls.gov/schedule/、BEA bea.gov/news/schedule、ECB、Eurostat、BOJ、BOE官方日历；主要企业IR/官方发布活动、重大国际会议或社会政策实施官方公告。
 - 对经济数据/央行会议/重要科技发布/社会政策与全球事件，记录名称、官方确认链接、当地日期时间及北京时间（若只公布日期则不捏造时刻）、影响与观察点。
 - 只把官方已确认且T前可知的事件列入正式日程；媒体预计或尚未确认的事件另列观察项，不算已确认。不要求每天硬凑事件；确认没有事件与日历无法读取必须区分。日程调整以最新官方公告为准。
 
@@ -64,7 +64,7 @@ S6 按第5节验收、生成报告并发送。失败时降级交付，不将部�
 NO_UPDATE不得用于缺少行情报价、未扫新闻或未访问日历；NOT_APPLICABLE不得掩盖遗漏。行情逐标的核验而不是按组一票通过；宏观逐指标；科技逐主题及已选重要事件一手来源；社会按区域/主题；前瞻按日历来源。
 数值必须引用具体证据；记录单位、币种、统计口径；非独立转载不算交叉验证。不能证实T前可用则标记GAP。引用落在相应陈述附近，避免只有首页链接。
 覆盖率 = (VERIFIED+NO_UPDATE+有充分理由的NOT_APPLICABLE)/全部强制检查项；逐模块列状态与未完成项目。不得通过减少检查项提高覆盖率。若正文中使用未完成核验的线索，清楚标注其性质与风险。
-资源优先级：全模块最低覆盖→关键事实一手核验→定向补查→分析→可选图表/补充专题。无工具调用证明不得声称已检查。
+资源优先级：聚合批量采集→逐项覆盖映射→关键事实一手核验→仅缺口补查→分析→可选图表/补充专题。验收另记录聚合读取次数、定向补查次数、首次覆盖项数及剩余缺口，用于比较效率，不增加日报篇幅。无工具调用证明不得声称已检查。
 
 ## 5. 发布门槛
 COMPLETE：全部必查项通过（不含任何GAP），所有入选已证实事实有对应来源与时效，重要科技原文核验通过或有可证明不存在原文的说明且仅作为待核实线索；社会中外分别完成扫描，未来日程按官方确认；上期不可访问单列并注明，不因此捏造复核。
