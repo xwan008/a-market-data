@@ -512,3 +512,62 @@ class FundRecoveryTests(unittest.TestCase):
             fallback.assert_called_once_with("sh600105")
 
 if __name__=="__main__": unittest.main()
+
+class CompletedDailySuspensionTests(unittest.TestCase):
+    def setUp(self):
+        self.sessions=tuple(dt.date(2026,10,1)+dt.timedelta(days=i) for i in range(65)
+                            if (dt.date(2026,10,1)+dt.timedelta(days=i)).weekday()<5)
+        end=self.sessions.index(dt.date(2026,12,1))
+        self.bars=[{"date":d.isoformat(),"close":4.37,"volume_raw":100} for d in self.sessions[end-29:end+1]]
+        self.row={"components":{"daily":{"data":{"bars":self.bars}},
+                  "tencent_quote":{"data":{"quality":"LIVE","symbol":"sz000698",
+                       "quote_at":"2026-12-03T09:38:06+08:00","prev_close":4.37,"price":4.63}},
+                  "minute":{"data":{"quality":"LIVE","points":[1],"missing_minutes":[]}}}}
+        self.event={"code":"000698","scope":"FULL_SESSION","start_date":"2026-12-02",
+                    "end_date":"2026-12-02","resume_date":"2026-12-03",
+                    "source":"official_announcement","published_date":"2026-12-02",
+                    "source_url":"https://static.cninfo.com.cn/finalpage/2026-12-02/1225701091.PDF"}
+
+    def gate(self,events):
+        return f.stock_gate(self.row,"2026-12-02","sz000698",self.sessions,events)
+
+    def test_verified_resume_and_unverified_gap(self):
+        self.assertEqual(self.gate([]),"DAILY_UNAVAILABLE")
+        self.assertEqual(self.row["daily_gap_validation"]["status"],"UNVERIFIED_SUSPENSION")
+        self.assertEqual(self.gate([self.event]),"CORE_VALID")
+        self.assertEqual(self.row["daily_gap_validation"]["missing_market_sessions"],["2026-12-02"])
+        self.assertEqual(self.row["daily_gap_validation"]["latest_completed_stock_date"],"2026-12-01")
+        self.assertEqual(self.gate([]),"DAILY_UNAVAILABLE")
+
+    def test_wrong_scope_symbol_dates_and_close(self):
+        for changes in ({"code":"000699"},{"scope":"INTRADAY"},{"end_date":"2026-12-01"},
+                        {"resume_date":"2026-12-04"},{"source":"unknown"},{"published_date":"2026-12-03"}):
+            self.assertEqual(self.gate([{**self.event,**changes}]),"DAILY_UNAVAILABLE")
+        self.row["components"]["tencent_quote"]["data"]["prev_close"]=4.38
+        self.assertEqual(self.gate([self.event]),"DAILY_UNAVAILABLE")
+
+    def test_core_boundaries_unchanged(self):
+        self.row["components"]["minute"]["data"]["missing_minutes"]=["0934"]
+        self.assertEqual(self.gate([self.event]),"MINUTE_UNAVAILABLE")
+        self.row["components"]["minute"]["data"]["missing_minutes"]=[]
+        self.bars.pop(0)
+        self.assertEqual(self.gate([self.event]),"DAILY_UNAVAILABLE")
+        self.row["components"]["tencent_quote"]["data"]["quality"]="SUSPENDED"
+        self.assertEqual(self.gate([self.event]),"SUSPENDED")
+
+    def test_consecutive_suspension_and_provider_types(self):
+        self.bars.pop()
+        self.bars.insert(0,{"date":self.sessions[self.sessions.index(dt.date.fromisoformat(self.bars[0]["date"]))-1].isoformat(),
+                            "close":4.37,"volume_raw":100})
+        e={**self.event,"start_date":"2026-12-01","published_date":"2026-12-01",
+           "source":"eastmoney_akshare_stock_tfp_em","duration_label":"连续停牌",
+           "queried_at":"2026-12-03T09:38:10+08:00"}
+        self.assertEqual(self.gate([e]),"CORE_VALID")
+        self.assertEqual(self.row["daily_gap_validation"]["missing_market_sessions"],["2026-12-01","2026-12-02"])
+        self.assertEqual(self.gate([{**e,"duration_label":"盘中停牌"}]),"DAILY_UNAVAILABLE")
+        self.assertEqual(self.gate([{**e,"duration_label":"停牌一天"}]),"DAILY_UNAVAILABLE")
+
+    def test_provider_timeout_fails_closed(self):
+        import subprocess
+        with patch.object(f.suspension.subprocess,"run",side_effect=subprocess.TimeoutExpired("probe",8)):
+            self.assertEqual(f.suspension.provider_events(["sz000698"],"2026-12-02"),[])

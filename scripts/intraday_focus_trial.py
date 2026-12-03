@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 import on_demand_market_probe as p
 import intraday_focus_history as history
+import intraday_suspension as suspension
 import intraday_context_quality as context_quality
 import intraday_tencent_fund as tencent_fund
 from trend_buy_handoff import validate_items, project
@@ -370,7 +371,8 @@ def previous_session(day):
         raise ValueError("PREVIOUS_SESSION_UNVERIFIED")
     return sessions[index-1].isoformat()
 
-def stock_gate(row,expected):
+def stock_gate(row,expected,sym=None,sessions=(),events=()):
+    row.pop("daily_gap_validation",None)
     c=row["components"]
     if any(data(c,k).get("quality")=="SUSPENDED" for k in ("tencent_quote","sina_quote")):
         return "SUSPENDED"
@@ -385,8 +387,13 @@ def stock_gate(row,expected):
     if m.get("quality")!="LIVE" or m.get("missing_minutes") or not m.get("points"):
         return "MINUTE_UNAVAILABLE"
     bars=data(c,"daily").get("bars") or []
-    if len(bars)<30 or bars[-1]["date"]!=expected:
+    if len(bars)<30:
         return "DAILY_UNAVAILABLE"
+    if bars[-1]["date"]!=expected:
+        validation=suspension.validate_gap(sym,bars,expected,sessions,live,events)
+        row["daily_gap_validation"]=validation
+        if validation["status"]!="VERIFIED_FULL_SESSION_SUSPENSION":
+            return "DAILY_UNAVAILABLE"
     return "CORE_VALID"
 
 def market_breadth():
@@ -859,8 +866,19 @@ def main():
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
-    for row in rows.values():
-        row["core_gate"]=stock_gate(row,expected)
+    # Keep the market baseline unchanged. Only a trailing per-stock gap can
+    # qualify, with independent, dated full-session suspension evidence.
+    sessions=covered_sessions(start.date())
+    events=suspension.official_events(ROOT/"research/intraday_suspension_evidence.json")
+    for sym,row in rows.items():
+        row["core_gate"]=stock_gate(row,expected,sym,sessions,events)
+    unresolved=[sym for sym,row in rows.items()
+                if row.get("daily_gap_validation",{}).get("status")=="UNVERIFIED_SUSPENSION"]
+    if unresolved:
+        # One bounded metadata request for unresolved targets only; never refresh quotes.
+        extra=suspension.provider_events(unresolved,expected)
+        for sym in unresolved:
+            rows[sym]["core_gate"]=stock_gate(rows[sym],expected,sym,sessions,events+extra)
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
     suspended_count=sum(row["core_gate"]=="SUSPENDED" for row in rows.values())
