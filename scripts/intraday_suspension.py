@@ -2,6 +2,7 @@
 from __future__ import annotations
 import datetime as dt
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -70,14 +71,18 @@ def validate_gap(sym,bars,expected,sessions,live,events):
             return result
         if not all(d in sessions for d in dates) or baseline not in sessions:
             return result
-        if any(float(b["volume_raw"])<=0 for b in bars):
+        if any(not math.isfinite(float(b["volume_raw"])) or float(b["volume_raw"])<=0 for b in bars):
+            return result
+        close=float(bars[-1]["close"])
+        if not math.isfinite(close) or close<=0:
             return result
         idx=sessions.index(baseline)
         if idx+1>=len(sessions):
             return result
         today=sessions[idx+1].isoformat()
         if not live or any(q.get("symbol")!=sym or str(q.get("quote_at",""))[:10]!=today
-                           or abs(float(q["prev_close"])-float(bars[-1]["close"]))>.005 for q in live):
+                           or not math.isfinite(float(q["prev_close"]))
+                           or abs(float(q["prev_close"])-close)>.005 for q in live):
             return result
         missing=[d.isoformat() for d in sessions if last<d<=baseline]
         result["missing_market_sessions"]=missing
@@ -88,24 +93,34 @@ def validate_gap(sym,bars,expected,sessions,live,events):
         return result
     result["status"]="UNVERIFIED_SUSPENSION"
     matching=[]
+    conflicting=[]
     for e in events:
         if not isinstance(e,dict) or e.get("code")!=sym[2:] or e.get("scope")!="FULL_SESSION":
             continue
-        if (e.get("start_date"),e.get("end_date"),e.get("resume_date"))!=(missing[0],missing[-1],today):
+        try:
+            begin,end,resume=(dt.date.fromisoformat(e[k]) for k in ("start_date","end_date","resume_date"))
+            if not begin<=end<resume or begin>baseline or end<=last:
+                continue
+            if e.get("source")==OFFICIAL_SOURCE:
+                if not (dt.date.fromisoformat(e["published_date"])<=begin
+                        and str(e.get("source_url","")).startswith(("https://static.cninfo.com.cn/","https://disc.static.szse.cn/","https://www.sse.com.cn/"))):
+                    continue
+            elif e.get("source")==PROVIDER_SOURCE:
+                if e.get("duration_label") not in ("停牌一天","停牌一日","连续停牌") or not e.get("queried_at"):
+                    continue
+                if e["duration_label"]!="连续停牌" and begin!=end:
+                    continue
+            else:
+                continue
+        except (ValueError,TypeError,KeyError):
             continue
-        if e.get("source")==OFFICIAL_SOURCE:
-            if not (missing[0]>=str(e.get("published_date","")) and e.get("published_date")
-                    and str(e.get("source_url","")).startswith(("https://static.cninfo.com.cn/","https://disc.static.szse.cn/","https://www.sse.com.cn/"))):
-                continue
-        elif e.get("source")==PROVIDER_SOURCE:
-            if e.get("duration_label") not in ("停牌一天","停牌一日","连续停牌") or not e.get("queried_at"):
-                continue
-            if e["duration_label"]!="连续停牌" and len(missing)!=1:
-                continue
+        if (begin.isoformat(),end.isoformat(),resume.isoformat())!=(missing[0],missing[-1],today):
+            conflicting.append(e)
         else:
-            continue
-        matching.append(e)
-    if matching:
+            matching.append(e)
+    if conflicting:
+        result.update(status="CONFLICTING_SUSPENSION_EVIDENCE",conflicting_evidence=conflicting)
+    elif matching:
         result.update(status="VERIFIED_FULL_SESSION_SUSPENSION",
                       evidence=next((e for e in matching if e["source"]==OFFICIAL_SOURCE),matching[0]))
     return result
