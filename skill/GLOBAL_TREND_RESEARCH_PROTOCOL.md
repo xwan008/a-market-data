@@ -1,5 +1,5 @@
 # 全球重要资讯与趋势研判日报
-版本：v1.1（信息汇总优先）
+版本：v1.2（信息汇总优先，社会热点入口优化）
 适用：每日北京时间18:00，含周末节假日。
 
 ## 1. 目标与范围
@@ -9,7 +9,7 @@
 - 商品：黄金、白银、铜、原油（Brent或WTI，可兼列）；美元、汇率、美债等有重要变化时补充。
 - 宏观：国内外重要经济数据、政策、央行和经济形势。
 - 科技：AI模型、Agent、应用、芯片算力、机器人、消费科技、能源等实质进展。
-- 社会：独立关注中国与国际的就业收入、人口家庭、教育住房、医疗养老、公共服务、生活方式、制度与重大公共事件，不降为投资附录。
+- 社会：从普通人的生活与公众讨论出发，独立关注中国与国际的就业收入、消费与生活成本、人口家庭、教育住房、医疗养老、公共服务、生活方式、文化与价值观、制度及重要公共事件；不局限于政策、投资或AI，也不排除有意义的日常生活热点。
 - 日程：未来七天重要经济、政策、科技及社会事件。
 
 ## 2. 固定采集入口
@@ -22,15 +22,19 @@
 | 商品 | [Investing商品表](https://www.investing.com/commodities/real-time-futures) | 对应历史行情页（见下方）或可靠交易所结算、财经报道 |
 | 宏观 | [国家统计局数据发布](https://www.stats.gov.cn/sj/zxfb/)，[Investing经济日历](https://www.investing.com/economic-calendar)，[Trading Economics日历](https://tradingeconomics.com/calendar) | 各央行、统计机构官方发布，可靠财经媒体 |
 | 科技 | [Techmeme](https://www.techmeme.com/)，[新浪新闻](https://news.sina.com.cn/)科技入口 | 企业公告、监管文件、论文和可靠科技报道；国内外均关注 |
-| 中国社会 | [新华网时政](https://www.news.cn/politics/)，[新浪新闻](https://news.sina.com.cn/)国内入口 | 按实际民生主题检索新华社、央视、澎湃、主管部门等的当期报道 |
-| 国际社会 | [Reuters World](https://www.reuters.com/world/)，[Guardian World](https://www.theguardian.com/world/) | AP、BBC等可信媒体的可访问报道及相关官方发布 |
+| 中国社会 | [知乎热榜](https://www.zhihu.com/hot)、[微博热搜](https://s.weibo.com/top/summary)、[百度热搜](https://top.baidu.com/board?tab=realtime)及[民生榜](https://top.baidu.com/board?tab=livelihood)、[IT之家日榜](https://www.ithome.com/) | 优先使用实际可读的榜单；知乎、微博直接不可读时切换百度、IT之家或定向搜索可核验的原帖与当期报道 |
+| 国际社会 | [Reddit Popular](https://www.reddit.com/r/popular/)、[Google Trends](https://trends.google.com/trending?geo=US)（按不同国家和地区切换） | Reddit地区或生活主题社区，如[AskEurope](https://www.reddit.com/r/AskEurope/)、[AskAnAmerican](https://www.reddit.com/r/AskAnAmerican/)；[Hacker News](https://news.ycombinator.com/)补充技术与职业生活话题；当地非官方媒体、可靠当期报道用于事实核验 |
 | 日程 | 上述经济日历，[美国劳工统计局日历](https://www.bls.gov/schedule/)，[美联储会议日历](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | 其他官方发布日程及可靠媒体，按实际重要事件补充 |
 
 固定行情补充页：[创业板](https://www.investing.com/indices/chinext-price-historical-data)、[科创50](https://cn.investing.com/indices/sse-star-50-historical-data)、[恒生科技](https://hk.investing.com/indices/hang-seng-tech-historical-data)、[KOSPI](https://www.investing.com/indices/kospi-historical-data)、[黄金](https://www.investing.com/commodities/gold-historical-data)、[白银](https://www.investing.com/commodities/silver-historical-data)、[铜](https://www.investing.com/commodities/copper-historical-data)、[Brent](https://www.investing.com/commodities/brent-oil-historical-data)。历史行情仍须确认日期及报价性质。Trading Economics市场页本轮返回404，新华网旧社会频道返回2023年内容，AP/BBC国际首页本轮不可读；不作为必经入口。
 
+社会入口2026-12-04补测：百度热搜及民生榜、IT之家日榜、Reddit Popular、Google Trends美国/英国、Hacker News可读取；知乎、微博、今日头条热榜及今日热榜聚合首页本轮不可读，NewsNow首页未返回可读内容。部分Reddit主题社区返回旧缓存，必须确认原帖日期；页面可读不等于信息当日有效。官方媒体不作为社会热点发现入口；需要核实政策、统计或争议事件时，可核对当事方原始声明、相关正式文件及可靠报道。
+
 ## 3. 三步执行
 1. 采集：以北京时间当日18:00为截止T，新闻关注(T-24h,T]，日程关注(T,T+7天]。先批量获取股指和商品，再分别扫描宏观、科技、中国社会、国际社会及日程，避免金融新闻占满研究资源。手动重跑仍遵守当日截止；提前运行必须注明实际截点，不假称覆盖18:00。滚动页面晚于截止的数据不可回填。
 2. 筛选：检查实际交易日、新闻发布时间和事件时间；去重并优先保留重要新增事实。主入口失效、过期、数据不全或仅返回导航时，切换备用；仍缺失则按具体指数/商品/事件及日期定向检索，优先可靠原文或历史数据。基础行情尽量补齐，不因一次泛搜失败即整表留空；合理补查无结果则如实标记，避免无休止重复搜索。没有重要新增与未完成扫描分别说明，不硬凑新闻数量。
+社会采集与筛选：从国内外热榜、搜索趋势和社区讨论分别发现有生活价值的话题，关注真实经历、消费与文化变化、普遍困扰及值得了解的新鲜事；过滤低价值八卦、营销、重复话题。热度仅表示平台关注，不代表社会共识或趋势；区分已核验事件与网友观点、个人经历，未经核实的指控不当事实报道。优先核验原帖发布时间、榜单时效与事件时间，不能确认属于截止窗口的不列为当日新增。不要用官方政策新闻或其他栏目重复内容填充社会部分。
+
 3. 汇总：直接给事实、数字、变化及简明影响；有充分证据时才提炼趋势和观察点，不强行作长期推演。主要信息附实际数据页或报道链接。发布前快速确认各模块均已处理，日期、数据口径与引用准确。
 
 ## 4. 最小数据口径
@@ -40,7 +44,7 @@
 - 无可靠证据不编造；部分缺失不阻塞其他内容。基础信息严重不足时明确标为不完整日报，而非正常完成。
 
 ## 5. 输出
-A. 今日要点；B. 全球股市与商品（紧凑表格）；C. 宏观经济；D. 科技进展；E. 中国与国际社会；F. 未来七天日程；G. 趋势洞察（仅有价值且有依据时输出，可包含个人启示）。
+A. 今日要点；B. 全球股市与商品（紧凑表格）；C. 宏观经济；D. 科技进展；E. 中国与国际社会（分列公众热点及生活观察，简述事实与讨论焦点，附原帖或实际报道链接）；F. 未来七天日程；G. 趋势洞察（仅有价值且有依据时输出，可包含个人启示）。
 资讯以简明事实和必要解读为主，不设固定篇幅或新闻配额。无需强制复盘、职业/生活建议或重复审计。文末仅提示影响阅读的实际缺口。涉及投资行动时注明不是财务顾问。
 
 ## 6. 维护
