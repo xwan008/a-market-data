@@ -1,5 +1,5 @@
 # 全球重要资讯与趋势研判日报
-版本：v1.2（信息汇总优先，社会热点入口优化）
+版本：v1.3（社会热榜多入口）
 适用：每日北京时间18:00，含周末节假日。
 
 ## 1. 目标与范围
@@ -22,18 +22,18 @@
 | 商品 | [Investing商品表](https://www.investing.com/commodities/real-time-futures) | 对应历史行情页（见下方）或可靠交易所结算、财经报道 |
 | 宏观 | [国家统计局数据发布](https://www.stats.gov.cn/sj/zxfb/)，[Investing经济日历](https://www.investing.com/economic-calendar)，[Trading Economics日历](https://tradingeconomics.com/calendar) | 各央行、统计机构官方发布，可靠财经媒体 |
 | 科技 | [Techmeme](https://www.techmeme.com/)，[新浪新闻](https://news.sina.com.cn/)科技入口 | 企业公告、监管文件、论文和可靠科技报道；国内外均关注 |
-| 中国社会 | [知乎热榜](https://www.zhihu.com/hot)、[微博热搜](https://s.weibo.com/top/summary)、[百度热搜](https://top.baidu.com/board?tab=realtime)及[民生榜](https://top.baidu.com/board?tab=livelihood)、[IT之家日榜](https://www.ithome.com/) | 优先使用实际可读的榜单；知乎、微博直接不可读时切换百度、IT之家或定向搜索可核验的原帖与当期报道 |
-| 国际社会 | [Reddit Popular](https://www.reddit.com/r/popular/)、[Google Trends](https://trends.google.com/trending?geo=US)（按不同国家和地区切换） | Reddit地区或生活主题社区，如[AskEurope](https://www.reddit.com/r/AskEurope/)、[AskAnAmerican](https://www.reddit.com/r/AskAnAmerican/)；[Hacker News](https://news.ycombinator.com/)补充技术与职业生活话题；当地非官方媒体、可靠当期报道用于事实核验 |
+| 中国社会 | [NewsNow知乎热榜JSON](https://newsnow.busiyi.world/api/s?id=zhihu)、[今日热榜聚合](https://top.goodssoft.com/)（微博、知乎、IT之家等）、[百度热搜](https://top.baidu.com/board?tab=realtime)及[民生榜](https://top.baidu.com/board?tab=livelihood)、[IT之家日榜](https://www.ithome.com/) | [知乎热榜](https://www.zhihu.com/hot)、[微博热搜](https://s.weibo.com/top/summary)或其他可读聚合/API；[豚榜](https://www.tunbang.com/)可辅助发现，但逐榜检查更新时间；定向核验原帖及当期报道 |
+| 国际社会 | X（Twitter）：[Trends24全球及分地区热榜](https://trends24.in/)、[Reddit Popular](https://www.reddit.com/r/popular/)、[Google Trends](https://trends.google.com/trending?geo=US)（按不同国家和地区切换） | [GetDayTrends](https://getdaytrends.com/)及可访问的X原帖；Reddit地区或生活主题社区；[Hacker News](https://news.ycombinator.com/)补充技术与职业生活话题；当地非官方媒体和可靠报道用于事实核验 |
 | 日程 | 上述经济日历，[美国劳工统计局日历](https://www.bls.gov/schedule/)，[美联储会议日历](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | 其他官方发布日程及可靠媒体，按实际重要事件补充 |
 
 固定行情补充页：[创业板](https://www.investing.com/indices/chinext-price-historical-data)、[科创50](https://cn.investing.com/indices/sse-star-50-historical-data)、[恒生科技](https://hk.investing.com/indices/hang-seng-tech-historical-data)、[KOSPI](https://www.investing.com/indices/kospi-historical-data)、[黄金](https://www.investing.com/commodities/gold-historical-data)、[白银](https://www.investing.com/commodities/silver-historical-data)、[铜](https://www.investing.com/commodities/copper-historical-data)、[Brent](https://www.investing.com/commodities/brent-oil-historical-data)。历史行情仍须确认日期及报价性质。Trading Economics市场页本轮返回404，新华网旧社会频道返回2023年内容，AP/BBC国际首页本轮不可读；不作为必经入口。
 
-社会入口2026-12-04补测：百度热搜及民生榜、IT之家日榜、Reddit Popular、Google Trends美国/英国、Hacker News可读取；知乎、微博、今日头条热榜及今日热榜聚合首页本轮不可读，NewsNow首页未返回可读内容。部分Reddit主题社区返回旧缓存，必须确认原帖日期；页面可读不等于信息当日有效。官方媒体不作为社会热点发现入口；需要核实政策、统计或争议事件时，可核对当事方原始声明、相关正式文件及可靠报道。
+社会入口2026-12-04实测：NewsNow知乎JSON返回标题、链接、热度和updatedTime；微博NewsNow接口及知乎/微博平台直接网页和接口本轮不可读，但今日热榜聚合页返回微博、知乎等榜单。Trends24全球、美国、日本分小时热榜及GetDayTrends可读，X Explore直接访问失败。X官方趋势API需要授权，不新增账号、付费或部署依赖。百度、IT之家、Reddit Popular、Google Trends、Hacker News仍为可用入口。聚合页更新时间不代表每个子榜单更新时间（豚榜本轮微博榜显示四天前更新）；使用每个榜单的实际更新时间，X分小时榜单选择截止T之前的快照，过期或无法确认时间的榜单仅作线索，不能当作本期新增。官方媒体不作为社会热点发现入口，必要时仅用于核验事实。
 
 ## 3. 三步执行
 1. 采集：以北京时间当日18:00为截止T，新闻关注(T-24h,T]，日程关注(T,T+7天]。先批量获取股指和商品，再分别扫描宏观、科技、中国社会、国际社会及日程，避免金融新闻占满研究资源。手动重跑仍遵守当日截止；提前运行必须注明实际截点，不假称覆盖18:00。滚动页面晚于截止的数据不可回填。
 2. 筛选：检查实际交易日、新闻发布时间和事件时间；去重并优先保留重要新增事实。主入口失效、过期、数据不全或仅返回导航时，切换备用；仍缺失则按具体指数/商品/事件及日期定向检索，优先可靠原文或历史数据。基础行情尽量补齐，不因一次泛搜失败即整表留空；合理补查无结果则如实标记，避免无休止重复搜索。没有重要新增与未完成扫描分别说明，不硬凑新闻数量。
-社会采集与筛选：从国内外热榜、搜索趋势和社区讨论分别发现有生活价值的话题，关注真实经历、消费与文化变化、普遍困扰及值得了解的新鲜事；过滤低价值八卦、营销、重复话题。热度仅表示平台关注，不代表社会共识或趋势；区分已核验事件与网友观点、个人经历，未经核实的指控不当事实报道。优先核验原帖发布时间、榜单时效与事件时间，不能确认属于截止窗口的不列为当日新增。不要用官方政策新闻或其他栏目重复内容填充社会部分。
+社会采集与筛选：优先批量读取国内聚合热榜/API及国际X分地区热榜、Reddit、搜索趋势，直接网页失败不等于该平台数据不可获取；合理切换可读入口，不重复遍历同一榜单。从这些入口分别发现有生活价值的话题，关注真实经历、消费与文化变化、普遍困扰及值得了解的新鲜事；过滤低价值八卦、营销、重复话题。热度仅表示平台关注，不代表社会共识或趋势；区分已核验事件与网友观点、个人经历，未经核实的指控不当事实报道。优先核验原帖发布时间、榜单时效与事件时间，不能确认属于截止窗口的不列为当日新增。不要用官方政策新闻或其他栏目重复内容填充社会部分。
 
 3. 汇总：直接给事实、数字、变化及简明影响；有充分证据时才提炼趋势和观察点，不强行作长期推演。主要信息附实际数据页或报道链接。发布前快速确认各模块均已处理，日期、数据口径与引用准确。
 
