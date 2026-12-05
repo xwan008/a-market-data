@@ -1,0 +1,3104 @@
+{
+  "scope": "Exploratory single pre-specified phase offset only; old 71 labels, previously seen new 63 evaluation, not independent validation. Not parameter search or production rule. Same 0.75 ATR width.",
+  "formula": "delta = n/(n+10)*(old phase median - old overall median); add to fixed center -0.375 or old global median; clip center [-2,0.5]. 10 chosen as conservative shrinkage, not fitted; D+1 never used for target prediction except matured old labels.",
+  "sources": [
+    "715ca319842a34ef509e72f5064e3525c4e4400f",
+    "78444b496f52779827eb3368306c2d60a261f279",
+    "aeb96f1d165a2408ebf20eec3685e68d1431b2eb",
+    "7ff51f40d0aa2b0633646e61ebb20a34bf0f30ca",
+    "12967be0c0e1c600217701fefbdd753b9b0ca8e1"
+  ],
+  "global": -0.5992865636147433,
+  "fit": {
+    "INITIATING": {
+      "n": 31,
+      "median": -0.6363636363636357,
+      "delta": -0.028033884273552776
+    },
+    "TRANSITION": {
+      "n": 24,
+      "median": -0.4719101123595525,
+      "delta": 0.08991278912131116
+    },
+    "PULLBACK": {
+      "n": 8,
+      "median": -0.7167324576667224,
+      "delta": -0.052198175134212946
+    },
+    "REACCELERATING": {
+      "n": 3,
+      "median": -0.7420998980632001,
+      "delta": -0.03295692333425926
+    },
+    "REPAIRING": {
+      "n": 5,
+      "median": -0.4525650035137009,
+      "delta": 0.04890718670034747
+    }
+  },
+  "all": {
+    "fixed": {
+      "n": 63,
+      "mae": 0.2985540066421176,
+      "touch": 50,
+      "lowIn": 44,
+      "recovery": 19,
+      "below": 4
+    },
+    "phaseAdjusted": {
+      "n": 63,
+      "mae": 0.2813444461181407,
+      "touch": 51,
+      "lowIn": 43,
+      "recovery": 17,
+      "below": 4
+    },
+    "oldMedian": {
+      "n": 63,
+      "mae": 0.3976433916864193,
+      "touch": 43,
+      "lowIn": 40,
+      "recovery": 18,
+      "below": 3
+    },
+    "oldPhaseMedian": {
+      "n": 63,
+      "mae": 0.3656646962912488,
+      "touch": 46,
+      "lowIn": 42,
+      "recovery": 19,
+      "below": 3
+    }
+  },
+  "normal": {
+    "fixed": {
+      "n": 62,
+      "mae": 0.27803025690947064,
+      "touch": 50,
+      "lowIn": 44,
+      "recovery": 19,
+      "below": 4
+    },
+    "phaseAdjusted": {
+      "n": 62,
+      "mae": 0.26133194842059665,
+      "touch": 51,
+      "lowIn": 43,
+      "recovery": 17,
+      "below": 4
+    },
+    "oldMedian": {
+      "n": 62,
+      "mae": 0.3751003326219911,
+      "touch": 43,
+      "lowIn": 40,
+      "recovery": 18,
+      "below": 3
+    },
+    "oldPhaseMedian": {
+      "n": 62,
+      "mae": 0.34339467740916224,
+      "touch": 46,
+      "lowIn": 42,
+      "recovery": 19,
+      "below": 3
+    }
+  },
+  "priced": {
+    "fixed": {
+      "n": 11,
+      "mae": 0.3054138094994272,
+      "touch": 9,
+      "lowIn": 7,
+      "recovery": 5,
+      "below": 1
+    },
+    "phaseAdjusted": {
+      "n": 11,
+      "mae": 0.2714005951649808,
+      "touch": 9,
+      "lowIn": 7,
+      "recovery": 3,
+      "below": 1
+    },
+    "oldMedian": {
+      "n": 11,
+      "mae": 0.4341629235836668,
+      "touch": 7,
+      "lowIn": 6,
+      "recovery": 4,
+      "below": 1
+    },
+    "oldPhaseMedian": {
+      "n": 11,
+      "mae": 0.39885146511171926,
+      "touch": 8,
+      "lowIn": 7,
+      "recovery": 5,
+      "below": 1
+    }
+  },
+  "rows": [
+    {
+      "key": "2026-11-25/601288",
+      "date": "2026-11-25",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 7.81375,
+        "hi": 7.96,
+        "mae": 0.1891025641025661,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 7.831282993878656,
+        "hi": 7.977532993878656,
+        "mae": 0.27901535322387727,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 7.770014120095125,
+        "hi": 7.916264120095125,
+        "mae": 0.03518399951217721,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 7.787547113973781,
+        "hi": 7.933797113973781,
+        "mae": 0.054728789609133965,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-25/601328",
+      "date": "2026-11-25",
+      "normal": true,
+      "priced": true,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 8.976071428571428,
+        "hi": 9.14,
+        "mae": 0.054738562091502185,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 8.995723795336515,
+        "hi": 9.159652366765087,
+        "mae": 0.03517422702980899,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 8.927048793952778,
+        "hi": 9.090977365381349,
+        "mae": 0.2790251257062455,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 8.946701160717865,
+        "hi": 9.110629732146435,
+        "mae": 0.18911233658493432,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-25/601939",
+      "date": "2026-11-25",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 12.3575,
+        "hi": 12.59,
+        "mae": 0.07661290322580844,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 12.385372964627607,
+        "hi": 12.617872964627606,
+        "mae": 0.1665256923471196,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 12.28797116527943,
+        "hi": 12.52047116527943,
+        "mae": 0.14767366038893487,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 12.315844129907036,
+        "hi": 12.548344129907036,
+        "mae": 0.05776087126762369,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-25/601658",
+      "date": "2026-11-25",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 5.881607142857143,
+        "hi": 5.97,
+        "mae": 0.035606060606060363,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 5.892204007289297,
+        "hi": 5.9805968644321545,
+        "mae": 0.05430672851525081,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 5.855173369288262,
+        "hi": 5.943566226431119,
+        "mae": 0.25989262422080367,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 5.865770233720417,
+        "hi": 5.954163090863274,
+        "mae": 0.1699798350994925,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-25/601398",
+      "date": "2026-11-25",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 9.029107142857143,
+        "hi": 9.2,
+        "mae": 0.2833072100313422,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 9.049594414092642,
+        "hi": 9.220487271235498,
+        "mae": 0.37321999915265336,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 8.97800184729064,
+        "hi": 9.148894704433497,
+        "mae": 0.059020646416598876,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 8.99848911852614,
+        "hi": 9.169381975668996,
+        "mae": 0.14893343553791005,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-26/601288",
+      "date": "2026-11-26",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 7.872142857142856,
+        "hi": 8.02,
+        "mae": 0.5887681159420272,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 7.8898685212839155,
+        "hi": 8.037725664141059,
+        "mae": 0.6786809050633383,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 7.827926363173093,
+        "hi": 7.975783506030236,
+        "mae": 0.36448155232728385,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 7.845652027314151,
+        "hi": 7.993509170171294,
+        "mae": 0.45439434144859503,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-26/601328",
+      "date": "2026-11-26",
+      "normal": true,
+      "priced": true,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 9.100714285714286,
+        "hi": 9.27,
+        "mae": 0.9984177215189809,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 9.121008886687381,
+        "hi": 9.290294600973095,
+        "mae": 1.088330510640292,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 9.05008960421267,
+        "hi": 9.219375318498386,
+        "mae": 0.7741311579042376,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 9.070384205185768,
+        "hi": 9.239669919471481,
+        "mae": 0.8640439470255488,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      }
+    },
+    {
+      "key": "2026-11-26/601939",
+      "date": "2026-11-26",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 12.498571428571429,
+        "hi": 12.73,
+        "mae": 0.6620370370370383,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 12.526315946357434,
+        "hi": 12.757744517786005,
+        "mae": 0.7519498261583495,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 12.42936300322745,
+        "hi": 12.660791574656022,
+        "mae": 0.437750473422295,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 12.457107521013455,
+        "hi": 12.688536092442027,
+        "mae": 0.5276632625436062,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      }
+    },
+    {
+      "key": "2026-11-26/601398",
+      "date": "2026-11-26",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 9.056964285714287,
+        "hi": 9.23,
+        "mae": 0.40518575851393146,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 9.077708450632988,
+        "hi": 9.250744164918704,
+        "mae": 0.49509854763524264,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 9.0052181713946,
+        "hi": 9.178253885680313,
+        "mae": 0.18089919489918815,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 9.025962336313302,
+        "hi": 9.198998050599016,
+        "mae": 0.27081198402049933,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-26/601658",
+      "date": "2026-11-26",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 5.92,
+        "hi": 6.01,
+        "mae": 1.1249999999999971,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 5.930789534694557,
+        "hi": 6.020789534694557,
+        "mae": 1.2149127891213083,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 5.893085612366231,
+        "hi": 5.983085612366231,
+        "mae": 0.9007134363852538,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 5.903875147060788,
+        "hi": 5.993875147060788,
+        "mae": 0.990626225506565,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": true
+      }
+    },
+    {
+      "key": "2026-11-27/603920",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 35.65,
+        "hi": 37.69,
+        "mae": 0.047794117647058265,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 35.78302754782494,
+        "hi": 37.82302754782494,
+        "mae": 0.09670130434740576,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 35.0399405469679,
+        "hi": 37.0799405469679,
+        "mae": 0.17649244596768504,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 35.17296809479284,
+        "hi": 37.21296809479284,
+        "mae": 0.1275852592673376,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/603386",
+      "date": "2026-11-27",
+      "normal": false,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 15.161071428571429,
+        "hi": 15.97,
+        "mae": 1.571026490066226,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 15.213821322798232,
+        "hi": 16.022749894226806,
+        "mae": 1.5221193033658786,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 14.919162349244099,
+        "hi": 15.72809092067267,
+        "mae": 1.7953130536809694,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 14.971912243470902,
+        "hi": 15.780840814899474,
+        "mae": 1.746405866980622,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/000823",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "REACCELERATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 21.349285714285713,
+        "hi": 22.56,
+        "mae": 0.2506637168141582,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.40795692333425926,
+        "lo": 21.29608382376041,
+        "hi": 22.506798109474694,
+        "mae": 0.21770679347989896,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 20.9872231187362,
+        "hi": 22.197937404450485,
+        "mae": 0.026377153199414916,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6322434869490026,
+        "lo": 20.934021228210895,
+        "hi": 22.14473551392518,
+        "mae": 0.006579770134844343,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/002913",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 65.17017857142856,
+        "hi": 69.27,
+        "mae": 0.11157389259114114,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 65.43752621415554,
+        "hi": 69.53734764272697,
+        "mae": 0.06266670589079365,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 63.9441320918974,
+        "hi": 68.04395352046883,
+        "mae": 0.33586045620588445,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 64.21147973462438,
+        "hi": 68.31130116319581,
+        "mae": 0.286953269505537,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/002815",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": true,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 15.915714285714285,
+        "hi": 16.79,
+        "mae": 0.2034313725490202,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 15.972726091924976,
+        "hi": 16.84701180621069,
+        "mae": 0.1545241858486727,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 15.654260234414814,
+        "hi": 16.528545948700526,
+        "mae": 0.4277179361637635,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 15.711272040625504,
+        "hi": 16.585557754911218,
+        "mae": 0.3788107494634161,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/601869",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 208.4767857142857,
+        "hi": 221.44,
+        "mae": 0.8054487974212743,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 210.03086405082678,
+        "hi": 222.99407833654107,
+        "mae": 0.7155360082999631,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 204.60015266689317,
+        "hi": 217.56336695260745,
+        "mae": 1.0297353610360176,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 206.15423100343423,
+        "hi": 219.11744528914852,
+        "mae": 0.9398225719147064,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/600487",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 36.270535714285714,
+        "hi": 38.13,
+        "mae": 0.6049049265341402,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 36.493455207885766,
+        "hi": 38.352919493600055,
+        "mae": 0.514992137412829,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 35.71446524120945,
+        "hi": 37.573929526923735,
+        "mae": 0.8291914901488835,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 35.9373847348095,
+        "hi": 37.79684902052379,
+        "mae": 0.7392787010275723,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/000070",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 11.25767857142857,
+        "hi": 11.78,
+        "mae": 0.5329487179487197,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 11.320296406709485,
+        "hi": 11.842617835280912,
+        "mae": 0.4430359288274085,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.101479000339731,
+        "hi": 11.62380042891116,
+        "mae": 0.757235281563463,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 11.164096835620645,
+        "hi": 11.686418264192074,
+        "mae": 0.6673224924421518,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/002491",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 11.999464285714286,
+        "hi": 12.66,
+        "mae": 0.4090632603406319,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 12.07865176356184,
+        "hi": 12.739187477847555,
+        "mae": 0.3191504712193207,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.801931905045016,
+        "hi": 12.462467619330729,
+        "mae": 0.6333498239553752,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 11.881119382892571,
+        "hi": 12.541655097178285,
+        "mae": 0.543437034834064,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-27/600105",
+      "date": "2026-11-27",
+      "normal": true,
+      "priced": true,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 19.895714285714284,
+        "hi": 20.98,
+        "mae": 0.46492094861660005,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 20.02570248941538,
+        "hi": 21.109988203701096,
+        "mae": 0.3750081594952889,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 19.571459996602684,
+        "hi": 20.6557457108884,
+        "mae": 0.6892075122313434,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 19.70144820030378,
+        "hi": 20.785733914589496,
+        "mae": 0.5992947231100322,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/600460",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": true,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 23.09464285714286,
+        "hi": 24,
+        "mae": 0.051923076923076295,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 23.153680818231134,
+        "hi": 24.059037961088276,
+        "mae": 0.003015890222728801,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 22.823896933922203,
+        "hi": 23.729254076779345,
+        "mae": 0.2762096405378196,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 22.88293489501048,
+        "hi": 23.788292037867624,
+        "mae": 0.22730245383747216,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/605111",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 36.27517857142857,
+        "hi": 38.08,
+        "mae": 0.1901528643514394,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 36.49154727610693,
+        "hi": 38.29636870467835,
+        "mae": 0.2800656534727506,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 35.73544897655852,
+        "hi": 37.540270405129945,
+        "mae": 0.034133699263303896,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 35.951817681236875,
+        "hi": 37.756639109808305,
+        "mae": 0.05577908985800728,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/600360",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 9.251071428571429,
+        "hi": 9.7,
+        "mae": 0.3099642004773272,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 9.304890655202612,
+        "hi": 9.753819226631185,
+        "mae": 0.3998769895986384,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 9.116819899779175,
+        "hi": 9.565748471207746,
+        "mae": 0.0856776368625839,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 9.170639126410359,
+        "hi": 9.619567697838932,
+        "mae": 0.17559042598389507,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/002913",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REACCELERATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 70.11642857142857,
+        "hi": 74.49,
+        "mae": 0.25606320431161067,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.40795692333425926,
+        "lo": 69.92424262707078,
+        "hi": 74.29781405564222,
+        "mae": 0.2231062809773514,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 68.80851749617801,
+        "hi": 73.18208892474945,
+        "mae": 0.031776640696867364,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6322434869490026,
+        "lo": 68.61633155182024,
+        "hi": 72.98990298039166,
+        "mae": 0.001180282637391894,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/002916",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": true,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 234.29410714285714,
+        "hi": 247.41,
+        "mae": 0.0827972470693959,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 235.14938903713187,
+        "hi": 248.26528189427472,
+        "mae": 0.0338900603690484,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 230.37181575930018,
+        "hi": 243.48770861644303,
+        "mae": 0.3070838106841392,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 231.2270976535749,
+        "hi": 244.34299051071775,
+        "mae": 0.25817662398379176,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/603386",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REACCELERATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 16.706964285714285,
+        "hi": 17.57,
+        "mae": 0.37236188702669104,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.40795692333425926,
+        "lo": 16.66904028322036,
+        "hi": 17.532075997506077,
+        "mae": 0.3394049636924318,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 16.448874532869034,
+        "hi": 17.31191024715475,
+        "mae": 0.14807532341194773,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6322434869490026,
+        "lo": 16.41095053037511,
+        "hi": 17.273986244660826,
+        "mae": 0.11511840007768848,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/603920",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "INITIATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 38.00071428571429,
+        "hi": 40.09,
+        "mae": 0.06294871794872003,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.4030338842735528,
+        "lo": 37.92261989380939,
+        "hi": 40.011905608095105,
+        "mae": 0.034914833675167234,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 37.37591600135893,
+        "hi": 39.465201715644646,
+        "mae": 0.16133784566602327,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6273204478882961,
+        "lo": 37.29782160945403,
+        "hi": 39.38710732373975,
+        "mae": 0.18937172993957607,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/002384",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 82.73839285714286,
+        "hi": 87.75,
+        "mae": 0.11310796365579906,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 83.06519766541554,
+        "hi": 88.07680480827268,
+        "mae": 0.06420077695545157,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 81.23967799813148,
+        "hi": 86.25128514098863,
+        "mae": 0.33739452727054237,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 81.56648280640417,
+        "hi": 86.57808994926131,
+        "mae": 0.28848734057019493,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/600487",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 39.98732142857143,
+        "hi": 41.94,
+        "mae": 0.05236625514403426,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 40.11465478251626,
+        "hi": 42.06733335394483,
+        "mae": 0.0034590684436867636,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 39.40337533973161,
+        "hi": 41.35605391116018,
+        "mae": 0.27665281875877756,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 39.530708693676445,
+        "hi": 41.483387265105016,
+        "mae": 0.22774563205843013,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/000070",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 11.89875,
+        "hi": 12.45,
+        "mae": 0.06207482993197466,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 11.934696782224755,
+        "hi": 12.485946782224755,
+        "mae": 0.013167643231627169,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.733899375743164,
+        "hi": 12.285149375743163,
+        "mae": 0.28636139354671797,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 11.769846157967919,
+        "hi": 12.321096157967919,
+        "mae": 0.23745420684637053,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/601869",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": true,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 230.16303571428574,
+        "hi": 243.58,
+        "mae": 0.7394639648632451,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 231.7715112882452,
+        "hi": 245.18847557395947,
+        "mae": 0.6495511757419339,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 226.15070929590627,
+        "hi": 239.56767358162054,
+        "mae": 0.9637505284779884,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 227.75918486986572,
+        "hi": 241.17614915558002,
+        "mae": 0.8738377393566772,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/600522",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 23.682142857142857,
+        "hi": 24.61,
+        "mae": 0.3605658198614323,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 23.742648033832143,
+        "hi": 24.670505176689286,
+        "mae": 0.4094730065617798,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 23.40466833701376,
+        "hi": 24.332525479870903,
+        "mae": 0.13627925624668902,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 23.465173513703046,
+        "hi": 24.39303065656019,
+        "mae": 0.18518644294703646,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-11-30/002491",
+      "date": "2026-11-30",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 12.967321428571429,
+        "hi": 13.66,
+        "mae": 0.1259667440061867,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 13.05036231166704,
+        "hi": 13.743040883095611,
+        "mae": 0.03605395488487553,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 12.760176766604383,
+        "hi": 13.452855338032956,
+        "mae": 0.35025330762093,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 12.843217649699994,
+        "hi": 13.535896221128565,
+        "mae": 0.2603405184996188,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/000823",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REACCELERATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 22.876607142857143,
+        "hi": 24.24,
+        "mae": 0.1420923379174841,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.40795692333425926,
+        "lo": 22.816696164367364,
+        "hi": 24.18008902151022,
+        "mae": 0.10913541458322484,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 22.468886211143197,
+        "hi": 23.832279068286056,
+        "mae": 0.0821942256972592,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6322434869490026,
+        "lo": 22.408975232653418,
+        "hi": 23.772368089796277,
+        "mae": 0.11515114903151846,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/002815",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REACCELERATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 17.46517857142857,
+        "hi": 18.4,
+        "mae": 0.050214899713465155,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.40795692333425926,
+        "lo": 17.424100120558368,
+        "hi": 18.358921549129796,
+        "mae": 0.017257976379205897,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 17.18562139035162,
+        "hi": 18.12044281892305,
+        "mae": 0.17407166390127815,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6322434869490026,
+        "lo": 17.144542939481422,
+        "hi": 18.07936436805285,
+        "mae": 0.2070285872355374,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/002141",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 4.594464285714286,
+        "hi": 4.82,
+        "mae": 0.30849168646080605,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 4.6091713754291765,
+        "hi": 4.8347070897148905,
+        "mae": 0.25958449976045855,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 4.527018111941567,
+        "hi": 4.752553826227281,
+        "mae": 0.5327782500755494,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 4.541725201656457,
+        "hi": 4.767260915942171,
+        "mae": 0.4838710633752019,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/605058",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 44.73964285714286,
+        "hi": 47.88,
+        "mae": 0.02392528147389833,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 44.94442423459817,
+        "hi": 48.084781377455315,
+        "mae": 0.024981905226449164,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 43.80052297435027,
+        "hi": 46.94088011720741,
+        "mae": 0.24821184508864164,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 44.005304351805584,
+        "hi": 47.145661494662725,
+        "mae": 0.1993046583882942,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/002436",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 28.95125,
+        "hi": 30.53,
+        "mae": 0.6362826603325402,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 29.054199628004234,
+        "hi": 30.632949628004233,
+        "mae": 0.5873754736321928,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 28.479126783590967,
+        "hi": 30.057876783590967,
+        "mae": 0.8605692239472835,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 28.5820764115952,
+        "hi": 30.1608264115952,
+        "mae": 0.8116620372469361,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/002491",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 13.289821428571429,
+        "hi": 13.99,
+        "mae": 0.2785960214231065,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 13.335479780726681,
+        "hi": 14.035658352155254,
+        "mae": 0.22968883472275903,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 13.080433900968236,
+        "hi": 13.780612472396808,
+        "mae": 0.5028825850378498,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 13.126092253123488,
+        "hi": 13.826270824552061,
+        "mae": 0.4539753983375024,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/601869",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 243.7933928571429,
+        "hi": 257.1,
+        "mae": 0.6517422198961292,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 245.38863840641733,
+        "hi": 258.6952455492745,
+        "mae": 0.5618294307748181,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 239.81406860455243,
+        "hi": 253.1206757474096,
+        "mae": 0.8760287835108725,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 241.4093141538269,
+        "hi": 254.71592129668406,
+        "mae": 0.7861159943895614,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/000070",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 11.738928571428572,
+        "hi": 12.28,
+        "mae": 0.5413366336633677,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 11.774211613262393,
+        "hi": 12.31528304183382,
+        "mae": 0.4924294469630202,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.577121836249363,
+        "hi": 12.11819326482079,
+        "mae": 0.765623197278111,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 11.612404878083185,
+        "hi": 12.153476306654614,
+        "mae": 0.7167160105777636,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/600522",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 22.97357142857143,
+        "hi": 23.88,
+        "mae": 0.557033096926716,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 23.032679257069276,
+        "hi": 23.939107828497846,
+        "mae": 0.5081259102263685,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 22.702505095974182,
+        "hi": 23.608933667402752,
+        "mae": 0.7813196605414593,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 22.76161292447203,
+        "hi": 23.6680414959006,
+        "mae": 0.7324124738411119,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-01/603042",
+      "date": "2026-12-01",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 11.234285714285713,
+        "hi": 11.86,
+        "mae": 0.5068493150684946,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 11.309298669781208,
+        "hi": 11.935012955495493,
+        "mae": 0.41693652594718345,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.0471666383557,
+        "hi": 11.672880924069984,
+        "mae": 0.7311358786832379,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 11.122179593851193,
+        "hi": 11.74789387956548,
+        "mae": 0.6412230895619268,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/003026",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 25.519285714285715,
+        "hi": 26.61,
+        "mae": 0.16183693516699496,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 25.65004459903642,
+        "hi": 26.740758884750708,
+        "mae": 0.07192414604568378,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 25.193108968914558,
+        "hi": 26.283823254628842,
+        "mae": 0.38612349878173824,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 25.323867853665266,
+        "hi": 26.41458213937955,
+        "mae": 0.29621070966042706,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002119",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 19.66464285714286,
+        "hi": 20.66,
+        "mae": 0.0243541442411202,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 19.729549680635174,
+        "hi": 20.72490682349232,
+        "mae": 0.0732613309414677,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 19.366982546288433,
+        "hi": 20.362339689145575,
+        "mae": 0.1999324193736231,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 19.43188936978075,
+        "hi": 20.427246512637893,
+        "mae": 0.15102523267327567,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/605358",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 29.233392857142857,
+        "hi": 30.63,
+        "mae": 0.18167433831990826,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 29.32446502551986,
+        "hi": 30.721072168377002,
+        "mae": 0.13276715161956076,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 28.815739234754545,
+        "hi": 30.212346377611688,
+        "mae": 0.40596090193465156,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 28.90681140313155,
+        "hi": 30.30341854598869,
+        "mae": 0.3570537152343041,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002409",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": true,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 88.33214285714286,
+        "hi": 93.1,
+        "mae": 0.07612359550561937,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 88.64305282973791,
+        "hi": 93.41090997259506,
+        "mae": 0.027216408805271874,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 86.90632113130627,
+        "hi": 91.67417827416341,
+        "mae": 0.3004101591203627,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 87.21723110390133,
+        "hi": 91.98508824675848,
+        "mae": 0.25150297242001524,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/600206",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 42.47,
+        "hi": 44.93,
+        "mae": 0.08841463414634215,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 42.7649139483179,
+        "hi": 45.2249139483179,
+        "mae": 0.0014981549749690237,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 41.73434007134364,
+        "hi": 44.19434007134364,
+        "mae": 0.31270119776108546,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 42.02925401966154,
+        "hi": 44.489254019661544,
+        "mae": 0.22278840863977428,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/600584",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": true,
+      "phase": "INITIATING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 59.63125,
+        "hi": 62.32,
+        "mae": 0.07688284518828387,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.4030338842735528,
+        "lo": 59.530748524879314,
+        "hi": 62.21949852487931,
+        "mae": 0.048848960914731065,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 58.82718266944114,
+        "hi": 61.51593266944115,
+        "mae": 0.14740371842645944,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.6273204478882961,
+        "lo": 58.72668119432046,
+        "hi": 61.41543119432046,
+        "mae": 0.17543760270001224,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002185",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 14.353392857142858,
+        "hi": 14.97,
+        "mae": 0.010099913119026083,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 14.3936015513515,
+        "hi": 15.010208694208643,
+        "mae": 0.03880727358132141,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 14.16899726091388,
+        "hi": 14.785604403771023,
+        "mae": 0.2343864767337694,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 14.209205955122522,
+        "hi": 14.825813097979665,
+        "mae": 0.18547929003342195,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002156",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 43.37571428571429,
+        "hi": 45.63,
+        "mae": 0.1387832699619769,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 43.64596644044463,
+        "hi": 45.900252154730346,
+        "mae": 0.048870480840665725,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 42.70157295736369,
+        "hi": 44.9558586716494,
+        "mae": 0.3630698335767202,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 42.97182511209403,
+        "hi": 45.226110826379745,
+        "mae": 0.273157044455409,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002077",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 13.238928571428572,
+        "hi": 13.9,
+        "mae": 0.19226094003241478,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 13.318180272696928,
+        "hi": 13.979251701268357,
+        "mae": 0.28217372915372596,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 13.041235986071005,
+        "hi": 13.702307414642434,
+        "mae": 0.03202562358232852,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 13.120487687339361,
+        "hi": 13.78155911591079,
+        "mae": 0.057887165538982654,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/603005",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 21.670357142857142,
+        "hi": 22.58,
+        "mae": 0.13589517078916444,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 21.729674573583704,
+        "hi": 22.639317430726564,
+        "mae": 0.08698798408881694,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 21.398329582130117,
+        "hi": 22.307972439272973,
+        "mae": 0.36018173440390777,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 21.457647012856683,
+        "hi": 22.36728986999954,
+        "mae": 0.31127454770356033,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/603186",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 148.5230357142857,
+        "hi": 157.89,
+        "mae": 0.09475979410923646,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 149.13385154246825,
+        "hi": 158.50081582818254,
+        "mae": 0.04585260740888897,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 145.72185673942585,
+        "hi": 155.08882102514013,
+        "mae": 0.31904635772397977,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 146.3326725676084,
+        "hi": 155.6996368533227,
+        "mae": 0.27013917102363233,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002916",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": true,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 251.92803571428573,
+        "hi": 265,
+        "mae": 0.45004815376418983,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 252.780453044768,
+        "hi": 265.8524173304823,
+        "mae": 0.4989553404645373,
+        "touch": true,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 248.01888111516905,
+        "hi": 261.0908454008833,
+        "mae": 0.22576159014944652,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 248.8712984456513,
+        "hi": 261.94326273136556,
+        "mae": 0.27466877684979396,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/600601",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 9.43375,
+        "hi": 9.85,
+        "mae": 0.4290540540540561,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 9.460893488618693,
+        "hi": 9.877143488618692,
+        "mae": 0.3801468673537086,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 9.309270957193817,
+        "hi": 9.725520957193817,
+        "mae": 0.6533406176687994,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 9.33641444581251,
+        "hi": 9.75266444581251,
+        "mae": 0.6044334309684519,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/001389",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 94.19303571428571,
+        "hi": 99.39,
+        "mae": 0.13110761777136404,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 94.53192758441433,
+        "hi": 99.72889187012862,
+        "mae": 0.08220043107101654,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 92.63889003312384,
+        "hi": 97.83585431883813,
+        "mae": 0.35539418138610734,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 92.97778190325246,
+        "hi": 98.17474618896675,
+        "mae": 0.3064869946857599,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002913",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 71.93678571428572,
+        "hi": 76.23,
+        "mae": 0.13510731220364403,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 72.45147220858442,
+        "hi": 76.7446864942987,
+        "mae": 0.2250201013249552,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 70.65290534227961,
+        "hi": 74.9461196279939,
+        "mae": 0.08917925141109928,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 71.16759183657831,
+        "hi": 75.4608061222926,
+        "mae": 0.0007335377102118956,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/601869",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": true,
+      "phase": "TRANSITION",
+      "fixed": {
+        "center": -0.375,
+        "lo": 269.2242857142857,
+        "hi": 282.81,
+        "mae": 0.16080441640378573,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.2850872108786888,
+        "lo": 270.85299166579745,
+        "hi": 284.43870595151174,
+        "mae": 0.07089162728247456,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 265.1614948190929,
+        "hi": 278.7472091048072,
+        "mae": 0.38509098001852904,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5093737744934321,
+        "lo": 266.7902007706047,
+        "hi": 280.375915056319,
+        "mae": 0.29517819089721786,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/600105",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 22.900000000000002,
+        "hi": 24.01,
+        "mae": 0.21283783783783652,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 22.972382636316517,
+        "hi": 24.082382636316517,
+        "mae": 0.16393065113748903,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 22.568055885850182,
+        "hi": 23.67805588585018,
+        "mae": 0.4371244014525798,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 22.640438522166697,
+        "hi": 23.750438522166696,
+        "mae": 0.38821721475223236,
+        "touch": false,
+        "lowIn": false,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/600487",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 41.38392857142857,
+        "hi": 43.26,
+        "mae": 0.0647487150199893,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 41.50626640558901,
+        "hi": 43.38233783416044,
+        "mae": 0.1136559017203368,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 40.82289175301512,
+        "hi": 42.69896318158655,
+        "mae": 0.159537848594754,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 40.94522958717556,
+        "hi": 42.82130101574699,
+        "mae": 0.11063066189440657,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/000070",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 12.149464285714284,
+        "hi": 12.69,
+        "mae": 0.11137264618434167,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 12.184712393843322,
+        "hi": 12.725248108129035,
+        "mae": 0.06246545948399418,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 11.987817755223373,
+        "hi": 12.528353469509089,
+        "mae": 0.335659209799085,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 12.023065863352409,
+        "hi": 12.563601577638124,
+        "mae": 0.28675202309873754,
+        "touch": true,
+        "lowIn": true,
+        "recovery": true,
+        "below": false
+      }
+    },
+    {
+      "key": "2026-12-02/002491",
+      "date": "2026-12-02",
+      "normal": true,
+      "priced": false,
+      "phase": "REPAIRING",
+      "fixed": {
+        "center": -0.375,
+        "lo": 13.972321428571428,
+        "hi": 14.68,
+        "mae": 0.035862982588947434,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "phaseAdjusted": {
+        "center": -0.3260928132996525,
+        "lo": 14.018468852593685,
+        "hi": 14.726147424022257,
+        "mae": 0.01304420411140006,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldMedian": {
+        "center": -0.5992865636147433,
+        "lo": 13.760691035332089,
+        "hi": 14.46836960676066,
+        "mae": 0.26014954620369074,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      },
+      "oldPhaseMedian": {
+        "center": -0.5503793769143959,
+        "lo": 13.806838459354346,
+        "hi": 14.514517030782915,
+        "mae": 0.2112423595033433,
+        "touch": true,
+        "lowIn": true,
+        "recovery": false,
+        "below": false
+      }
+    }
+  ]
+}
