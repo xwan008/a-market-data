@@ -1,0 +1,2986 @@
+{
+  "scope": "Exploratory fixed-width support proxy, all 63 frozen records. Temporal split is retrospective, not independent preregistered OOS; no valid trade fills. NonTOP1 primary to avoid double counting previously studied TOP1.",
+  "sources": [
+    {
+      "file": "phase1_bank_results.json",
+      "sha": "e47a05acdc686e6a52416058fb1810302f885c8a",
+      "n": 10,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1127_pcb_results.json",
+      "sha": "58e1108f18c36ab40c7f18be318fc4eaaab9f802",
+      "n": 5,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1127_cable_results.json",
+      "sha": "31ef1c157ffe43cb6f309faaf0798fd7b27c7c52",
+      "n": 5,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1130_semiconductor_pcb_results.json",
+      "sha": "aa9fa2007d030d41676e01a0343fcbd2c1a0f5ec",
+      "n": 8,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1130_cable_results.json",
+      "sha": "5568efb2458d7a0f7adc4f24ae5f95ff57b080f7",
+      "n": 5,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1201_results.json",
+      "sha": "af544541e069483aa7b77b300dd72ad4a3ac9ca1",
+      "n": 10,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1202_semiconductor_results.json",
+      "sha": "730f4d1d5258ba34ed50958bf12c8b4b23123ee6",
+      "n": 10,
+      "exclusions": 0
+    },
+    {
+      "file": "phase1_1202_pcb_cable_results.json",
+      "sha": "99c2326911d8810716f0a6437bf027a5740e549e",
+      "n": 10,
+      "exclusions": 0
+    }
+  ],
+  "summary": {
+    "all": {
+      "n": 63,
+      "unique": 38,
+      "mature": 10,
+      "overheat": 30,
+      "phases": {
+        "TRANSITION": 27,
+        "REPAIRING": 29,
+        "REACCELERATING": 5,
+        "INITIATING": 2
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 32,
+          "touch": 12,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.03142183817753341,
+          "r5N": 1,
+          "r5Mean": -0.0353495679497251,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 24,
+          "touch": 7,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.024918743228602436,
+          "r5N": 1,
+          "r5Mean": -0.014084507042253613,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 30,
+          "touch": 4,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 36,
+          "touch": 26,
+          "hold": 4,
+          "breakClose": 2,
+          "r3N": 3,
+          "r3Mean": -0.08800955470888905,
+          "r5N": 2,
+          "r5Mean": -0.04339542190908924,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 7,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 52,
+          "touch": 35,
+          "hold": 7,
+          "breakClose": 1,
+          "r3N": 5,
+          "r3Mean": -0.07465832860311575,
+          "r5N": 3,
+          "r5Mean": -0.030861340351515405,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 18,
+          "touch": 1,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 63,
+          "touch": 62,
+          "hold": 19,
+          "breakClose": 8,
+          "r3N": 14,
+          "r3Mean": -0.020157060828651225,
+          "r5N": 8,
+          "r5Mean": -0.03793744300794391,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "top1": {
+      "n": 13,
+      "unique": 8,
+      "mature": 2,
+      "overheat": 8,
+      "phases": {
+        "TRANSITION": 6,
+        "REPAIRING": 5,
+        "REACCELERATING": 1,
+        "INITIATING": 1
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 3,
+          "touch": 1,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 4,
+          "touch": 1,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 4,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 10,
+          "touch": 6,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.053937432578209266,
+          "r5N": 1,
+          "r5Mean": -0.0431499460625675,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 0,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 11,
+          "touch": 7,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.053937432578209266,
+          "r5N": 1,
+          "r5Mean": -0.0431499460625675,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 2,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 13,
+          "touch": 13,
+          "hold": 6,
+          "breakClose": 2,
+          "r3N": 4,
+          "r3Mean": -0.012238619956379593,
+          "r5N": 2,
+          "r5Mean": -0.03521908900626958,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "nonTop1": {
+      "n": 50,
+      "unique": 32,
+      "mature": 8,
+      "overheat": 22,
+      "phases": {
+        "TRANSITION": 21,
+        "REPAIRING": 24,
+        "REACCELERATING": 4,
+        "INITIATING": 1
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 29,
+          "touch": 11,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.03142183817753341,
+          "r5N": 1,
+          "r5Mean": -0.0353495679497251,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 20,
+          "touch": 6,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.024918743228602436,
+          "r5N": 1,
+          "r5Mean": -0.014084507042253613,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 26,
+          "touch": 4,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 26,
+          "touch": 20,
+          "hold": 3,
+          "breakClose": 1,
+          "r3N": 2,
+          "r3Mean": -0.10504561577422894,
+          "r5N": 1,
+          "r5Mean": -0.043640897755610975,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 7,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 41,
+          "touch": 28,
+          "hold": 6,
+          "breakClose": 0,
+          "r3N": 4,
+          "r3Mean": -0.07983855260934236,
+          "r5N": 2,
+          "r5Mean": -0.024717037495989358,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 16,
+          "touch": 1,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 50,
+          "touch": 49,
+          "hold": 13,
+          "breakClose": 6,
+          "r3N": 10,
+          "r3Mean": -0.023324437177559876,
+          "r5N": 6,
+          "r5Mean": -0.038843561008502024,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "nonTop1Dedup": {
+      "n": 32,
+      "unique": 32,
+      "mature": 4,
+      "overheat": 15,
+      "phases": {
+        "TRANSITION": 15,
+        "REPAIRING": 16,
+        "REACCELERATING": 1
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 21,
+          "touch": 7,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.03142183817753341,
+          "r5N": 1,
+          "r5Mean": -0.0353495679497251,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 14,
+          "touch": 2,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.024918743228602436,
+          "r5N": 1,
+          "r5Mean": -0.014084507042253613,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 14,
+          "touch": 4,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 15,
+          "touch": 12,
+          "hold": 2,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.041147132169575995,
+          "r5N": 1,
+          "r5Mean": -0.043640897755610975,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 4,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 25,
+          "touch": 20,
+          "hold": 5,
+          "breakClose": 0,
+          "r3N": 3,
+          "r3Mean": -0.05013670368616252,
+          "r5N": 2,
+          "r5Mean": -0.024717037495989358,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 11,
+          "touch": 1,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 32,
+          "touch": 31,
+          "hold": 11,
+          "breakClose": 2,
+          "r3N": 8,
+          "r3Mean": -0.022131991305063423,
+          "r5N": 6,
+          "r5Mean": -0.038843561008502024,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "nonTop1ByDate": {
+      "2026-11-25": {
+        "n": 4,
+        "unique": 4,
+        "mature": 4,
+        "overheat": 0,
+        "phases": {
+          "TRANSITION": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 3,
+            "touch": 2,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.03142183817753341,
+            "r5N": 1,
+            "r5Mean": -0.0353495679497251,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 2,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.024918743228602436,
+            "r5N": 1,
+            "r5Mean": -0.014084507042253613,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 2,
+            "touch": 2,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.041147132169575995,
+            "r5N": 1,
+            "r5Mean": -0.043640897755610975,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 3,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 4,
+            "touch": 3,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.028170290703067924,
+            "r5N": 2,
+            "r5Mean": -0.024717037495989358,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 4,
+            "breakClose": 0,
+            "r3N": 4,
+            "r3Mean": -0.03393931608111597,
+            "r5N": 4,
+            "r5Mean": -0.03158821074097398,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "2026-11-26": {
+        "n": 4,
+        "unique": 4,
+        "mature": 4,
+        "overheat": 0,
+        "phases": {
+          "TRANSITION": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 3,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 1,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 1,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 3,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 4,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 4,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "2026-11-27": {
+        "n": 8,
+        "unique": 8,
+        "mature": 0,
+        "overheat": 4,
+        "phases": {
+          "REPAIRING": 3,
+          "REACCELERATING": 1,
+          "TRANSITION": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 5,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 3,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 4,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 8,
+            "touch": 7,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": 0.02128281242355723,
+            "r5N": 2,
+            "r5Mean": -0.0533542615435581,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "2026-11-30": {
+        "n": 10,
+        "unique": 10,
+        "mature": 0,
+        "overheat": 6,
+        "phases": {
+          "TRANSITION": 3,
+          "REACCELERATING": 2,
+          "INITIATING": 1,
+          "REPAIRING": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 5,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 8,
+            "touch": 5,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 8,
+            "touch": 5,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 10,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 2,
+            "r3N": 2,
+            "r3Mean": 0.02332992456260974,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "2026-12-01": {
+        "n": 8,
+        "unique": 8,
+        "mature": 0,
+        "overheat": 2,
+        "phases": {
+          "REACCELERATING": 1,
+          "REPAIRING": 6,
+          "TRANSITION": 1
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 5,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 6,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 3,
+            "touch": 2,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.16894409937888188,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 7,
+            "touch": 4,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.1315068145156168,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 8,
+            "touch": 8,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.0933562907117344,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "2026-12-02": {
+        "n": 16,
+        "unique": 16,
+        "mature": 0,
+        "overheat": 10,
+        "phases": {
+          "TRANSITION": 5,
+          "REPAIRING": 11
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 12,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 7,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 9,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 14,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 7,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 16,
+            "touch": 16,
+            "hold": 3,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      }
+    },
+    "nonTop1ByIndustry": {
+      "S480201": {
+        "n": 8,
+        "unique": 4,
+        "mature": 8,
+        "overheat": 0,
+        "phases": {
+          "TRANSITION": 8
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 6,
+            "touch": 5,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.03142183817753341,
+            "r5N": 1,
+            "r5Mean": -0.0353495679497251,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 8,
+            "touch": 6,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.024918743228602436,
+            "r5N": 1,
+            "r5Mean": -0.014084507042253613,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 8,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 3,
+            "touch": 3,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.041147132169575995,
+            "r5N": 1,
+            "r5Mean": -0.043640897755610975,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 6,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 8,
+            "touch": 6,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.028170290703067924,
+            "r5N": 2,
+            "r5Mean": -0.024717037495989358,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 8,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 8,
+            "touch": 8,
+            "hold": 4,
+            "breakClose": 4,
+            "r3N": 4,
+            "r3Mean": -0.03393931608111597,
+            "r5N": 4,
+            "r5Mean": -0.03158821074097398,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "S270202": {
+        "n": 16,
+        "unique": 11,
+        "mature": 0,
+        "overheat": 14,
+        "phases": {
+          "REPAIRING": 10,
+          "REACCELERATING": 4,
+          "INITIATING": 1,
+          "TRANSITION": 1
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 5,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 2,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 11,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.16894409937888188,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 13,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.1315068145156168,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 16,
+            "touch": 15,
+            "hold": 4,
+            "breakClose": 0,
+            "r3N": 4,
+            "r3Mean": -0.010324666529010873,
+            "r5N": 2,
+            "r5Mean": -0.0533542615435581,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "S730205": {
+        "n": 16,
+        "unique": 7,
+        "mature": 0,
+        "overheat": 4,
+        "phases": {
+          "TRANSITION": 6,
+          "REPAIRING": 10
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 9,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 7,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 10,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 8,
+            "touch": 5,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 11,
+            "touch": 4,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 16,
+            "touch": 16,
+            "hold": 3,
+            "breakClose": 1,
+            "r3N": 2,
+            "r3Mean": -0.02809422066754569,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "S270102": {
+        "n": 2,
+        "unique": 2,
+        "mature": 0,
+        "overheat": 1,
+        "phases": {
+          "TRANSITION": 2
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 2,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 2,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 2,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 1,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "S270103": {
+        "n": 4,
+        "unique": 4,
+        "mature": 0,
+        "overheat": 2,
+        "phases": {
+          "TRANSITION": 2,
+          "REPAIRING": 2
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 1,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 2,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 3,
+            "touch": 3,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 3,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "S270107": {
+        "n": 4,
+        "unique": 4,
+        "mature": 0,
+        "overheat": 1,
+        "phases": {
+          "REPAIRING": 2,
+          "TRANSITION": 2
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 4,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 3,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 3,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 4,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 3,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      }
+    },
+    "nonTop1ByPhase": {
+      "TRANSITION": {
+        "n": 21,
+        "unique": 16,
+        "mature": 8,
+        "overheat": 4,
+        "phases": {
+          "TRANSITION": 21
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 17,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.03142183817753341,
+            "r5N": 1,
+            "r5Mean": -0.0353495679497251,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 15,
+            "touch": 6,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.024918743228602436,
+            "r5N": 1,
+            "r5Mean": -0.014084507042253613,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 13,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 9,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.041147132169575995,
+            "r5N": 1,
+            "r5Mean": -0.043640897755610975,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 7,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 17,
+            "touch": 14,
+            "hold": 3,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.028170290703067924,
+            "r5N": 2,
+            "r5Mean": -0.024717037495989358,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 10,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 21,
+            "touch": 21,
+            "hold": 6,
+            "breakClose": 5,
+            "r3N": 5,
+            "r3Mean": -0.019860530777687634,
+            "r5N": 4,
+            "r5Mean": -0.03158821074097398,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "REPAIRING": {
+        "n": 24,
+        "unique": 19,
+        "mature": 0,
+        "overheat": 13,
+        "phases": {
+          "REPAIRING": 24
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 12,
+            "touch": 3,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 5,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 13,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 13,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 20,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.09406952965235171,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 6,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 24,
+            "touch": 23,
+            "hold": 7,
+            "breakClose": 1,
+            "r3N": 5,
+            "r3Mean": -0.026788343577432115,
+            "r5N": 2,
+            "r5Mean": -0.0533542615435581,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "REACCELERATING": {
+        "n": 4,
+        "unique": 3,
+        "mature": 0,
+        "overheat": 4,
+        "phases": {
+          "REACCELERATING": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 3,
+            "touch": 3,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.16894409937888188,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 3,
+            "touch": 3,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.16894409937888188,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "INITIATING": {
+        "n": 1,
+        "unique": 1,
+        "mature": 0,
+        "overheat": 1,
+        "phases": {
+          "INITIATING": 1
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 1,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      }
+    },
+    "nonTop1Mature": {
+      "n": 8,
+      "unique": 4,
+      "mature": 8,
+      "overheat": 0,
+      "phases": {
+        "TRANSITION": 8
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 6,
+          "touch": 5,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.03142183817753341,
+          "r5N": 1,
+          "r5Mean": -0.0353495679497251,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 8,
+          "touch": 6,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.024918743228602436,
+          "r5N": 1,
+          "r5Mean": -0.014084507042253613,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 8,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 3,
+          "touch": 3,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.041147132169575995,
+          "r5N": 1,
+          "r5Mean": -0.043640897755610975,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 6,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 8,
+          "touch": 6,
+          "hold": 2,
+          "breakClose": 0,
+          "r3N": 2,
+          "r3Mean": -0.028170290703067924,
+          "r5N": 2,
+          "r5Mean": -0.024717037495989358,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 8,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 8,
+          "touch": 8,
+          "hold": 4,
+          "breakClose": 4,
+          "r3N": 4,
+          "r3Mean": -0.03393931608111597,
+          "r5N": 4,
+          "r5Mean": -0.03158821074097398,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "nonTop1NotOverheat": {
+      "n": 28,
+      "unique": 18,
+      "mature": 8,
+      "overheat": 0,
+      "phases": {
+        "TRANSITION": 17,
+        "REPAIRING": 11
+      },
+      "methods": {
+        "ma5": {
+          "eligible": 21,
+          "touch": 7,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.03142183817753341,
+          "r5N": 1,
+          "r5Mean": -0.0353495679497251,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma10": {
+          "eligible": 19,
+          "touch": 6,
+          "hold": 1,
+          "breakClose": 0,
+          "r3N": 1,
+          "r3Mean": -0.024918743228602436,
+          "r5N": 1,
+          "r5Mean": -0.014084507042253613,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "ma20": {
+          "eligible": 24,
+          "touch": 4,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "prior5": {
+          "eligible": 11,
+          "touch": 8,
+          "hold": 1,
+          "breakClose": 1,
+          "r3N": 1,
+          "r3Mean": -0.041147132169575995,
+          "r5N": 1,
+          "r5Mean": -0.043640897755610975,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "swing": {
+          "eligible": 7,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recentBreak": {
+          "eligible": 23,
+          "touch": 14,
+          "hold": 3,
+          "breakClose": 0,
+          "r3N": 3,
+          "r3Mean": -0.05013670368616252,
+          "r5N": 2,
+          "r5Mean": -0.024717037495989358,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "recent3Low": {
+          "eligible": 14,
+          "touch": 0,
+          "hold": 0,
+          "breakClose": 0,
+          "r3N": 0,
+          "r3Mean": null,
+          "r5N": 0,
+          "r5Mean": null,
+          "r10N": 0,
+          "r10Mean": null
+        },
+        "closeControl": {
+          "eligible": 28,
+          "touch": 28,
+          "hold": 8,
+          "breakClose": 4,
+          "r3N": 7,
+          "r3Mean": -0.040859319330272426,
+          "r5N": 4,
+          "r5Mean": -0.03158821074097398,
+          "r10N": 0,
+          "r10Mean": null
+        }
+      }
+    },
+    "temporalExploratory": {
+      "train": {
+        "n": 16,
+        "unique": 12,
+        "mature": 8,
+        "overheat": 4,
+        "phases": {
+          "TRANSITION": 12,
+          "REPAIRING": 3,
+          "REACCELERATING": 1
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 11,
+            "touch": 6,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.03142183817753341,
+            "r5N": 1,
+            "r5Mean": -0.0353495679497251,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 12,
+            "touch": 6,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.024918743228602436,
+            "r5N": 1,
+            "r5Mean": -0.014084507042253613,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 8,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 6,
+            "touch": 5,
+            "hold": 1,
+            "breakClose": 1,
+            "r3N": 1,
+            "r3Mean": -0.041147132169575995,
+            "r5N": 1,
+            "r5Mean": -0.043640897755610975,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 7,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 12,
+            "touch": 9,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.028170290703067924,
+            "r5N": 2,
+            "r5Mean": -0.024717037495989358,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 8,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 16,
+            "touch": 15,
+            "hold": 6,
+            "breakClose": 4,
+            "r3N": 6,
+            "r3Mean": -0.015531939912891571,
+            "r5N": 6,
+            "r5Mean": -0.038843561008502024,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "test": {
+        "n": 34,
+        "unique": 27,
+        "mature": 0,
+        "overheat": 18,
+        "phases": {
+          "TRANSITION": 9,
+          "REACCELERATING": 3,
+          "INITIATING": 1,
+          "REPAIRING": 21
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 18,
+            "touch": 5,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 8,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 18,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 20,
+            "touch": 15,
+            "hold": 2,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.16894409937888188,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 29,
+            "touch": 19,
+            "hold": 4,
+            "breakClose": 0,
+            "r3N": 2,
+            "r3Mean": -0.1315068145156168,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 8,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 34,
+            "touch": 34,
+            "hold": 7,
+            "breakClose": 2,
+            "r3N": 4,
+            "r3Mean": -0.03501318307456233,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "testUnseenStocks": {
+        "n": 21,
+        "unique": 20,
+        "mature": 0,
+        "overheat": 11,
+        "phases": {
+          "TRANSITION": 7,
+          "REPAIRING": 14
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 14,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 7,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 11,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 10,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 18,
+            "touch": 14,
+            "hold": 3,
+            "breakClose": 0,
+            "r3N": 1,
+            "r3Mean": -0.09406952965235171,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 7,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 21,
+            "touch": 21,
+            "hold": 5,
+            "breakClose": 2,
+            "r3N": 2,
+            "r3Mean": -0.041932145481578975,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "testUnseenIndustries": {
+        "n": 10,
+        "unique": 10,
+        "mature": 0,
+        "overheat": 4,
+        "phases": {
+          "TRANSITION": 6,
+          "REPAIRING": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 9,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 6,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 9,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 6,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 10,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 1,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      },
+      "testUnseenBoth": {
+        "n": 10,
+        "unique": 10,
+        "mature": 0,
+        "overheat": 4,
+        "phases": {
+          "TRANSITION": 6,
+          "REPAIRING": 4
+        },
+        "methods": {
+          "ma5": {
+            "eligible": 9,
+            "touch": 2,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma10": {
+            "eligible": 4,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "ma20": {
+            "eligible": 6,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "prior5": {
+            "eligible": 4,
+            "touch": 4,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "swing": {
+            "eligible": 0,
+            "touch": 0,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recentBreak": {
+            "eligible": 9,
+            "touch": 8,
+            "hold": 1,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "recent3Low": {
+            "eligible": 6,
+            "touch": 1,
+            "hold": 0,
+            "breakClose": 0,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          },
+          "closeControl": {
+            "eligible": 10,
+            "touch": 10,
+            "hold": 2,
+            "breakClose": 1,
+            "r3N": 0,
+            "r3Mean": null,
+            "r5N": 0,
+            "r5Mean": null,
+            "r10N": 0,
+            "r10Mean": null
+          }
+        }
+      }
+    }
+  }
+}
