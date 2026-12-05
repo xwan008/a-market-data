@@ -1,0 +1,1912 @@
+{
+  "scope": "D+1 only; pre-existing published references and distinct hypothetical controls. No trade, no production change. No new optimized parameters.",
+  "base": "f0d48b4859c780373f10226b3d41d5d95a400532",
+  "sourceFiles": [
+    {
+      "path": "phase1_bank_results.json",
+      "sha": "e47a05acdc686e6a52416058fb1810302f885c8a"
+    },
+    {
+      "path": "phase1_1127_pcb_results.json",
+      "sha": "58e1108f18c36ab40c7f18be318fc4eaaab9f802"
+    },
+    {
+      "path": "phase1_1127_cable_results.json",
+      "sha": "31ef1c157ffe43cb6f309faaf0798fd7b27c7c52"
+    },
+    {
+      "path": "phase1_1130_semiconductor_pcb_results.json",
+      "sha": "aa9fa2007d030d41676e01a0343fcbd2c1a0f5ec"
+    },
+    {
+      "path": "phase1_1130_cable_results.json",
+      "sha": "5568efb2458d7a0f7adc4f24ae5f95ff57b080f7"
+    },
+    {
+      "path": "phase1_1201_results.json",
+      "sha": "af544541e069483aa7b77b300dd72ad4a3ac9ca1"
+    },
+    {
+      "path": "phase1_1202_semiconductor_results.json",
+      "sha": "730f4d1d5258ba34ed50958bf12c8b4b23123ee6"
+    },
+    {
+      "path": "phase1_1202_pcb_cable_results.json",
+      "sha": "99c2326911d8810716f0a6437bf027a5740e549e"
+    },
+    {
+      "path": "phase1_ohlc_and_legacy_supplement.json",
+      "sha": "f15069adf2db8f5689383d89434e849148189f5f"
+    }
+  ],
+  "handoffRefs": [
+    "7806d64d3f30c95025f4c4c59a6a2d2b9905dee2",
+    "4900e40a99fafa42c9edf5f4185d406ee9623f48",
+    "7e2e3ae9181589096ce5e371e84902f9bf7c33bb",
+    "b82b323f74761f03401ab92111a6609974bd4be9",
+    "4936f547e06387383f0dd148b84318d750969463",
+    "cb375ca66bce92e6189e63f41d589e1b70caded1"
+  ],
+  "definitions": {
+    "up": "D+1 close > D close",
+    "upWithDip": "D+1 low < D close and D+1 close > D close; not sequence of confirmation",
+    "touch": "D+1 low <= upper and high >= lower (daily overlap only)",
+    "closeVs": "D+1 close compared to published zone, descriptive not fill",
+    "atrControl": "previously trained fixed coefficients from report section 3, not actual entry order",
+    "sameWidthCloseControl": "same absolute width centered on D close, diagnostic only; zero-width stays point",
+    "alternative": "already published alternate scenario, includes point and zone; OR on same record, not a second sample"
+  },
+  "groups": {
+    "all": {
+      "n": 63,
+      "up": 32,
+      "upWithDip": 19,
+      "upNoDip": 13,
+      "flat": 0,
+      "down": 31,
+      "positiveIntraday": 40
+    },
+    "pcb": {
+      "n": 20,
+      "up": 10,
+      "upWithDip": 7,
+      "upNoDip": 3,
+      "flat": 0,
+      "down": 10,
+      "positiveIntraday": 13
+    },
+    "cable": {
+      "n": 20,
+      "up": 14,
+      "upWithDip": 4,
+      "upNoDip": 10,
+      "flat": 0,
+      "down": 6,
+      "positiveIntraday": 16
+    },
+    "pcbCable": {
+      "n": 40,
+      "up": 24,
+      "upWithDip": 11,
+      "upNoDip": 13,
+      "flat": 0,
+      "down": 16,
+      "positiveIntraday": 29
+    },
+    "bank": {
+      "n": 10,
+      "up": 5,
+      "upWithDip": 5,
+      "upNoDip": 0,
+      "flat": 0,
+      "down": 5,
+      "positiveIntraday": 5
+    },
+    "semis": {
+      "n": 13,
+      "up": 3,
+      "upWithDip": 3,
+      "upNoDip": 0,
+      "flat": 0,
+      "down": 10,
+      "positiveIntraday": 6
+    },
+    "top1": {
+      "n": 13,
+      "up": 9,
+      "upWithDip": 6,
+      "upNoDip": 3,
+      "flat": 0,
+      "down": 4,
+      "positiveIntraday": 10
+    },
+    "byDate": {
+      "2026-11-25": {
+        "n": 0,
+        "up": 0,
+        "upWithDip": 0,
+        "upNoDip": 0,
+        "flat": 0,
+        "down": 0,
+        "positiveIntraday": 0
+      },
+      "2026-11-26": {
+        "n": 0,
+        "up": 0,
+        "upWithDip": 0,
+        "upNoDip": 0,
+        "flat": 0,
+        "down": 0,
+        "positiveIntraday": 0
+      },
+      "2026-11-27": {
+        "n": 10,
+        "up": 9,
+        "upWithDip": 3,
+        "upNoDip": 6,
+        "flat": 0,
+        "down": 1,
+        "positiveIntraday": 10
+      },
+      "2026-11-30": {
+        "n": 10,
+        "up": 4,
+        "upWithDip": 3,
+        "upNoDip": 1,
+        "flat": 0,
+        "down": 6,
+        "positiveIntraday": 6
+      },
+      "2026-12-01": {
+        "n": 10,
+        "up": 8,
+        "upWithDip": 3,
+        "upNoDip": 5,
+        "flat": 0,
+        "down": 2,
+        "positiveIntraday": 9
+      },
+      "2026-12-02": {
+        "n": 10,
+        "up": 3,
+        "upWithDip": 2,
+        "upNoDip": 1,
+        "flat": 0,
+        "down": 7,
+        "positiveIntraday": 4
+      }
+    }
+  },
+  "stats": {
+    "all": {
+      "n": 13,
+      "priced": 11,
+      "primary": 6,
+      "any": 8,
+      "up": 9,
+      "missUp": 4,
+      "missAbove": 4,
+      "missBelow": 1,
+      "touchCloseAbove": 3,
+      "touchCloseIn": 2,
+      "touchCloseBelow": 1,
+      "atrControl": 11,
+      "sameWidthClose": 10
+    },
+    "wait": {
+      "n": 11,
+      "priced": 9,
+      "primary": 4,
+      "any": 6,
+      "up": 8,
+      "missUp": 4,
+      "missAbove": 4,
+      "missBelow": 1,
+      "touchCloseAbove": 2,
+      "touchCloseIn": 2,
+      "touchCloseBelow": 0,
+      "atrControl": 9,
+      "sameWidthClose": 8
+    },
+    "pcbCable": {
+      "n": 8,
+      "priced": 6,
+      "primary": 2,
+      "any": 4,
+      "up": 7,
+      "missUp": 4,
+      "missAbove": 3,
+      "missBelow": 1,
+      "touchCloseAbove": 1,
+      "touchCloseIn": 1,
+      "touchCloseBelow": 0,
+      "atrControl": 6,
+      "sameWidthClose": 5
+    },
+    "pullback": {
+      "n": 6,
+      "priced": 6,
+      "primary": 2,
+      "any": 4,
+      "up": 3,
+      "missUp": 3,
+      "missAbove": 4,
+      "missBelow": 0,
+      "touchCloseAbove": 1,
+      "touchCloseIn": 1,
+      "touchCloseBelow": 0,
+      "atrControl": 6,
+      "sameWidthClose": 5
+    },
+    "breakoutWait": {
+      "n": 3,
+      "priced": 3,
+      "primary": 2,
+      "any": 2,
+      "up": 3,
+      "missUp": 1,
+      "missAbove": 0,
+      "missBelow": 1,
+      "touchCloseAbove": 1,
+      "touchCloseIn": 1,
+      "touchCloseBelow": 0,
+      "atrControl": 3,
+      "sameWidthClose": 3
+    }
+  },
+  "audit": [
+    {
+      "d": "2026-11-25",
+      "k": "601328",
+      "status": "READY",
+      "mode": "B",
+      "industry": "BANK",
+      "c": 9.14,
+      "atr": 0.21857142857142872,
+      "ohlc": [
+        9.14,
+        9.34,
+        9.07,
+        9.27
+      ],
+      "changePct": 1.4223194748358647,
+      "primary": {
+        "lo": 9.118,
+        "hi": 9.25,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": false,
+        "closeBelowStop": false,
+        "closeVsUpperPct": 0.216216216216214
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 8.936728571428572,
+        "hi": 9.271142857142857,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -0.012327036272308245
+      },
+      "sameWidthCloseControl": {
+        "lo": 9.074000000000002,
+        "hi": 9.206,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 0.69519878340214
+      }
+    },
+    {
+      "d": "2026-11-26",
+      "k": "601328",
+      "status": "READY",
+      "mode": "B",
+      "industry": "BANK",
+      "c": 9.27,
+      "atr": 0.22571428571428584,
+      "ohlc": [
+        9.28,
+        9.3,
+        8.96,
+        9.02
+      ],
+      "changePct": -2.696871628910469,
+      "primary": {
+        "lo": 9.268,
+        "hi": 9.381,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": true,
+        "closeBelowStop": true,
+        "closeVsUpperPct": -3.8482038162242937
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 9.060085714285714,
+        "hi": 9.40542857142857,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -4.097937361402226
+      },
+      "sameWidthCloseControl": {
+        "lo": 9.2135,
+        "hi": 9.3265,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -3.2863346378598557
+      }
+    },
+    {
+      "d": "2026-11-27",
+      "k": "002815",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S270202",
+      "c": 16.79,
+      "atr": 1.1657142857142855,
+      "ohlc": [
+        16.79,
+        17.78,
+        16.59,
+        17.59
+      ],
+      "changePct": 4.76474091721264,
+      "primary": {
+        "lo": 15.86,
+        "hi": 15.86,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 4.347826086956524,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 10.9079445145019
+      },
+      "alternative": {
+        "lo": 17.094,
+        "hi": 17.486,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": true,
+        "closeBelowStop": false,
+        "closeVsUpperPct": 0.5947615235045056
+      },
+      "alternativeAnchor": 17.06,
+      "atrControl": {
+        "lo": 16.277085714285715,
+        "hi": 17.466114285714283,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 0.7092917878537275
+      },
+      "sameWidthCloseControl": {
+        "lo": 16.79,
+        "hi": 16.79,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 4.76474091721264
+      }
+    },
+    {
+      "d": "2026-11-27",
+      "k": "600105",
+      "status": "WAIT",
+      "mode": "B",
+      "industry": "S730205",
+      "c": 20.98,
+      "atr": 1.4457142857142864,
+      "ohlc": [
+        21.39,
+        23.08,
+        21.11,
+        23.08
+      ],
+      "changePct": 10.0095328884652,
+      "primary": {
+        "lo": 21.523,
+        "hi": 22.017,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": true,
+        "closeBelowStop": false,
+        "closeVsUpperPct": 4.82808738701912
+      },
+      "alternative": {
+        "lo": 20.727,
+        "hi": 21.795,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 5.895847671484278
+      },
+      "alternativeAnchor": 21.368,
+      "atrControl": {
+        "lo": 19.635485714285714,
+        "hi": 21.847428571428573,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 5.641723118771735
+      },
+      "sameWidthCloseControl": {
+        "lo": 20.733,
+        "hi": 21.227,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 8.729448344090063
+      }
+    },
+    {
+      "d": "2026-11-30",
+      "k": "600460",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S270102",
+      "c": 24,
+      "atr": 1.2071428571428566,
+      "ohlc": [
+        23.83,
+        24.39,
+        23.61,
+        23.9
+      ],
+      "changePct": -0.4166666666666763,
+      "primary": {
+        "lo": 22.217,
+        "hi": 23.362,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 1.0333333333333379,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 2.302885026966872
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 23.468857142857143,
+        "hi": 24.700142857142858,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -3.2394260299246413
+      },
+      "sameWidthCloseControl": {
+        "lo": 23.427500000000002,
+        "hi": 24.572499999999998,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -2.7367992674737995
+      }
+    },
+    {
+      "d": "2026-11-30",
+      "k": "002916",
+      "status": "WAIT",
+      "mode": "B",
+      "industry": "S270202",
+      "c": 247.41,
+      "atr": 17.48785714285714,
+      "ohlc": [
+        246.1,
+        254.5,
+        242.3,
+        248.05
+      ],
+      "changePct": 0.2586799240127835,
+      "primary": {
+        "lo": 266.432,
+        "hi": 272.547,
+        "touch": false,
+        "miss": "PRICE_BELOW_ZONE",
+        "gapPct": 4.822763833313131,
+        "closeVs": "BELOW",
+        "lowBelowStop": true,
+        "closeBelowStop": true,
+        "closeVsUpperPct": -8.988174516688874
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 231.14629285714284,
+        "hi": 257.9027142857143,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -3.820322059425507
+      },
+      "sameWidthCloseControl": {
+        "lo": 244.3525,
+        "hi": 250.4675,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -0.9651950851906843
+      }
+    },
+    {
+      "d": "2026-11-30",
+      "k": "601869",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S730205",
+      "c": 243.58,
+      "atr": 17.889285714285716,
+      "ohlc": [
+        250.66,
+        267.1,
+        250.1,
+        257.1
+      ],
+      "changePct": 5.550537810986134,
+      "primary": {
+        "lo": 227.796,
+        "hi": 239.538,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 4.336152393464153,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 7.331613355709754
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 235.7087142857143,
+        "hi": 253.95578571428572,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 1.2380951577341648
+      },
+      "sameWidthCloseControl": {
+        "lo": 237.709,
+        "hi": 249.45100000000002,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 0.2664422366368226,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 3.066333668736543
+      }
+    },
+    {
+      "d": "2026-12-01",
+      "k": "002815",
+      "status": "WAIT",
+      "mode": "N",
+      "industry": "S270202",
+      "c": 18.4,
+      "atr": 1.2464285714285712,
+      "ohlc": [
+        18.18,
+        20,
+        17.87,
+        18.81
+      ],
+      "changePct": 2.228260869565224,
+      "primary": null,
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": null,
+      "sameWidthCloseControl": null
+    },
+    {
+      "d": "2026-12-01",
+      "k": "601869",
+      "status": "WAIT",
+      "mode": "N",
+      "industry": "S730205",
+      "c": 257.1,
+      "atr": 17.74214285714286,
+      "ohlc": [
+        262.01,
+        282.81,
+        262.01,
+        282.81
+      ],
+      "changePct": 9.999999999999986,
+      "primary": null,
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": null,
+      "sameWidthCloseControl": null
+    },
+    {
+      "d": "2026-12-02",
+      "k": "002409",
+      "status": "WAIT",
+      "mode": "B",
+      "industry": "S270103",
+      "c": 93.1,
+      "atr": 6.3571428571428585,
+      "ohlc": [
+        92.88,
+        97.22,
+        91.2,
+        94.03
+      ],
+      "changePct": 0.9989258861439421,
+      "primary": {
+        "lo": 93.867,
+        "hi": 96.022,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": true,
+        "closeBelowStop": false,
+        "closeVsUpperPct": -2.074524588115223
+      },
+      "alternative": {
+        "lo": 91.01,
+        "hi": 91.01,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 0.2040816326530588,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 3.318316668497956
+      },
+      "alternativeAnchor": 91.01,
+      "atrControl": {
+        "lo": 87.18785714285714,
+        "hi": 96.91428571428571,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -2.976120283018868
+      },
+      "sameWidthCloseControl": {
+        "lo": 92.0225,
+        "hi": 94.1775,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -0.15661915000928506
+      }
+    },
+    {
+      "d": "2026-12-02",
+      "k": "600584",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S270107",
+      "c": 62.32,
+      "atr": 3.5849999999999995,
+      "ohlc": [
+        62.2,
+        62.49,
+        60.7,
+        60.9
+      ],
+      "changePct": -2.2785622593068044,
+      "primary": {
+        "lo": 60.84,
+        "hi": 60.84,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 0.09861932938854956
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 60.7426,
+        "hi": 64.3993,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -5.433754714725159
+      },
+      "sameWidthCloseControl": {
+        "lo": 62.32,
+        "hi": 62.32,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -2.2785622593068044
+      }
+    },
+    {
+      "d": "2026-12-02",
+      "k": "002916",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S270202",
+      "c": 265,
+      "atr": 17.42928571428571,
+      "ohlc": [
+        263.67,
+        267.5,
+        250.62,
+        254.5
+      ],
+      "changePct": -3.9622641509433953,
+      "primary": {
+        "lo": 254.5,
+        "hi": 254.5,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 0
+      },
+      "alternative": null,
+      "alternativeAnchor": null,
+      "atrControl": {
+        "lo": 257.3311142857143,
+        "hi": 275.1089857142857,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -7.491207770177732
+      },
+      "sameWidthCloseControl": {
+        "lo": 265,
+        "hi": 265,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -3.9622641509433953
+      }
+    },
+    {
+      "d": "2026-12-02",
+      "k": "601869",
+      "status": "WAIT",
+      "mode": "P",
+      "industry": "S730205",
+      "c": 282.81,
+      "atr": 18.114285714285714,
+      "ohlc": [
+        282.82,
+        294.68,
+        278.93,
+        283.38
+      ],
+      "changePct": 0.20154874297231284,
+      "primary": {
+        "lo": 267.1,
+        "hi": 267.1,
+        "touch": false,
+        "miss": "PRICE_ABOVE_ZONE",
+        "gapPct": 4.183020402390292,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 6.095095469861467
+      },
+      "alternative": {
+        "lo": 289.077,
+        "hi": 295.712,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "BELOW",
+        "lowBelowStop": true,
+        "closeBelowStop": true,
+        "closeVsUpperPct": -4.170273779893952
+      },
+      "alternativeAnchor": 288.5,
+      "atrControl": {
+        "lo": 274.8397142857143,
+        "hi": 293.3162857142857,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "IN",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": -3.3875670047057937
+      },
+      "sameWidthCloseControl": {
+        "lo": 282.81,
+        "hi": 282.81,
+        "touch": true,
+        "miss": null,
+        "gapPct": 0,
+        "closeVs": "ABOVE",
+        "lowBelowStop": null,
+        "closeBelowStop": null,
+        "closeVsUpperPct": 0.20154874297231284
+      }
+    }
+  ],
+  "candidateRows": [
+    {
+      "date": "2026-11-25",
+      "code": "601288",
+      "industry": "BANK",
+      "top1": false,
+      "c": 7.96,
+      "ohlc": [
+        7.87,
+        8.03,
+        7.85,
+        8.02
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.1949999999999999,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-25",
+      "code": "601328",
+      "industry": "BANK",
+      "top1": true,
+      "c": 9.14,
+      "ohlc": [
+        9.14,
+        9.34,
+        9.07,
+        9.27
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.21857142857142872,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-25",
+      "code": "601939",
+      "industry": "BANK",
+      "top1": false,
+      "c": 12.59,
+      "ohlc": [
+        12.48,
+        12.76,
+        12.45,
+        12.73
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.3099999999999999,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-25",
+      "code": "601658",
+      "industry": "BANK",
+      "top1": false,
+      "c": 5.97,
+      "ohlc": [
+        5.95,
+        6.04,
+        5.93,
+        6.01
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.11785714285714288,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-25",
+      "code": "601398",
+      "industry": "BANK",
+      "top1": false,
+      "c": 9.2,
+      "ohlc": [
+        9.1,
+        9.27,
+        9.05,
+        9.23
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.2278571428571427,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-26",
+      "code": "601288",
+      "industry": "BANK",
+      "top1": false,
+      "c": 8.02,
+      "ohlc": [
+        8,
+        8.06,
+        7.83,
+        7.86
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.197142857142857,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-26",
+      "code": "601328",
+      "industry": "BANK",
+      "top1": true,
+      "c": 9.27,
+      "ohlc": [
+        9.28,
+        9.3,
+        8.96,
+        9.02
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.22571428571428584,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-26",
+      "code": "601939",
+      "industry": "BANK",
+      "top1": false,
+      "c": 12.73,
+      "ohlc": [
+        12.77,
+        12.77,
+        12.41,
+        12.41
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.30857142857142844,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-26",
+      "code": "601398",
+      "industry": "BANK",
+      "top1": false,
+      "c": 9.23,
+      "ohlc": [
+        9.2,
+        9.3,
+        9.05,
+        9.1
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.23071428571428548,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-26",
+      "code": "601658",
+      "industry": "BANK",
+      "top1": false,
+      "c": 6.01,
+      "ohlc": [
+        6,
+        6.01,
+        5.83,
+        5.89
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.12000000000000004,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-27",
+      "code": "603920",
+      "industry": "S270202",
+      "top1": false,
+      "c": 37.69,
+      "ohlc": [
+        37.4,
+        40.82,
+        36.54,
+        40.09
+      ],
+      "phase": "REPAIRING",
+      "atr": 2.72,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-27",
+      "code": "603386",
+      "industry": "S270202",
+      "top1": false,
+      "c": 15.97,
+      "ohlc": [
+        17.53,
+        17.57,
+        17.26,
+        17.57
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.0785714285714285,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-27",
+      "code": "000823",
+      "industry": "S270202",
+      "top1": false,
+      "c": 22.56,
+      "ohlc": [
+        21.8,
+        23.85,
+        21.55,
+        22.04
+      ],
+      "phase": "REACCELERATING",
+      "atr": 1.6142857142857139,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-27",
+      "code": "002913",
+      "industry": "S270202",
+      "top1": false,
+      "c": 69.27,
+      "ohlc": [
+        69.25,
+        75.85,
+        67.83,
+        74.49
+      ],
+      "phase": "REPAIRING",
+      "atr": 5.466428571428572,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-27",
+      "code": "002815",
+      "industry": "S270202",
+      "top1": true,
+      "c": 16.79,
+      "ohlc": [
+        16.79,
+        17.78,
+        16.59,
+        17.59
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.1657142857142855,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-27",
+      "code": "601869",
+      "industry": "S730205",
+      "top1": false,
+      "c": 221.44,
+      "ohlc": [
+        230,
+        243.58,
+        228.88,
+        243.58
+      ],
+      "phase": "TRANSITION",
+      "atr": 17.284285714285716,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-27",
+      "code": "600487",
+      "industry": "S730205",
+      "top1": false,
+      "c": 38.13,
+      "ohlc": [
+        38.98,
+        41.94,
+        38.7,
+        41.94
+      ],
+      "phase": "TRANSITION",
+      "atr": 2.4792857142857136,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-27",
+      "code": "000070",
+      "industry": "S730205",
+      "top1": false,
+      "c": 11.78,
+      "ohlc": [
+        11.91,
+        12.58,
+        11.89,
+        12.45
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.6964285714285714,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-27",
+      "code": "002491",
+      "industry": "S730205",
+      "top1": false,
+      "c": 12.66,
+      "ohlc": [
+        12.97,
+        13.72,
+        12.69,
+        13.66
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.8807142857142856,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-27",
+      "code": "600105",
+      "industry": "S730205",
+      "top1": true,
+      "c": 20.98,
+      "ohlc": [
+        21.39,
+        23.08,
+        21.11,
+        23.08
+      ],
+      "phase": "TRANSITION",
+      "atr": 1.4457142857142864,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "600460",
+      "industry": "S270102",
+      "top1": true,
+      "c": 24,
+      "ohlc": [
+        23.83,
+        24.39,
+        23.61,
+        23.9
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.2071428571428566,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "605111",
+      "industry": "S270102",
+      "top1": false,
+      "c": 38.08,
+      "ohlc": [
+        37.67,
+        38.18,
+        36.72,
+        37.23
+      ],
+      "phase": "TRANSITION",
+      "atr": 2.406428571428571,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "600360",
+      "industry": "S270102",
+      "top1": false,
+      "c": 9.7,
+      "ohlc": [
+        9.5,
+        9.59,
+        9.29,
+        9.32
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.5985714285714285,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "002913",
+      "industry": "S270202",
+      "top1": false,
+      "c": 74.49,
+      "ohlc": [
+        71,
+        74.85,
+        70.81,
+        72.06
+      ],
+      "phase": "REACCELERATING",
+      "atr": 5.831428571428572,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "002916",
+      "industry": "S270202",
+      "top1": true,
+      "c": 247.41,
+      "ohlc": [
+        246.1,
+        254.5,
+        242.3,
+        248.05
+      ],
+      "phase": "REPAIRING",
+      "atr": 17.48785714285714,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "603386",
+      "industry": "S270202",
+      "top1": false,
+      "c": 17.57,
+      "ohlc": [
+        17.76,
+        18.99,
+        16.71,
+        17.19
+      ],
+      "phase": "REACCELERATING",
+      "atr": 1.1507142857142856,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "603920",
+      "industry": "S270202",
+      "top1": false,
+      "c": 40.09,
+      "ohlc": [
+        39.39,
+        41.37,
+        38.87,
+        39.99
+      ],
+      "phase": "INITIATING",
+      "atr": 2.785714285714286,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "002384",
+      "industry": "S270202",
+      "top1": false,
+      "c": 87.75,
+      "ohlc": [
+        87.67,
+        90.99,
+        86,
+        88.19
+      ],
+      "phase": "REPAIRING",
+      "atr": 6.682142857142858,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "600487",
+      "industry": "S730205",
+      "top1": false,
+      "c": 41.94,
+      "ohlc": [
+        41.87,
+        43.36,
+        41.1,
+        41.48
+      ],
+      "phase": "REPAIRING",
+      "atr": 2.6035714285714278,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "000070",
+      "industry": "S730205",
+      "top1": false,
+      "c": 12.45,
+      "ohlc": [
+        12.35,
+        12.68,
+        12.22,
+        12.28
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.7350000000000001,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "601869",
+      "industry": "S730205",
+      "top1": true,
+      "c": 243.58,
+      "ohlc": [
+        250.66,
+        267.1,
+        250.1,
+        257.1
+      ],
+      "phase": "TRANSITION",
+      "atr": 17.889285714285716,
+      "overheat": false
+    },
+    {
+      "date": "2026-11-30",
+      "code": "600522",
+      "industry": "S730205",
+      "top1": false,
+      "c": 24.61,
+      "ohlc": [
+        24.1,
+        24.67,
+        23.7,
+        23.88
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.2371428571428567,
+      "overheat": true
+    },
+    {
+      "date": "2026-11-30",
+      "code": "002491",
+      "industry": "S730205",
+      "top1": false,
+      "c": 13.66,
+      "ohlc": [
+        13.59,
+        14.66,
+        13.43,
+        13.99
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.9235714285714286,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "000823",
+      "industry": "S270202",
+      "top1": false,
+      "c": 24.24,
+      "ohlc": [
+        24,
+        24.46,
+        23.3,
+        24.15
+      ],
+      "phase": "REACCELERATING",
+      "atr": 1.8178571428571426,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-01",
+      "code": "002815",
+      "industry": "S270202",
+      "top1": true,
+      "c": 18.4,
+      "ohlc": [
+        18.18,
+        20,
+        17.87,
+        18.81
+      ],
+      "phase": "REACCELERATING",
+      "atr": 1.2464285714285712,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-01",
+      "code": "002141",
+      "industry": "S270202",
+      "top1": false,
+      "c": 4.82,
+      "ohlc": [
+        4.85,
+        4.92,
+        4.8,
+        4.89
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.30071428571428566,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "605058",
+      "industry": "S270202",
+      "top1": false,
+      "c": 47.88,
+      "ohlc": [
+        47.8,
+        48.64,
+        46.41,
+        47.23
+      ],
+      "phase": "REPAIRING",
+      "atr": 4.187142857142858,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "002436",
+      "industry": "S270202",
+      "top1": false,
+      "c": 30.53,
+      "ohlc": [
+        31.45,
+        33.58,
+        31.08,
+        33.58
+      ],
+      "phase": "REPAIRING",
+      "atr": 2.1049999999999995,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-01",
+      "code": "002491",
+      "industry": "S730205",
+      "top1": false,
+      "c": 13.99,
+      "ohlc": [
+        14.13,
+        14.98,
+        13.9,
+        14.68
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.9335714285714286,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "601869",
+      "industry": "S730205",
+      "top1": true,
+      "c": 257.1,
+      "ohlc": [
+        262.01,
+        282.81,
+        262.01,
+        282.81
+      ],
+      "phase": "TRANSITION",
+      "atr": 17.74214285714286,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-01",
+      "code": "000070",
+      "industry": "S730205",
+      "top1": false,
+      "c": 12.28,
+      "ohlc": [
+        12.43,
+        12.81,
+        12.4,
+        12.69
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.7214285714285714,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "600522",
+      "industry": "S730205",
+      "top1": false,
+      "c": 23.88,
+      "ohlc": [
+        24.14,
+        24.95,
+        24.1,
+        24.69
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.2085714285714282,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-01",
+      "code": "603042",
+      "industry": "S730205",
+      "top1": false,
+      "c": 11.86,
+      "ohlc": [
+        11.98,
+        12.48,
+        11.97,
+        12.36
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.8342857142857142,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "003026",
+      "industry": "S270103",
+      "top1": false,
+      "c": 26.61,
+      "ohlc": [
+        26.33,
+        26.92,
+        26.3,
+        26.41
+      ],
+      "phase": "TRANSITION",
+      "atr": 1.4542857142857142,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002119",
+      "industry": "S270103",
+      "top1": false,
+      "c": 20.66,
+      "ohlc": [
+        20.5,
+        20.78,
+        20.13,
+        20.41
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.3271428571428576,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "605358",
+      "industry": "S270103",
+      "top1": false,
+      "c": 30.63,
+      "ohlc": [
+        30.51,
+        31.53,
+        30.27,
+        30.88
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.8621428571428573,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002409",
+      "industry": "S270103",
+      "top1": true,
+      "c": 93.1,
+      "ohlc": [
+        92.88,
+        97.22,
+        91.2,
+        94.03
+      ],
+      "phase": "REPAIRING",
+      "atr": 6.3571428571428585,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "600206",
+      "industry": "S270103",
+      "top1": false,
+      "c": 44.93,
+      "ohlc": [
+        44.2,
+        46.98,
+        43.99,
+        45.09
+      ],
+      "phase": "TRANSITION",
+      "atr": 3.28,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "600584",
+      "industry": "S270107",
+      "top1": true,
+      "c": 62.32,
+      "ohlc": [
+        62.2,
+        62.49,
+        60.7,
+        60.9
+      ],
+      "phase": "INITIATING",
+      "atr": 3.5849999999999995,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002185",
+      "industry": "S270107",
+      "top1": false,
+      "c": 14.97,
+      "ohlc": [
+        14.8,
+        15.05,
+        14.67,
+        14.77
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.8221428571428572,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002156",
+      "industry": "S270107",
+      "top1": false,
+      "c": 45.63,
+      "ohlc": [
+        45.39,
+        45.99,
+        44.92,
+        45.12
+      ],
+      "phase": "TRANSITION",
+      "atr": 3.005714285714286,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002077",
+      "industry": "S270107",
+      "top1": false,
+      "c": 13.9,
+      "ohlc": [
+        13.55,
+        13.88,
+        13.4,
+        13.47
+      ],
+      "phase": "TRANSITION",
+      "atr": 0.8814285714285716,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "603005",
+      "industry": "S270107",
+      "top1": false,
+      "c": 22.58,
+      "ohlc": [
+        22.32,
+        22.71,
+        22.29,
+        22.35
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.2128571428571429,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "603186",
+      "industry": "S270202",
+      "top1": false,
+      "c": 157.89,
+      "ohlc": [
+        158.18,
+        165.59,
+        154.39,
+        154.98
+      ],
+      "phase": "REPAIRING",
+      "atr": 12.489285714285712,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002916",
+      "industry": "S270202",
+      "top1": true,
+      "c": 265,
+      "ohlc": [
+        263.67,
+        267.5,
+        250.62,
+        254.5
+      ],
+      "phase": "REPAIRING",
+      "atr": 17.42928571428571,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "600601",
+      "industry": "S270202",
+      "top1": false,
+      "c": 9.85,
+      "ohlc": [
+        10,
+        10.6,
+        9.88,
+        9.98
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.555,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "001389",
+      "industry": "S270202",
+      "top1": false,
+      "c": 99.39,
+      "ohlc": [
+        99,
+        101.4,
+        97.7,
+        98.92
+      ],
+      "phase": "REPAIRING",
+      "atr": 6.9292857142857125,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002913",
+      "industry": "S270202",
+      "top1": false,
+      "c": 76.23,
+      "ohlc": [
+        75.01,
+        77.24,
+        73.31,
+        74
+      ],
+      "phase": "TRANSITION",
+      "atr": 5.724285714285713,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "601869",
+      "industry": "S730205",
+      "top1": true,
+      "c": 282.81,
+      "ohlc": [
+        282.82,
+        294.68,
+        278.93,
+        283.38
+      ],
+      "phase": "TRANSITION",
+      "atr": 18.114285714285714,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "600105",
+      "industry": "S730205",
+      "top1": false,
+      "c": 24.01,
+      "ohlc": [
+        23.94,
+        24.86,
+        23.77,
+        24.23
+      ],
+      "phase": "REPAIRING",
+      "atr": 1.4800000000000002,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "600487",
+      "industry": "S730205",
+      "top1": false,
+      "c": 43.26,
+      "ohlc": [
+        42.44,
+        43.66,
+        42.16,
+        42.6
+      ],
+      "phase": "REPAIRING",
+      "atr": 2.5014285714285704,
+      "overheat": true
+    },
+    {
+      "date": "2026-12-02",
+      "code": "000070",
+      "industry": "S730205",
+      "top1": false,
+      "c": 12.69,
+      "ohlc": [
+        12.55,
+        12.83,
+        12.5,
+        12.63
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.7207142857142859,
+      "overheat": false
+    },
+    {
+      "date": "2026-12-02",
+      "code": "002491",
+      "industry": "S730205",
+      "top1": false,
+      "c": 14.68,
+      "ohlc": [
+        14.74,
+        14.99,
+        14.36,
+        14.5
+      ],
+      "phase": "REPAIRING",
+      "atr": 0.9435714285714285,
+      "overheat": true
+    }
+  ]
+}
