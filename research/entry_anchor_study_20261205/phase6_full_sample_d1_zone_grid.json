@@ -7087,5 +7087,365 @@
         }
       }
     ]
+  },
+  "cappedATR": {
+    "note": "Post-hoc exploratory cap comparison, no independent validation, no execution authority. L=C-min(l*ATR,lcap*C/100), U=C+min(u*ATR,ucap*C/100).",
+    "tests": [
+      {
+        "d": {
+          "l": 0.5,
+          "u": 0.15,
+          "lcap": 2,
+          "ucap": 0.5
+        },
+        "train": {
+          "n": 71,
+          "touch": 68,
+          "closeAtOrAboveUpper": 18,
+          "closeBelow": 19,
+          "missUp": 2,
+          "open": 54,
+          "widthPct": 1.9668563523087403
+        },
+        "test": {
+          "n": 63,
+          "touch": 52,
+          "closeAtOrAboveUpper": 17,
+          "closeBelow": 15,
+          "missUp": 11,
+          "open": 42,
+          "widthPct": 2.3463317937816317
+        },
+        "all": {
+          "n": 134,
+          "touch": 120,
+          "closeAtOrAboveUpper": 35,
+          "closeBelow": 34,
+          "missUp": 13,
+          "open": 96,
+          "widthPct": 2.145266447926592
+        },
+        "top1": {
+          "n": 13,
+          "touch": 10,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 3,
+          "missUp": 3,
+          "open": 10,
+          "widthPct": 2.3566977212533917
+        },
+        "healthy": {
+          "n": 23,
+          "touch": 17,
+          "closeAtOrAboveUpper": 6,
+          "closeBelow": 6,
+          "missUp": 6,
+          "open": 11,
+          "widthPct": 2.500000000000001
+        },
+        "defensive": {
+          "n": 30,
+          "touch": 25,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 4,
+          "missUp": 5,
+          "open": 21,
+          "widthPct": 2.5000000000000004
+        },
+        "unknown": {
+          "n": 10,
+          "touch": 10,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 5,
+          "missUp": 0,
+          "open": 10,
+          "widthPct": 1.5318903008242761
+        }
+      },
+      {
+        "d": {
+          "l": 0.75,
+          "u": 0.25,
+          "lcap": 3,
+          "ucap": 1
+        },
+        "train": {
+          "n": 71,
+          "touch": 69,
+          "closeAtOrAboveUpper": 15,
+          "closeBelow": 13,
+          "missUp": 2,
+          "open": 60,
+          "widthPct": 3.080751354873312
+        },
+        "test": {
+          "n": 63,
+          "touch": 57,
+          "closeAtOrAboveUpper": 18,
+          "closeBelow": 8,
+          "missUp": 6,
+          "open": 46,
+          "widthPct": 3.73916735062864
+        },
+        "all": {
+          "n": 134,
+          "touch": 126,
+          "closeAtOrAboveUpper": 33,
+          "closeBelow": 21,
+          "missUp": 8,
+          "open": 106,
+          "widthPct": 3.3903051439224585
+        },
+        "top1": {
+          "n": 13,
+          "touch": 11,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 2,
+          "missUp": 2,
+          "open": 10,
+          "widthPct": 3.7558663167211943
+        },
+        "healthy": {
+          "n": 23,
+          "touch": 19,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 2,
+          "missUp": 4,
+          "open": 13,
+          "widthPct": 4.000000000000001
+        },
+        "defensive": {
+          "n": 30,
+          "touch": 28,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 2,
+          "missUp": 2,
+          "open": 23,
+          "widthPct": 4.000000000000001
+        },
+        "unknown": {
+          "n": 10,
+          "touch": 10,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 4,
+          "missUp": 0,
+          "open": 10,
+          "widthPct": 2.356754308960428
+        }
+      },
+      {
+        "d": {
+          "l": 0.75,
+          "u": 0.15,
+          "lcap": 3,
+          "ucap": 0.75
+        },
+        "train": {
+          "n": 71,
+          "touch": 69,
+          "closeAtOrAboveUpper": 18,
+          "closeBelow": 13,
+          "missUp": 2,
+          "open": 60,
+          "widthPct": 2.79490269703325
+        },
+        "test": {
+          "n": 63,
+          "touch": 53,
+          "closeAtOrAboveUpper": 17,
+          "closeBelow": 8,
+          "missUp": 10,
+          "open": 46,
+          "widthPct": 3.491441091756252
+        },
+        "all": {
+          "n": 134,
+          "touch": 122,
+          "closeAtOrAboveUpper": 35,
+          "closeBelow": 21,
+          "missUp": 12,
+          "open": 106,
+          "widthPct": 3.1223797035074967
+        },
+        "top1": {
+          "n": 13,
+          "touch": 11,
+          "closeAtOrAboveUpper": 5,
+          "closeBelow": 2,
+          "missUp": 2,
+          "open": 10,
+          "widthPct": 3.5072027619721524
+        },
+        "healthy": {
+          "n": 23,
+          "touch": 18,
+          "closeAtOrAboveUpper": 6,
+          "closeBelow": 2,
+          "missUp": 5,
+          "open": 13,
+          "widthPct": 3.7499999999999996
+        },
+        "defensive": {
+          "n": 30,
+          "touch": 25,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 2,
+          "missUp": 5,
+          "open": 23,
+          "widthPct": 3.7500000000000004
+        },
+        "unknown": {
+          "n": 10,
+          "touch": 10,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 4,
+          "missUp": 0,
+          "open": 10,
+          "widthPct": 2.1210788780643837
+        }
+      },
+      {
+        "d": {
+          "l": 0.5,
+          "u": 0.25,
+          "lcap": 2,
+          "ucap": 1
+        },
+        "train": {
+          "n": 71,
+          "touch": 68,
+          "closeAtOrAboveUpper": 15,
+          "closeBelow": 19,
+          "missUp": 2,
+          "open": 54,
+          "widthPct": 2.3105635161549833
+        },
+        "test": {
+          "n": 63,
+          "touch": 57,
+          "closeAtOrAboveUpper": 18,
+          "closeBelow": 15,
+          "missUp": 6,
+          "open": 43,
+          "widthPct": 2.80437551297148
+        },
+        "all": {
+          "n": 134,
+          "touch": 125,
+          "closeAtOrAboveUpper": 33,
+          "closeBelow": 34,
+          "missUp": 8,
+          "open": 97,
+          "widthPct": 2.5427288579418432
+        },
+        "top1": {
+          "n": 13,
+          "touch": 11,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 3,
+          "missUp": 2,
+          "open": 10,
+          "widthPct": 2.8168997375408957
+        },
+        "healthy": {
+          "n": 23,
+          "touch": 19,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 6,
+          "missUp": 4,
+          "open": 11,
+          "widthPct": 3.0000000000000004
+        },
+        "defensive": {
+          "n": 30,
+          "touch": 28,
+          "closeAtOrAboveUpper": 7,
+          "closeBelow": 4,
+          "missUp": 2,
+          "open": 22,
+          "widthPct": 3
+        },
+        "unknown": {
+          "n": 10,
+          "touch": 10,
+          "closeAtOrAboveUpper": 4,
+          "closeBelow": 5,
+          "missUp": 0,
+          "open": 10,
+          "widthPct": 1.767565731720321
+        }
+      },
+      {
+        "d": {
+          "l": 0.75,
+          "u": 0,
+          "lcap": 3,
+          "ucap": 0
+        },
+        "train": {
+          "n": 71,
+          "touch": 69,
+          "closeAtOrAboveUpper": 28,
+          "closeBelow": 13,
+          "missUp": 2,
+          "open": 50,
+          "widthPct": 2.3105635161549833
+        },
+        "test": {
+          "n": 63,
+          "touch": 50,
+          "closeAtOrAboveUpper": 19,
+          "closeBelow": 8,
+          "missUp": 13,
+          "open": 40,
+          "widthPct": 2.80437551297148
+        },
+        "all": {
+          "n": 134,
+          "touch": 119,
+          "closeAtOrAboveUpper": 47,
+          "closeBelow": 21,
+          "missUp": 15,
+          "open": 90,
+          "widthPct": 2.5427288579418432
+        },
+        "top1": {
+          "n": 13,
+          "touch": 10,
+          "closeAtOrAboveUpper": 6,
+          "closeBelow": 2,
+          "missUp": 3,
+          "open": 8,
+          "widthPct": 2.8168997375408957
+        },
+        "healthy": {
+          "n": 23,
+          "touch": 16,
+          "closeAtOrAboveUpper": 6,
+          "closeBelow": 2,
+          "missUp": 7,
+          "open": 13,
+          "widthPct": 3.0000000000000013
+        },
+        "defensive": {
+          "n": 30,
+          "touch": 24,
+          "closeAtOrAboveUpper": 8,
+          "closeBelow": 2,
+          "missUp": 6,
+          "open": 19,
+          "widthPct": 3.000000000000001
+        },
+        "unknown": {
+          "n": 10,
+          "touch": 10,
+          "closeAtOrAboveUpper": 5,
+          "closeBelow": 4,
+          "missUp": 0,
+          "open": 8,
+          "widthPct": 1.7675657317203222
+        }
+      }
+    ]
   }
 }
