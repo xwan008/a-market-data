@@ -34,6 +34,13 @@ on:
       - 'tests/test_theme_handoff_routes.py'
       - 'skill/TREND_HANDOFF_ROUTING_OVERRIDE.md'
       - '.github/workflows/run-trend-buy-formal.yml'
+      - 'validation/archive_signals.py'
+      - 'validation/buy_archive_revision.py'
+      - 'validation/analyze.py'
+      - 'validation/test_buy_archive_revision.py'
+      - 'validation/archive/**'
+      - 'validation/archive_sync_state.json'
+      - '.github/workflows/validation-archive.yml'
   push:
     branches:
       - main
@@ -70,6 +77,11 @@ on:
       - 'tests/test_theme_handoff_routes.py'
       - 'skill/TREND_HANDOFF_ROUTING_OVERRIDE.md'
       - '.github/workflows/run-trend-buy-formal.yml'
+      - 'validation/archive_signals.py'
+      - 'validation/buy_archive_revision.py'
+      - 'validation/analyze.py'
+      - 'validation/test_buy_archive_revision.py'
+      - '.github/workflows/validation-archive.yml'
       - '.github/workflows/validate-trend-buy.yml'
   workflow_dispatch:
 
@@ -111,6 +123,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_trend_buy_full_pipeline.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_admission.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_top1_integration.py' -v
+      - name: Test effective history and immutable revision archive
+        run: python -m unittest discover -s validation -p 'test_*.py' -v
       - name: Unit-test shard momentum and frozen-date gates
         run: python -m unittest discover -s tests -p 'test_price_inputs.py' -v
       - name: Refresh frozen 65-day shard technical evidence

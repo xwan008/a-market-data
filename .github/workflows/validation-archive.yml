@@ -7,6 +7,11 @@ on:
     branches: [main]
     paths:
       - "research/trend_buy_handoff.json"
+      - "validation/archive/**"
+      - "validation/archive_signals.py"
+      - "validation/buy_archive_revision.py"
+      - "validation/analyze.py"
+      - ".github/workflows/validation-archive.yml"
   # GITHUB_TOKEN commits from the formal workflow do not trigger push workflows.
   # Observe the workflow completion instead; archive_signals.py independently
   # verifies that all four official files form a complete same-day publication.
@@ -35,12 +40,13 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Test validation logic without invoking research jobs
         run: python -m unittest discover -s validation -p 'test_*.py' -v
-      - name: Archive today's verified formal results if available
+      - name: Reconcile published formal pairs from pinned main history
         run: python validation/archive_signals.py
       - name: Capture completed-day prices and recompute analysis
         run: python validation/analyze.py
@@ -70,5 +76,7 @@ jobs:
             exit 0
           fi
           git commit -m "data(validation): archive formal signals and observed outcomes"
-          git pull --rebase origin main
+          # Never rebase metrics calculated from an outdated archive onto a
+          # newer formal publication. A non-fast-forward fails closed; the
+          # existing next formal completion / scheduled fallback recomputes.
           git push origin HEAD:main
