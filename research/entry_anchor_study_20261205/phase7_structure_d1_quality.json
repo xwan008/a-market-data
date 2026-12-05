@@ -14197,7 +14197,7 @@
       "published": [
         {
           "mode": "breakout",
-          "p": "收盘确认突破已有压力位；如有效跌回本次突破价下方则本次交易假设失效",
+          "p": 9.118,
           "threshold": 9.118,
           "lo": 9.118,
           "hi": 9.25,
@@ -14215,7 +14215,8 @@
           "lowBelowHypStop": false,
           "closeUpperPct": 0.216216216216214,
           "riskAtUpperPct": 2.118918918918916,
-          "rrAtUpper": null
+          "rrAtUpper": null,
+          "anchorApproximation": "formal entry lower, not verified underlying resistance"
         }
       ]
     },
@@ -15185,7 +15186,7 @@
       "published": [
         {
           "mode": "breakout",
-          "p": "收盘确认突破已有压力位；如有效跌回本次突破价下方则本次交易假设失效",
+          "p": 9.268,
           "threshold": 9.268,
           "lo": 9.268,
           "hi": 9.381,
@@ -15203,7 +15204,8 @@
           "lowBelowHypStop": true,
           "closeUpperPct": -3.8482038162242937,
           "riskAtUpperPct": 1.8867924528301845,
-          "rrAtUpper": null
+          "rrAtUpper": null,
+          "anchorApproximation": "formal entry lower, not verified underlying resistance"
         }
       ]
     },
@@ -25171,5 +25173,978 @@
       "breakoutTouch": 2,
       "breakoutProxy": 2
     }
+  },
+  "minuteAudit": {
+    "scope": "Latest four historical partial snapshots, 11 WAIT paths, 2 READY missing. Observed minute samples through approximately 14:27/28, not tick fills; retrospective reconstruction; not evidence data was available at historical signal time; fund/board as published separately; no verified orders.",
+    "sources": [
+      {
+        "ref": "b27fab3bea1c8d08b842cb15bd42d5383c076b82",
+        "blob": "1c5139a1437c14f2783a8c0bcad357143da218fd"
+      },
+      {
+        "ref": "dbd9b70f91f054a002f7eb61708c138bbe1091a9",
+        "blob": "1b8ceb2bbf3c0f3b6468529b3ea6c27ae122783d"
+      },
+      {
+        "ref": "10bb7e9d9e3bace1816dd0a7cbe8d0eed02540fb",
+        "blob": "8589d34a9c78d4d96c712c7838686274419bead9"
+      },
+      {
+        "ref": "ce997a4698813ba179b0c55c123aa5e7e9536064",
+        "blob": "8b209f047175de4041cf5ea46445bd9bcf74d9cd"
+      }
+    ],
+    "previousAuditBlob": "f79397160e1da49dcc2933545164c1b784c46a43",
+    "stats": {
+      "split": {
+        "withScenarioAndMinute": 6,
+        "dayTouch": 5,
+        "exact": 5,
+        "recovery": 4,
+        "postHypStop": 1
+      },
+      "published": {
+        "withScenarioAndMinute": 9,
+        "dayTouch": 6,
+        "exact": 4,
+        "recovery": 4,
+        "postHypStop": 3
+      }
+    },
+    "rows": [
+      {
+        "date": "2026-11-25",
+        "code": "601328",
+        "reason": "NO_LOCATED_MINUTE_PATH",
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "shallow",
+            "p": 9.1,
+            "lo": 9.045357142857142,
+            "hi": 9.14,
+            "touch": true
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 9.118,
+            "lo": 9.118,
+            "hi": 9.25,
+            "touch": true
+          }
+        ]
+      },
+      {
+        "date": "2026-11-26",
+        "code": "601328",
+        "reason": "NO_LOCATED_MINUTE_PATH",
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "shallow",
+            "p": 9.25,
+            "lo": 9.19357142857143,
+            "hi": 9.27,
+            "touch": true
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 9.268,
+            "lo": 9.268,
+            "hi": 9.381,
+            "touch": true
+          }
+        ]
+      },
+      {
+        "date": "2026-11-27",
+        "code": "002815",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 16.79,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 17.61
+        },
+        "received": "2026-11-30T14:27:50.199921+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-11-30T09:37:00+08:00",
+            "finishedAt": "2026-11-30T09:38:01.979867+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T10:37:00+08:00",
+            "finishedAt": "2026-11-30T10:38:03.580487+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T13:17:00+08:00",
+            "finishedAt": "2026-11-30T13:17:56.940105+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T14:27:00+08:00",
+            "finishedAt": "2026-11-30T14:28:57.804580+08:00",
+            "flow": "CUMULATIVE_SUPPORTED",
+            "board": "ok",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 15.86,
+            "lo": 15.86,
+            "hi": 15.86,
+            "stop": null,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 17.06,
+            "lo": 17.094,
+            "hi": 17.486,
+            "stop": 16.975,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "0931",
+              "price": 17.1
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "0953",
+              "price": 17.25
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 16.95,
+            "postSampleMax": 17.78,
+            "postSampleLowPct": -1.7391304347826098,
+            "postSampleHighPct": 3.0724637681159406,
+            "postSampleHypStopBreach": true
+          }
+        ]
+      },
+      {
+        "date": "2026-11-27",
+        "code": "600105",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 20.98,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 23.08
+        },
+        "received": "2026-11-30T14:27:48.374970+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-11-30T09:37:00+08:00",
+            "finishedAt": "2026-11-30T09:38:01.979867+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T10:37:00+08:00",
+            "finishedAt": "2026-11-30T10:38:03.580487+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T13:17:00+08:00",
+            "finishedAt": "2026-11-30T13:17:56.940105+08:00",
+            "flow": null,
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-11-30T14:27:00+08:00",
+            "finishedAt": "2026-11-30T14:28:57.804580+08:00",
+            "flow": "CUMULATIVE_SUPPORTED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "breakout",
+            "p": 21.48,
+            "lo": 21.52296,
+            "hi": 21.841428571428573,
+            "stop": 21.372600000000002,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "0932",
+              "price": 21.73
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "0937",
+              "price": 21.67
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 21.23,
+            "postSampleMax": 23.08,
+            "postSampleLowPct": -2.0304568527918843,
+            "postSampleHighPct": 6.5066912782648645,
+            "postSampleHypStopBreach": true
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 21.48,
+            "lo": 21.523,
+            "hi": 22.017,
+            "stop": 21.373,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "0932",
+              "price": 21.73
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "0934",
+              "price": 21.85
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 21.23,
+            "postSampleMax": 23.08,
+            "postSampleLowPct": -2.8375286041189995,
+            "postSampleHighPct": 5.629290617848959,
+            "postSampleHypStopBreach": true
+          },
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 21.368,
+            "lo": 20.727,
+            "hi": 21.795,
+            "stop": null,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "0930",
+              "price": 21.39
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "0937",
+              "price": 21.67
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 21.23,
+            "postSampleMax": 23.08,
+            "postSampleLowPct": -2.0304568527918843,
+            "postSampleHighPct": 6.5066912782648645,
+            "postSampleHypStopBreach": null
+          }
+        ]
+      },
+      {
+        "date": "2026-11-30",
+        "code": "600460",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 24,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 23.92
+        },
+        "received": "2026-12-01T14:27:36.627647+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-01T09:37:00+08:00",
+            "finishedAt": "2026-12-01T09:38:09.595515+08:00",
+            "flow": "UNVERIFIED",
+            "board": "ok",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T10:37:00+08:00",
+            "finishedAt": "2026-12-01T10:39:11.696775+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T13:17:00+08:00",
+            "finishedAt": "2026-12-01T13:18:21.292631+08:00",
+            "flow": "CUMULATIVE_SUPPORTED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T14:27:00+08:00",
+            "finishedAt": "2026-12-01T14:28:21.295053+08:00",
+            "flow": "CUMULATIVE_SUPPORTED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "pullback",
+            "p": 23.14,
+            "lo": 23.28,
+            "hi": 23.441785714285714,
+            "stop": 22.536428571428573,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          },
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 22.904,
+            "lo": 22.217,
+            "hi": 23.362,
+            "stop": null,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-11-30",
+        "code": "002916",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 247.41,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 249.31
+        },
+        "received": "2026-12-01T14:27:40.373094+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-01T09:37:00+08:00",
+            "finishedAt": "2026-12-01T09:38:09.595515+08:00",
+            "flow": "UNVERIFIED",
+            "board": "ok",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T10:37:00+08:00",
+            "finishedAt": "2026-12-01T10:39:11.696775+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T13:17:00+08:00",
+            "finishedAt": "2026-12-01T13:18:21.292631+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T14:27:00+08:00",
+            "finishedAt": "2026-12-01T14:28:21.295053+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 265.9,
+            "lo": 266.432,
+            "hi": 272.547,
+            "stop": 264.57,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-11-30",
+        "code": "601869",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 243.58,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 256.99
+        },
+        "received": "2026-12-01T14:27:37.429858+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-01T09:37:00+08:00",
+            "finishedAt": "2026-12-01T09:38:09.595515+08:00",
+            "flow": "UNVERIFIED",
+            "board": "ok",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T10:37:00+08:00",
+            "finishedAt": "2026-12-01T10:39:11.696775+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T13:17:00+08:00",
+            "finishedAt": "2026-12-01T13:18:21.292631+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-01T14:27:00+08:00",
+            "finishedAt": "2026-12-01T14:28:21.295053+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 234.841,
+            "lo": 227.796,
+            "hi": 239.538,
+            "stop": null,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-01",
+        "code": "002815",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 18.4,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 19.44
+        },
+        "received": "2026-12-02T14:27:48.628606+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-02T09:37:00+08:00",
+            "finishedAt": "2026-12-02T09:38:04.700703+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T10:37:00+08:00",
+            "finishedAt": "2026-12-02T10:37:55.857063+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T13:17:00+08:00",
+            "finishedAt": "2026-12-02T13:18:02.206889+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T14:27:00+08:00",
+            "finishedAt": "2026-12-02T14:28:18.323878+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "shallow",
+            "p": 17.78,
+            "lo": 17.848,
+            "hi": 18.091607142857143,
+            "stop": 17.156785714285714,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": {
+              "time": "0933",
+              "price": 18.03
+            },
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-01",
+        "code": "601869",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 257.1,
+        "minuteCount": 209,
+        "last": {
+          "time": "1427",
+          "price": 282.81
+        },
+        "received": "2026-12-02T14:27:48.631580+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-02T09:37:00+08:00",
+            "finishedAt": "2026-12-02T09:38:04.700703+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T10:37:00+08:00",
+            "finishedAt": "2026-12-02T10:37:55.857063+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T13:17:00+08:00",
+            "finishedAt": "2026-12-02T13:18:02.206889+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-02T14:27:00+08:00",
+            "finishedAt": "2026-12-02T14:28:18.323878+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": []
+      },
+      {
+        "date": "2026-12-02",
+        "code": "002409",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 93.1,
+        "minuteCount": 210,
+        "last": {
+          "time": "1428",
+          "price": 94.51
+        },
+        "received": "2026-12-03T14:28:20.025651+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-03T09:37:00+08:00",
+            "finishedAt": "2026-12-03T09:39:24.564632+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T10:37:00+08:00",
+            "finishedAt": "2026-12-03T10:38:41.645236+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T13:17:00+08:00",
+            "finishedAt": "2026-12-03T13:18:36.847256+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T14:27:00+08:00",
+            "finishedAt": "2026-12-03T14:28:38.887375+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "breakout",
+            "p": 93.68,
+            "lo": 93.86736,
+            "hi": 95.26928571428572,
+            "stop": 93.2116,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "1013",
+              "price": 93.99
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "1015",
+              "price": 93.91
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 93.5,
+            "postSampleMax": 97,
+            "postSampleLowPct": -0.43658822276647635,
+            "postSampleHighPct": 3.2903844106058955,
+            "postSampleHypStopBreach": false
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 93.68,
+            "lo": 93.867,
+            "hi": 96.022,
+            "stop": 93.212,
+            "dayTouch": true,
+            "dayProxy": true,
+            "firstExactHit": {
+              "time": "1013",
+              "price": 93.99
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "1015",
+              "price": 93.91
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 93.5,
+            "postSampleMax": 97,
+            "postSampleLowPct": -0.43658822276647635,
+            "postSampleHighPct": 3.2903844106058955,
+            "postSampleHypStopBreach": false
+          },
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 91.01,
+            "lo": 91.01,
+            "hi": 91.01,
+            "stop": null,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-02",
+        "code": "600584",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 62.32,
+        "minuteCount": 210,
+        "last": {
+          "time": "1428",
+          "price": 61.27
+        },
+        "received": "2026-12-03T14:28:19.408582+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-03T09:37:00+08:00",
+            "finishedAt": "2026-12-03T09:39:24.564632+08:00",
+            "flow": "UNVERIFIED",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T10:37:00+08:00",
+            "finishedAt": "2026-12-03T10:38:41.645236+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T13:17:00+08:00",
+            "finishedAt": "2026-12-03T13:18:36.847256+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T14:27:00+08:00",
+            "finishedAt": "2026-12-03T14:28:38.887375+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "UNRESOLVED",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "shallow",
+            "p": 60.84,
+            "lo": 60.4504,
+            "hi": 61.736250000000005,
+            "stop": 59.04750000000001,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": {
+              "time": "0931",
+              "price": 61.57
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "1355",
+              "price": 60.87
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 60.8,
+            "postSampleMax": 61.39,
+            "postSampleLowPct": -0.1149991785772908,
+            "postSampleHighPct": 0.8542796122884999,
+            "postSampleHypStopBreach": false
+          },
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 60.84,
+            "lo": 60.84,
+            "hi": 60.84,
+            "stop": null,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-02",
+        "code": "002916",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 265,
+        "minuteCount": 210,
+        "last": {
+          "time": "1428",
+          "price": 254.02
+        },
+        "received": "2026-12-03T14:28:20.818081+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-03T09:37:00+08:00",
+            "finishedAt": "2026-12-03T09:39:24.564632+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T10:37:00+08:00",
+            "finishedAt": "2026-12-03T10:38:41.645236+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T13:17:00+08:00",
+            "finishedAt": "2026-12-03T13:18:36.847256+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T14:27:00+08:00",
+            "finishedAt": "2026-12-03T14:28:38.887375+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "split",
+            "mode": "pullback",
+            "p": 254.5,
+            "lo": 257.05,
+            "hi": 258.8573214285714,
+            "stop": 245.78535714285715,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": {
+              "time": "1027",
+              "price": 258.38
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "1126",
+              "price": 257.5
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 251,
+            "postSampleMax": 260.3,
+            "postSampleLowPct": -2.5242718446601975,
+            "postSampleHighPct": 1.0873786407767039,
+            "postSampleHypStopBreach": false
+          },
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 254.5,
+            "lo": 254.5,
+            "hi": 254.5,
+            "stop": null,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-02",
+        "code": "601869",
+        "reason": "PARTIAL_SNAPSHOT",
+        "prev": 282.81,
+        "minuteCount": 210,
+        "last": {
+          "time": "1428",
+          "price": 285
+        },
+        "received": "2026-12-03T14:28:19.403144+08:00",
+        "missing": [],
+        "flowBoardSnapshots": [
+          {
+            "slot": "2026-12-03T09:37:00+08:00",
+            "finishedAt": "2026-12-03T09:39:24.564632+08:00",
+            "flow": "UNVERIFIED",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T10:37:00+08:00",
+            "finishedAt": "2026-12-03T10:38:41.645236+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T13:17:00+08:00",
+            "finishedAt": "2026-12-03T13:18:36.847256+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          },
+          {
+            "slot": "2026-12-03T14:27:00+08:00",
+            "finishedAt": "2026-12-03T14:28:38.887375+08:00",
+            "flow": "TENCENT_TURNOVER_BOUNDED_CANDIDATE",
+            "board": "PROXY_ONLY",
+            "formal": "WAIT",
+            "executable": false
+          }
+        ],
+        "scenarios": [
+          {
+            "family": "published",
+            "mode": "pullback",
+            "p": 267.1,
+            "lo": 267.1,
+            "hi": 267.1,
+            "stop": null,
+            "dayTouch": false,
+            "dayProxy": false,
+            "firstExactHit": null,
+            "firstThreePointRecoveryInBand": null,
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification"
+          },
+          {
+            "family": "published",
+            "mode": "breakout",
+            "p": 288.5,
+            "lo": 289.077,
+            "hi": 295.712,
+            "stop": 287.058,
+            "dayTouch": true,
+            "dayProxy": false,
+            "firstExactHit": {
+              "time": "0931",
+              "price": 291.89
+            },
+            "firstThreePointRecoveryInBand": {
+              "time": "0939",
+              "price": 292.48
+            },
+            "confirmationHypothesis": "observed prior at/below support or below breakout threshold, three contiguous minute points >= threshold and third in band; no flow or execution verification",
+            "postSampleMin": 279.4,
+            "postSampleMax": 294.39,
+            "postSampleLowPct": -4.472100656455158,
+            "postSampleHighPct": 0.6530361050328226,
+            "postSampleHypStopBreach": true
+          }
+        ]
+      }
+    ]
   }
 }
