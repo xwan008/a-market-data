@@ -582,6 +582,38 @@ def rss_probe(url):
     raw,_=get(url)
     return parse_rss_candidates(raw,url)
 
+FED_PRESS_PAGE="https://www.federalreserve.gov/newsevents/pressreleases.htm"
+FED_PRESS_FEED="https://www.federalreserve.gov/feeds/press_all.xml"
+NEWS_FEEDS={
+    "cns_finance_rss":("https://www.chinanews.com.cn/rss/finance.xml","macro_cn"),
+    "bbc_business_rss":("https://feeds.bbci.co.uk/news/business/rss.xml","macro_intl"),
+    "kr36_rss":("https://36kr.com/feed","tech_cn"),
+    "cns_society_rss":("https://www.chinanews.com.cn/rss/society.xml","society_cn"),
+    "bbc_world_rss":("https://feeds.bbci.co.uk/news/world/rss.xml","society_intl"),
+}
+def parse_fed_press_page(raw):
+    parser=Links()
+    parser.feed(raw.decode("utf-8",errors="replace"))
+    items=[]; seen=set()
+    for href,title in parser.links:
+        u=urlsplit(urljoin(FED_PRESS_PAGE,href))
+        if u.hostname!="www.federalreserve.gov" or not re.fullmatch(r"/newsevents/pressreleases/[a-z]+\d{8}[a-z]*\.htm",u.path,re.I):
+            continue
+        if len(title)<15 or u.geturl() in seen: continue
+        seen.add(u.geturl())
+        # URL date is discovery evidence, not a verified publication timestamp.
+        items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
+    if not items: raise ValueError("FED_PRESS_ARTICLE_LINKS_MISSING")
+    return {"source_url":FED_PRESS_PAGE,"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+def fed_press():
+    try:
+        return rss_probe(FED_PRESS_FEED)
+    except Exception as exc:
+        raw,kind=get(FED_PRESS_PAGE)
+        if kind!="text/html": raise ValueError("FED_PRESS_EXPECTED_HTML")
+        return {**parse_fed_press_page(raw),"primary_error":error_label(exc)}
+
+
 
 
 CUSTOMS_2026="https://www.yntw.com/2026/03/37321.html"
@@ -849,6 +881,10 @@ def extra_test():
     except ValueError: pass
     else: raise AssertionError("HTML is not RSS")
     print("2 RSS checks passed")
+    p=b'<a href="/newsevents/pressreleases/monetary20261209a.htm">Federal Reserve policy release fixture</a><a href="/newsevents/pressreleases.htm">Press releases archive</a>'
+    f=parse_fed_press_page(p)
+    assert f["count"]==1 and f["items"][0]["published_at"] is None
+    print("Fed fallback preserves article identity without invented timestamp")
     for key,name,symbol in (("wti","Crude Oil Jan 27","CLF27.NYM"),):
         assert contract_identity(key,name,dt.datetime(2026,12,6,tzinfo=UTC))[0]==symbol
     try: contract_identity("wti","Gold Feb 27",dt.datetime(2026,12,6,tzinfo=UTC))
@@ -890,12 +926,13 @@ def main():
             ("customs_annual_schedule",customs_calendar,CUSTOMS_2026),
             ("fed_meeting_calendar",fed_calendar,FED_CAL),
             ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
-            ("fed_press_rss",lambda:rss_probe("https://www.federalreserve.gov/feeds/press_all.xml"),"https://www.federalreserve.gov/feeds/press_all.xml"),
+            ("fed_press_rss",fed_press,FED_PRESS_FEED),
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss"),
             ("hstech_official_close",hstech_official_close,HSI_OFFICIAL)]
+    jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
              ("hot_aggregate",hot_aggregate,HOT_AGG)]
