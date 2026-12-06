@@ -40,6 +40,8 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
             if key in PUBLIC_COMMODITIES:
                 gap["required_identity"]={"symbol":YAHOO[key][0],"instrument_type":YAHOO[key][1],"currency":YAHOO[key][3],"unit":YAHOO[key][4]}
                 gap["preferred_source"]=PUBLIC_COMMODITIES[key][0]
+                if key in ("gold","silver"):
+                    gap["permitted_reference"]="Sina London spot-linked CFD, label source and quote time; not a futures contract or official fixing."
                 gap["alternate_sources"]=["https://www.lme.com/en/Market-data/Reports-and-data/LME-Official-Prices","https://www.lme.com/en/market-data/reports-and-data/lme-closing-prices"] if key=="copper" else []
                 if s.get("status")=="CANDIDATE_ONLY":
                     gap["unverified_candidate"]=s["selected"]
@@ -85,7 +87,7 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
         gaps.append({"module":"calendar","key":"bls","reason":["SCHEDULE_SOURCE_FAILED_OR_MISSING"]})
     # Human/model review remains explicitly separate from mechanical checks.
     research_tasks=[
-        "市场：仅针对market_gaps或异常日期、具体期货口径进行可信来源补查，不重复搜索机械校验通过的常规价格；模型不得自行填补价格。黄金/白银必须为XAU/USD、XAG/USD现货，铜必须为LME三个月期铜美元/公吨，不得采用COMEX替代；对日期型报价核验最新有效交易日、报价系列及同口径涨跌幅，不假造收盘时间。核验交易所临时调整或异常交易日，任何冲突保持阻断。",
+        "市场：仅针对market_gaps或异常日期、具体期货口径进行可信来源补查，不重复搜索机械校验通过的常规价格；模型不得自行填补价格。黄金/白银必须为XAU/USD、XAG/USD现货或明确标注的新浪伦敦金银现货关联CFD参考报价，不能称为官方现货定盘；核验报价时间、最近有效交易时段及前一参考价的涨跌幅，不将北京时间跨午夜的自然日期直接作为交易日。铜必须为LME三个月期铜美元/公吨，不得采用COMEX替代；对日期型报价核验最新有效交易日、报价系列及同口径涨跌幅，不假造收盘时间。核验交易所临时调整或异常交易日，任何冲突保持阻断。",
         "宏观和科技：中国及国际分别扫描，使用本期新增与原文核验；RSS仅为候选，未知发布时间不能证明本期。",
         "社会：中国及国际分别完成有效扫描。热榜是候选入口，不是事实或公众观点；读取实质内容、按信息价值筛选，未确认属于本期不收录；补查未覆盖区域。",
         "日程：中国与国际分别核验最新调整和必要的其他重要事件，日期精度保持，不猜测时刻；不把无重要新增当采集失败。",
