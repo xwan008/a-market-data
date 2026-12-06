@@ -72,8 +72,13 @@ def normalize(probe, cutoff, expected_dates=None):
             return None
         q=r["data"]
         sym,kind,_,currency,unit=YAHOO[key]
-        if (q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"])!=(sym,kind,currency,unit):
+        if (q["provider_symbol"],q["instrument_type"],q["expected_unit"])!=(sym,kind,unit):
             raise ValueError("BAR_IDENTITY_OR_UNIT")
+        if key=="hstech":
+            if q["provider_currency"] not in (None,"HKD") or q["provider_name"]!="Hang Seng TECH Index" or q["provider_timezone"]!="Asia/Hong_Kong":
+                raise ValueError("HSTECH_IDENTITY_OR_UNIT")
+        elif q["provider_currency"]!=currency:
+            raise ValueError("BAR_CURRENCY_MISMATCH")
         bars=q["bars"]
         if not bars:
             raise ValueError("NO_BARS")
@@ -95,7 +100,7 @@ def normalize(probe, cutoff, expected_dates=None):
         # Adjacent bars need not be adjacent exchange sessions. Contract rolls
         # also make cross-bar futures comparisons unsafe; omit percentage.
         return {"market_id":key,"provider":"yahoo","provider_symbol":sym,
-                "provider_name":q["provider_name"],"price":price,"change_pct":None,
+                "provider_name":q["provider_name"],"provider_currency":q["provider_currency"],"reference_currency":currency,"price":price,"change_pct":None,
                 "unit":unit,"trade_date":last["provider_local_date"],
                 "bar_start_at":last["bar_start_at"],"observed_at":r["finished_at"],
                 "source":r["source"],"quote_type":"supplier_daily_bar_close_candidate",
@@ -131,6 +136,8 @@ def normalize(probe, cutoff, expected_dates=None):
         reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
         if key in FUTURES:
             reasons.append("CONTRACT_UNIT_AND_ROLL_UNVERIFIED")
+        if key=="hstech" and chosen.get("provider_currency") is None:
+            reasons.append("PROVIDER_CURRENCY_ABSENT_INDEX_POINTS_ONLY")
         if stamp(chosen["observed_at"])>cutoff:
             reasons.append("OBSERVED_AFTER_CUTOFF")
         if not expected_dates.get(key):
