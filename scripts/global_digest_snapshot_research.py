@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, STATMUSE_SPOT
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -137,11 +137,19 @@ def normalize(probe, cutoff, expected_dates=None):
         q=r["data"]
         sym,kind,zone,currency,unit=YAHOO[key]
         url,name=PUBLIC_COMMODITIES[key]
+        expected_quote="westmetall_lme_three_month_daily_reference"
+        provider="westmetall"
         if key!="copper":
             zone="UTC"
-            year=stamp(r["finished_at"]).year
-            url=f"https://datafeed.dukascopy.com/datafeed/{sym.replace('/','')}/{year}/BID_candles_day_1.bi5"
-        expected_quote="westmetall_lme_three_month_daily_reference" if key=="copper" else "dukascopy_spot_bid_daily_close"
+            if q.get("quote_type")=="statmuse_spot_daily_close":
+                url=STATMUSE_SPOT[key]
+                expected_quote="statmuse_spot_daily_close"
+                provider="statmuse"
+            else:
+                year=stamp(r["finished_at"]).year
+                url=f"https://datafeed.dukascopy.com/datafeed/{sym.replace('/','')}/{year}/BID_candles_day_1.bi5"
+                expected_quote="dukascopy_spot_bid_daily_close"
+                provider="dukascopy"
         if (q["market_id"],q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"],q["provider_name"],q["source_url"],q["provider_timezone"],q["quote_type"])!=(key,sym,kind,currency,unit,name,url,zone,expected_quote):
             raise ValueError("PUBLIC_COMMODITY_IDENTITY_OR_UNIT")
         if q.get("time_precision")!="date":
@@ -152,7 +160,7 @@ def normalize(probe, cutoff, expected_dates=None):
             raise ValueError("PUBLIC_COMMODITY_DATE_ORDER")
         for b in bars: positive(b["close"])
         last=bars[-1]
-        return {"market_id":key,"provider":"dukascopy" if key!="copper" else "westmetall",
+        return {"market_id":key,"provider":provider,
                 "provider_symbol":sym,"provider_name":name,"instrument_type":kind,
                 "provider_currency":currency,"unit":unit,"price":positive(last["close"]),
                 "change_pct":None,"trade_date":last["provider_local_date"],"observed_at":r["finished_at"],
