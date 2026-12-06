@@ -154,6 +154,7 @@ jobs:
           print('TOP1_HANDOFF_SCOPE_VERIFIED',len(h['items']))
           PY
       - name: Atomically publish both artifacts and verify main readback
+        id: formal_publish
         if: steps.admission.outputs.should_run == 'true'
         run: |
           set -euo pipefail
@@ -198,3 +199,8 @@ jobs:
           assert h['source_formal_blob_sha']==sha
           print('FINAL_MAIN_HANDOFF_READBACK_OK',f['trade_date'],f['run_id'],sha,len(h['items']))
           PY
+
+      - name: Freeze prospective TOP1 price evidence after formal readback
+        if: steps.formal_publish.outcome == 'success'
+        continue-on-error: true
+        run: bash scripts/append_entry_forward.sh freeze

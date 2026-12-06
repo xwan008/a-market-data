@@ -1,0 +1,281 @@
+{
+  "version": "UNIFIED_ENTRY_V1",
+  "model": "current ChatGPT direct reasoning, not separate API",
+  "scope": "Historical exploratory rerun with preflight provided before model prediction; previously seen outcomes cannot be unlearned, no independent claim. Fixed one range per actual TOP1. Freeze before new scoring.",
+  "prompt": "仅使用每条已锁定TOP1的T日收盘事实、冻结资金/基本面叙述、行业市场环境与程序preflight。对每条采用相同综合研判方法直接输出一个次日低吸价格区间，目标[L_next,O_next]，不按未来突破回踩分流，不给备选，不使用旧报价。preflight允许时，原始报价下沿须不低于真实结构下限、上沿不超核验上限；未知阻力明示。preflight不允许时可输出单一观察价，不冒充有效买单。无必要数据则null。",
+  "predictions": [
+    {
+      "code": "601328",
+      "as_of_date": "2026-11-25",
+      "range": [
+        9.12,
+        9.19
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "跨日资金为正但当日流出、突破量不足，市场逆风；已确认边界9.119，选择边界上方低段。",
+      "uncertainty": "次日开盘未知，阻力未核实，不能宣称1.5R",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "601328",
+      "as_of_date": "2026-11-26",
+      "range": [
+        9.27,
+        9.33
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "多窗口持续流入、行业广度强，已有确认结构且下沿9.269，不低于该边界，避免远离收盘。",
+      "uncertainty": "次日开盘未知，阻力未核实，不能宣称1.5R",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "002815",
+      "as_of_date": "2026-11-27",
+      "range": [
+        16.35,
+        17.05
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "强市场与放量收高支持延续；修复尚未通过MA60，价格仅观察，预计近收盘浅回撤。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "600105",
+      "as_of_date": "2026-11-27",
+      "range": [
+        20.5,
+        21.35
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "行业强且收最高，但仍低于MA60和MA20，近端阻力21.48；观察收盘附近而非深度抄底。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "600460",
+      "as_of_date": "2026-11-30",
+      "range": [
+        23.25,
+        23.9
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "短期修复且20日资金仍弱，回吐风险高，选收盘下方至前高附近；未过MA60。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "002916",
+      "as_of_date": "2026-11-30",
+      "range": [
+        240,
+        250
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "连续涨停且资金净流入，强行业与短期高波动并存，观察收盘附近偏下，MA60未过。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "601869",
+      "as_of_date": "2026-11-30",
+      "range": [
+        235,
+        245.5
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "连续急涨但量能偏弱、长期均线仍下行，存在兑现风险；仅观察，不假设次日高开。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "002815",
+      "as_of_date": "2026-12-01",
+      "range": [
+        17.35,
+        18.1
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "多窗口资金支持但行业广度低、偏离均线过大，观察前高附近，缺确认结构。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "601869",
+      "as_of_date": "2026-12-01",
+      "range": [
+        246,
+        255
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "行业广度弱、当日资金流出且长上影，偏向更低价格观察，MA60门槛未过。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "002409",
+      "as_of_date": "2026-12-02",
+      "range": [
+        90.1,
+        93.5
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "连续上行且资金持续，日内较窄但近端压力仍在，观察浅回撤到近收盘，MA60未过。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "600584",
+      "as_of_date": "2026-12-02",
+      "range": [
+        60.4,
+        62
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "多日资金持续且涨幅较大，收盘距高点有空间，观察前高附近至收盘下方，缺独立确认。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "002916",
+      "as_of_date": "2026-12-02",
+      "range": [
+        254,
+        263
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "当日强资金但急涨且上影、远离MA20，观察前高附近及上方，MA60未过。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    },
+    {
+      "code": "601869",
+      "as_of_date": "2026-12-02",
+      "range": [
+        273,
+        284
+      ],
+      "price_basis": "completed_daily_bar",
+      "evidence_refs": [
+        "features",
+        "preflight",
+        "selection_evidence",
+        "fundamental_evidence",
+        "technical_context"
+      ],
+      "rationale": "涨停收高且资金共振，累计涨幅极大，保留浅回撤观察空间；MA60阻断，不预测必然延续。",
+      "uncertainty": "次日开盘及承接未知，结构未准入，仅研究观察",
+      "missing": [
+        "完整结构化资金时间序列未入包；使用同日正式研判叙述"
+      ]
+    }
+  ]
+}

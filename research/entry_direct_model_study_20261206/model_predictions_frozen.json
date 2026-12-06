@@ -1,0 +1,159 @@
+{
+  "version": "DIRECT_MODEL_EXPLORATORY_V1",
+  "scope": "Actual 13 historical TOP1, 11 priced + 2 NO_SETUP. Single model pass by current ChatGPT (not separate API invocation); prior conversation has aggregate historical results, not a blind or independent test. No outcome fields emitted in this pass before freezing. Missing full funds/basic fundamentals explicitly; no executable prices or risk approval.",
+  "prompt": "仅根据脱敏T日收盘特征，直接研判次日低吸价格位置；对原有突破情景另给开盘以上的突破预测区间；以T日收盘为0，单位T日ATR14。根据当日相对强弱、阶段、量价、板块和市场判断合理上下沿，不使用次日信息、不新增选股、无原有形态不授权、不编造止损或阻力。每条独立给区间和依据。",
+  "evaluation": "Compare all 13 low forecasts to fixed [-.75,0] and prior frozen ADmid75 if available; compare original modes only on exact matched sample IDs, separately pullback [L,O] and breakout [O,H]; report matched denominator, coverage/IoU/width, touch, recovery and closeBelow; point touches separate, no fill claims. No parameter changes after outcome read.",
+  "predictions": [
+    {
+      "id": "T1",
+      "low": [
+        -0.55,
+        0.05
+      ],
+      "breakout": [
+        0.15,
+        0.75
+      ],
+      "reason": "市场急跌但相对抗跌、温和量能；预计浅回踩，突破须越过日高附近。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T2",
+      "low": [
+        -0.35,
+        0.15
+      ],
+      "breakout": [
+        0.15,
+        0.65
+      ],
+      "reason": "行业上涨广度充分，连续抬升但量能平淡；预计浅回撤，突破靠近D日高。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T3",
+      "low": [
+        -0.45,
+        0.2
+      ],
+      "breakout": [
+        0.15,
+        0.8
+      ],
+      "reason": "放量强收盘且板块共振，存在高开和延续，也有急涨后的兑现压力；不追远价。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T4",
+      "low": [
+        -0.4,
+        0.15
+      ],
+      "breakout": [
+        0.35,
+        0.9
+      ],
+      "reason": "强收盘但前五日压力仍在收盘上方0.346ATR；低吸留浅回撤，突破围绕近端压力。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T5",
+      "low": [
+        -0.9,
+        -0.2
+      ],
+      "breakout": null,
+      "reason": "近三日快速反弹且低点未抬升，放量后回撤风险更大；偏向前五日高附近回踩观察。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T6",
+      "low": [
+        -0.35,
+        0.25
+      ],
+      "breakout": [
+        0.15,
+        0.8
+      ],
+      "reason": "强趋势、收于日高且行业共振，偏浅回撤，突破从D收盘上方开始，不假设继续涨停。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T7",
+      "low": [
+        -0.5,
+        0.1
+      ],
+      "breakout": null,
+      "reason": "近三日涨幅大、当日相对量能偏低，延续与获利回吐均可能；略偏下方。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T8",
+      "low": [
+        -0.95,
+        -0.25
+      ],
+      "breakout": null,
+      "reason": "近期急涨而行业广度仅37.5%，市场下跌；预测回撤位置，仅价格诊断，不改变无形态。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T9",
+      "low": [
+        -0.95,
+        -0.15
+      ],
+      "breakout": null,
+      "reason": "长上影、收盘位置较弱、板块广度仅25%，回撤风险偏高；仅价格诊断，不改变无形态。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T10",
+      "low": [
+        -0.5,
+        0.05
+      ],
+      "breakout": [
+        0.1,
+        0.65
+      ],
+      "reason": "修复趋势、涨幅偏大但D日窄幅，近端前高略高于收盘；预估浅回踩与近端突破。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T11",
+      "low": [
+        -0.65,
+        -0.05
+      ],
+      "breakout": null,
+      "reason": "短期累涨超过30%，量能扩张但收盘不在日高，回撤以已突破的前高附近为主。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T12",
+      "low": [
+        -0.7,
+        -0.1
+      ],
+      "breakout": null,
+      "reason": "涨幅偏大、量能温和、上影存在，考虑向前高附近回踩，不假设深度下跌。",
+      "not_buy_order": true
+    },
+    {
+      "id": "T13",
+      "low": [
+        -0.5,
+        0.2
+      ],
+      "breakout": [
+        0.2,
+        0.85
+      ],
+      "reason": "极强收盘且板块广度充分，但累计涨幅过高；预计浅回撤或高开，同时警惕兑现。",
+      "not_buy_order": true
+    }
+  ]
+}

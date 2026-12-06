@@ -3,8 +3,21 @@ on:
   pull_request:
     paths:
       - 'scripts/trend_buy_entry_assessment.py'
+      - 'scripts/trend_buy_engine.py'
+      - 'scripts/trend_buy_unified_shadow.py'
+      - 'tests/test_trend_buy_unified_shadow.py'
+      - 'tests/test_unified_top1_d_only.py'
+      - 'tests/test_unified_entry_full_v1.py'
+      - 'research/entry_direct_model_study_20261206/unified_v1_*.json'
+      - 'tests/fixtures/unified_top1_d_only.json'
       - 'scripts/research_model_top1.py'
       - 'tests/test_top1_entry_assessment.py'
+      - 'tests/test_trend_buy_hypothetical_risk_window.py'
+      - 'scripts/trend_buy_entry_forward.py'
+      - 'scripts/append_entry_forward.sh'
+      - 'tests/test_trend_buy_entry_forward.py'
+      - '.github/workflows/run-trend-buy-formal.yml'
+      - '.github/workflows/update-data.yml'
       - 'tests/replay_top1_entry_assessment.py'
       - 'tests/fixtures/top1_entry_replay_20261125_27.json'
       - '.github/workflows/top1-entry-assessment-check.yml'
@@ -19,6 +32,12 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -p test_top1_entry_assessment.py -v
+      - run: python -m unittest discover -s tests -p test_trend_buy_unified_shadow.py -v
+      - run: python -m unittest discover -s tests -p test_unified_top1_d_only.py -v
+      - run: python -m unittest discover -s tests -p test_unified_entry_full_v1.py -v
+      - run: python -m unittest discover -s tests -p test_trend_buy_hypothetical_risk_window.py -v
+      - run: python -m unittest discover -s tests -p test_trend_buy_entry_forward.py -v
+      - run: bash -n scripts/append_entry_forward.sh
       - run: python -m py_compile scripts/research_model_top1.py scripts/trend_buy_entry_assessment.py
       - name: Replay archived TOP1 decisions using same-date OHLCV
         run: PYTHONPATH=. python tests/replay_top1_entry_assessment.py
