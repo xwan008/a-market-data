@@ -1,5 +1,9 @@
 name: Global digest source research
 on:
+  push:
+    branches: [research/global-digest-hybrid-collector]
+    paths:
+      - 'research/global_digest_trigger_request.json'
   pull_request:
     branches: [main]
     paths:
@@ -14,7 +18,7 @@ permissions:
   contents: read
 jobs:
   probe:
-    if: github.head_ref == 'research/global-digest-hybrid-collector'
+    if: github.event_name == 'push' || github.head_ref == 'research/global-digest-hybrid-collector'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -24,6 +28,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate active research request
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
+          assert set(r) == {'request_id', 'mode'} and r['mode'] == 'RESEARCH_ONLY'
+          assert re.fullmatch(r'digest-trigger-test-[A-Za-z0-9-]{1,80}', r['request_id'])
+          print('REQUEST_ACCEPTED', r['request_id'], os.environ['GITHUB_SHA'])
+          PY
       - name: Offline parser checks
         run: |
           python scripts/global_digest_source_probe.py --self-test
@@ -44,6 +59,20 @@ jobs:
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json --review global_digest_session_review.json
       - name: Classify actual capture against Beijing edition window (research only)
         run: python scripts/global_digest_slot_research.py
+      - name: Bind result to request and exact commit
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
+          p = Path('global_digest_model_handoff.json')
+          h = json.loads(p.read_text())
+          assert h['mode'] == 'RESEARCH_ONLY' and h['publication_gate'] == 'BLOCKED_RESEARCH_ONLY'
+          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
+          Path('global_digest_trigger_receipt.json').write_text(json.dumps(out, indent=2))
+          print('REQUEST_COMPLETED', json.dumps(out))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,5 +83,6 @@ jobs:
             global_digest_session_review.json
             global_digest_model_handoff.json
             global_digest_slot_review.json
+            global_digest_trigger_receipt.json
           if-no-files-found: warn
           retention-days: 7
