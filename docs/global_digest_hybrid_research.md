@@ -47,3 +47,7 @@ python scripts/global_digest_source_probe.py --self-test
 python scripts/global_digest_source_probe.py --output global_digest_probe.json
 
 本地文件为研究产物，非正式快照；CI只上传临时artifact，不写main。探针支持部分失败并保留诊断，PROBE_OK仅代表格式/非空响应通过初筛，绝非生产数据有效。尚未实现15项完整采集、备用切换、独立市场日历及正式发布门槛，不能提前上线。
+
+## 第二、三轮实测与收敛记录（2026-12-06）
+第二轮 run 47588597816 / artifact 15961547669 实际读取：31项探针20项通过（约30秒，16项离线检查通过）。A股四项腾讯与新浪均返回12月4日报价，最大相对差异不足0.001%；AKShare 固定版本 index_zh_hist_em 不存在（AttributeError），全球指数目录本轮JSONDecodeError，铜历史连接断开。NewsNow、BLS主站及ICS均HTTP403；今日热榜返回50条微博和49条知乎外链，BLS官方镜像月表返回6条日期记录。Yahoo 14/15通过，恒生科技为CURRENCY_MISMATCH；不可取消币种/身份验证。Yahoo黄金、白银、铜及Brent历史条目末值分别为3783.30、45.683、5.578、91.63；这只是供应商候选，不能与其他合约、报价口径直接对比，也不能当官方结算价。Yahoo部分指数仅有一根日线，不能自行补算涨跌幅。
+第三轮默认不再请求已确认失败或不能证明日期的AKShare目录、NewsNow、BLS主站/ICS，以及重复的Yahoo A股。腾讯/新浪A股保持双路研究交叉核验，Yahoo海外及商品候选保留，恒生科技单独提取原始元数据并试现有Investing历史表，未通过验证不纳入快照。国内热点保存全量外链而非5条样例；BLS保留月表全部日期行作为候选。增加研究快照脚本、程序化A股源冲突与日期校验、候选时间边界、缺项标记；显式expected-dates仅用于研究，不视为已验证的市场日历。期货涨跌幅留空，待合约及前一交易日证据确认。历史重跑不得用截止后热榜替代原轮次。snapshot永远production_ready=false、verified_market_count=0、publication_gate=BLOCKED_RESEARCH_ONLY；不允许模型消费为正式价格。当前尚未完成独立市场交易日历、恒生科技映射、期货合约口径、NBS结构化日期、国际热点和宏观科技采集。第三轮CI结果待读取，不宣称通过。无正式任务、main及Cloudflare改动。
