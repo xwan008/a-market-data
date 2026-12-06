@@ -342,9 +342,10 @@ function PageIntro({title,desc,date}){return <div className="page-intro"><div><h
 
 function waitListText(p){
  if(!p?.quote)return '盘中证据未配对';
- if(!p.scenarios.length)return '无已核验参考';
+ if(!p.scenarios.some(s=>s.zone))return '无已核验参考';
  if(p.scenarios.some(s=>s.position==='IN'))return '当前在参考内 · 待核验';
  if(p.scenarios.some(s=>['MINUTE_IN','QUOTE_IN','MINUTE_CROSS','DAY_RANGE_OVERLAP'].includes(s.touch)))return '有触及/跨越证据 · 待核验';
+ if(p.scenarios.some(s=>s.touch==='MINUTES_UNAVAILABLE'))return '分时证据不足 · 触达未知';
  return '未观察到触达 · 待核验';
 }
 function WaitEvidence({projection}){
@@ -352,11 +353,12 @@ function WaitEvidence({projection}){
  const riskText={REWARD_TOO_LOW:'原情景赔率不足',OVERHEAD_UNKNOWN:'原情景上方阻力未知',RISK_TOO_HIGH:'原情景风险超限',ARITHMETIC_ONLY_PASS:'仅假设算术通过，未确认交易资格'};
  const touchText={MINUTE_IN:'已采样分钟进入参考',MINUTE_CROSS:'相邻分钟跨越参考（非成交）',QUOTE_IN:'快照报价在参考内',DAY_RANGE_OVERLAP:'日内高低范围与参考重合（分钟未证实）',NOT_OBSERVED:'截至快照未观察到触达',MINUTES_UNAVAILABLE:'缺有效分钟，触达未知'};
  return <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Clock3 size={14}/>盘中观察 · 不改变昨晚 WAIT</div>
- <p>{projection.quote?'快照 '+fmtTime(projection.slot)+' · 报价 '+fixed(projection.quote.price):'未取得当日配对的有效行情，当前价格状态未知。'}</p>
+ <p>{projection.quote?'快照 '+fmtTime(projection.quote.quote_at)+' · 报价 '+fixed(projection.quote.price):'未取得当日配对的有效行情，当前价格状态未知。'}</p>
  {projection.scenarios.map(s=><div key={s.index} className="buy-inspector-explanation"><strong>{s.index===0?'主情景':'备选情景'} · {s.mode==='BREAKOUT'?'突破':'回踩'} · {s.kind==='point'?'观察单点':s.kind==='hypothetical'?'假设区间（非买点）':'观察区间（非买点）'}</strong>
  <p>{s.zone?s.zone[0]===s.zone[1]?fixed(s.zone[0],3):fixed(s.zone[0],3)+' – '+fixed(s.zone[1],3):'无核验价格'}{s.position?' · '+({IN:'当前在参考内',ABOVE:'当前高于参考',BELOW:'当前低于参考'}[s.position]):''}</p>
  <p>{s.touch?touchText[s.touch]:'触达未知'}{s.touchAt?' · '+fmtTime(s.touchAt):''}</p>
  <p>{riskText[s.hypothetical_risk_gate]||'尚需真实结构和独立风控确认'}{Number.isFinite(s.hypothetical_reward_R)?' · 假设 '+fixed(s.hypothetical_reward_R)+'R':''}</p>
+ {s.riskWindow&&<p>按原6%风险和1.5R赔率计算的假设子区间：{fixed(s.riskWindow[0],3)} – {fixed(s.riskWindow[1],3)}（不改变原WAIT及其他限制）</p>}
  <p>{safeText(s.confirmation_condition)}</p><p>暂缓：{safeText(s.avoid_condition)}</p></div>)}
  <p>实际盘中独立操作建议：未提供；不得将价格触达直接视为可买。</p></div>
 }
@@ -365,7 +367,8 @@ function BuyInspector({item,projection}){
  if(!item)return <Empty title="选择一只候选股票" detail="查看已发布条件、观察参考与风险"/>;
  const waiting=item.status==='WAIT';
  const reference=waiting?item.watch_reference:null;
- const zone=waiting?reference?.reference_zone:item.entry_zone;
+ const primary=waiting?projection?.scenarios.find(s=>s.index===0):null;
+ const zone=waiting?(primary?.zone??reference?.reference_zone):item.entry_zone;
  const hasZone=Array.isArray(zone);
  const trigger=waiting?reference?.conditional_trigger:item.entry_trigger;
  const stop=waiting?reference?.invalidation_price:item.invalidation_price;
@@ -376,10 +379,10 @@ function BuyInspector({item,projection}){
    <div><span>{waiting?'观察形态':'形态类型'}</span><strong>{safeText(waiting?reference?.setup_mode:item.setup_type)}</strong></div>
   </div>
   <div className="buy-inspector-focus">
-   <div className={hasZone?'buy-inspector-zone':'buy-inspector-zone is-unavailable'}><span>{waiting?'观察参考区间 · 非买点':'计划入场区间'}</span><strong>{hasZone? `${fixed(zone[0],3)} – ${fixed(zone[1],3)}`:waiting?'尚无可靠观察参考区间':'尚未形成有效入场区间'}</strong></div>
+   <div className={hasZone?'buy-inspector-zone':'buy-inspector-zone is-unavailable'}><span>{waiting?(primary?.kind==='point'?'观察单点 · 非买点':primary?.kind==='hypothetical'?'假设参考区间 · 非买点':'观察参考区间 · 非买点'):'计划入场区间'}</span><strong>{hasZone? (zone[0]===zone[1]?fixed(zone[0],3):`${fixed(zone[0],3)} – ${fixed(zone[1],3)}`):waiting?'尚无可靠观察参考区间':'尚未形成有效入场区间'}</strong></div>
    <div className="buy-inspector-levels">
     <div><span>{waiting?'观察触发参考价':'最大入场价'}</span><strong>{fixed(waiting?reference?.reference_trigger_price:item.max_entry_price,3)}</strong></div>
-    <div><span>{waiting?'观察结构参考位':'结构失效参考'}</span><strong>{fixed(stop,3)}</strong></div>
+    <div><span>{waiting?'观察结构参考位（非止损）':'结构失效参考'}</span><strong>{fixed(stop,3)}</strong></div>
    </div>
   </div>
   <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Target size={14}/>{waiting?'观察条件':'入场触发'}</div><p>{safeText(trigger)}</p></div>
