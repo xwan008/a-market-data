@@ -9,7 +9,7 @@ import {
 import TodayLeader from './components/TodayLeader.jsx';
 import TrendValidation from './components/TrendValidation.jsx';
 import SelectMenu from './components/SelectMenu.jsx';
-import {asArray, fixed, fmtTime, formatSource, pct, safeText, shanghaiDay, summarizeTrades, rankedIndustryTrendRows, rankedBuyRows, seriesDirection, statusTone, trendEvents, assessHoldingRisk, attachRiskPlans, focusSnapshotValid, focusQuote, focusNodePrices, focusDailyBars, focusBoard, focusIndustryBoard, focusBoards} from './model.js';
+import {asArray, fixed, fmtTime, formatSource, pct, safeText, shanghaiDay, summarizeTrades, rankedIndustryTrendRows, rankedBuyRows, seriesDirection, statusTone, trendEvents, assessHoldingRisk, attachRiskPlans, focusSnapshotValid, focusQuote, focusNodePrices, focusDailyBars, focusBoard, focusIndustryBoard, focusBoards, buyWaitObservation} from './model.js';
 
 const sections = [
  {id:'overview',icon:BarChart3,title:'市场总览',en:'Overview'},
@@ -339,7 +339,22 @@ function Trends({registry,trendHandoff,snapshot,selected,setSelected}){
  </>;
 }
 function PageIntro({title,desc,date}){return <div className="page-intro"><div><h1>{title}</h1><p>{desc}</p></div>{date&&<div className="asof"><Clock3 size={14}/><span>数据交易日 <strong>{date}</strong></span></div>}</div>}
-function BuyInspector({item}){
+
+function WaitEvidence({projection}){
+ if(!projection)return null;
+ const riskText={REWARD_TOO_LOW:'原情景赔率不足',OVERHEAD_UNKNOWN:'原情景上方阻力未知',RISK_TOO_HIGH:'原情景风险超限',ARITHMETIC_ONLY_PASS:'仅假设算术通过，未确认交易资格'};
+ const touchText={MINUTE_IN:'已采样分钟进入参考',MINUTE_CROSS:'相邻分钟跨越参考（非成交）',QUOTE_IN:'快照报价在参考内',DAY_RANGE_OVERLAP:'日内高低范围与参考重合（分钟未证实）',NOT_OBSERVED:'截至快照未观察到触达',MINUTES_UNAVAILABLE:'缺有效分钟，触达未知'};
+ return <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Clock3 size={14}/>盘中观察 · 不改变昨晚 WAIT</div>
+ <p>{projection.quote?'快照 '+fmtTime(projection.slot)+' · 报价 '+fixed(projection.quote.price):'未取得当日配对的有效行情，当前价格状态未知。'}</p>
+ {projection.scenarios.map(s=><div key={s.index} className="buy-inspector-explanation"><strong>{s.index===0?'主情景':'备选情景'} · {s.mode==='BREAKOUT'?'突破':'回踩'} · {s.kind==='point'?'观察单点':s.kind==='hypothetical'?'假设区间（非买点）':'观察区间（非买点）'}</strong>
+ <p>{s.zone?s.zone[0]===s.zone[1]?fixed(s.zone[0],3):fixed(s.zone[0],3)+' – '+fixed(s.zone[1],3):'无核验价格'}{s.position?' · '+({IN:'当前在参考内',ABOVE:'当前高于参考',BELOW:'当前低于参考'}[s.position]):''}</p>
+ <p>{s.touch?touchText[s.touch]:'触达未知'}{s.touchAt?' · '+fmtTime(s.touchAt):''}</p>
+ <p>{riskText[s.hypothetical_risk_gate]||'尚需真实结构和独立风控确认'}{Number.isFinite(s.hypothetical_reward_R)?' · 假设 '+fixed(s.hypothetical_reward_R)+'R':''}</p>
+ <p>{safeText(s.confirmation_condition)}</p><p>暂缓：{safeText(s.avoid_condition)}</p></div>)}
+ <p>实际盘中独立操作建议：未提供；不得将价格触达直接视为可买。</p></div>
+}
+
+function BuyInspector({item,projection}){
  if(!item)return <Empty title="选择一只候选股票" detail="查看已发布条件、观察参考与风险"/>;
  const waiting=item.status==='WAIT';
  const reference=waiting?item.watch_reference:null;
@@ -362,16 +377,18 @@ function BuyInspector({item}){
   </div>
   <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Target size={14}/>{waiting?'观察条件':'入场触发'}</div><p>{safeText(trigger)}</p></div>
   <div className="buy-inspector-explanation buy-inspector-judgement"><div className="buy-inspector-label"><CircleAlert size={14}/>当前判断</div><p>{safeText(item.decision_reason)}</p></div>
+  {waiting&&<WaitEvidence projection={projection}/>}
   {waiting?<div className="buy-inspector-caution"><CircleAlert size={14}/><span>基于 {item.trade_date||'上一交易日'} 已完成收盘数据，仅供观察；WAIT 不可作为入场或止损指令，需重新核验。</span></div>
    :<div className="buy-inspector-risk"><strong>失效规则</strong><p>{safeText(item.invalidation_rule)}</p><small>READY 为条件性计划，须核对最新行情，并非实时交易指令。</small></div>}
  </div>
 }
-function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff}){
+function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff,snapshot,handoffSha}){
  const items=rankedBuyRows(asArray(buy?.items));
  const [filter,setFilter]=useState('全部'),[query,setQuery]=useState(''),[group,setGroup]=useState('全部板块');
  const markets=[...new Set(items.map(i=>i.trend_name).filter(Boolean))];
  const shown=items.filter(i=>(filter==='全部'||i.status===filter)&&(group==='全部板块'||i.trend_name===group)&&`${i.company_name||''}${i.code||''}`.includes(query));
  const focus=shown.find(i=>i.code===selected?.code)||shown[0];
+ const projection=focus?.status==='WAIT'?buyWaitObservation(buy,focus,snapshot,shanghaiDay(),handoffSha):null;
  return <>
   <PageIntro title="趋势买点观察" desc="仅展示与最新正式趋势交接同日的买点研究；WAIT 只用于观察。" date={buy?.trade_date}/>
    {!buy&&<div className="buy-inspector-caution" role="status"><CircleAlert size={14}/><span>{hasEmptyTrendHandoff?'最新趋势交接没有合格确认行业，本轮不发布股票买点榜。':'最新正式趋势交接与股票买点结果尚未匹配，不能将旧名单作为当期信号。'}{archivedBuy?.trade_date?' 最近一份历史买点榜日期：'+archivedBuy.trade_date+'（仅为历史记录）。':''}</span></div>}
@@ -416,7 +433,7 @@ function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff})
     </div>:<Empty title="买点榜尚未发布" detail={`数据状态：${formatSource(status.buyHandoff)}`}/>}
     <div className="table-footer">原正式名次不变；关注序号按板块独立评估，仅用于安排研究与观察 <span>交易日 {buy?.trade_date||'—'}</span></div>
    </section>
-   <section className="panel inspector inspector-tall buy-detail-pane" aria-label="趋势买点详情"><BuyInspector item={focus}/></section>
+   <section className="panel inspector inspector-tall buy-detail-pane" aria-label="趋势买点详情"><BuyInspector item={focus} projection={projection}/></section>
   </div>
  </>;
 }
@@ -625,7 +642,7 @@ export default function App(){
     {!payload?<Skeleton/>:<div className="view-enter" key={section}>
      {section==='overview'&&<Overview registry={datasets.registry} trendHandoff={datasets.trendHandoff} buy={activeBuy} snapshot={datasets.focusSnapshot} portfolio={portfolio} status={status} onSection={setSection} monitorUi={monitorUi} setMonitorUi={setMonitorUi}/>}
      {section==='trends'&&<Trends registry={datasets.registry} trendHandoff={datasets.trendHandoff} snapshot={datasets.focusSnapshot} selected={selectedTrend} setSelected={setSelectedTrend}/>}
-     {section==='buy'&&<Buy buy={activeBuy} archivedBuy={datasets.buyHandoff} hasEmptyTrendHandoff={trendHandoff?.trade_date===registryDay&&Array.isArray(handoffSignals)&&handoffSignals.length===0} selected={selectedBuy} setSelected={setSelectedBuy} status={status}/>}
+     {section==='buy'&&<Buy buy={activeBuy} snapshot={datasets.focusSnapshot} handoffSha={payload?.sourceBlobs?.buyHandoff} archivedBuy={datasets.buyHandoff} hasEmptyTrendHandoff={trendHandoff?.trade_date===registryDay&&Array.isArray(handoffSignals)&&handoffSignals.length===0} selected={selectedBuy} setSelected={setSelectedBuy} status={status}/>}
      {section==='portfolio'&&<Portfolio data={portfolio} status={status} snapshot={datasets.focusSnapshot}/>}
      {section==='validation'&&<TrendValidation/>}
     </div>}
