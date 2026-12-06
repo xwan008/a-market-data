@@ -14,7 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from global_digest_snapshot_research import stamp, FUTURES
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES
 
 CALENDARS={**dict.fromkeys(CN,"XSHG"),"hsi":"XHKG","hstech":"XHKG",
            "nikkei":"XTKS","kospi":"XKRX","sp500":"XNYS",
@@ -24,7 +24,7 @@ ZONES={"XSHG":"Asia/Shanghai","XHKG":"Asia/Hong_Kong","XTKS":"Asia/Tokyo",
        "XKRX":"Asia/Seoul","XNYS":"America/New_York","CMES":"America/Chicago"}
 CALENDAR_VERSION="4.13.1"
 FUTURES_CALENDAR_VERSION="5.7.0"
-PRODUCT_CALENDARS={"gold":"CMEGlobex_Gold","silver":"CMEGlobex_Silver","copper":"CMEGlobex_Copper","wti":"CMEGlobex_Crude"}
+PRODUCT_CALENDARS={"wti":"CMEGlobex_Crude"}
 UTC=dt.timezone.utc
 # HK closing auction may extend after the core close. A conservative buffer
 # also avoids mistaking a just-closed/unfinished provider bar for a final bar.
@@ -189,6 +189,11 @@ def assess(snapshot):
     cutoff=stamp(snapshot["cutoff_at"])
     result={}
     for key in YAHOO:
+        if key in PUBLIC_COMMODITIES:
+            entry=snapshot["market_candidates"].get(key,{})
+            result[key]={"state":"MODEL_REVIEW_REQUIRED" if entry.get("status")=="CANDIDATE_ONLY" else "MISSING",
+                         "blockers":["VERIFY_ACTUAL_SPOT_OR_LME_DAILY_REFERENCE_AND_LATEST_TRADING_DATE"],"production_verified":False}
+            continue
         try:
             reference=session_reference(key,cutoff)
             result[key]=validate_one(key,snapshot["market_candidates"].get(key,{}),reference,cutoff)
@@ -196,7 +201,7 @@ def assess(snapshot):
             result[key]={"state":"CALENDAR_UNAVAILABLE","blockers":[type(exc).__name__+":"+str(exc)[:120]],"production_verified":False}
     return {"mode":"RESEARCH_ONLY","cutoff_at":cutoff.isoformat(),"calendar_version":CALENDAR_VERSION,
             "market_checks":result,"date_matches":sum(x["state"]=="SESSION_DATE_MATCH" for x in result.values()),
-            "index_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k not in FUTURES),
+            "index_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k not in FUTURES and k not in PUBLIC_COMMODITIES),
             "futures_product_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k in FUTURES),
             "mechanical_checks_clear":sum(x["state"]=="SESSION_DATE_MATCH" and not x.get("blockers") for x in result.values()),
             "verified_market_count":0,"production_ready":False,"publication_gate":"BLOCKED_RESEARCH_ONLY"}
@@ -206,6 +211,7 @@ def self_test():
     # Independent calendar behavior, not a data fixture pretending to be live.
     sunday=stamp("2026-12-06T07:45:00+08:00")
     for key in YAHOO:
+        if key in PUBLIC_COMMODITIES: continue
         ref=session_reference(key,sunday)
         assert ref["expected_trade_date"]=="2026-12-04",(key,ref)
     assert session_reference("sse",stamp("2026-12-07T07:45:00+08:00"))["expected_trade_date"]=="2026-12-04"
@@ -226,16 +232,16 @@ def self_test():
     # Weekday evening: the next commodity session can be open, while its
     # latest completed close is still Friday. Latest live price is not used.
     evening=stamp("2026-12-07T19:45:00+08:00")
-    gref=session_reference("gold",evening)
+    gref=session_reference("wti",evening)
     assert gref["expected_trade_date"]=="2026-12-04"
-    g={"status":"CANDIDATE_ONLY","selected":{"market_id":"gold","unit":YAHOO["gold"][4],"provider_symbol":"GCG27.CMX","provider_name":"Gold Feb 27","provider_exchange":"CMX","continuous_alias":"GC=F","contract_month":"2027-02","contract_roll":"NAMED_CONTRACT_SERIES","trade_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","observed_at":"2026-12-07T19:40:00+08:00","price":100,"prior_bar":{"provider_local_date":"2026-12-03","close":99},"later_bar_dates":["2026-12-07"],"provider_latest_bar_date":"2026-12-07","provider_timezone":"America/New_York","provider_market_time_raw":stamp("2026-12-07T19:39:00+08:00").timestamp(),"provider_market_price_raw":110}}
-    reviewed=validate_one("gold",g,gref,evening)
+    g={"status":"CANDIDATE_ONLY","selected":{"market_id":"wti","unit":YAHOO["wti"][4],"provider_symbol":"CLF27.NYM","provider_name":"Crude Oil Jan 27","provider_exchange":"NYM","continuous_alias":"CL=F","contract_month":"2027-01","contract_roll":"NAMED_CONTRACT_SERIES","trade_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","observed_at":"2026-12-07T19:40:00+08:00","price":100,"prior_bar":{"provider_local_date":"2026-12-03","close":99},"later_bar_dates":["2026-12-07"],"provider_latest_bar_date":"2026-12-07","provider_timezone":"America/New_York","provider_market_time_raw":stamp("2026-12-07T19:39:00+08:00").timestamp(),"provider_market_price_raw":110}}
+    reviewed=validate_one("wti",g,gref,evening)
     assert reviewed["state"]=="SESSION_DATE_MATCH" and not reviewed["blockers"]
     assert reviewed["price"]==100 and reviewed["corroboration"]=="completed_historical_bar_not_latest_quote"
     bad=copy.deepcopy(g);bad["selected"]["trade_date"]="2026-12-07"
-    assert validate_one("gold",bad,gref,evening)["state"]=="REJECTED"
+    assert validate_one("wti",bad,gref,evening)["state"]=="REJECTED"
     bad=copy.deepcopy(g);bad["selected"]["provider_market_time_raw"]=stamp("2026-12-07T19:46:00+08:00").timestamp()
-    assert validate_one("gold",bad,gref,evening)["state"]=="REJECTED"
+    assert validate_one("wti",bad,gref,evening)["state"]=="REJECTED"
     print("Weekday evening named-contract historical-close checks passed")
 
 
