@@ -387,6 +387,41 @@ def bls_month(base,year,month):
             "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches[:3])],
             "timezone":"America/New_York","temporal_eligibility":"UNVERIFIED"}
 
+
+def hstech_metadata():
+    raw,kind=get(YBASE+quote("HSTECH.HK",safe="")+"?range=1mo&interval=1d")
+    payload=json.loads(raw)
+    chart=payload.get("chart",{})
+    if chart.get("error") or not isinstance(chart.get("result"),list) or len(chart["result"])!=1:
+        raise ValueError("CHART_ERROR_OR_EMPTY")
+    row=chart["result"][0]
+    meta=row["meta"]
+    keys=("symbol","instrumentType","currency","exchangeTimezoneName","exchangeName","shortName","longName","regularMarketTime","regularMarketPrice")
+    return {"metadata":{k:meta.get(k) for k in keys},
+            "timestamps_tail":row.get("timestamp",[])[-3:],
+            "closes_tail":row["indicators"]["quote"][0]["close"][-3:],
+            "scope":"DIAGNOSTIC_ONLY","temporal_eligibility":"UNVERIFIED"}
+
+def hstech_investing():
+    url="https://hk.investing.com/indices/hang-seng-tech-historical-data"
+    raw,kind=get(url)
+    if kind!="text/html":
+        raise ValueError("EXPECTED_HTML")
+    import pandas as pd
+    from io import StringIO
+    text=raw.decode("utf-8",errors="replace")
+    if "恒生科技" not in text and "恆生科技" not in text and "Hang Seng Tech" not in text:
+        raise ValueError("INDEX_IDENTITY_NOT_FOUND")
+    tables=pd.read_html(StringIO(text))
+    candidates=[]
+    for table in tables:
+        columns=[str(x) for x in table.columns]
+        if len(table)>=2 and any("日期" in x or "Date" in x for x in columns):
+            candidates.append({"columns":columns,"sample":json.loads(table.head(5).to_json(orient="records",force_ascii=False,date_format="iso"))})
+    if not candidates:
+        raise ValueError("HISTORY_TABLE_NOT_FOUND")
+    return {"source_url":url,"tables":candidates,"scope":"DIAGNOSTIC_ONLY","temporal_eligibility":"UNVERIFIED"}
+
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
     obs=dt.datetime.fromtimestamp(1796482000,UTC)
@@ -419,25 +454,25 @@ def main():
         ak_worker(a.ak_worker)
         return
     started = now()
-    jobs = [(s, lambda s=s: hot(s), NEWSNOW+s) for s in ("zhihu", "weibo")]
-    jobs += [("bls_ics", bls, BLS), ("nbs_calendar_page", nbs, NBS)]
-    jobs += [(n, lambda n=n: ak_probe(n), "AKShare / Eastmoney") for n in
-             ("cn_000001", "cn_399001", "cn_399006", "cn_000688", "global_index_catalog",
-              "global_futures_catalog", "global_copper_history")]
+    # Round 3: retire consistently failed/undated discovery routes from the
+    # default probe; preserve original CI artifacts for comparison.
+    jobs = [("nbs_calendar_page", nbs, NBS),
+            ("hstech_yahoo_metadata",hstech_metadata,YBASE+"HSTECH.HK"),
+            ("hstech_investing_history",hstech_investing,"https://hk.investing.com/indices/hang-seng-tech-historical-data")]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
              ("hot_aggregate",hot_aggregate,HOT_AGG)]
     day=dt.datetime.now(ZoneInfo("America/New_York")).date()
     months={(day.year,day.month),((day+dt.timedelta(days=7)).year,(day+dt.timedelta(days=7)).month)}
     for yr,mo in sorted(months):
-        for label,base in (("official",BLS_MAIN),("official_mirror",BLS_MIRROR)):
+        for label,base in (("official_mirror",BLS_MIRROR),):
             jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
-             for key,value in YAHOO.items()]
+             for key,value in YAHOO.items() if key not in CN and key!="hstech"]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
-    report = {"schema_version": 2, "mode": "RESEARCH_ONLY",
+    report = {"schema_version": 3, "mode": "RESEARCH_ONLY",
               "production_ready": False, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
               "probe_total": len(results)}
