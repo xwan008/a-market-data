@@ -359,7 +359,7 @@ def parse_aggregate(raw):
             seen.add(u.geturl())
     if not any(results.values()):
         raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
-    return {"counts":{k:len(v) for k,v in results.items()},"sample":{k:v[:5] for k,v in results.items()},
+    return {"counts":{k:len(v) for k,v in results.items()},"sample":{k:v[:5] for k,v in results.items()},"items":results,
             "temporal_eligibility":"UNVERIFIED","discussion_verified":False}
 
 def hot_aggregate():
@@ -384,7 +384,7 @@ def bls_month(base,year,month):
     if not matches:
         raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
     return {"source_url":url,"month":f"{year}-{month:02d}","dated_rows":len(matches),
-            "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches[:3])],
+            "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches)],
             "timezone":"America/New_York","temporal_eligibility":"UNVERIFIED"}
 
 
