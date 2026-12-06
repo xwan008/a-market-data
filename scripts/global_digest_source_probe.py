@@ -809,22 +809,76 @@ def parse_duka_daily(raw,key,year,observed):
     if not rows: raise ValueError("DUKA_COMPLETED_BARS_MISSING")
     return rows[-5:]
 
+STATMUSE_SPOT={
+    "gold":"https://www.statmuse.com/money/ask/tell-me-about-gold-this-year",
+    "silver":"https://www.statmuse.com/money/ask/about-silver-this-year"}
+def parse_statmuse_spot(raw,key,observed):
+    import pandas as pd
+    from io import StringIO
+    import html
+    text=raw.decode("utf-8",errors="replace")
+    sym,kind,_,currency,unit=YAHOO[key]
+    plain=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",text)).split())
+    if not re.search(r"(?<![A-Z0-9])"+re.escape(sym)+r"(?![A-Z0-9])",plain):
+        raise ValueError("STATMUSE_SPOT_PAIR_MISSING")
+    found={}
+    for tab in pd.read_html(StringIO(text),header=None):
+        rows=tab.to_numpy().tolist()
+        def norm(v): return " ".join(str(v).split()).upper()
+        required={"DATE","OPEN","HIGH","LOW","CLOSE"}
+        head=[norm(v) for v in tab.columns]
+        if not required.issubset(head):
+            idx=next((i for i,row in enumerate(rows) if required.issubset([norm(x) for x in row])),None)
+            if idx is None: continue
+            head=[norm(x) for x in rows[idx]]; rows=rows[idx+1:]
+        if any(head.count(x)!=1 for x in required): raise ValueError("STATMUSE_AMBIGUOUS_TABLE")
+        def price(x):
+            return positive(float(str(x).strip().replace("$","").replace(",","")))
+        for row in rows:
+            value=str(row[head.index("DATE")]).strip()
+            if norm(value) in ("DATE","NAN"): continue
+            date=dt.datetime.strptime(value.replace(",",""),"%B %d %Y").date()
+            if date>observed.date(): raise ValueError("FUTURE_COMMODITY_DATE")
+            if date==observed.date() or date.weekday()>=5: continue
+            o,h,l,c=(price(row[head.index(k)]) for k in ("OPEN","HIGH","LOW","CLOSE"))
+            if not l<=min(o,c)<=max(o,c)<=h: raise ValueError("STATMUSE_INVALID_OHLC")
+            if date in found and found[date]!=c: raise ValueError("COMMODITY_DATE_CONFLICT")
+            found[date]=c
+    if len(found)<2: raise ValueError("STATMUSE_COMPLETED_BARS_MISSING")
+    return {"market_id":key,"provider_symbol":sym,"provider_name":sym,"instrument_type":kind,
+            "provider_currency":currency,"expected_unit":unit,"provider_timezone":"UTC",
+            "source_url":STATMUSE_SPOT[key],"quote_type":"statmuse_spot_daily_close",
+            "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
+            "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
+
+def statmuse_spot(key):
+    raw,kind=get(STATMUSE_SPOT[key])
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    return parse_statmuse_spot(raw,key,dt.datetime.now(UTC))
+
 def public_commodity(key):
     if key=="copper":
         raw,kind=get(PUBLIC_COMMODITIES[key][0])
         if kind!="text/html": raise ValueError("EXPECTED_HTML")
         return parse_lme_copper(raw,dt.datetime.now(UTC))
+    try:
+        return statmuse_spot(key)
+    except Exception as exc:
+        primary_error=error_label(exc)
     observed=dt.datetime.now(UTC)
     sym,kind,_,currency,unit=YAHOO[key]
     instrument=sym.replace("/","")
     year=observed.year
     url=f"{DUKA_BASE}{instrument}/{year}/BID_candles_day_1.bi5"
-    raw,_=get(url)
-    bars=parse_duka_daily(raw,key,year,observed)
+    try:
+        raw,_=get(url)
+        bars=parse_duka_daily(raw,key,year,observed)
+    except Exception as exc:
+        raise ValueError("STATMUSE:"+primary_error+";DUKASCOPY:"+error_label(exc)) from exc
     return {"market_id":key,"provider_symbol":sym,"provider_name":PUBLIC_COMMODITIES[key][1],
             "instrument_type":kind,"provider_currency":currency,"expected_unit":unit,
             "provider_timezone":"UTC","source_url":url,
-            "quote_type":"dukascopy_spot_bid_daily_close",
+            "quote_type":"dukascopy_spot_bid_daily_close","primary_error":primary_error,
             "bars":bars,"time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
 
 def extra_test():
