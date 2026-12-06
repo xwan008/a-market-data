@@ -340,6 +340,13 @@ function Trends({registry,trendHandoff,snapshot,selected,setSelected}){
 }
 function PageIntro({title,desc,date}){return <div className="page-intro"><div><h1>{title}</h1><p>{desc}</p></div>{date&&<div className="asof"><Clock3 size={14}/><span>数据交易日 <strong>{date}</strong></span></div>}</div>}
 
+function waitListText(p){
+ if(!p?.quote)return '盘中证据未配对';
+ if(!p.scenarios.length)return '无已核验参考';
+ if(p.scenarios.some(s=>s.position==='IN'))return '当前在参考内 · 待核验';
+ if(p.scenarios.some(s=>['MINUTE_IN','QUOTE_IN','MINUTE_CROSS','DAY_RANGE_OVERLAP'].includes(s.touch)))return '有触及/跨越证据 · 待核验';
+ return '未观察到触达 · 待核验';
+}
 function WaitEvidence({projection}){
  if(!projection)return null;
  const riskText={REWARD_TOO_LOW:'原情景赔率不足',OVERHEAD_UNKNOWN:'原情景上方阻力未知',RISK_TOO_HIGH:'原情景风险超限',ARITHMETIC_ONLY_PASS:'仅假设算术通过，未确认交易资格'};
@@ -376,7 +383,7 @@ function BuyInspector({item,projection}){
    </div>
   </div>
   <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Target size={14}/>{waiting?'观察条件':'入场触发'}</div><p>{safeText(trigger)}</p></div>
-  <div className="buy-inspector-explanation buy-inspector-judgement"><div className="buy-inspector-label"><CircleAlert size={14}/>当前判断</div><p>{safeText(item.decision_reason)}</p></div>
+  <div className="buy-inspector-explanation buy-inspector-judgement"><div className="buy-inspector-label"><CircleAlert size={14}/>昨晚判断</div><p>{safeText(item.decision_reason)}</p></div>
   {waiting&&<WaitEvidence projection={projection}/>}
   {waiting?<div className="buy-inspector-caution"><CircleAlert size={14}/><span>基于 {item.trade_date||'上一交易日'} 已完成收盘数据，仅供观察；WAIT 不可作为入场或止损指令，需重新核验。</span></div>
    :<div className="buy-inspector-risk"><strong>失效规则</strong><p>{safeText(item.invalidation_rule)}</p><small>READY 为条件性计划，须核对最新行情，并非实时交易指令。</small></div>}
@@ -421,12 +428,12 @@ function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff,s
      <SelectMenu value={group} onChange={setGroup} label="选择趋势板块" options={['全部板块',...markets]} className="ui-select--group" leadingIcon={Layers}/>
     </div>
     {items.length?<div className="table-wrap">
-     <table className="data-table"><thead><tr><th>股票 / 代码</th><th>来源板块</th><th>关注序号 / 判断</th><th>参考价</th><th>信号</th><th/></tr></thead>
+     <table className="data-table"><thead><tr><th>股票 / 代码</th><th>来源板块</th><th>关注序号 / 判断</th><th>参考价</th><th>昨晚信号 / 盘中观察</th><th/></tr></thead>
       <tbody>{shown.map(item=><tr key={item.code} className={focus?.code===item.code?'row-selected':''} onClick={()=>setSelected(item)}>
        <td><strong>{item.company_name}</strong><small className="mono">{item.code}</small></td>
        <td className="soft-text">{item.trend_name}</td>
        <td className="buy-attention-cell"><strong>{Number.isInteger(item.attention_rank)?`#${item.attention_rank}`:'—'}</strong><small>{safeText(item.attention_judgement)}</small></td>
-       <td className="mono">{fixed(item.current_price)}</td><td><Badge>{item.status}</Badge></td><td><ChevronRight size={16}/></td>
+       <td className="mono">{fixed(item.current_price)}</td><td><Badge>{item.status}</Badge>{item.status==='WAIT'&&<small>{waitListText(buyWaitObservation(buy,item,snapshot,shanghaiDay(),handoffSha))}</small>}</td><td><ChevronRight size={16}/></td>
       </tr>)}</tbody>
      </table>
      {!shown.length&&<Empty title="筛选后无候选" detail="尝试切换信号或板块" icon={Search}/>}
