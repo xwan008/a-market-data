@@ -10,7 +10,7 @@
 
 只设以下五个栏目，不另设今日要点、趋势洞察或重复总结。
 
-1. **全球行情**：股指（上证、深证成指、创业板、科创50、恒生、恒生科技、日经225、KOSPI、标普500、纳斯达克综合、道琼斯）和商品（黄金、白银、铜、Brent或WTI原油），分别用紧凑表格集中展示一次，列价格或点位、可得涨跌幅、交易日；商品注明单位和报价口径。A股成交及热点、美元汇率、美债仅在有价值时简述。休市直接取最近有效交易日行情，周末优先历史行情；供应商历史收盘不冒充官方结算。
+1. **全球行情**：股指（上证、深证成指、创业板、科创50、恒生、恒生科技、日经225、KOSPI、标普500、纳斯达克综合、道琼斯）和商品（国际现货黄金 XAU/USD、国际现货白银 XAG/USD、LME 三个月期铜、Brent或WTI原油期货），分别用紧凑表格集中展示一次，列价格或点位、可得涨跌幅、交易日；黄金、白银为美元/金衡盎司；LME 三个月期铜为美元/公吨，明确是日度参考报价还是收盘价；原油为美元/桶，注明合约。涨跌幅必须来自同一品种、同一报价口径及同一信源的可比前一交易日，不混用现货、定盘价、期货、现金铜与三个月期铜。不以 COMEX 金银铜期货替代上述三项，不将 COMEX 铜换算为美元/吨后冒充 LME 铜。商品注明单位和报价口径。A股成交及热点、美元汇率、美债仅在有价值时简述。休市直接取最近有效交易日行情，周末优先历史行情；供应商历史收盘不冒充官方结算。
 2. **宏观经济**：国内外重要经济数据、政策、央行及经济事件。
 3. **科技进展**：国内外AI模型、Agent及应用、芯片算力、机器人、消费科技、能源等实质进展。
 4. **社会热点与公众讨论**：中国与国际分别呈现。中国优先扫描现有综合热榜中的微博、知乎等公众讨论，国际优先扫描现有X、Reddit等入口。关注就业、收入、消费、教育、住房、医疗、家庭、文化、生活方式、公共事件及生活见闻。优先选择本期新发生的社会事件、政策或生活变化、具有代表性的现实问题及有启发的公众讨论。时效性、趣味性和热度可作为发现线索，但收录须具有实际信息增量（新事实、新变化、具体有价值的观点或生活经验之一），不要求重大新闻价值，也不限定经济投资主题。普通文化娱乐和生活见闻有实质内容时亦可收录；纯猎奇、营销、无代表性的个人故事或仅凭标题和排名无法提供实质内容的话题不收录。简述事件背景、具体讨论焦点或值得了解的观点；区分事实与个人观点，不把模型推测当作网友讨论，不凭上榜认定传闻属实，不为凑数而收录。
@@ -35,11 +35,11 @@
 |---|---|---|
 | 全球股指 | [Investing主要指数](https://www.investing.com/indices/major-indices)，[日经225官方](https://indexes.nikkei.co.jp/en/nkave) | 各市场收盘综述、官方指数及历史行情 |
 | A股及港股 | 当日可靠本地收盘综述，结合全球指数表 | 东方财富、同花顺、智通财经、官方指数历史行情 |
-| 商品 | [Investing商品表](https://www.investing.com/commodities/real-time-futures) | 历史行情、交易所结算或可信财经报道 |
+| 商品 | [现货黄金 XAU/USD](https://www.investing.com/currencies/xau-usd-historical-data)、[现货白银 XAG/USD](https://www.investing.com/currencies/xag-usd-historical-data)、[LME 三个月铜日度报价](https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash)、[LME 官方价格](https://www.lme.com/en/Market-data/Reports-and-data/LME-Official-Prices)、[Investing 原油期货](https://www.investing.com/commodities/real-time-futures) | 同品种同口径历史行情、[LME 收盘价](https://www.lme.com/en/market-data/reports-and-data/lme-closing-prices)或可信财经报道；不同报价系列不得混算涨跌幅 |
 | 宏观 | [国家统计局数据发布](https://www.stats.gov.cn/sj/zxfb/)、[Investing经济日历](https://www.investing.com/economic-calendar)、[Trading Economics日历](https://tradingeconomics.com/calendar) | 各国统计机构、央行发布及可靠财经媒体 |
 | 科技 | [Techmeme](https://www.techmeme.com/)、[新浪新闻](https://news.sina.com.cn/)科技入口 | 企业公告、监管文件、论文、可靠科技报道 |
 | 中国社会 | [今日热榜聚合](https://top.goodssoft.com/)（微博、知乎、IT之家等多平台） | [NewsNow知乎JSON](https://newsnow.busiyi.world/api/s?id=zhihu)、[百度热搜](https://top.baidu.com/board?tab=realtime)及[民生榜](https://top.baidu.com/board?tab=livelihood)、[IT之家](https://www.ithome.com/)、[知乎](https://www.zhihu.com/hot)、[微博](https://s.weibo.com/top/summary)、[豚榜](https://www.tunbang.com/)等可读榜单、聚合/API |
 | 国际社会 | X（Twitter）的[Trends24全球及分地区热榜](https://trends24.in/)、[Reddit Popular](https://www.reddit.com/r/popular/)、[Google Trends](https://trends.google.com/trending?geo=US)（按国家和地区切换） | [GetDayTrends](https://getdaytrends.com/)、可访问的X原帖、Reddit地区和生活主题社区、[Hacker News](https://news.ycombinator.com/) |
 | 日程 | 中国：[国家统计局年度发布日程](https://www.stats.gov.cn/sj/fbrc/bnxxfb/)、[历年发布日程索引](https://www.stats.gov.cn/xxgk/sjfb/fbrcb/)、海关总署当年统计数据公布时间表（2026年见[官方公告转载](https://www.mofcom.gov.cn/zcfb/zgdwjjmywg/art/2026/art_f1be0183462142a28dbd9fd727220e3e.html)）；国际：[美国劳工统计局日历](https://www.bls.gov/schedule/)、[美联储会议日历](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | 上述经济日历、其他官方日程及可靠媒体；海关附件不可读时查同年度可靠公开转载表，注明来源口径 |
 
-固定行情补充页：[创业板](https://www.investing.com/indices/chinext-price-historical-data)、[科创50](https://cn.investing.com/indices/sse-star-50-historical-data)、[恒生科技](https://hk.investing.com/indices/hang-seng-tech-historical-data)、[KOSPI](https://www.investing.com/indices/kospi-historical-data)、[黄金](https://www.investing.com/commodities/gold-historical-data)、[白银](https://www.investing.com/commodities/silver-historical-data)、[铜](https://www.investing.com/commodities/copper-historical-data)、[Brent](https://www.investing.com/commodities/brent-oil-historical-data)。
+固定行情补充页：[创业板](https://www.investing.com/indices/chinext-price-historical-data)、[科创50](https://cn.investing.com/indices/sse-star-50-historical-data)、[恒生科技](https://hk.investing.com/indices/hang-seng-tech-historical-data)、[KOSPI](https://www.investing.com/indices/kospi-historical-data)、[现货黄金](https://www.investing.com/currencies/xau-usd-historical-data)、[现货白银](https://www.investing.com/currencies/xag-usd-historical-data)、[LME 三个月期铜历史表](https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash)、[Brent](https://www.investing.com/commodities/brent-oil-historical-data)。
