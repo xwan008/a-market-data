@@ -1,0 +1,712 @@
+{
+  "scope": "Research-only display contract prototype on normalized, already validated observations; upstream actual snapshot envelope/quote/minute/SHA validation must precede projection. No new business state, no order or action inference. No live dashboard wiring.",
+  "sources": [
+    {
+      "file": "phase15_wait_intraday_1203_audit.json",
+      "sha": "a2936782f59322da0d54a76fc80f5f8f87131fb6"
+    },
+    {
+      "file": "phase15_wait_other_dates_audit.json",
+      "sha": "85773ed29053c8960a13da08b0512fb109fb52ba"
+    }
+  ],
+  "checks": [
+    {
+      "name": "四只正式TOP1均保留WAIT",
+      "passed": true
+    },
+    {
+      "name": "雅克突破触达且风险明确",
+      "passed": true
+    },
+    {
+      "name": "长飞显示备选突破且风险未知",
+      "passed": true
+    },
+    {
+      "name": "长飞主回踩未触达",
+      "passed": true
+    },
+    {
+      "name": "深南跨越观察价且最新低于参考",
+      "passed": true
+    },
+    {
+      "name": "长电跨越观察价且最新高于参考",
+      "passed": true
+    },
+    {
+      "name": "早盘未触达不借用下午结果",
+      "passed": true
+    },
+    {
+      "name": "两个NO_SETUP不虚造价格",
+      "passed": true
+    },
+    {
+      "name": "SHADOW不作为当前有效证据",
+      "passed": true
+    },
+    {
+      "name": "缺日期/运行配对不展示触达",
+      "passed": true
+    },
+    {
+      "name": "核心无效不展示触达",
+      "passed": true
+    },
+    {
+      "name": "任何价格状态均不授权买入",
+      "passed": true
+    }
+  ],
+  "results": [
+    {
+      "slot": "2026-12-03T09:37:00+08:00",
+      "code": "002409",
+      "name": "雅克科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 93.867,
+            "hi": 96.022
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价低于参考",
+          "risk": "原假设赔率不足"
+        },
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 91.01,
+            "hi": 91.01
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T09:37:00+08:00",
+      "code": "600584",
+      "name": "长电科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 60.84,
+            "hi": 60.84
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T09:37:00+08:00",
+      "code": "002916",
+      "name": "深南电路",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 254.5,
+            "hi": 254.5
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T09:37:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 267.1,
+            "hi": 267.1
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        },
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 289.077,
+            "hi": 295.712
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "0931",
+          "position": "当前报价在参考内",
+          "risk": "原假设上方阻力未确定"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T10:37:00+08:00",
+      "code": "002409",
+      "name": "雅克科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 93.867,
+            "hi": 96.022
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "1013",
+          "position": "当前报价在参考内",
+          "risk": "原假设赔率不足"
+        },
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 91.01,
+            "hi": 91.01
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T10:37:00+08:00",
+      "code": "600584",
+      "name": "长电科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 60.84,
+            "hi": 60.84
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T10:37:00+08:00",
+      "code": "002916",
+      "name": "深南电路",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 254.5,
+            "hi": 254.5
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T10:37:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 267.1,
+            "hi": 267.1
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        },
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 289.077,
+            "hi": 295.712
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "0931",
+          "position": "当前报价低于参考",
+          "risk": "原假设上方阻力未确定"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T13:17:00+08:00",
+      "code": "002409",
+      "name": "雅克科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 93.867,
+            "hi": 96.022
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "1013",
+          "position": "当前报价在参考内",
+          "risk": "原假设赔率不足"
+        },
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 91.01,
+            "hi": 91.01
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T13:17:00+08:00",
+      "code": "600584",
+      "name": "长电科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 60.84,
+            "hi": 60.84
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T13:17:00+08:00",
+      "code": "002916",
+      "name": "深南电路",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 254.5,
+            "hi": 254.5
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "相邻分钟价格跨越参考",
+          "firstEvidenceAt": "1105",
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T13:17:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 267.1,
+            "hi": 267.1
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        },
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 289.077,
+            "hi": 295.712
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "0931",
+          "position": "当前报价低于参考",
+          "risk": "原假设上方阻力未确定"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T14:27:00+08:00",
+      "code": "002409",
+      "name": "雅克科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 93.867,
+            "hi": 96.022
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "1013",
+          "position": "当前报价在参考内",
+          "risk": "原假设赔率不足"
+        },
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 91.01,
+            "hi": 91.01
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T14:27:00+08:00",
+      "code": "600584",
+      "name": "长电科技",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 60.84,
+            "hi": 60.84
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "相邻分钟价格跨越参考",
+          "firstEvidenceAt": "1351",
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T14:27:00+08:00",
+      "code": "002916",
+      "name": "深南电路",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 254.5,
+            "hi": 254.5
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "相邻分钟价格跨越参考",
+          "firstEvidenceAt": "1105",
+          "position": "当前报价低于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-03T14:27:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 267.1,
+            "hi": 267.1
+          },
+          "observation": "截至快照未见触达证据",
+          "evidence": null,
+          "firstEvidenceAt": null,
+          "position": "当前报价高于参考",
+          "risk": "仅观察价，非已确认入场区间"
+        },
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 289.077,
+            "hi": 295.712
+          },
+          "observation": "已见价格触及或跨越证据",
+          "evidence": "分钟价格在区间内",
+          "firstEvidenceAt": "0931",
+          "position": "当前报价低于参考",
+          "risk": "原假设上方阻力未确定"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-11-30T14:27:00+08:00",
+      "code": "002815",
+      "name": "崇达技术",
+      "pairedFormal": false,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 15.86,
+            "hi": 15.86
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "仅观察价，非已确认入场区间"
+        },
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 17.094,
+            "hi": 17.486
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "原假设上方阻力未确定"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-11-30T14:27:00+08:00",
+      "code": "600105",
+      "name": "永鼎股份",
+      "pairedFormal": false,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 21.523,
+            "hi": 22.017
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "原假设上方阻力未确定"
+        },
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 21.368,
+            "hi": 21.368
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-01T14:27:00+08:00",
+      "code": "600460",
+      "name": "士兰微",
+      "pairedFormal": false,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 22.904,
+            "hi": 22.904
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-01T14:27:00+08:00",
+      "code": "002916",
+      "name": "深南电路",
+      "pairedFormal": false,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "BREAKOUT",
+          "reference": {
+            "kind": "hypothetical",
+            "lo": 266.432,
+            "hi": 272.547
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "仅算术风险通过，仍需独立确认"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-01T14:27:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": false,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "PULLBACK",
+          "reference": {
+            "kind": "observation_point",
+            "lo": 234.841,
+            "hi": 234.841
+          },
+          "observation": "暂无同日有效盘中证据",
+          "risk": "仅观察价，非已确认入场区间"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-02T14:27:00+08:00",
+      "code": "002815",
+      "name": "崇达技术",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "NO_SETUP",
+          "reference": null,
+          "observation": "无有效参考",
+          "risk": "无已核验参考"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    },
+    {
+      "slot": "2026-12-02T14:27:00+08:00",
+      "code": "601869",
+      "name": "长飞光纤",
+      "pairedFormal": true,
+      "upstream": "WAIT",
+      "scenarios": [
+        {
+          "mode": "NO_SETUP",
+          "reference": null,
+          "observation": "无有效参考",
+          "risk": "无已核验参考"
+        }
+      ],
+      "independentAction": "未提供独立当轮研判结果",
+      "notTradeAuthorization": true
+    }
+  ]
+}
