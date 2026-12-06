@@ -63,7 +63,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 "provider_name":q["provider_name"],"price":price,
                 "change_pct":(price/prev-1)*100,"unit":"points",
                 "trade_date":t.astimezone(BJ).date().isoformat(),"quote_at":t.isoformat(),
-                "observed_at":r["finished_at"],"source":r["source"],
+                "observed_at":r["finished_at"],"source":q.get("source_url",r["source"]),
                 "quote_type":"supplier_latest_quote_candidate"}
 
     def bar_candidate(key):
