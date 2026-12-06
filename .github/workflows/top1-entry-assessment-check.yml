@@ -3,11 +3,6 @@ on:
   pull_request:
     paths:
       - 'scripts/trend_buy_entry_assessment.py'
-      - 'scripts/trend_buy_price_prediction.py'
-      - 'tests/test_trend_buy_price_prediction.py'
-      - 'tests/fixtures/admid75_frozen_replay.json'
-      - 'tests/fixtures/admid75_raw_bars_part*.json'
-      - 'tests/fixtures/admid75_market_replay.json'
       - 'scripts/research_model_top1.py'
       - 'tests/test_top1_entry_assessment.py'
       - 'tests/replay_top1_entry_assessment.py'
@@ -24,7 +19,6 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -p test_top1_entry_assessment.py -v
-      - run: python -m unittest discover -s tests -p test_trend_buy_price_prediction.py -v
       - run: python -m py_compile scripts/research_model_top1.py scripts/trend_buy_entry_assessment.py
       - name: Replay archived TOP1 decisions using same-date OHLCV
         run: PYTHONPATH=. python tests/replay_top1_entry_assessment.py

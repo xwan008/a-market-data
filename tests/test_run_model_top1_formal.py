@@ -167,5 +167,41 @@ class FormalTop1Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_formal()
 
+
+class PricePredictionTests(unittest.TestCase):
+    def test_invalid_price_and_features_are_unavailable(self):
+        from scripts import trend_buy_price_prediction as prediction
+        for features in (None, [], [0]*13, [0]*13+[float("nan")], [0]*13+[True]):
+            result = prediction.predict("600000", "2026-12-04", 10, .3, features)
+            self.assertEqual(result["prediction_status"], "UNAVAILABLE")
+            self.assertIsNone(result["prediction_zone"])
+        self.assertIsNone(prediction.predict("600000", "2026-12-04", 10, 0, [0]*14)["prediction_zone"])
+        for code, day in (("bad", "2026-12-04"), ("600000", "2026-13-99")):
+            with self.assertRaises(ValueError):
+                prediction.predict(code, day, 10, .3, [0]*14)
+
+    def test_completed_day_features_and_source_gates(self):
+        from datetime import date, timedelta
+        from scripts import trend_buy_price_prediction as prediction
+        bars = [dict(date=(date(2026,11,1)+timedelta(days=i)).isoformat(),
+                     open=10+i*.1, high=10.3+i*.1, low=9.8+i*.1,
+                     close=10.1+i*.1, volume=1000) for i in range(21)]
+        day, close = bars[-1]["date"], bars[-1]["close"]
+        result = prediction.stock_features(bars, day, close)
+        self.assertAlmostEqual(result["atr"], .5)
+        self.assertEqual(len(result["features"]), 12)
+        for bad in (bars[:-1], bars+[dict(bars[-1], date="2099-01-01")],
+                    bars[:-1]+[dict(bars[-1], volume=0)],
+                    bars[:-1]+[dict(bars[-1], low=close+1)]):
+            self.assertIsNone(prediction.stock_features(bad, day, close))
+        self.assertIsNone(prediction.stock_features(bars, day, close+1))
+        market = dict(trade_date=day, benchmark_scope="VALID_QUOTED_MAPPED_MAIN_BOARD_STOCKS",
+                      scan_scope="MAPPED_SW_LEVEL3_ONLY", industry_count=2,
+                      market_median_return_1d_pct=.5,
+                      sectors=[dict(id="a", median_1d_pct=-1), dict(id="b", median_1d_pct=2)])
+        self.assertEqual(prediction.market_features(market, day), [.5, 1.5])
+        self.assertIsNone(prediction.market_features(market, "2099-01-01"))
+        self.assertIsNone(prediction.market_features(dict(market, industry_count=3), day))
+
 if __name__=="__main__":
     unittest.main()

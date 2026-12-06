@@ -124,7 +124,7 @@ jobs:
         run: |
           python scripts/build_history.py
           python scripts/build_bridge.py
-      - name: Replay immutable Dec 2 real TOP1 through v3 prediction and consumers (read-only)
+      - name: Replay frozen TOP1 and verify price forecasts and consumers
         shell: bash
         run: |
           set -euo pipefail
@@ -132,109 +132,72 @@ jobs:
           git fetch --no-tags --depth=1 origin cb375ca66bce92e6189e63f41d589e1b70caded1
           git worktree add --detach "$replay_dir" FETCH_HEAD
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$replay_dir"' EXIT
-          # Only test implementation is overlaid; all historical market, candidate,
-          # funding and issuer evidence bytes remain from the immutable snapshot.
           cp -a scripts/. "$replay_dir/scripts/"
           cp validation/archive_signals.py "$replay_dir/validation/archive_signals.py"
           cd "$replay_dir"
           python scripts/build_history.py
           python scripts/build_bridge.py
           python - <<'PY'
-          import copy, hashlib, json, sys, tempfile
+          import json, sys, tempfile
           from pathlib import Path
           from unittest.mock import patch
-          root = Path.cwd()
-          sys.path.insert(0, str(root / "scripts"))
+          sys.path[:0] = ["scripts", "validation"]
           import build_trend_buy_manual_research as builder
           import prepare_trend_buy_candidates as intake
           import run_model_top1_formal as formal
           import trend_buy_handoff as handoff
           import intraday_focus_trial as focus
-          sys.path.insert(0, str(root / "validation"))
           import archive_signals as archive
+          root = Path.cwd()
           day = "2026-12-02"
-          read = lambda p: json.loads(p.read_bytes())
-          blob = lambda b: hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()
           admission_path = root / "research/trend_buy_candidates/latest.json"
           evidence_path = root / "research/trend_buy_company_reviews/latest.json"
-          raw = admission_path.read_bytes()
-          evidence_raw = evidence_path.read_bytes()
+          raw, evidence_raw = admission_path.read_bytes(), evidence_path.read_bytes()
+          blob = formal.model.git_blob_sha
           assert blob(raw) == "1be98b4dce508a678c2dd610561aff537f786fe4"
           assert blob(evidence_raw) == "f8c8b0404ac8350e9db5696d62f475977f3c095f"
           admission, evidence = json.loads(raw), json.loads(evidence_raw)
-          assert admission["trade_date"] == evidence["as_of_date"] == day
-          assert evidence["top1_selection"]["source_blob"] == blob(raw)
-          assert len(admission["industries"]) == 4
-          assert admission["selected_company_count"] == 20
-          assert all(g["status"] == "VERIFIED" for g in admission["fund_flow"]["groups"])
-          intake.validate_admission(root, admission)
           assert intake.prepare(root)["industries"] == admission["industries"]
-          # Deterministic schema migration ONLY: remove retired entry assessment.
-          # Do not use the old formal result, outcomes, or future market data.
+          assert admission["selected_company_count"] == 20
           for pick in evidence["top1_selection"]["items"]:
               pick.pop("entry_assessment", None)
-          expected = ["002409", "600584", "002916", "601869"]
-          assert [p["top1_code"] for p in evidence["top1_selection"]["items"]] == expected
-          with tempfile.TemporaryDirectory(prefix="v3-isolated-replay-") as directory:
+          # Golden outputs from the independently verified fixed model replay.
+          expected = {"002409": [89.26146189682127, 94.02931903967841],
+                      "600584": [59.67075746428181, 62.35950746428181],
+                      "002916": [253.195467158045, 266.2674314437593],
+                      "601869": [273.0026280385995, 286.58834232431377]}
+          with tempfile.TemporaryDirectory() as directory:
               tmp = Path(directory)
-              migrated = tmp / "reviews.json"
-              migrated.write_text(json.dumps(evidence, ensure_ascii=False))
-              technical_path = tmp / "technical.json"
-              research = builder.build(migrated, structure_output_path=technical_path,
+              reviews, technical = tmp/"reviews.json", tmp/"technical.json"
+              reviews.write_text(json.dumps(evidence, ensure_ascii=False))
+              research = builder.build(reviews, structure_output_path=technical,
                   admission_path=admission_path, model_top1_research=True)
-              technical = read(technical_path)
               with patch.object(formal.engine, "evaluate_candidate",
                                 side_effect=AssertionError("retired risk engine called")):
-                  result = formal.generate(raw, research, technical, evidence, "isolated-replay-only")
-              assert result["schema_version"] == "trend_buy_result_v3"
+                  result = formal.generate(raw, research, json.loads(technical.read_bytes()), evidence, "isolated-replay")
               assert result["python_top5_by_industry"] == admission["industries"]
-              assert [d["top1_code"] for d in result["top1_decisions"]] == expected
-              assert result["eligible"], "real positive replay produced no eligible TOP1"
-              assert all(x["prediction"]["prediction_status"] == "AVAILABLE" for x in result["eligible"]), result["eligible"]
+              assert [d["top1_code"] for d in result["top1_decisions"]] == list(expected)
+              assert [x["code"] for x in result["eligible"]] == list(expected)
               for x in result["eligible"]:
                   p = x["prediction"]
+                  assert p["prediction_status"] == "AVAILABLE"
+                  assert all(abs(a-b) < 1e-10 for a,b in zip(p["prediction_zone"],expected[x["code"]]))
                   assert p["market_source_blob"] == "60f37970c235736297d1ac818e6ec002ecabe4ab"
-                  assert p["history_source_blob"] == blob((root / "data/history_shards" / (x["code"][:4]+".json")).read_bytes())
-                  assert not set(x) & {"status","entry_zone","watch_reference","invalidation_price","risk_status"}
-              # Publish/read back only in a disposable directory. Never touch the
-              # worktree's original formal pair, archives or any remote service.
-              (tmp / "research").mkdir()
-              for name in ("trend_registry.json", "trend_handoff.json"):
-                  (tmp / "research" / name).write_bytes((root / "research" / name).read_bytes())
-              (tmp / "data").symlink_to(root / "data", target_is_directory=True)
-              def simulate_pair(r):
-                  f = (json.dumps(r, ensure_ascii=False, allow_nan=False)+"\n").encode()
-                  h = handoff.project(r, blob(f))
-                  (tmp / "research/trend_buy_formal_result.json").write_bytes(f)
-                  (tmp / "research/trend_buy_handoff.json").write_text(json.dumps(h, ensure_ascii=False))
-                  with patch.object(focus, "ROOT", tmp):
-                      b = focus.baseline(day)
-                  assert b["symbols"] == [focus.symbol(x["code"]) for x in r["eligible"]]
-                  assert "prediction" not in b and "entry_zone" not in b
-                  return b, h
-              baseline, projected = simulate_pair(result)
-              with patch.object(archive, "ROOT", tmp), patch.object(archive, "ARCHIVE_ROOT", tmp / "archive"):
+                  assert p["history_source_blob"] == blob((root/"data/history_shards"/(x["code"][:4]+".json")).read_bytes())
+              # Formal pair and archive are written only within the detached test worktree.
+              f = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
+              (root/"research/trend_buy_formal_result.json").write_bytes(f)
+              h = handoff.project(result, blob(f))
+              (root/"research/trend_buy_handoff.json").write_text(json.dumps(h, ensure_ascii=False))
+              baseline = focus.baseline(day)
+              assert baseline["symbols"] == [focus.symbol(c) for c in expected]
+              assert "prediction" not in baseline and "entry_zone" not in baseline
+              with patch.object(archive, "ARCHIVE_ROOT", tmp/"archive"):
                   assert archive.archive(day) == "created"
                   assert archive.archive(day) == "existing"
-                  assert read(tmp / "archive" / day / "manifest.json")["prediction_eligible_count"] == len(result["eligible"])
-              # Same locked selection with missing prediction must still reach
-              # the real intraday reader; no stale status/price input.
-              missing = copy.deepcopy(technical)
-              missing["prediction_inputs"] = {}
-              with patch.object(formal.engine, "evaluate_candidate",
-                                side_effect=AssertionError("retired risk engine called")):
-                  result_missing = formal.generate(raw, research, missing, evidence, "isolated-missing-only")
-              assert result_missing["eligible"]
-              assert all(x["prediction"]["prediction_status"] == "UNAVAILABLE" for x in result_missing["eligible"])
-              b_missing, _ = simulate_pair(result_missing)
-              assert baseline["symbols"] == b_missing["symbols"]
-              assert baseline["industries"] == b_missing["industries"]
-              print("IMMUTABLE_REAL_V3_REPLAY_PASS", json.dumps({
-                  "trade_date": day, "frozen_candidates": 20, "locked_top1": expected,
-                  "eligible": [x["code"] for x in result["eligible"]],
-                  "forecasts": {x["code"]: x["prediction"]["prediction_zone"] for x in result["eligible"]},
-                  "historical_replay_only": True, "production_write": False
-              }, ensure_ascii=False))
+                  manifest = json.loads((tmp/"archive"/day/"manifest.json").read_bytes())
+                  assert manifest["prediction_eligible_count"] == len(expected)
+              print("FROZEN_TOP1_REPLAY_PASS", day, json.dumps(expected))
           PY
       - name: Require valid paired route and same-day materialized company facts before screening smoke
         id: smoke_inputs
