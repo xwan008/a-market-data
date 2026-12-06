@@ -62,7 +62,7 @@ def verified_overhead(s, current, trade_date=None):
     return min(candidates, key=lambda x: x["price"]) if candidates else None
 
 
-def build_plan(kind, s, current, confirmed=False, trade_date=None):
+def build_plan(kind, s, current, confirmed=False, trade_date=None, *, zone_factory=None):
     ma20 = s.get("ma20")
     breakout = s.get("breakout_level")
     if not pos(current) or not pos(ma20) or not confirmed:
@@ -108,7 +108,9 @@ def build_plan(kind, s, current, confirmed=False, trade_date=None):
                         str(invalid) + " 元，须事先明确收盘确认与跳空处置规则")
     else:
         raise ValueError("unknown_setup")
-    zone = pair(entry_floor, entry_ceiling)
+    # Default path unchanged; explicit research caller can replace the price band.
+    zone = (pair(entry_floor, entry_ceiling) if zone_factory is None else
+            zone_factory(kind, s, current, invalid, trade_date))
     if zone is None or not pos(invalid) or invalid >= zone[0]:
         return None
     risk_pct = (zone[1] - invalid) / zone[1] * 100
@@ -141,7 +143,7 @@ def build_plan(kind, s, current, confirmed=False, trade_date=None):
     }
 
 
-def evaluate_candidate(c, structure, trade_date):
+def evaluate_candidate(c, structure, trade_date, *, plan_builder=None):
     code = str(c.get("code") or "").zfill(6)
     st = str(c.get("transmission") or "")
     result = {
@@ -257,8 +259,9 @@ def evaluate_candidate(c, structure, trade_date):
                       decision_reason=("已有趋势观察价值，但尚未确认本次突破或回踩承接；"
                                        "缺对应的交易失效位，不能虚构入场区"))
         return result
-    plan = build_plan(kind, structure, current, confirmed=True,
-                      trade_date=trade_date)
+    builder = build_plan if plan_builder is None else plan_builder
+    plan = builder(kind, structure, current, confirmed=True,
+                   trade_date=trade_date)
     if plan is None:
         result.update(status="WAIT", setup_type=kind,
                       wait_reason="WAIT_CONFIRMATION",
