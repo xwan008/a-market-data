@@ -279,6 +279,7 @@ def parse_yahoo(raw, key, observed):
         raise ValueError("LATEST_BAR_MISSING")
     name = meta.get("longName") or meta.get("shortName")
     return {"market_id":key,"provider_symbol":sym,"provider_name":name,
+            "provider_market_time_raw":meta.get("regularMarketTime"),"provider_market_price_raw":meta.get("regularMarketPrice"),"provider_exchange":meta.get("exchangeName"),
             "provider_currency":raw_currency,"reference_currency":currency,"provider_timezone":actual_tz,
             "expected_unit":unit,"instrument_type":kind,"bars":valid[-3:],
             "quote_type":"supplier_daily_bar_close_candidate",
@@ -478,8 +479,14 @@ def parse_nbs_calendar(raw,year):
                     if not re.search(r"[0-9]",cell):
                         continue
                     raise ValueError("NBS_CELL_UNPARSED")
+                if len(days)>1 and len(times)==1 and "采购经理指数" in title:
+                    # NBS publishes two PMI dates in March 2026 (one delayed
+                    # by Spring Festival, note 5), with a shared time cell.
+                    # Reject arbitrary multi-date/one-time cells elsewhere.
+                    if year==2026 and m==3 and days==[("4","三"),("31","二")] and times==[("9","30")]:
+                        times=times*len(days)
                 if len(days)!=len(times):
-                    raise ValueError("NBS_DAY_TIME_PAIR_MISMATCH")
+                    raise ValueError(f"NBS_DAY_TIME_PAIR_MISMATCH:{title[:30]}:{m}:{cell[:70]}")
                 for (d,wd),(h,minute) in zip(days,times):
                     value=dt.datetime(year,m,int(d),int(h),int(minute),tzinfo=ZoneInfo("Asia/Shanghai"))
                     if "一二三四五六日"[value.weekday()]!=wd.replace("天","日"):
@@ -532,6 +539,82 @@ def rss_probe(url):
     raw,_=get(url)
     return parse_rss_candidates(raw,url)
 
+
+
+CUSTOMS_2026="https://www.yntw.com/2026/03/37321.html"
+FED_CAL="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+
+def customs_calendar():
+    import pandas as pd
+    from io import StringIO
+    year=dt.datetime.now(ZoneInfo("Asia/Shanghai")).year
+    if year!=2026:
+        raise ValueError("CUSTOMS_CURRENT_YEAR_SOURCE_REQUIRED")
+    raw,kind=get(CUSTOMS_2026)
+    text=raw.decode("utf-8",errors="replace")
+    if kind!="text/html" or f"{year}年中国海关统计数据公布时间表" not in text:
+        raise ValueError("CUSTOMS_YEAR_IDENTITY")
+    matching=[]
+    for tab in pd.read_html(StringIO(text)):
+        if [str(c).strip() for c in tab.columns]!=["时间","快讯","月刊","在线查询数据","年鉴"]:
+            continue
+        events=[]; months=set()
+        for row in tab.to_dict(orient="records"):
+            m=re.fullmatch(r"(\d{1,2})月",str(row["时间"]).strip())
+            if not m: continue
+            month=int(m.group(1))
+            if month in months: raise ValueError("CUSTOMS_DUPLICATE_MONTH")
+            months.add(month)
+            for title in ("快讯","月刊","在线查询数据","年鉴"):
+                v=str(row[title]).strip()
+                if v in ("nan","–","-","—",""): continue
+                d=re.fullmatch(r"(\d{1,2})日\s*星期([一二三四五六日天])",v)
+                if not d: raise ValueError("CUSTOMS_CELL_UNPARSED:"+v[:40])
+                date=dt.date(year,month,int(d.group(1)))
+                if "一二三四五六日"[date.weekday()]!=d.group(2).replace("天","日"):
+                    raise ValueError("CUSTOMS_WEEKDAY_MISMATCH")
+                events.append({"title":"中国海关统计"+title,"beijing_date":date.isoformat(),"time_precision":"date"})
+        if months==set(range(1,13)): matching.append(events)
+    if len(matching)!=1:
+        raise ValueError("CUSTOMS_TABLE_MISSING_OR_AMBIGUOUS")
+    return {"year":year,"events":matching[0],"count":len(matching[0]),"source_url":CUSTOMS_2026,
+            "official_announcement_url":"https://www.mofcom.gov.cn/zcfb/zgdwjjmywg/art/2026/art_f1be0183462142a28dbd9fd727220e3e.html",
+            "schedule_kind":"reprinted_annual_calendar","adjustments_verified":False,"temporal_eligibility":"UNVERIFIED"}
+
+def fed_calendar():
+    import html,calendar
+    year=dt.datetime.now(ZoneInfo("America/New_York")).year
+    raw,kind=get(FED_CAL)
+    if kind!="text/html": raise ValueError("FED_EXPECTED_HTML")
+    txt=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())
+    section=re.search(rf"\b{year} FOMC Meetings\b(.*?)(?:\b\d{{4}} FOMC Meetings\b|$)",txt)
+    if not section: raise ValueError("FED_YEAR_SECTION_MISSING")
+    names="|".join(calendar.month_name[1:])
+    pattern=rf"\b({names})(?:/({names}))?\s+(\d{{1,2}})-(\d{{1,2}})(\*)?(?=\s|$)"
+    events=[]
+    for m in re.finditer(pattern,section.group(1)):
+        first,second,d1,d2,projection=m.groups()
+        mm=list(calendar.month_name).index(first)
+        mm2=list(calendar.month_name).index(second) if second else mm
+        start=dt.date(year,mm,int(d1));end=dt.date(year,mm2,int(d2))
+        if (end-start).days not in (0,1,2): raise ValueError("FED_RANGE_INVALID")
+        events.append({"title":"FOMC meeting","local_start_date":start.isoformat(),"local_end_date":end.isoformat(),
+                       "timezone":"America/New_York","projection":bool(projection),"time_precision":"local_date_range"})
+    if len(events)!=8: raise ValueError("FED_REGULAR_MEETING_COUNT:"+str(len(events)))
+    return {"year":year,"events":events,"count":len(events),"source_url":FED_CAL,"schedule_kind":"official_meeting_calendar","temporal_eligibility":"UNVERIFIED"}
+
+def nbs_release_candidates():
+    url="https://www.stats.gov.cn/sj/zxfb/"
+    raw,kind=get(url)
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    parser=Links(); parser.feed(raw.decode("utf-8",errors="replace"))
+    items=[]; seen=set()
+    for href,title in parser.links:
+        u=urlsplit(urljoin(url,href))
+        if u.hostname!="www.stats.gov.cn" or not re.search(r"/t\d{8}_\d+\.html$",u.path) or len(title)<8 or u.geturl() in seen: continue
+        seen.add(u.geturl());items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
+    if not items: raise ValueError("NO_RELEASE_LINKS")
+    return {"source_url":url,"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
 
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
@@ -587,6 +670,12 @@ def main():
     # default probe; preserve original CI artifacts for comparison.
     jobs = [("nbs_calendar_page", nbs, NBS),
             ("nbs_annual_schedule",nbs_annual,NBS),
+            ("customs_annual_schedule",customs_calendar,CUSTOMS_2026),
+            ("fed_meeting_calendar",fed_calendar,FED_CAL),
+            ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
+            ("fed_press_rss",lambda:rss_probe("https://www.federalreserve.gov/feeds/press_all.xml"),"https://www.federalreserve.gov/feeds/press_all.xml"),
+            ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
+            ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss"),
             ("hstech_yahoo_metadata",hstech_metadata,YBASE+"HSTECH.HK")]
