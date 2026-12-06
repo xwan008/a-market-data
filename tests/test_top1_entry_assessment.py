@@ -117,9 +117,12 @@ class EntryAssessmentTest(unittest.TestCase):
         self.assertGreater(breakout["hypothetical_entry_zone"][0],21.48)
         self.assertLess(breakout["hypothetical_failure_price"],21.48)
         self.assertGreater(breakout["hypothetical_reward_R"],1.5)
+        self.assertEqual(breakout["hypothetical_risk_feasible_zone"],breakout["hypothetical_entry_zone"])
+        self.assertEqual(row["status"],"WAIT")
         self.assertIsNotNone(pullback["observation_zone"])
         self.assertIsNone(pullback["hypothetical_failure_price"])
         self.assertIsNone(pullback["hypothetical_reward_R"])
+        self.assertIsNone(pullback.get("hypothetical_risk_feasible_zone"))
         self.assertIsNone(ref["reference_zone"])
         self.assertIsNone(ref["invalidation_price"])
 
@@ -128,6 +131,7 @@ class EntryAssessmentTest(unittest.TestCase):
         out=entry.scenario(review,s,"600105",DAY)
         self.assertIsNone(out["hypothetical_reward_R"])
         self.assertEqual(out["hypothetical_risk_gate"],"OVERHEAD_UNKNOWN")
+        self.assertIsNone(out["hypothetical_risk_feasible_zone"])
 
     def test_recent_breakout_retest_is_observation_only(self):
         s,review=fixture()

@@ -393,3 +393,44 @@ export function assessHoldingRisk(position,snapshot,today=shanghaiDay()){
  return {state,tone,label:rule.label,rule,evidence,last,marketDay:today,
   note:'只比较 Airtable 结构化价格与同日已发布快照（'+fmtTime(last.quote_at)+'）；不是当前可成交价。需要收盘确认的条件不代表已触发退出，更不代表自动成交。'};
 }
+
+
+// Presentation only: do not authorize a trade or mutate the published handoff.
+export function buyWaitObservation(buy,item,snapshot,day,handoffSha){
+ const scenarios=asArray(item?.watch_reference?.research_scenarios).map((s,index)=>{
+  if(s?.verification!=='VERIFIED'||s.not_buy_order!==true||!['BREAKOUT','PULLBACK'].includes(s.mode))return null;
+  const validZone=z=>Array.isArray(z)&&z.length===2&&z.every(positive)&&z[0]<=z[1];
+  const kind=validZone(s.hypothetical_entry_zone)?'hypothetical':validZone(s.observation_zone)?'observation':positive(s.anchor_price)?'point':null;
+  const zone=kind==='hypothetical'?s.hypothetical_entry_zone:kind==='observation'?s.observation_zone:kind==='point'?[s.anchor_price,s.anchor_price]:null;
+  const cap=s.hypothetical_risk_feasible_zone;
+  const riskWindow=kind==='hypothetical'&&validZone(cap)&&cap[0]>=zone[0]&&cap[1]<=zone[1]?cap:null;
+  return {...s,index,kind,zone,riskWindow};
+ }).filter(Boolean);
+ const base=snapshot?.baseline?.data,symbol=(String(item?.code).startsWith('6')?'sh':'sz')+item?.code;
+ const matched=item?.status==='WAIT'&&asArray(buy?.items).includes(item)&&buy.status==='COMPLETE'&&buy.shadow===false&&
+  buy.schema_version==='trend_buy_handoff_v2'&&item.trade_date===buy.trade_date&&
+  focusSnapshotValid(snapshot,day)&&day>buy.trade_date&&snapshot.expected_baseline_date===buy.trade_date&&
+  snapshot.baseline?.status==='ok'&&base?.scope_status==='TOP1_AVAILABLE'&&base.trade_date===buy.trade_date&&
+  typeof handoffSha==='string'&&/^[a-f0-9]{40}$/.test(handoffSha)&&base.buy_handoff_blob_sha===handoffSha&&
+  Boolean(buy.source_run_id)&&base.run_id===buy.source_run_id&&Boolean(buy.source_formal_blob_sha)&&
+  base.formal_result_blob_sha===buy.source_formal_blob_sha&&asArray(base.symbols).includes(symbol);
+ const quote=matched?focusQuote(snapshot,item.code,day):null;
+ const minute=matched?focusStock(snapshot,item.code,day)?.components?.minute?.data:null;
+ const validMinuteTime=minute?.trade_date===day&&timestamp(minute.received_at,day)&&Date.parse(minute.received_at)<=Date.parse(snapshot.finished_at)&&Date.parse(minute.last_minute_at)<=Date.parse(minute.received_at);
+ const minutes=quote&&validMinuteTime?focusMinutePrices(snapshot,item.code,day).filter(p=>Date.parse(p.scan_at)<=Date.parse(quote.quote_at)):[];
+ return {matched:Boolean(matched),quote,slot:quote?snapshot.slot:null,scenarios:scenarios.map(s=>{
+  if(!s.zone||!quote)return {...s,position:null,touch:null,touchAt:null};
+  const [lo,hi]=s.zone,inside=p=>p>=lo&&p<=hi;
+  let touch=null,touchAt=null;
+  for(let i=0;i<minutes.length;i++){
+   const p=minutes[i],prev=minutes[i-1];
+   if(inside(p.price)){touch='MINUTE_IN';touchAt=p.scan_at;break;}
+   if(prev&&Date.parse(p.scan_at)-Date.parse(prev.scan_at)===60000&&
+      ((prev.price<lo&&p.price>hi)||(prev.price>hi&&p.price<lo))){touch='MINUTE_CROSS';touchAt=p.scan_at;break;}
+  }
+  if(!touch&&inside(quote.price)){touch='QUOTE_IN';touchAt=quote.quote_at;}
+  if(!touch&&positive(quote.low)&&positive(quote.high)&&quote.low<=quote.price&&quote.price<=quote.high&&quote.low<=hi&&quote.high>=lo)touch='DAY_RANGE_OVERLAP';
+  if(!touch)touch=minutes.length?'NOT_OBSERVED':'MINUTES_UNAVAILABLE';
+  return {...s,position:inside(quote.price)?'IN':quote.price>hi?'ABOVE':'BELOW',touch,touchAt};
+ })};
+}

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { authorized, noStore } from '../lib/auth.js';
 
 const FILES = {
@@ -11,11 +12,16 @@ const FIELDS = ['股票代码','交易标的','操作类型','价格（元）','
 const RISK_TABLE_NAME = '持仓风控计划';
 const RISK_FIELDS = ['股票代码','股票名称','计划状态','生效日期','预警价格','首道退出价格','首道退出动作','首道减仓股数','最终退出价格','最终退出动作','触发依据','策略说明'];
 
-async function getJson(url, headers = {}) {
+async function getJson(url, headers = {}, hashBlob = false) {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), cache:'no-store' });
   if (response.status === 404) return {error:'NOT_PUBLISHED'};
   if (!response.ok) return {error:`HTTP_${response.status}`};
-  try { return {data:await response.json()}; } catch { return {error:'INVALID_JSON'}; }
+  try {
+    if (!hashBlob) return {data:await response.json()};
+    const raw=Buffer.from(await response.arrayBuffer());
+    const blobSha=createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex');
+    return {data:JSON.parse(raw.toString('utf8')),blobSha};
+  } catch { return {error:'INVALID_JSON'}; }
 }
 async function getGithub(key) {
   const [path, kind] = FILES[key];
@@ -23,7 +29,7 @@ async function getGithub(key) {
   const ref = process.env.GITHUB_REF || 'main';
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w./-]+$/.test(ref) || ref.includes('..')) return {error:'INVALID_REPOSITORY_CONFIG'};
   const url = `https://raw.githubusercontent.com/${repo}/${ref}/${path}`;
-  const result = await getJson(url);
+  const result = await getJson(url,{},key==='buyHandoff');
   if (result.data && ((kind && result.data.result_kind !== kind) || (key === 'buyHandoff' && result.data.schema_version !== 'trend_buy_handoff_v2')))
     return {error:'UNEXPECTED_SCHEMA'};
   return result;
@@ -58,11 +64,11 @@ export default async function handler(req, res) {
   if (!authorized(req)) return res.status(401).json({error:'UNAUTHORIZED'});
   const keys = [...Object.keys(FILES),'airtable','riskPlans'];
   const results = await Promise.allSettled(keys.map(key => key === 'airtable'?getAirtable('trades'):key==='riskPlans'?getAirtable('riskPlans'):getGithub(key)));
-  const datasets = {}, status = {};
+  const datasets = {}, status = {}, sourceBlobs = {};
   for (let i=0;i<keys.length;i++) {
     const result = results[i].status === 'fulfilled' ? results[i].value : {error:'SOURCE_UNAVAILABLE'};
-    if ('data' in result) { datasets[keys[i]] = result.data; status[keys[i]] = 'OK'; }
+    if ('data' in result) { datasets[keys[i]] = result.data; status[keys[i]] = 'OK'; if(result.blobSha)sourceBlobs[keys[i]]=result.blobSha; }
     else { datasets[keys[i]] = null; status[keys[i]] = result.error; }
   }
-  return res.status(200).json({ receivedAt:new Date().toISOString(), datasets, status });
+  return res.status(200).json({ receivedAt:new Date().toISOString(), datasets, status, sourceBlobs });
 }
