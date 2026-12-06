@@ -1,0 +1,95 @@
+name: Global digest source research
+on:
+  push:
+    branches: [research/global-digest-hybrid-collector, automation/global-digest-collector]
+    paths:
+      - 'research/global_digest_trigger_request.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/global_digest_source_probe.py'
+      - 'scripts/global_digest_snapshot_research.py'
+      - 'scripts/global_digest_session_review.py'
+      - 'scripts/global_digest_model_handoff.py'
+      - 'scripts/global_digest_slot_research.py'
+      - 'docs/global_digest_hybrid_research.md'
+      - '.github/workflows/global-digest-source-research.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.event_name == 'push' || github.head_ref == 'research/global-digest-hybrid-collector'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate active research request
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import datetime, json, os, re
+          from pathlib import Path
+          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
+          assert set(r) == {'request_id', 'mode', 'requested_at'} and r['mode'] == 'RESEARCH_ONLY'
+          assert re.fullmatch(r'digest-(?:trigger-test|run)-[A-Za-z0-9-]{1,80}', r['request_id'])
+          t = datetime.datetime.fromisoformat(r['requested_at'])
+          assert t.tzinfo is not None and t <= datetime.datetime.now(datetime.timezone.utc)
+          print('REQUEST_ACCEPTED', r['request_id'], os.environ['GITHUB_SHA'])
+          PY
+      - name: Offline parser checks
+        run: |
+          python scripts/global_digest_source_probe.py --self-test
+          python scripts/global_digest_snapshot_research.py --self-test
+          python scripts/global_digest_model_handoff.py --self-test
+          python scripts/global_digest_slot_research.py --self-test
+      - name: Install existing repository requirements
+        run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
+      - name: Independent calendar and failure regression
+        run: python scripts/global_digest_session_review.py --self-test
+      - name: Real network research probe
+        run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
+      - name: Normalize research snapshot (never publish)
+        run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json --calendar-select
+      - name: Review latest completed sessions and quote semantics
+        run: python scripts/global_digest_session_review.py --snapshot global_digest_snapshot_research.json
+      - name: Prepare bounded model research input
+        run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json --review global_digest_session_review.json
+      - name: Check actual capture chronology (research only)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python scripts/global_digest_slot_research.py --request research/global_digest_trigger_request.json
+          else
+            python scripts/global_digest_slot_research.py
+          fi
+      - name: Bind result to request and exact commit
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
+          p = Path('global_digest_model_handoff.json')
+          h = json.loads(p.read_text())
+          assert h['mode'] == 'RESEARCH_ONLY' and h['publication_gate'] == 'BLOCKED_RESEARCH_ONLY'
+          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], requested_at=r['requested_at'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
+          Path('global_digest_trigger_receipt.json').write_text(json.dumps(out, indent=2))
+          print('REQUEST_COMPLETED', json.dumps(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: global-digest-source-probe
+          path: |
+            global_digest_probe.json
+            global_digest_snapshot_research.json
+            global_digest_session_review.json
+            global_digest_model_handoff.json
+            global_digest_slot_review.json
+            global_digest_trigger_receipt.json
+          if-no-files-found: warn
+          retention-days: 7
