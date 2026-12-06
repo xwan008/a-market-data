@@ -11,11 +11,11 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
-FUTURES={"gold","silver","copper","wti"}
+FUTURES={"wti"}
 
 def stamp(x):
     v=dt.datetime.fromisoformat(x)
@@ -130,13 +130,37 @@ def normalize(probe, cutoff, expected_dates=None):
                 "provider_exchange":q.get("provider_exchange"),"provider_market_time_raw":q.get("provider_market_time_raw"),
                 "provider_market_price_raw":q.get("provider_market_price_raw")}
 
+
+    def public_candidate(key):
+        r=source("public_"+key)
+        if not r: return None
+        q=r["data"]
+        sym,kind,zone,currency,unit=YAHOO[key]
+        url,name=PUBLIC_COMMODITIES[key]
+        if (q["market_id"],q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"],q["provider_name"],q["source_url"])!=(key,sym,kind,currency,unit,name,url):
+            raise ValueError("PUBLIC_COMMODITY_IDENTITY_OR_UNIT")
+        if q.get("time_precision")!="date":
+            raise ValueError("PUBLIC_COMMODITY_TIME_PRECISION")
+        bars=q["bars"]
+        days=[dt.date.fromisoformat(b["provider_local_date"]) for b in bars]
+        if not days or days!=sorted(set(days)) or days[-1]>cutoff.astimezone(ZoneInfo(zone)).date():
+            raise ValueError("PUBLIC_COMMODITY_DATE_ORDER")
+        for b in bars: positive(b["close"])
+        last=bars[-1]
+        return {"market_id":key,"provider":"investing" if key!="copper" else "westmetall",
+                "provider_symbol":sym,"provider_name":name,"instrument_type":kind,
+                "provider_currency":currency,"unit":unit,"price":positive(last["close"]),
+                "change_pct":None,"trade_date":last["provider_local_date"],"observed_at":r["finished_at"],
+                "source":url,"quote_type":q["quote_type"],"time_precision":"date",
+                "prior_bar":bars[-2] if len(bars)>1 else None}
+
     markets={}
     for key in YAHOO:
         errors=[]
         candidates=[]
-        for name in (["cn_tencent_batch","cn_sina_batch"] if key in CN else ["yahoo"]):
+        for name in (["cn_tencent_batch","cn_sina_batch"] if key in CN else ["public"] if key in PUBLIC_COMMODITIES else ["yahoo"]):
             try:
-                c=cn_candidate(key,name) if key in CN else bar_candidate(key)
+                c=cn_candidate(key,name) if key in CN else public_candidate(key) if key in PUBLIC_COMMODITIES else bar_candidate(key)
                 if c:
                     candidates.append(c)
             except (ValueError,KeyError,TypeError) as e:
@@ -148,7 +172,7 @@ def normalize(probe, cutoff, expected_dates=None):
             if a["trade_date"]!=b["trade_date"] or abs(a["price"]/b["price"]-1)>0.0005:
                 errors.append({"reason":"CROSS_SOURCE_CONFLICT"})
                 candidates=[]
-        if key in expected_dates:
+        if key in expected_dates and key not in PUBLIC_COMMODITIES:
             candidates=[c for c in candidates if c["trade_date"]==expected_dates[key]]
             if not candidates:
                 errors.append({"reason":"EXPECTED_DATE_MISSING_OR_MISMATCH"})
@@ -157,6 +181,8 @@ def normalize(probe, cutoff, expected_dates=None):
             continue
         chosen=candidates[0]
         reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
+        if key in PUBLIC_COMMODITIES:
+            reasons.append("DATE_ONLY_SPOT_OR_LME_REFERENCE_REQUIRES_MODEL_REVIEW")
         if key in FUTURES:
             reasons.append("NAMED_CONTRACT_SESSION_AND_CLOSE_SEMANTICS_PENDING")
         if key=="hstech" and chosen.get("provider_currency") is None:
@@ -339,13 +365,13 @@ def self_test():
 
     # Historical selection: use the independently supplied completed
     # date even when a later bar exists, never substitute a stale date.
-    barsample={"schema_version":3,"mode":"RESEARCH_ONLY","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_gold","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Gold Feb 27","provider_symbol":"GCG27.CMX","provider_exchange":"CMX","continuous_alias":"GC=F","contract_month":"2027-02","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["gold"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
+    barsample={"schema_version":3,"mode":"RESEARCH_ONLY","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_wti","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Crude Oil Jan 27","provider_symbol":"CLF27.NYM","provider_exchange":"NYM","continuous_alias":"CL=F","contract_month":"2027-01","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["wti"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
     bar_cut=stamp("2026-12-07T19:45:00+08:00")
-    item=normalize(barsample,bar_cut,{"gold":"2026-12-04"})["market_candidates"]["gold"]["selected"]
+    item=normalize(barsample,bar_cut,{"wti":"2026-12-04"})["market_candidates"]["wti"]["selected"]
     assert item["price"]==100 and item["prior_bar"]["close"]==99
     assert item["later_bar_dates"]==["2026-12-07"]
-    assert normalize(barsample,bar_cut,{"gold":"2026-12-02"})["candidate_count"]==0
-    assert normalize(barsample,bar_cut,{"gold":None})["candidate_count"]==0
+    assert normalize(barsample,bar_cut,{"wti":"2026-12-02"})["candidate_count"]==0
+    assert normalize(barsample,bar_cut,{"wti":None})["candidate_count"]==0
     print("4 completed-session bar selection checks passed")
 
 
@@ -372,6 +398,7 @@ def main():
         from global_digest_session_review import session_reference
         expected={}
         for key in YAHOO:
+            if key in PUBLIC_COMMODITIES: continue
             try: expected[key]=session_reference(key,cutoff)["expected_trade_date"]
             except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
     snapshot=normalize(raw,cutoff,expected)
