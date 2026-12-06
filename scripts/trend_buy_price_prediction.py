@@ -46,3 +46,101 @@ def predict(code, as_of_date, close, atr, features):
         return dict(result, prediction_status="UNAVAILABLE", reason="INVALID_PRICE_INTERVAL")
     return dict(result, prediction_status="AVAILABLE", prediction_zone=[lo,hi],
                 center_atr=center, width_atr=.75)
+
+
+def market_features(audit, as_of_date):
+    """Same-date canonical market proxy; no new source or zero imputation."""
+    from statistics import pstdev
+    if (not isinstance(audit, dict) or audit.get("trade_date") != as_of_date
+        or audit.get("benchmark_scope") != "VALID_QUOTED_MAPPED_MAIN_BOARD_STOCKS"
+        or audit.get("scan_scope") != "MAPPED_SW_LEVEL3_ONLY"):
+        return None
+    sectors = audit.get("sectors")
+    if (not isinstance(sectors, list) or len(sectors) != audit.get("industry_count")
+        or len(sectors) < 2 or not all(isinstance(s, dict) and s.get("id") for s in sectors)
+        or len({s["id"] for s in sectors}) != len(sectors)):
+        return None
+    values = [s.get("median_1d_pct") for s in sectors]
+    values = [v for v in values if finite(v)]
+    median_return = audit.get("market_median_return_1d_pct")
+    if not finite(median_return) or len(values) < 2:
+        return None
+    return [median_return, pstdev(values)]
+
+
+def stock_features(bars, as_of_date, frozen_close):
+    """Exact historical 12 features, with arithmetic TR14 and last 3 vs prior 3 low."""
+    from statistics import mean
+    if (not isinstance(bars, list) or len(bars) < 21
+        or not all(isinstance(b, dict) and isinstance(b.get("date"), str) for b in bars)):
+        return None
+    dates = [b["date"] for b in bars]
+    if dates != sorted(set(dates)) or dates[-1] != as_of_date:
+        return None
+    bars = bars[-21:]
+    for b in bars:
+        if not all(finite(b.get(k)) and b[k] > 0 for k in ("open","high","low","close","volume")):
+            return None
+        if not b["low"] <= min(b["open"], b["close"]) <= max(b["open"], b["close"]) <= b["high"]:
+            return None
+    day = bars[-1]
+    c = day["close"]
+    if not finite(frozen_close) or abs(c-frozen_close) > max(.011, c*.001):
+        return None
+    atr = mean(max(bars[i]["high"]-bars[i]["low"],
+                   abs(bars[i]["high"]-bars[i-1]["close"]),
+                   abs(bars[i]["low"]-bars[i-1]["close"])) for i in range(7,21))
+    if not finite(atr) or atr <= 0:
+        return None
+    v20 = mean(b["volume"] for b in bars[:-1])
+    v5 = mean(b["volume"] for b in bars[-5:])
+    span = day["high"]-day["low"]
+    features = [
+        (c/bars[-4]["close"]-1)*100, (c/bars[-6]["close"]-1)*100,
+        math.log(day["volume"]/v20), math.log(v5/v20),
+        (c-day["low"])/span if span > 0 else .5,
+        (c-day["low"])/atr, span/atr, (c-bars[-2]["close"])/atr,
+        (c-max(b["high"] for b in bars[-6:-1]))/atr,
+        (c-mean(b["close"] for b in bars[-20:]))/atr, atr/c,
+        int(min(b["low"] for b in bars[-3:]) > min(b["low"] for b in bars[-6:-3])),
+    ]
+    return {"close":c, "atr":atr, "features":features}
+
+
+def frozen_source_packet(root, day, companies):
+    """Read existing same-day audit and OHLCV shards once per prefix.
+    
+    Only frozen TOP5 companies are materialized for subsequent locked TOP1
+    inference. No online acquisition, fitting or trading qualification.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+    root = Path(root)
+    def read(path):
+        raw = path.read_bytes()
+        return json.loads(raw), hashlib.sha1(("blob %d\0" % len(raw)).encode()+raw).hexdigest()
+    try:
+        audit, market_sha = read(root/"data/research/sector_discovery_audit.json")
+        market = market_features(audit, day)
+    except (OSError, ValueError, TypeError):
+        market, market_sha = None, None
+    shards = {}
+    out = {}
+    for company in companies:
+        code = company["code"]
+        prefix = code[:4]
+        if prefix not in shards:
+            try:
+                shards[prefix] = read(root/"data/history_shards"/(prefix+".json"))
+            except (OSError, ValueError, TypeError):
+                shards[prefix] = ({}, None)
+        shard, history_sha = shards[prefix]
+        item = (shard.get("stocks") or {}).get(code) or {}
+        inputs = stock_features(item.get("history"), day, company.get("asof_price"))
+        out[code] = {"as_of_date":day, "code":code, "market_source_blob":market_sha,
+                     "history_source_blob":history_sha,
+                     "close":inputs["close"] if inputs else None,
+                     "atr":inputs["atr"] if inputs else None,
+                     "features":inputs["features"]+market if inputs and market is not None else None}
+    return out
