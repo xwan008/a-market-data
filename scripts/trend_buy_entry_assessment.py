@@ -81,6 +81,31 @@ def validate_assessment(review, s, code, day):
             return None, "ENTRY_CONFIRMED_ANCHOR_MISMATCH"
     return engine.price(actual), "VERIFIED"
 
+def hypothetical_risk_window(zone, stop, target):
+    """Arithmetic-only subset of a verified research scenario, never an order.
+
+    Preserve the existing scenario and its original risk gate. Unknown
+    resistance is not an unlimited target. Round the upper bound downward.
+    """
+    from decimal import Decimal, DecimalException, ROUND_FLOOR
+    if (not isinstance(zone, list) or len(zone) != 2
+            or not all(engine.pos(v) for v in [*zone, stop, target])
+            or stop >= zone[0] or zone[0] > zone[1]):
+        return None
+    try:
+        lo, hi, failure, overhead = (Decimal(str(v)) for v in (*zone, stop, target))
+        risk = Decimal(str(engine.MAX_ENTRY_RISK_PCT)) / Decimal(100)
+        reward = Decimal(str(engine.MIN_UPSIDE_R))
+        if not 0 < risk < 1 or reward <= 0:
+            return None
+        cap = min(hi, failure / (1 - risk),
+                  (overhead + reward * failure) / (1 + reward))
+        cap = cap.quantize(Decimal("0.001"), rounding=ROUND_FLOOR)
+        return [float(lo), float(cap)] if cap >= lo else None
+    except DecimalException:
+        return None
+
+
 def scenario(review, s, code, day):
     """Research-only conditional arithmetic; never an executable plan."""
     anchor, verification = validate_assessment(review, s, code, day)
@@ -136,6 +161,7 @@ def scenario(review, s, code, day):
     out.update(hypothetical_entry_zone=zone, hypothetical_failure_price=stop,
                hypothetical_risk_pct=round(risk,2),
                hypothetical_reward_R=round(rr,2) if rr is not None else None,
+               hypothetical_risk_feasible_zone=hypothetical_risk_window(zone, stop, target),
                verified_overhead_price=target,
                hypothetical_risk_gate=("RISK_TOO_HIGH" if risk > engine.MAX_ENTRY_RISK_PCT
                  else "OVERHEAD_UNKNOWN" if rr is None else
