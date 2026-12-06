@@ -6,6 +6,11 @@ import datetime as dt
 import importlib.metadata
 import json
 import math
+import re
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urljoin
+from zoneinfo import ZoneInfo
 import subprocess
 import sys
 import time
@@ -22,8 +27,11 @@ UTC = dt.timezone.utc
 def now():
     return dt.datetime.now(UTC).isoformat()
 
-def get(url):
-    request = Request(url, headers={"User-Agent": "global-digest-research/0.1", "Accept": "*/*"})
+def get(url, referer=None):
+    headers = {"User-Agent": "global-digest-research/0.2", "Accept": "*/*"}
+    if referer:
+        headers["Referer"] = referer
+    request = Request(url, headers=headers)
     with urlopen(request, timeout=10) as response:
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
@@ -134,7 +142,7 @@ def ak_probe(name):
     proc = subprocess.run([sys.executable, __file__, "--ak-worker", name],
                           capture_output=True, text=True, timeout=35)
     if proc.returncode:
-        raise ValueError("AKSHARE_CALL_FAILED")
+        raise ValueError("AKSHARE_CALL_FAILED:" + (proc.stderr.strip().splitlines()[-1][:180] if proc.stderr.strip() else "NO_STDERR"))
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 def run_one(name, fn, source):
@@ -149,7 +157,7 @@ def run_one(name, fn, source):
                     "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
         except Exception as exc:
             # Keep diagnostics bounded; do not store full HTTP response bodies.
-            errors.append(type(exc).__name__ + (":" + str(exc)[:90] if isinstance(exc, ValueError) else ""))
+            errors.append(error_label(exc))
             if attempt == 1:
                 time.sleep(1)
     return {"name": name, "source": source, "status": "PROBE_FAILED", "attempts": 2,
@@ -178,6 +186,225 @@ def self_test():
     must_reject(lambda: parse_ics(ics.replace(b"SUMMARY:Example\r\n", b"")))
     print("10 offline assertions passed; no live-source or production claim")
 
+# Explicit research universe. A symbol candidate is not proof of identity.
+CN = {"sse":"sh000001", "szse":"sz399001", "chinext":"sz399006", "star50":"sh000688"}
+YAHOO = {
+    "sse": ("000001.SS","INDEX","Asia/Shanghai","CNY","points"),
+    "szse": ("399001.SZ","INDEX","Asia/Shanghai","CNY","points"),
+    "chinext": ("399006.SZ","INDEX","Asia/Shanghai","CNY","points"),
+    "star50": ("000688.SS","INDEX","Asia/Shanghai","CNY","points"),
+    "hsi": ("^HSI","INDEX","Asia/Hong_Kong","HKD","points"),
+    "hstech": ("HSTECH.HK","INDEX","Asia/Hong_Kong","HKD","points"),
+    "nikkei": ("^N225","INDEX","Asia/Tokyo","JPY","points"),
+    "kospi": ("^KS11","INDEX","Asia/Seoul","KRW","points"),
+    "sp500": ("^GSPC","INDEX","America/New_York","USD","points"),
+    "nasdaq_composite": ("^IXIC","INDEX","America/New_York","USD","points"),
+    "dow": ("^DJI","INDEX","America/New_York","USD","points"),
+    "gold": ("GC=F","FUTURE","America/New_York","USD","USD/troy oz"),
+    "silver": ("SI=F","FUTURE","America/New_York","USD","USD/troy oz"),
+    "copper": ("HG=F","FUTURE","America/New_York","USD","USD/lb"),
+    "brent": ("BZ=F","FUTURE","America/New_York","USD","USD/bbl"),
+}
+# Yahoo is a new candidate, not a production dependency; a failed source
+# remains failed, including HTTP restrictions, without attempts to bypass them.
+YBASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
+HOT_AGG = "https://top.goodssoft.com/"
+BLS_MIRROR = "https://blsmon1.bls.gov"
+BLS_MAIN = "https://www.bls.gov"
+
+def error_label(exc):
+    if isinstance(exc, HTTPError):
+        return "HTTP_" + str(exc.code)
+    if isinstance(exc, URLError):
+        return "URL_ERROR:" + type(exc.reason).__name__
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "SDK_TIMEOUT"
+    return type(exc).__name__ + (":" + str(exc)[:200] if isinstance(exc, ValueError) else "")
+
+def positive(value):
+    if type(value) not in (int,float) or not math.isfinite(value) or value <= 0:
+        raise ValueError("INVALID_PRICE")
+    return float(value)
+
+def parse_yahoo(raw, key, observed):
+    sym, kind, tz, currency, unit = YAHOO[key]
+    payload = json.loads(raw)
+    chart = payload.get("chart", {})
+    if chart.get("error") or not isinstance(chart.get("result"),list) or len(chart["result"]) != 1:
+        raise ValueError("CHART_ERROR_OR_EMPTY")
+    row = chart["result"][0]
+    meta = row["meta"]
+    if meta.get("symbol") != sym or meta.get("instrumentType") != kind:
+        raise ValueError("SYMBOL_OR_INSTRUMENT_MISMATCH")
+    if meta.get("currency") != currency:
+        raise ValueError("CURRENCY_MISMATCH")
+    # For futures, exchange timezone can be Chicago; record provider timezone
+    # rather than reinterpret bars in Beijing. Do not infer settlement.
+    actual_tz = meta.get("exchangeTimezoneName")
+    allowed_tz = {tz, "America/Chicago"} if kind == "FUTURE" else {tz}
+    if actual_tz not in allowed_tz:
+        raise ValueError("EXCHANGE_TIMEZONE_MISMATCH")
+    zone = ZoneInfo(actual_tz)
+    ts = row["timestamp"]
+    bars = row["indicators"]["quote"][0]["close"]
+    if not isinstance(ts,list) or not isinstance(bars,list) or len(ts) != len(bars) or not ts:
+        raise ValueError("BARS_SHAPE")
+    valid = []
+    prior = None
+    days = set()
+    for t,p in zip(ts,bars):
+        if type(t) not in (int,float) or not math.isfinite(t) or (prior is not None and t <= prior):
+            raise ValueError("BAR_TIMESTAMP_INVALID")
+        prior = t
+        stamp = dt.datetime.fromtimestamp(t,UTC)
+        if stamp > observed:
+            raise ValueError("FUTURE_BAR")
+        date = stamp.astimezone(zone).date().isoformat()
+        if date in days:
+            raise ValueError("DUPLICATE_TRADE_DATE")
+        days.add(date)
+        if p is not None:
+            valid.append({"bar_start_at":stamp.isoformat(),"provider_local_date":date,"close":positive(p)})
+    if not valid or bars[-1] is None:
+        raise ValueError("LATEST_BAR_MISSING")
+    name = meta.get("longName") or meta.get("shortName")
+    return {"market_id":key,"provider_symbol":sym,"provider_name":name,
+            "provider_currency":currency,"provider_timezone":actual_tz,
+            "expected_unit":unit,"instrument_type":kind,"bars":valid[-3:],
+            "quote_type":"supplier_daily_bar_close_candidate",
+            "session_validation":"UNVERIFIED","contract_roll":"UNVERIFIED" if kind=="FUTURE" else None,
+            "temporal_eligibility":"UNVERIFIED"}
+
+def yahoo(key):
+    sym = YAHOO[key][0]
+    raw, _ = get(YBASE+quote(sym,safe="")+"?range=1mo&interval=1d")
+    return parse_yahoo(raw,key,dt.datetime.now(UTC))
+
+def parse_cn_quote(text, provider, symbol):
+    # Reuse the field contract already used by the repository's intraday
+    # collector. This research parser accepts INDEX quotes, not trade orders.
+    prefix = "v_" if provider=="tencent" else "hq_str_"
+    m = re.search(re.escape(prefix+symbol)+r'="([^"]+)"',text)
+    if not m:
+        raise ValueError("QUOTE_SYMBOL_MISSING")
+    if provider=="tencent":
+        f=m.group(1).split("~")
+        if len(f)<39 or f[2]!=symbol[2:]:
+            raise ValueError("QUOTE_SCHEMA")
+        stamp=dt.datetime.strptime(f[30],"%Y%m%d%H%M%S")
+        name,p,prev=f[1],float(f[3]),float(f[4])
+    else:
+        f=m.group(1).split(",")
+        if len(f)<32:
+            raise ValueError("QUOTE_SCHEMA")
+        stamp=dt.datetime.fromisoformat(f[30]+"T"+f[31])
+        name,p,prev=f[0],float(f[3]),float(f[2])
+    stamp=stamp.replace(tzinfo=ZoneInfo("Asia/Shanghai"))
+    expected={"sh000001":("上证指数","上证综指"),"sz399001":("深证成指","深成指"),
+              "sz399006":("创业板指",),"sh000688":("科创50","科创板50","科创50指数")}
+    if name.strip() not in expected[symbol]:
+        raise ValueError("INDEX_NAME_MISMATCH:"+name[:60])
+    if stamp>dt.datetime.now(UTC):
+        raise ValueError("FUTURE_QUOTE")
+    p,prev=positive(p),positive(prev)
+    return {"provider_symbol":symbol,"provider_name":name,"quote_at":stamp.isoformat(),
+            "price":p,"prev_close":prev,"change_pct":(p/prev-1)*100,
+            "unit":"points","quote_type":"supplier_latest_quote_candidate",
+            "session_validation":"UNVERIFIED","temporal_eligibility":"UNVERIFIED"}
+
+def cn_batch(provider):
+    base="https://qt.gtimg.cn/q=" if provider=="tencent" else "https://hq.sinajs.cn/list="
+    raw,_=get(base+",".join(CN.values()),None if provider=="tencent" else "https://finance.sina.com.cn/")
+    text=raw.decode("gb18030")
+    valid,errors={},{}
+    for key,sym in CN.items():
+        try:
+            valid[key]=parse_cn_quote(text,provider,sym)
+        except Exception as exc:
+            errors[key]=error_label(exc)
+    if not valid:
+        raise ValueError("NO_VALID_INDEX_QUOTES:"+json.dumps(errors,ensure_ascii=False))
+    return {"candidates":valid,"missing":errors,"valid_items":len(valid),
+            "temporal_eligibility":"UNVERIFIED"}
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links=[]
+        self.current=None
+    def handle_starttag(self,tag,attrs):
+        if tag=="a":
+            self.current=[dict(attrs).get("href",""),[]]
+    def handle_data(self,data):
+        if self.current is not None:
+            self.current[1].append(data)
+    def handle_endtag(self,tag):
+        if tag=="a" and self.current is not None:
+            href,parts=self.current
+            self.links.append((href," ".join(" ".join(parts).split())))
+            self.current=None
+
+def parse_aggregate(raw):
+    parser=Links()
+    parser.feed(raw.decode("utf-8",errors="replace"))
+    results={"weibo":[],"zhihu":[]}
+    seen=set()
+    for href,title in parser.links:
+        u=urlsplit(urljoin(HOT_AGG,href))
+        host=u.hostname or ""
+        provider="weibo" if host=="s.weibo.com" else "zhihu" if host=="www.zhihu.com" and u.path.startswith("/question/") else None
+        # Only outbound topic links, not generic entry/navigation links.
+        if provider and u.scheme=="https" and len(title)>=5 and (provider!="weibo" or u.query) and u.geturl() not in seen:
+            results[provider].append({"title_raw":title[:250],"url":u.geturl()})
+            seen.add(u.geturl())
+    if not any(results.values()):
+        raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
+    return {"counts":{k:len(v) for k,v in results.items()},"sample":{k:v[:5] for k,v in results.items()},
+            "temporal_eligibility":"UNVERIFIED","discussion_verified":False}
+
+def hot_aggregate():
+    raw,_=get(HOT_AGG)
+    return parse_aggregate(raw)
+
+def bls_month(base,year,month):
+    url=f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
+    raw,kind=get(url)
+    if kind!="text/html":
+        raise ValueError("EXPECTED_HTML")
+    txt=raw.decode("utf-8",errors="replace")
+    # Discovery only: capture month and dated release list, not just a 200.
+    import html
+    clean=html.unescape(re.sub(r"<[^>]+>"," ",txt))
+    clean=" ".join(clean.split())
+    month_name=dt.date(year,month,1).strftime("%B")
+    if not re.search(r"Schedule of Selected Releases",clean,re.I) or f"{month_name} {year}" not in clean:
+        raise ValueError("BLS_MONTH_IDENTITY")
+    patt=rf"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+{month_name}\s+\d{{1,2}},?\s+{year}\s+\d{{1,2}}:\d{{2}}\s+(?:AM|PM)"
+    matches=list(re.finditer(patt,clean,re.I))
+    if not matches:
+        raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
+    return {"source_url":url,"month":f"{year}-{month:02d}","dated_rows":len(matches),
+            "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches[:3])],
+            "timezone":"America/New_York","temporal_eligibility":"UNVERIFIED"}
+
+def extra_test():
+    fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
+    obs=dt.datetime.fromtimestamp(1796482000,UTC)
+    assert parse_yahoo(json.dumps(fixture).encode(),"nasdaq_composite",obs)["bars"][-1]["close"]==102
+    for key,at in [("sp500",obs),("nasdaq_composite",dt.datetime.fromtimestamp(1796394600,UTC))]:
+        try: parse_yahoo(json.dumps(fixture).encode(),key,at)
+        except ValueError: pass
+        else: raise AssertionError("must reject wrong symbol or future bar")
+    # Explicit reject ETF returned in place of the index.
+    fixture["chart"]["result"][0]["meta"]["instrumentType"]="ETF"
+    try: parse_yahoo(json.dumps(fixture).encode(),"nasdaq_composite",obs)
+    except ValueError: pass
+    else: raise AssertionError("ETF substitution")
+    assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
+    assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
+    print("6 additional offline checks passed; no live-source claim")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test", action="store_true")
@@ -186,6 +413,7 @@ def main():
     a = p.parse_args()
     if a.self_test:
         self_test()
+        extra_test()
         return
     if a.ak_worker:
         ak_worker(a.ak_worker)
@@ -196,10 +424,20 @@ def main():
     jobs += [(n, lambda n=n: ak_probe(n), "AKShare / Eastmoney") for n in
              ("cn_000001", "cn_399001", "cn_399006", "cn_000688", "global_index_catalog",
               "global_futures_catalog", "global_copper_history")]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
+             ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
+             ("hot_aggregate",hot_aggregate,HOT_AGG)]
+    day=dt.datetime.now(ZoneInfo("America/New_York")).date()
+    months={(day.year,day.month),((day+dt.timedelta(days=7)).year,(day+dt.timedelta(days=7)).month)}
+    for yr,mo in sorted(months):
+        for label,base in (("official",BLS_MAIN),("official_mirror",BLS_MIRROR)):
+            jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
+    jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
+             for key,value in YAHOO.items()]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
-    report = {"schema_version": 1, "mode": "RESEARCH_ONLY",
+    report = {"schema_version": 2, "mode": "RESEARCH_ONLY",
               "production_ready": False, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
               "probe_total": len(results)}
