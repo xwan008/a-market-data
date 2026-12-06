@@ -1,4 +1,4 @@
-"""Frozen ADmid75 price-only predictor, from PR #151 archived research.
+"""Fixed-coefficient ATR price predictor.
 
 No trade admission, risk gate, stop, target, or READY/WAIT.  This is an
 experimental price reference, never an order.  Inputs must be completed-day
@@ -26,7 +26,7 @@ def predict(code, as_of_date, close, atr, features):
     """Return one unrounded reference interval or explicit missing result.
 
     The caller must verify dates and sources of all fourteen input facts.
-    Frozen coefficients and raw unrounded band reproduce old69 ADmid75.
+    Use fixed coefficients and retain the unrounded price interval.
     """
     if (not isinstance(code, str) or len(code) != 6 or not code.isascii()
             or not code.isdigit() or not isinstance(as_of_date, str)
@@ -109,7 +109,7 @@ def stock_features(bars, as_of_date, frozen_close):
 
 def frozen_source_packet(root, day, companies):
     """Read existing same-day audit and OHLCV shards once per prefix.
-    
+
     Only frozen TOP5 companies are materialized for subsequent locked TOP1
     inference. No online acquisition, fitting or trading qualification.
     """
