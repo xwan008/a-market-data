@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/trend_buy_entry_assessment.py'
+      - 'scripts/trend_buy_engine.py'
+      - 'scripts/trend_buy_unified_shadow.py'
+      - 'tests/test_trend_buy_unified_shadow.py'
       - 'scripts/research_model_top1.py'
       - 'tests/test_top1_entry_assessment.py'
       - 'tests/test_trend_buy_hypothetical_risk_window.py'
@@ -25,6 +28,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -p test_top1_entry_assessment.py -v
+      - run: python -m unittest discover -s tests -p test_trend_buy_unified_shadow.py -v
       - run: python -m unittest discover -s tests -p test_trend_buy_hypothetical_risk_window.py -v
       - run: python -m unittest discover -s tests -p test_trend_buy_entry_forward.py -v
       - run: bash -n scripts/append_entry_forward.sh
