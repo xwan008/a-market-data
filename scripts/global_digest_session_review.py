@@ -14,7 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from global_digest_snapshot_research import stamp, FUTURES
-from global_digest_source_probe import CN, YAHOO, positive
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity
 
 CALENDARS={**dict.fromkeys(CN,"XSHG"),"hsi":"XHKG","hstech":"XHKG",
            "nikkei":"XTKS","kospi":"XKRX","sp500":"XNYS",
@@ -23,6 +23,8 @@ CALENDARS={**dict.fromkeys(CN,"XSHG"),"hsi":"XHKG","hstech":"XHKG",
 ZONES={"XSHG":"Asia/Shanghai","XHKG":"Asia/Hong_Kong","XTKS":"Asia/Tokyo",
        "XKRX":"Asia/Seoul","XNYS":"America/New_York","CMES":"America/Chicago"}
 CALENDAR_VERSION="4.13.1"
+FUTURES_CALENDAR_VERSION="5.7.0"
+PRODUCT_CALENDARS={"gold":"CMEGlobex_Gold","silver":"CMEGlobex_Silver","copper":"CMEGlobex_Copper","wti":"CMEGlobex_Crude"}
 UTC=dt.timezone.utc
 # HK closing auction may extend after the core close. A conservative buffer
 # also avoids mistaking a just-closed/unfinished provider bar for a final bar.
@@ -35,6 +37,28 @@ def session_reference(key,cutoff):
     if version!=CALENDAR_VERSION:
         raise ValueError("CALENDAR_VERSION_MISMATCH")
     name=CALENDARS[key]
+    if key in FUTURES:
+        import pandas_market_calendars as pmc
+        version=importlib.metadata.version("pandas-market-calendars")
+        if version!=FUTURES_CALENDAR_VERSION:
+            raise ValueError("PRODUCT_CALENDAR_VERSION_MISMATCH")
+        local=cutoff.astimezone(ZoneInfo("America/Chicago")).date()
+        # Calendar package data is not a live exchange notice. Use only
+        # currently researched 2026 calendar vintage; later years need review.
+        if local.year!=2026:
+            raise ValueError("PRODUCT_CALENDAR_YEAR_NOT_REVIEWED")
+        name=PRODUCT_CALENDARS[key]
+        c=pmc.get_calendar(name)
+        schedule=c.schedule(start_date=local-dt.timedelta(days=30),end_date=local)
+        completed=schedule[schedule["market_close"]<=pd.Timestamp(cutoff-BUFFER)]
+        if len(completed)<2:
+            raise ValueError("INSUFFICIENT_PRODUCT_CALENDAR_SESSIONS")
+        session=completed.iloc[-1]
+        return {"calendar":name,"calendar_version":version,"calendar_kind":"product_specific_library_calendar",
+                "timezone":"America/Chicago","expected_trade_date":completed.index[-1].date().isoformat(),
+                "prior_trade_date":completed.index[-2].date().isoformat(),
+                "session_open_at":session["market_open"].isoformat(),"session_close_at":session["market_close"].isoformat(),
+                "cutoff_at":cutoff.isoformat(),"official_notice_reviewed":False}
     c=xc.get_calendar(name)
     local=cutoff.astimezone(ZoneInfo(ZONES[name])).date()
     if not (c.first_session.date()<=local<=c.last_session.date()):
@@ -47,7 +71,7 @@ def session_reference(key,cutoff):
         raise ValueError("INSUFFICIENT_CALENDAR_SESSIONS")
     session=completed.iloc[-1]
     date=completed.index[-1].date().isoformat()
-    return {"calendar":name,"calendar_version":version,"calendar_kind":"general_futures_proxy" if key in FUTURES else "independent_library_calendar",
+    return {"calendar":name,"calendar_version":version,"calendar_kind":"independent_library_calendar","timezone":ZONES[name],
             "expected_trade_date":date,"prior_trade_date":completed.index[-2].date().isoformat(),
             "session_open_at":session["open"].isoformat(),"session_close_at":session["close"].isoformat(),
             "cutoff_at":cutoff.isoformat(),"official_notice_reviewed":False,
@@ -77,7 +101,12 @@ def validate_one(key,entry,reference,cutoff):
             # Cross-source conflict already removed in normalization.
             corroboration="second_provider_consistent" if entry.get("alternate") else "single_provider"
         else:
-            if q["provider_symbol"]!=YAHOO[key][0]:
+            expected=YAHOO[key][0]
+            if key in FUTURES:
+                expected,month,exchange=contract_identity(key,q["provider_name"],observed)
+                if q.get("contract_month")!=month or q.get("provider_exchange")!=exchange or q.get("continuous_alias")!=YAHOO[key][0] or q.get("contract_roll")!="NAMED_CONTRACT_SERIES":
+                    raise ValueError("NAMED_CONTRACT_MISMATCH")
+            if q["provider_symbol"]!=expected:
                 raise ValueError("SYMBOL_MISMATCH")
             bt=stamp(q["bar_start_at"])
             if bt>observed or bt>cutoff:
@@ -92,7 +121,7 @@ def validate_one(key,entry,reference,cutoff):
                 actual=dt.datetime.fromtimestamp(mt,UTC)
                 if actual>observed or actual>cutoff:
                     raise ValueError("FUTURE_MARKET_TIME")
-                if actual.astimezone(ZoneInfo(ZONES[reference["calendar"]])).date().isoformat()!=q["trade_date"]:
+                if actual.astimezone(ZoneInfo(reference["timezone"])).date().isoformat()!=q["trade_date"]:
                     reasons.append("PROVIDER_MARKET_DATE_MISMATCH")
                 # A supplier last quote at the core session's end or closing
                 # auction qualifies for consideration, not official close proof.
@@ -103,19 +132,33 @@ def validate_one(key,entry,reference,cutoff):
                     reasons.append("SAME_PROVIDER_CLOSE_PRICE_CONFLICT")
             except ValueError:
                 reasons.append("PROVIDER_MARKET_PRICE_MISSING")
-            close_evidence="supplier_daily_bar_close_not_official_settlement"
+            close_evidence="supplier_named_contract_daily_close_not_official_settlement" if key in FUTURES else "supplier_daily_bar_close_not_official_settlement"
             corroboration="same_provider_metadata_only"
-        if key in FUTURES:
-            reasons.extend(["PRODUCT_SPECIFIC_SESSION_NOT_VERIFIED","CONTRACT_MAPPING_AND_CLOSE_SEMANTICS_NOT_VERIFIED"])
+        hstech_change=None
+        if key in FUTURES and reference.get("calendar_kind")!="product_specific_library_calendar":
+            reasons.append("PRODUCT_SPECIFIC_SESSION_NOT_VERIFIED")
         if key=="hstech":
-            if q.get("provider_currency") is None:
-                reasons.append("PROVIDER_CURRENCY_ABSENT_INDEX_POINTS_ONLY")
-            reasons.append("HSTECH_INDEPENDENT_CLOSE_CONFIRMATION_REQUIRED")
+            good=[]
+            for ref in entry.get("independent_close",[]):
+                if ref.get("market_id")!="hstech" or ref.get("unit")!="points" or ref.get("trade_date")!=q["trade_date"] or stamp(ref["observed_at"])>cutoff:
+                    continue
+                if abs(positive(ref["price"])/price-1)>0.0005:
+                    reasons.append("HSTECH_INDEPENDENT_PRICE_CONFLICT")
+                    continue
+                if ref.get("quote_at") and not close<=stamp(ref["quote_at"])<=cutoff:
+                    continue
+                good.append(ref)
+            if not good:
+                reasons.append("HSTECH_INDEPENDENT_CLOSE_CONFIRMATION_REQUIRED")
+            else:
+                corroboration="independent_index_close_confirmed"
+                hstech_change=good[0].get("change_pct")
         # This gate measures narrow mechanical evidence, never grants production.
         change=q.get("change_pct") if key in CN else None
         prior=q.get("prior_bar")
-        if key not in CN and key not in FUTURES and prior and prior.get("provider_local_date")==reference["prior_trade_date"]:
+        if key not in CN and prior and prior.get("provider_local_date")==reference["prior_trade_date"]:
             change=(price/positive(prior["close"])-1)*100
+        if hstech_change is not None: change=hstech_change
         return {"state":"SESSION_DATE_MATCH","session":reference,"price":price,
                 "change_pct_candidate":change,"close_evidence":close_evidence,
                 "corroboration":corroboration,"blockers":reasons,
@@ -137,7 +180,8 @@ def assess(snapshot):
     return {"mode":"RESEARCH_ONLY","cutoff_at":cutoff.isoformat(),"calendar_version":CALENDAR_VERSION,
             "market_checks":result,"date_matches":sum(x["state"]=="SESSION_DATE_MATCH" for x in result.values()),
             "index_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k not in FUTURES),
-            "futures_proxy_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k in FUTURES),
+            "futures_product_dates_matched":sum(x["state"]=="SESSION_DATE_MATCH" for k,x in result.items() if k in FUTURES),
+            "mechanical_checks_clear":sum(x["state"]=="SESSION_DATE_MATCH" and not x.get("blockers") for x in result.values()),
             "verified_market_count":0,"production_ready":False,"publication_gate":"BLOCKED_RESEARCH_ONLY"}
 
 def self_test():
@@ -172,6 +216,6 @@ def main():
     if not a.snapshot: p.error("--snapshot required")
     out=assess(json.loads(a.snapshot.read_text(encoding="utf-8")))
     a.output.write_text(json.dumps(out,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-    print(json.dumps({k:out[k] for k in ("date_matches","index_dates_matched","futures_proxy_dates_matched","verified_market_count","publication_gate")}))
+    print(json.dumps({k:out[k] for k in ("date_matches","index_dates_matched","futures_product_dates_matched","mechanical_checks_clear","verified_market_count","publication_gate")}))
 if __name__=="__main__":
     main()
