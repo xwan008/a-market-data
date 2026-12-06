@@ -115,25 +115,42 @@ def validate_one(key,entry,reference,cutoff):
             # and must not be called independently verified settlement.
             mt=q.get("provider_market_time_raw")
             mp=q.get("provider_market_price_raw")
-            if type(mt) not in (int,float) or not math.isfinite(mt):
-                reasons.append("PROVIDER_MARKET_TIME_MISSING")
+            later=q.get("later_bar_dates",[])
+            historical=bool(later)
+            if historical:
+                # A newer bar must be strictly after the selected completed
+                # date. A current quote is not comparable to its older close.
+                if any(d<=q["trade_date"] for d in later) or later[-1]!=q.get("provider_latest_bar_date"):
+                    raise ValueError("LATER_BAR_SEQUENCE_INVALID")
+                if type(mt) not in (int,float) or not math.isfinite(mt):
+                    reasons.append("PROVIDER_MARKET_TIME_MISSING")
+                else:
+                    actual=dt.datetime.fromtimestamp(mt,UTC)
+                    if actual>observed or actual>cutoff:
+                        raise ValueError("FUTURE_MARKET_TIME")
+                    if actual<=close or actual.astimezone(ZoneInfo(q["provider_timezone"])).date().isoformat()<later[-1]:
+                        reasons.append("NEWER_SESSION_METADATA_INCONSISTENT")
+                # Explicitly retain the weaker historical evidence; do not
+                # claim the latest marketPrice corroborates the prior close.
+                corroboration="completed_historical_bar_not_latest_quote"
             else:
-                actual=dt.datetime.fromtimestamp(mt,UTC)
-                if actual>observed or actual>cutoff:
-                    raise ValueError("FUTURE_MARKET_TIME")
-                if actual.astimezone(ZoneInfo(reference["timezone"])).date().isoformat()!=q["trade_date"]:
-                    reasons.append("PROVIDER_MARKET_DATE_MISMATCH")
-                # A supplier last quote at the core session's end or closing
-                # auction qualifies for consideration, not official close proof.
-                if key not in FUTURES and actual<close:
-                    reasons.append("PROVIDER_QUOTE_BEFORE_SESSION_CLOSE")
-            try:
-                if abs(positive(mp)/price-1)>0.0005:
-                    reasons.append("SAME_PROVIDER_CLOSE_PRICE_CONFLICT")
-            except ValueError:
-                reasons.append("PROVIDER_MARKET_PRICE_MISSING")
+                if type(mt) not in (int,float) or not math.isfinite(mt):
+                    reasons.append("PROVIDER_MARKET_TIME_MISSING")
+                else:
+                    actual=dt.datetime.fromtimestamp(mt,UTC)
+                    if actual>observed or actual>cutoff:
+                        raise ValueError("FUTURE_MARKET_TIME")
+                    if actual.astimezone(ZoneInfo(reference["timezone"])).date().isoformat()!=q["trade_date"]:
+                        reasons.append("PROVIDER_MARKET_DATE_MISMATCH")
+                    if key not in FUTURES and actual<close:
+                        reasons.append("PROVIDER_QUOTE_BEFORE_SESSION_CLOSE")
+                try:
+                    if abs(positive(mp)/price-1)>0.0005:
+                        reasons.append("SAME_PROVIDER_CLOSE_PRICE_CONFLICT")
+                except ValueError:
+                    reasons.append("PROVIDER_MARKET_PRICE_MISSING")
+                corroboration="same_provider_metadata_only"
             close_evidence="supplier_named_contract_daily_close_not_official_settlement" if key in FUTURES else "supplier_daily_bar_close_not_official_settlement"
-            corroboration="same_provider_metadata_only"
         hstech_change=None
         if key in FUTURES and reference.get("calendar_kind")!="product_specific_library_calendar":
             reasons.append("PRODUCT_SPECIFIC_SESSION_NOT_VERIFIED")
@@ -205,6 +222,22 @@ def self_test():
         assert validate_one("sse",bad,ref,sunday)["state"]=="REJECTED",field
     assert validate_one("sse",{},ref,sunday)["state"]=="MISSING"
     print("Independent calendar and source-boundary regression checks passed (weekend, market-specific sessions, holidays, stale/future/invalid data)")
+
+    # Weekday evening: the next commodity session can be open, while its
+    # latest completed close is still Friday. Latest live price is not used.
+    evening=stamp("2026-12-07T19:45:00+08:00")
+    gref=session_reference("gold",evening)
+    assert gref["expected_trade_date"]=="2026-12-04"
+    g={"status":"CANDIDATE_ONLY","selected":{"market_id":"gold","unit":YAHOO["gold"][4],"provider_symbol":"GCG27.CMX","provider_name":"Gold Feb 27","provider_exchange":"CMX","continuous_alias":"GC=F","contract_month":"2027-02","contract_roll":"NAMED_CONTRACT_SERIES","trade_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","observed_at":"2026-12-07T19:40:00+08:00","price":100,"prior_bar":{"provider_local_date":"2026-12-03","close":99},"later_bar_dates":["2026-12-07"],"provider_latest_bar_date":"2026-12-07","provider_timezone":"America/New_York","provider_market_time_raw":stamp("2026-12-07T19:39:00+08:00").timestamp(),"provider_market_price_raw":110}}
+    reviewed=validate_one("gold",g,gref,evening)
+    assert reviewed["state"]=="SESSION_DATE_MATCH" and not reviewed["blockers"]
+    assert reviewed["price"]==100 and reviewed["corroboration"]=="completed_historical_bar_not_latest_quote"
+    bad=copy.deepcopy(g);bad["selected"]["trade_date"]="2026-12-07"
+    assert validate_one("gold",bad,gref,evening)["state"]=="REJECTED"
+    bad=copy.deepcopy(g);bad["selected"]["provider_market_time_raw"]=stamp("2026-12-07T19:46:00+08:00").timestamp()
+    assert validate_one("gold",bad,gref,evening)["state"]=="REJECTED"
+    print("Weekday evening named-contract historical-close checks passed")
+
 
 def main():
     p=argparse.ArgumentParser()
