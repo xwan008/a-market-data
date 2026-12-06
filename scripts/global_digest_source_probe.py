@@ -368,12 +368,13 @@ def parse_cn_quote(text, provider, symbol):
 
 def cn_batch(provider):
     base="https://qt.gtimg.cn/q=" if provider=="tencent" else "https://hq.sinajs.cn/list="
-    raw,_=get(base+",".join(CN.values()),None if provider=="tencent" else "https://finance.sina.com.cn/")
+    source_url=base+",".join(CN.values())
+    raw,_=get(source_url,None if provider=="tencent" else "https://finance.sina.com.cn/")
     text=raw.decode("gb18030")
     valid,errors={},{}
     for key,sym in CN.items():
         try:
-            valid[key]=parse_cn_quote(text,provider,sym)
+            valid[key]={**parse_cn_quote(text,provider,sym),"source_url":source_url}
         except Exception as exc:
             errors[key]=error_label(exc)
     if not valid:
