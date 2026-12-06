@@ -1,7 +1,7 @@
 name: Global digest source research
 on:
   push:
-    branches: [research/global-digest-hybrid-collector]
+    branches: [research/global-digest-hybrid-collector, automation/global-digest-collector]
     paths:
       - 'research/global_digest_trigger_request.json'
   pull_request:
@@ -36,7 +36,7 @@ jobs:
           from pathlib import Path
           r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
           assert set(r) == {'request_id', 'mode', 'requested_at'} and r['mode'] == 'RESEARCH_ONLY'
-          assert re.fullmatch(r'digest-trigger-test-[A-Za-z0-9-]{1,80}', r['request_id'])
+          assert re.fullmatch(r'digest-(?:trigger-test|run)-[A-Za-z0-9-]{1,80}', r['request_id'])
           t = datetime.datetime.fromisoformat(r['requested_at'])
           assert t.tzinfo is not None and t <= datetime.datetime.now(datetime.timezone.utc)
           print('REQUEST_ACCEPTED', r['request_id'], os.environ['GITHUB_SHA'])
