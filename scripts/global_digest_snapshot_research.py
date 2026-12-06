@@ -11,11 +11,11 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
-FUTURES={"gold","silver","copper","brent"}
+FUTURES={"gold","silver","copper","wti"}
 
 def stamp(x):
     v=dt.datetime.fromisoformat(x)
@@ -72,6 +72,11 @@ def normalize(probe, cutoff, expected_dates=None):
             return None
         q=r["data"]
         sym,kind,_,currency,unit=YAHOO[key]
+        if key in FUTURES:
+            expected,month,exchange=contract_identity(key,q["provider_name"],stamp(r["finished_at"]))
+            if q.get("continuous_alias")!=sym or q.get("contract_month")!=month or q.get("provider_exchange")!=exchange or q.get("contract_selection")!="supplier_displayed_named_contract":
+                raise ValueError("NAMED_CONTRACT_IDENTITY")
+            sym=expected
         if (q["provider_symbol"],q["instrument_type"],q["expected_unit"])!=(sym,kind,unit):
             raise ValueError("BAR_IDENTITY_OR_UNIT")
         if key=="hstech":
@@ -103,8 +108,11 @@ def normalize(probe, cutoff, expected_dates=None):
                 "provider_name":q["provider_name"],"provider_currency":q["provider_currency"],"reference_currency":currency,"price":price,"change_pct":None,
                 "unit":unit,"trade_date":last["provider_local_date"],
                 "bar_start_at":last["bar_start_at"],"observed_at":r["finished_at"],
-                "source":r["source"],"quote_type":"supplier_daily_bar_close_candidate",
-                "contract_roll":"UNVERIFIED" if key in FUTURES else None,
+                "source":q.get("source_url",r["source"]),"quote_type":q.get("quote_type","supplier_daily_bar_close_candidate"),
+                "contract_roll":q.get("contract_roll"),"contract_month":q.get("contract_month"),
+                "continuous_alias":q.get("continuous_alias"),"contract_selection":q.get("contract_selection"),
+                "alias_history_close_diagnostic":q.get("alias_history_close_diagnostic"),
+                "alias_market_price_diagnostic":q.get("alias_market_price_diagnostic"),
                 "prior_bar":bars[-2] if len(bars)>1 else None,
                 "provider_exchange":q.get("provider_exchange"),"provider_market_time_raw":q.get("provider_market_time_raw"),
                 "provider_market_price_raw":q.get("provider_market_price_raw")}
@@ -137,7 +145,7 @@ def normalize(probe, cutoff, expected_dates=None):
         chosen=candidates[0]
         reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
         if key in FUTURES:
-            reasons.append("CONTRACT_UNIT_AND_ROLL_UNVERIFIED")
+            reasons.append("NAMED_CONTRACT_SESSION_AND_CLOSE_SEMANTICS_PENDING")
         if key=="hstech" and chosen.get("provider_currency") is None:
             reasons.append("PROVIDER_CURRENCY_ABSENT_INDEX_POINTS_ONLY")
         if stamp(chosen["observed_at"])>cutoff:
@@ -156,6 +164,13 @@ def normalize(probe, cutoff, expected_dates=None):
                         "status":"DISCOVERY_ONLY","publisher_update_verified":False,
                         "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff,
                         "discussion_verified":False}
+    supplemental_domestic=[]
+    for name in ("weibo_direct","baidu_hot_fallback"):
+        rr=source(name)
+        if rr:
+            supplemental_domestic.append({"name":name,"data":rr["data"],"source":rr["source"],
+                                         "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff,
+                                         "discussion_verified":False})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(("bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
@@ -267,7 +282,7 @@ def normalize(probe, cutoff, expected_dates=None):
             "candidate_count":count,"required_count":len(YAHOO),
             "verified_market_count":0,
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
-            "domestic_hotlist_candidates":hot_candidates,"calendar_sources":calendar_sources,
+            "domestic_hotlist_candidates":hot_candidates,"supplemental_domestic_candidates":supplemental_domestic,"calendar_sources":calendar_sources,
             "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
             "rss_candidates":feeds,
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
