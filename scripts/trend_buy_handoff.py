@@ -30,7 +30,90 @@ TRADE_PLAN_FIELDS=("setup_type","entry_zone","entry_trigger","max_entry_price",
 def positive(v):
     return type(v) in (int,float) and v>0
 
+# v3: only research identity and one display-only statistical forecast.
+# v2 readers remain for immutable archived/pre-cutover paired publications.
+V3_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
+           "market_state","trend_state","current_price","trend_phase","transmission",
+           "research_falsifier","selection_reason","strongest_counter","falsifier",
+           "prediction","rank","trade_date"}
+V3_PREDICTION_FIELDS={"code","as_of_date","method","prediction_status","prediction_zone",
+                      "not_buy_order","center_atr","width_atr","reason","market_source_blob",
+                      "history_source_blob","model_source_blob","source_close","source_atr","source_features"}
+
+def _validate_v3(h):
+    import math
+    if (h.get("status")!="COMPLETE" or h.get("selection_policy")!=TOP1_POLICY
+        or type(h.get("shadow")) is not bool or not isinstance(h.get("items"),list)
+        or not h.get("source_run_id") or not h.get("source_formal_blob_sha")):
+        raise ValueError("trend_handoff_invalid_envelope")
+    seen, industries = set(),set()
+    for rank,item in enumerate(h["items"],1):
+        code=item.get("code")
+        industry=item.get("industry_code")
+        if (not isinstance(code,str) or len(code)!=6 or not code.isascii() or not code.isdigit()
+            or code in seen or not isinstance(industry,str) or not industry or industry in industries
+            or item.get("rank")!=rank or item.get("trade_date")!=h.get("trade_date")
+            or item.get("market_state")!="趋势确认" or set(item)!=V3_FIELDS):
+            raise ValueError("invalid_v3_identity_or_fields")
+        seen.add(code); industries.add(industry)
+        p=item.get("prediction")
+        if (not isinstance(p,dict) or not set(p)<=V3_PREDICTION_FIELDS
+            or p.get("code")!=code or p.get("as_of_date")!=h.get("trade_date")
+            or p.get("method")!="AD_MID_075_ATR_V1" or p.get("not_buy_order") is not True):
+            raise ValueError("invalid_price_prediction")
+        z=p.get("prediction_zone")
+        if p.get("prediction_status")=="UNAVAILABLE":
+            if z is not None or not p.get("reason"):
+                raise ValueError("invalid_missing_prediction")
+        elif p.get("prediction_status")=="AVAILABLE":
+            if (not isinstance(z,list) or len(z)!=2 or not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in z)
+                or z[0]>=z[1] or p.get("width_atr")!=.75):
+                raise ValueError("invalid_prediction_zone")
+        else:
+            raise ValueError("invalid_prediction_status")
+    return h["items"]
+
+def _project_v3(result, formal_sha, shadow):
+    if result.get("status")!="COMPLETE" or (result.get("production_eligible") is not True and not shadow):
+        raise ValueError("not_completed_trend_result")
+    if result.get("selection_policy")!=TOP1_POLICY:
+        raise ValueError("LEGACY_TOP5_FORMAL_DISABLED_USE_MODEL_TOP1")
+    if "top5_by_theme" in result:
+        raise ValueError("AMBIGUOUS_LEGACY_TOP5_FIELD")
+    if not isinstance(formal_sha,str) or not formal_sha:
+        raise ValueError("source_blob_sha_required")
+    decisions=result.get("top1_decisions")
+    groups=result.get("top1_by_industry")
+    if not isinstance(decisions,list) or not isinstance(groups,list) or len(groups)!=len(decisions):
+        raise ValueError("top1_handoff_scope_mismatch")
+    rows=[]
+    for d,g in zip(decisions,groups):
+        industry=d.get("industry_code")
+        candidate=d.get("candidate")
+        if industry!=g.get("industry_code") or type(d.get("monitoring_eligible")) is not bool:
+            raise ValueError("top1_handoff_industry_mismatch")
+        if d["monitoring_eligible"]:
+            if (d.get("selection_status")!="COMPLETE" or d.get("candidate_status")!="ELIGIBLE"
+                or not isinstance(candidate,dict) or d.get("top1_code")!=candidate.get("code")
+                or candidate.get("industry_code")!=industry or candidate.get("trend_name")!=g.get("trend_name")
+                or g.get("items")!=[candidate]):
+                raise ValueError("top1_handoff_scope_mismatch")
+            rows.append({**candidate,"rank":len(rows)+1,"trade_date":result["trade_date"]})
+        elif g.get("items")!=[] or d.get("candidate_status")=="ELIGIBLE":
+            raise ValueError("top1_handoff_scope_mismatch")
+    if [d["candidate"] for d in decisions if d["monitoring_eligible"]]!=result.get("eligible"):
+        raise ValueError("top1_handoff_scope_mismatch")
+    if len({d["industry_code"] for d in decisions})!=len(decisions):
+        raise ValueError("duplicate_top1_industry")
+    payload={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE","trade_date":result["trade_date"],
+             "source_run_id":result.get("run_id"),"source_formal_blob_sha":formal_sha,
+             "shadow":shadow,"selection_policy":TOP1_POLICY,"items":rows}
+    _validate_v3(payload)
+    return payload
+
 def validate_items(handoff):
+    if handoff.get("schema_version")=="trend_buy_handoff_v3":
+        return _validate_v3(handoff)
     if handoff.get("schema_version")!="trend_buy_handoff_v2" or handoff.get("status")!="COMPLETE":
         raise ValueError("trend_handoff_invalid_envelope")
     if (handoff.get("shadow") is False and handoff.get("selection_policy") != TOP1_POLICY):
@@ -108,7 +191,9 @@ def validate_items(handoff):
     return rows
 
 def project(result, formal_sha, *, shadow=False):
-    """Project only current TOP1 for publication; shadow research stays non-production."""
+    """Project validated v3; v2 retained only for historical/pre-cutover reads."""
+    if result.get("schema_version")=="trend_buy_result_v3":
+        return _project_v3(result,formal_sha,shadow)
     if result.get("schema_version")!="trend_buy_result_v2" or result.get("status")!="COMPLETE":
         raise ValueError("not_completed_trend_result")
     if result.get("production_eligible") is not True and not shadow:
@@ -194,7 +279,10 @@ def main():
         raise ValueError("input_and_output_must_differ")
     if not args.shadow and out.name!="trend_buy_handoff.json":
         raise ValueError("formal handoff filename mismatch")
-    data=project(json.loads(inp.read_text(encoding="utf-8")),args.result_blob_sha,shadow=args.shadow)
+    result=json.loads(inp.read_text(encoding="utf-8"))
+    if not args.shadow and result.get("schema_version")!="trend_buy_result_v3":
+        raise ValueError("LEGACY_RESULT_NOT_PUBLISHABLE")
+    data=project(result,args.result_blob_sha,shadow=args.shadow)
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"shadow":args.shadow,"trade_date":data["trade_date"],"count":len(data["items"])}))
