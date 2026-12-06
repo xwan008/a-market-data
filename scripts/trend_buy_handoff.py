@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Versioned trend-entry handoff projection and semantic validation.
 
-Projects validated READY/WAIT trade plans into a versioned handoff.
+Projects current v3 TOP1 research and display-only forecasts.
+Legacy v2 projection is retained for immutable historical reads.
 Published handoffs require an eligible, completed formal research result.
 """
 from __future__ import annotations
@@ -69,6 +70,16 @@ def _validate_v3(h):
             if (not isinstance(z,list) or len(z)!=2 or not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in z)
                 or z[0]>=z[1] or p.get("width_atr")!=.75):
                 raise ValueError("invalid_prediction_zone")
+            try:
+                from . import trend_buy_price_prediction as predictor
+            except ImportError:
+                import trend_buy_price_prediction as predictor
+            if (p.get("model_source_blob")!=predictor.SOURCE_MODEL_BLOB
+                or not all(isinstance(p.get(k),str) and len(p[k])==40 for k in ("market_source_blob","history_source_blob"))):
+                raise ValueError("invalid_prediction_provenance")
+            verified=predictor.predict(code,h["trade_date"],p.get("source_close"),p.get("source_atr"),p.get("source_features"))
+            if any(p.get(k)!=verified.get(k) for k in ("prediction_status","prediction_zone","center_atr","width_atr")):
+                raise ValueError("prediction_recomputation_mismatch")
         else:
             raise ValueError("invalid_prediction_status")
     return h["items"]

@@ -176,7 +176,7 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
     picks = selections["items"]
     lookup = {p["industry_code"]: p for p in picks}
     require(len(lookup) == len(picks) and set(lookup) == set(by_industry), "SELECTION_GROUP_MISMATCH")
-    # Validate every selection before calculating any plan.
+    # Validate every selection before calculating any forecast (legacy tests: plan).
     for industry, roster in by_industry.items():
         validate_pick(lookup[industry], roster)
         if price_only:

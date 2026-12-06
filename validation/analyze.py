@@ -227,7 +227,8 @@ def prediction_summary(rows):
         out[name]={"touch":sum(p[name]["touch"] for p in matured),
                    "recovery":sum(p[name]["recovery"] for p in matured),
                    "close_below":sum(p[name]["close_below"] for p in matured),
-                   "mean_center_error_atr":mean(p[name]["center_error_atr"] for p in matured) if matured else None}
+                   "mean_center_error_atr":mean(p[name]["center_error_atr"] for p in matured) if matured else None,
+                   "mean_width_atr":mean(p[name]["width_atr"] for p in matured) if matured else None}
     return out
 
 

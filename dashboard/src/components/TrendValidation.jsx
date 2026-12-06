@@ -75,11 +75,12 @@ function ExpandedEvidence({row,tab,trendMode,result}) {
         <div><small>原始研究批次</small><strong className="validation-wrap-text">{row.source_run_id||'—'}</strong></div>
         <div><small>相对所属冻结板块</small><strong>{percent(result?.excess_vs_sector_pct)}</strong></div>
       </>}
-      <div><small>观察收益</small><strong>{percent(result?.return_pct)}</strong></div>
+      {row.price_prediction&&<div><small>次日价格预测验证</small><strong>{row.price_prediction.state==='matured'?(row.price_prediction.ad.touch?'触达':'未触达')+' / '+(row.price_prediction.ad.recovery?'收盘承接':'未承接'):row.price_prediction.state==='pending'?'待下一交易日':row.price_prediction.state==='prediction_missing'?'预测缺失':'行情缺失或口径不一致'}</strong></div>}
+        <div><small>观察收益</small><strong>{percent(result?.return_pct)}</strong></div>
       <div><small>沪深主板等权基准</small><strong>{percent(result?.market_return_pct)}</strong></div>
       <div><small>对照交易日</small><strong>{result?.target_date||'窗口未完成'}</strong></div>
     </div>
-    <div className="validation-record-caveat"><ShieldCheck size={15}/><span>状态 {result?.state||'unavailable'} · READY 未模拟实际买入、止损与成交条件，观察收益不能等同实盘收益。</span></div>
+    <div className="validation-record-caveat"><ShieldCheck size={15}/><span>状态 {result?.state||'unavailable'} · 未模拟实际买入、止损与成交条件，观察收益不能等同实盘收益。</span></div>
   </div>;
 }
 
@@ -130,6 +131,7 @@ export default function TrendValidation(){
       <div>归档 {status.validationSummary||'待发布'} <span/> 趋势 {status.validationTrends||'待发布'} <span/> 个股 {status.validationStocks||'待发布'}</div>
     </section>:<>
       <section className="validation-observations" aria-label="历史覆盖概况">
+        {summary.price_prediction&&<ObservationCard icon={CalendarDays} label="次日价格预测" value={num(summary.price_prediction.matured)} detail={`已验证 / ${num(summary.price_prediction.eligible_total)} 只次 · 触达 ${num(summary.price_prediction.ad?.touch)} · 承接 ${num(summary.price_prediction.ad?.recovery)} · 缺失 ${num(summary.price_prediction.prediction_missing)} · 待验证 ${num(summary.price_prediction.pending)} · 数据缺口 ${num(summary.price_prediction.data_gap)}`}/>}
         <ObservationCard icon={CalendarDays} label="归档交易日" value={num(summary.archive_days)} detail="完整研究日存档"/>
         <ObservationCard icon={Layers3} label="正式推荐事件" value={num(summary.recommendation_episodes)} detail="候选与确认趋势"/>
         <ObservationCard icon={GitBranch} label="已结束推荐" value={num(summary.closed_recommendations)} detail="退出推荐不等于趋势失效"/>
@@ -165,7 +167,7 @@ export default function TrendValidation(){
             <button type="button" aria-pressed={trendMode==='confirmed'} className={trendMode==='confirmed'?'active':''} onClick={()=>{setTrendMode('confirmed');setExpanded(null)}}>确认区间 · {confirmedRows.length}</button>
           </div>}
           <div className="validation-search"><Search size={16}/><input value={search} onChange={event=>setSearch(event.target.value)} aria-label="搜索验证记录" placeholder={tab==='trend'?'搜索趋势名称':'搜索股票、代码或板块'}/></div>
-          {tab==='stock'&&<SelectMenu label="按信号状态筛选" value={signalFilter} onChange={setSignalFilter} className="ui-select--compact" options={[{value:'ALL',label:'全部状态'},'READY','WAIT','UNCERTAIN','DROP']}/>}
+          {tab==='stock'&&<SelectMenu label="按信号状态筛选" value={signalFilter} onChange={setSignalFilter} className="ui-select--compact" options={[{value:'ALL',label:'全部状态'},'TOP1','EXCLUDED','UNVERIFIED','READY','WAIT','UNCERTAIN','DROP']}/>}
         </div>
         <div className="validation-list">
           <div className="validation-list-head" aria-hidden="true"><span>信号与归属</span><span>起始交易日</span><span>{tab==='trend'?'持续天数':'正式状态'}</span><span>未来 {horizon} 日超额</span><span>验证进度</span><span/></div>
