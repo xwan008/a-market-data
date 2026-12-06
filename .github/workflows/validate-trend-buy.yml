@@ -3,6 +3,9 @@ name: Validate A-share trend-buy canonical
 on:
   pull_request:
     paths:
+      - 'validation/**'
+      - 'scripts/trend_buy_price_prediction.py'
+      - 'tests/test_trend_buy_snapshot_bridge.py'
       - 'scripts/intraday_focus_trial.py'
       - 'tests/test_intraday_focus_trial.py'
       - '.github/workflows/update-intraday-snapshot.yml'
@@ -38,6 +41,9 @@ on:
     branches:
       - main
     paths:
+      - 'validation/**'
+      - 'scripts/trend_buy_price_prediction.py'
+      - 'tests/test_trend_buy_snapshot_bridge.py'
       - 'scripts/trend_buy_engine.py'
       - 'scripts/research_model_top1.py'
       - 'scripts/run_model_top1_formal.py'
@@ -94,6 +100,7 @@ jobs:
           test ! -e data/research/full_market_price_structure.json
       - name: Test technical entry and no stale/future leakage
         run: |
+          python -m unittest discover -s validation -p 'test_*.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_revision.py' -v
           python -m unittest discover -s tests -p 'test_research_model_top1.py' -v
           python -m unittest discover -s tests -p 'test_run_model_top1_formal.py' -v

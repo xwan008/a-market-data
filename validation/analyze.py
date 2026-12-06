@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -62,7 +63,7 @@ def collect_prices(base=BASE, root=ROOT, asof=None) -> str:
             # Include non-selected Python candidates for unbiased forward comparison.
             for group in formal.get("python_top5_by_industry", []):
                 track.update(group["selected_codes"])
-            for kind in ("ready", "wait", "uncertain", "drop"):
+            for kind in ("ready", "wait", "uncertain", "drop", "eligible", "excluded", "unverified"):
                 track.update(str(item["code"]).zfill(6) for item in formal.get(kind, []))
 
     prices, daily_returns, calendar_count = {}, [], Counter()
@@ -95,6 +96,9 @@ def collect_prices(base=BASE, root=ROOT, asof=None) -> str:
                 prices[code] = {
                     "close": round(close, 5),
                     "history_basis": company.get("history_basis"),
+                    "open": current.get("open"), "high": current.get("high"), "low": current.get("low"),
+                    "previous_close": rows[-2].get("close") if len(rows)>1 else None,
+                    "previous_date": rows[-2].get("date") if len(rows)>1 else None,
                 }
 
     if not all_count or fresh_count / all_count < .8 or len(daily_returns) < 500:
@@ -173,6 +177,58 @@ def basket_result(codes, start, horizon, prices, calendar, end_day):
             "coverage": round(coverage, 4), "return_pct": round(raw, 3),
             "market_return_pct": round(market, 3),
             "excess_vs_market_pct": round(raw - market, 3)}
+
+
+def prediction_result(item, day, snapshots, calendar, end_day):
+    """Evaluate only frozen v3 forecasts on the adjacent completed session."""
+    p=item.get("prediction") or {}
+    if p.get("prediction_status")!="AVAILABLE":
+        return {"state":"prediction_missing"}
+    if p.get("as_of_date")!=day or p.get("code")!=item.get("code"):
+        return {"state":"data_gap","reason":"prediction_identity"}
+    if day not in calendar:
+        return {"state":"data_gap","reason":"signal_date_not_in_calendar"}
+    at=calendar.index(day)+1
+    if at>=len(calendar) or not end_day or calendar[at]>end_day:
+        return {"state":"pending"}
+    target=calendar[at]
+    code=item["code"]
+    before=snapshots.get(day,{}).get("stocks",{}).get(code,{})
+    after=snapshots.get(target,{}).get("stocks",{}).get(code,{})
+    c,atr=p.get("source_close"),p.get("source_atr")
+    z=p.get("prediction_zone")
+    positive=lambda x: type(x) in (int,float) and math.isfinite(x) and x>0
+    if (not before.get("history_basis") or before.get("history_basis")!=after.get("history_basis")
+            or after.get("previous_date")!=day
+            or not isinstance(z,list) or len(z)!=2
+            or not all(positive(x) for x in [c,atr,*z,before.get("close"),after.get("previous_close"),
+                                            *[after.get(k) for k in ("open","high","low","close")]])
+            or z[0]>z[1] or abs(before["close"]-c)>.005 or abs(after["previous_close"]-c)>.005):
+        return {"state":"data_gap","reason":"missing_or_inconsistent_price_basis","target_date":target}
+    o,h,l,close=(after[k] for k in ("open","high","low","close"))
+    if not l<=min(o,close)<=max(o,close)<=h:
+        return {"state":"data_gap","reason":"invalid_ohlc","target_date":target}
+    def score(zone):
+        lo,hi=zone
+        touch=max(lo,l)<=min(hi,o)
+        return {"touch":touch,"recovery":touch and close>=hi and close>o,
+                "close_below":touch and close<lo,
+                "center_error_atr":abs((lo+hi-o-l)/2)/atr,"width_atr":(hi-lo)/atr}
+    return {"state":"matured","target_date":target,"prediction_zone":z,
+            "ad":score(z),"fixed":score([c-.75*atr,c])}
+
+
+def prediction_summary(rows):
+    values=[r["price_prediction"] for r in rows if "price_prediction" in r]
+    matured=[p for p in values if p["state"]=="matured"]
+    out={"eligible_total":len(values),**{k:sum(p["state"]==k for p in values)
+        for k in ("matured","prediction_missing","pending","data_gap")}}
+    for name in ("ad","fixed"):
+        out[name]={"touch":sum(p[name]["touch"] for p in matured),
+                   "recovery":sum(p[name]["recovery"] for p in matured),
+                   "close_below":sum(p[name]["close_below"] for p in matured),
+                   "mean_center_error_atr":mean(p[name]["center_error_atr"] for p in matured) if matured else None}
+    return out
 
 
 def compile_results(base=BASE) -> dict:
@@ -312,13 +368,13 @@ def compile_results(base=BASE) -> dict:
     for day, folder in days:
         formal = load(folder / "trend_buy_formal_result.json")
         universe = registry_by_day[day]
-        for status in ("ready", "wait", "uncertain", "drop"):
+        for status in (("eligible","excluded","unverified") if formal.get("schema_version")=="trend_buy_result_v3" else ("ready", "wait", "uncertain", "drop")):
             for item in formal.get(status, []):
                 code = str(item.get("code", "")).zfill(6)
                 sector = item.get("trend_name")
                 r = {"trade_date": day, "code": code,
                      "company_name": item.get("company_name"), "trend_name": sector,
-                     "status": status.upper(), "rank": item.get("rank"),
+                     "status": "TOP1" if status=="eligible" else status.upper(), "rank": item.get("rank"),
                      "source_run_id": formal.get("run_id"),
                      "selection_policy": formal.get("selection_policy", "LEGACY_TOP5"),
                      "observation_only": True,
@@ -337,6 +393,8 @@ def compile_results(base=BASE) -> dict:
                     else:
                         result["excess_vs_sector_pct"] = None
                     r["horizons"][str(horizon)] = result
+                if status=="eligible":
+                    r["price_prediction"]=prediction_result(item,day,snapshots,calendar,last_price_day)
                 stock_signals.append(r)
 
     matured = lambda rows, horizon: [
@@ -366,6 +424,7 @@ def compile_results(base=BASE) -> dict:
             if closed else None),
         "censored_confirmations": sum(r["ending"].startswith("censored") for r in trends),
         "stock_signals": len(stock_signals),
+        "price_prediction": prediction_summary(stock_signals),
         "method": "forward_only_close_to_close_observations_not_tradable_signals",
         "horizon_stats": {
             str(h): {

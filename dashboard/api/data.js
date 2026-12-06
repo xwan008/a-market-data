@@ -24,7 +24,7 @@ async function getGithub(key) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w./-]+$/.test(ref) || ref.includes('..')) return {error:'INVALID_REPOSITORY_CONFIG'};
   const url = `https://raw.githubusercontent.com/${repo}/${ref}/${path}`;
   const result = await getJson(url);
-  if (result.data && ((kind && result.data.result_kind !== kind) || (key === 'buyHandoff' && result.data.schema_version !== 'trend_buy_handoff_v2')))
+  if (result.data && ((kind && result.data.result_kind !== kind) || (key === 'buyHandoff' && !['trend_buy_handoff_v2','trend_buy_handoff_v3'].includes(result.data.schema_version))))
     return {error:'UNEXPECTED_SCHEMA'};
   return result;
 }
