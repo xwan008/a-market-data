@@ -236,7 +236,17 @@ def parse_yahoo(raw, key, observed):
     meta = row["meta"]
     if meta.get("symbol") != sym or meta.get("instrumentType") != kind:
         raise ValueError("SYMBOL_OR_INSTRUMENT_MISMATCH")
-    if meta.get("currency") != currency:
+    raw_currency=meta.get("currency")
+    # A price index is denominated in index points, not a currency amount.
+    # This sole documented provider omission is accepted as a research
+    # candidate only, under exact symbol, index type, name and exchange.
+    # Never accept an explicit contradictory currency or an ETF.
+    if key=="hstech":
+        if (meta.get("longName") or meta.get("shortName"))!="Hang Seng TECH Index" or meta.get("exchangeName")!="HKG":
+            raise ValueError("HSTECH_IDENTITY_MISMATCH")
+        if raw_currency not in (None,"HKD"):
+            raise ValueError("CURRENCY_MISMATCH")
+    elif raw_currency != currency:
         raise ValueError("CURRENCY_MISMATCH")
     # For futures, exchange timezone can be Chicago; record provider timezone
     # rather than reinterpret bars in Beijing. Do not infer settlement.
@@ -269,7 +279,7 @@ def parse_yahoo(raw, key, observed):
         raise ValueError("LATEST_BAR_MISSING")
     name = meta.get("longName") or meta.get("shortName")
     return {"market_id":key,"provider_symbol":sym,"provider_name":name,
-            "provider_currency":currency,"provider_timezone":actual_tz,
+            "provider_currency":raw_currency,"reference_currency":currency,"provider_timezone":actual_tz,
             "expected_unit":unit,"instrument_type":kind,"bars":valid[-3:],
             "quote_type":"supplier_daily_bar_close_candidate",
             "session_validation":"UNVERIFIED","contract_roll":"UNVERIFIED" if kind=="FUTURE" else None,
@@ -438,6 +448,17 @@ def extra_test():
     assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
     print("6 additional offline checks passed; no live-source claim")
+    h={"chart":{"error":None,"result":[{"meta":{"symbol":"HSTECH.HK","instrumentType":"INDEX","currency":None,"exchangeTimezoneName":"Asia/Hong_Kong","exchangeName":"HKG","longName":"Hang Seng TECH Index"},"timestamp":[1796371714],"indicators":{"quote":[{"close":[3469.14]}]}}]}}
+    hobs=dt.datetime.fromtimestamp(1796482000,UTC)
+    assert parse_yahoo(json.dumps(h).encode(),"hstech",hobs)["provider_currency"] is None
+    for field,wrong in (("currency","USD"),("longName","Hang Seng TECH ETF"),("exchangeName","NMS"),("instrumentType","ETF")):
+        import copy
+        bad=copy.deepcopy(h);bad["chart"]["result"][0]["meta"][field]=wrong
+        try: parse_yahoo(json.dumps(bad).encode(),"hstech",hobs)
+        except ValueError: pass
+        else: raise AssertionError("must reject wrong HSTECH metadata")
+    print("5 HSTECH identity checks passed")
+
 
 
 def main():
@@ -457,8 +478,7 @@ def main():
     # Round 3: retire consistently failed/undated discovery routes from the
     # default probe; preserve original CI artifacts for comparison.
     jobs = [("nbs_calendar_page", nbs, NBS),
-            ("hstech_yahoo_metadata",hstech_metadata,YBASE+"HSTECH.HK"),
-            ("hstech_investing_history",hstech_investing,"https://hk.investing.com/indices/hang-seng-tech-historical-data")]
+            ("hstech_yahoo_metadata",hstech_metadata,YBASE+"HSTECH.HK")]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
              ("hot_aggregate",hot_aggregate,HOT_AGG)]
@@ -468,7 +488,7 @@ def main():
         for label,base in (("official_mirror",BLS_MIRROR),):
             jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
-             for key,value in YAHOO.items() if key not in CN and key!="hstech"]
+             for key,value in YAHOO.items() if key not in CN]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
