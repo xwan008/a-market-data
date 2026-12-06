@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, STATMUSE_SPOT
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -132,6 +132,32 @@ def normalize(probe, cutoff, expected_dates=None):
 
 
     def public_candidate(key):
+        if key in ("gold","silver"):
+            r=source("sina_spot_quote_batch")
+            if not r: return None
+            q=r["data"]["candidates"].get(key)
+            if q is None: return None
+            code="hf_XAU" if key=="gold" else "hf_XAG"
+            name="伦敦金" if key=="gold" else "伦敦银"
+            if q["provider_symbol"]!=code or name not in q["provider_name"] or q["unit"]!="USD/troy oz" or q["source_url"]!=SINA_SPOT_URL or q["quote_type"]!="sina_london_spot_cfd_latest_quote":
+                raise ValueError("SINA_SPOT_IDENTITY_OR_UNIT")
+            price,prior=positive(q["price"]),positive(q["prior_reference"])
+            if abs(q["change_pct"]-(price/prior-1)*100)>1e-8:
+                raise ValueError("SINA_SPOT_CHANGE_MISMATCH")
+            t=dt.datetime.combine(dt.date.fromisoformat(q["provider_date_raw"]),dt.time.fromisoformat(q["provider_time_raw"]),BJ)
+            if t>stamp(r["finished_at"]) or t>cutoff:
+                raise ValueError("FUTURE_SPOT_QUOTE")
+            # Sina documents overnight winter close at 05:55 BJT
+            # (04:55 in summer). The calendar date of the quote is not
+            # necessarily the completed trading session's date.
+            return {"market_id":key,"provider":"sina","provider_symbol":code,
+                    "provider_name":q["provider_name"],"instrument_type":"SPOT_REFERENCE_CFD",
+                    "provider_currency":"USD","unit":q["unit"],"price":price,
+                    "prior_reference":prior,"change_pct":q["change_pct"],
+                    "trade_date":None,"provider_date_raw":q["provider_date_raw"],
+                    "quote_at":t.isoformat(),"observed_at":r["finished_at"],
+                    "source":SINA_SPOT_URL,"quote_type":q["quote_type"],
+                    "time_precision":"second","prior_reference_type":"supplier_previous_reference"}
         r=source("public_"+key)
         if not r: return None
         q=r["data"]
@@ -139,17 +165,6 @@ def normalize(probe, cutoff, expected_dates=None):
         url,name=PUBLIC_COMMODITIES[key]
         expected_quote="westmetall_lme_three_month_daily_reference"
         provider="westmetall"
-        if key!="copper":
-            zone="UTC"
-            if q.get("quote_type")=="statmuse_spot_daily_close":
-                url=STATMUSE_SPOT[key]
-                expected_quote="statmuse_spot_daily_close"
-                provider="statmuse"
-            else:
-                year=stamp(r["finished_at"]).year
-                url=f"https://datafeed.dukascopy.com/datafeed/{sym.replace('/','')}/{year}/BID_candles_day_1.bi5"
-                expected_quote="dukascopy_spot_bid_daily_close"
-                provider="dukascopy"
         if (q["market_id"],q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"],q["provider_name"],q["source_url"],q["provider_timezone"],q["quote_type"])!=(key,sym,kind,currency,unit,name,url,zone,expected_quote):
             raise ValueError("PUBLIC_COMMODITY_IDENTITY_OR_UNIT")
         if q.get("time_precision")!="date":
@@ -163,7 +178,7 @@ def normalize(probe, cutoff, expected_dates=None):
         return {"market_id":key,"provider":provider,
                 "provider_symbol":sym,"provider_name":name,"instrument_type":kind,
                 "provider_currency":currency,"unit":unit,"price":positive(last["close"]),
-                "change_pct":None,"trade_date":last["provider_local_date"],"observed_at":r["finished_at"],
+                "change_pct":(positive(last["close"])/positive(bars[-2]["close"])-1)*100 if len(bars)>1 else None,"trade_date":last["provider_local_date"],"observed_at":r["finished_at"],
                 "source":url,"quote_type":q["quote_type"],"time_precision":"date",
                 "prior_bar":bars[-2] if len(bars)>1 else None}
 
@@ -195,7 +210,7 @@ def normalize(probe, cutoff, expected_dates=None):
         chosen=candidates[0]
         reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
         if key in PUBLIC_COMMODITIES:
-            reasons.append("DATE_ONLY_SPOT_OR_LME_REFERENCE_REQUIRES_MODEL_REVIEW")
+            reasons.append("SPOT_REFERENCE_OR_LME_DAILY_QUOTE_REQUIRES_MODEL_REVIEW")
         if key in FUTURES:
             reasons.append("NAMED_CONTRACT_SESSION_AND_CLOSE_SEMANTICS_PENDING")
         if key=="hstech" and chosen.get("provider_currency") is None:
