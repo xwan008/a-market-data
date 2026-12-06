@@ -734,10 +734,9 @@ def hstech_stockq_close():
 
 # Exact commodity series only. Spot uses the provider's USD-denominated
 # bid D1 candles; LME uses the named 3-month reference column.
-DUKA_BASE="https://datafeed.dukascopy.com/datafeed/"
 PUBLIC_COMMODITIES={
-    "gold":("https://www.dukascopy-node.app/instrument/xauusd","XAU/USD"),
-    "silver":("https://www.dukascopy-node.app/instrument/xagusd","XAG/USD"),
+    "gold":("https://finance.sina.com.cn/futures/quotes/XAU.shtml","XAU/USD"),
+    "silver":("https://finance.sina.com.cn/futures/quotes/XAG.shtml","XAG/USD"),
     "copper":("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash","LME Copper 3-month")}
 def parse_lme_copper(raw,observed):
     import pandas as pd
@@ -779,83 +778,6 @@ def parse_lme_copper(raw,observed):
             "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
             "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
 
-def parse_duka_daily(raw,key,year,observed):
-    import lzma, struct
-    sym,kind,_,currency,unit=YAHOO[key]
-    if key not in ("gold","silver") or kind!="SPOT": raise ValueError("SPOT_IDENTITY")
-    d=lzma.LZMADecompressor()
-    unpacked=d.decompress(raw,max_length=65536)
-    if not d.eof or d.unused_data or not unpacked or len(unpacked)%24:
-        raise ValueError("DUKA_CANDLE_LENGTH")
-    rows=[]
-    origin=dt.datetime(year,1,1,tzinfo=UTC)
-    prev=None
-    for sec,o,c,lo,hi,vol in struct.iter_unpack(">5If",unpacked):
-        t=origin+dt.timedelta(seconds=sec)
-        if t.year!=year or sec%86400 or (prev and t<=prev):
-            raise ValueError("DUKA_DATE_SEQUENCE")
-        prev=t
-        if t>observed: raise ValueError("FUTURE_COMMODITY_DATE")
-        if not (0<lo<=min(o,c)<=max(o,c)<=hi and math.isfinite(vol) and vol>=0):
-            raise ValueError("DUKA_INVALID_OHLC")
-        # XAUUSD and XAGUSD use 3 decimal places in this feed.
-        # Fixed divisor; no heuristic scale guessing.
-        price=c/1000
-        if not (200<price<30000 if key=="gold" else 1<price<500):
-            raise ValueError("DUKA_PRICE_SCALE_CHECK")
-        # Do not use a still-forming UTC day or weekend fragments.
-        if t.date()>=observed.date() or t.weekday()>=5: continue
-        rows.append({"provider_local_date":t.date().isoformat(),"close":price})
-    if not rows: raise ValueError("DUKA_COMPLETED_BARS_MISSING")
-    return rows[-5:]
-
-STATMUSE_SPOT={
-    "gold":"https://www.statmuse.com/money/ask/tell-me-about-gold-this-year",
-    "silver":"https://www.statmuse.com/money/ask/about-silver-this-year"}
-def parse_statmuse_spot(raw,key,observed):
-    import pandas as pd
-    from io import StringIO
-    import html
-    text=raw.decode("utf-8",errors="replace")
-    sym,kind,_,currency,unit=YAHOO[key]
-    plain=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",text)).split())
-    if not re.search(r"(?<![A-Z0-9])"+re.escape(sym)+r"(?![A-Z0-9])",plain):
-        raise ValueError("STATMUSE_SPOT_PAIR_MISSING")
-    found={}
-    for tab in pd.read_html(StringIO(text),header=None):
-        rows=tab.to_numpy().tolist()
-        def norm(v): return " ".join(str(v).split()).upper()
-        required={"DATE","OPEN","HIGH","LOW","CLOSE"}
-        head=[norm(v) for v in tab.columns]
-        if not required.issubset(head):
-            idx=next((i for i,row in enumerate(rows) if required.issubset([norm(x) for x in row])),None)
-            if idx is None: continue
-            head=[norm(x) for x in rows[idx]]; rows=rows[idx+1:]
-        if any(head.count(x)!=1 for x in required): raise ValueError("STATMUSE_AMBIGUOUS_TABLE")
-        def price(x):
-            return positive(float(str(x).strip().replace("$","").replace(",","")))
-        for row in rows:
-            value=str(row[head.index("DATE")]).strip()
-            if norm(value) in ("DATE","NAN"): continue
-            date=dt.datetime.strptime(value.replace(",",""),"%B %d %Y").date()
-            if date>observed.date(): raise ValueError("FUTURE_COMMODITY_DATE")
-            if date==observed.date() or date.weekday()>=5: continue
-            o,h,l,c=(price(row[head.index(k)]) for k in ("OPEN","HIGH","LOW","CLOSE"))
-            if not l<=min(o,c)<=max(o,c)<=h: raise ValueError("STATMUSE_INVALID_OHLC")
-            if date in found and found[date]!=c: raise ValueError("COMMODITY_DATE_CONFLICT")
-            found[date]=c
-    if len(found)<2: raise ValueError("STATMUSE_COMPLETED_BARS_MISSING")
-    return {"market_id":key,"provider_symbol":sym,"provider_name":sym,"instrument_type":kind,
-            "provider_currency":currency,"expected_unit":unit,"provider_timezone":"UTC",
-            "source_url":STATMUSE_SPOT[key],"quote_type":"statmuse_spot_daily_close",
-            "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
-            "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
-
-def statmuse_spot(key):
-    raw,kind=get(STATMUSE_SPOT[key])
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    return parse_statmuse_spot(raw,key,dt.datetime.now(UTC))
-
 # Direct, fixed quote endpoint. Keep spot-linked CFD quotes distinct from
 # completed daily bars until the supplier session/trading-date is checked.
 SINA_SPOT_URL="https://hq.sinajs.cn/list=hf_XAU,hf_XAG"
@@ -890,29 +812,10 @@ def sina_spot_quotes():
     return parse_sina_spot_quotes(raw.decode("gb18030"),dt.datetime.now(UTC))
 
 def public_commodity(key):
-    if key=="copper":
-        raw,kind=get(PUBLIC_COMMODITIES[key][0])
-        if kind!="text/html": raise ValueError("EXPECTED_HTML")
-        return parse_lme_copper(raw,dt.datetime.now(UTC))
-    try:
-        return statmuse_spot(key)
-    except Exception as exc:
-        primary_error=error_label(exc)
-    observed=dt.datetime.now(UTC)
-    sym,kind,_,currency,unit=YAHOO[key]
-    instrument=sym.replace("/","")
-    year=observed.year
-    url=f"{DUKA_BASE}{instrument}/{year}/BID_candles_day_1.bi5"
-    try:
-        raw,_=get(url)
-        bars=parse_duka_daily(raw,key,year,observed)
-    except Exception as exc:
-        raise ValueError("STATMUSE:"+primary_error+";DUKASCOPY:"+error_label(exc)) from exc
-    return {"market_id":key,"provider_symbol":sym,"provider_name":PUBLIC_COMMODITIES[key][1],
-            "instrument_type":kind,"provider_currency":currency,"expected_unit":unit,
-            "provider_timezone":"UTC","source_url":url,
-            "quote_type":"dukascopy_spot_bid_daily_close","primary_error":primary_error,
-            "bars":bars,"time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
+    if key!="copper": raise ValueError("USE_SINA_SPOT_BATCH")
+    raw,kind=get(PUBLIC_COMMODITIES[key][0])
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    return parse_lme_copper(raw,dt.datetime.now(UTC))
 
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
@@ -961,12 +864,7 @@ def extra_test():
     assert len(q["candidates"])==2 and abs(q["candidates"]["silver"]["change_pct"]-100/45)<1e-8
     assert "gold" in parse_sina_spot_quotes(fixture.replace("伦敦金","COMEX黄金"),dt.datetime(2026,12,6,3,tzinfo=UTC))["missing"]
     print("Sina spot quote identity and previous-reference checks passed")
-    import lzma, struct
-    observed=dt.datetime(2026,12,6,3,tzinfo=UTC)
-    sec=(dt.date(2026,12,4)-dt.date(2026,1,1)).days*86400
-    fixture=lzma.compress(struct.pack(">5If",sec,3700000,3710000,3690000,3720000,1.0))
-    assert parse_duka_daily(fixture,"gold",2026,observed)==[{"provider_local_date":"2026-12-04","close":3710.0}]
-    print("Dukascopy fixed-scale completed-day parser check passed")
+
 
 
 
@@ -1008,7 +906,7 @@ def main():
             jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
-    jobs += [("public_"+key,lambda key=key:public_commodity(key),value[0]) for key,value in PUBLIC_COMMODITIES.items()]
+    jobs.append(("public_copper",lambda:public_commodity("copper"),PUBLIC_COMMODITIES["copper"][0]))
     jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
