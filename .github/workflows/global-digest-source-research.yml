@@ -35,7 +35,7 @@ jobs:
       - name: Real network research probe
         run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
       - name: Normalize research snapshot (never publish)
-        run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json
+        run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json --calendar-select
       - name: Review latest completed sessions and quote semantics
         run: python scripts/global_digest_session_review.py --snapshot global_digest_snapshot_research.json
       - name: Prepare bounded model research input
