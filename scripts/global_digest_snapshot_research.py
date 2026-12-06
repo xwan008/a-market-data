@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -333,7 +333,11 @@ def normalize(probe, cutoff, expected_dates=None):
             date_candidates.append({**e,"observed_by_cutoff":stamp(e["observed_at"])<=cutoff,
                                     "adjustments_verified":False})
     feeds=[]
-    for name in ("techmeme_rss","hacker_news_rss","nbs_release_candidates","fed_press_rss","google_trends_us_rss","ithome_rss"):
+    feed_scopes={"techmeme_rss":"tech_intl","hacker_news_rss":"tech_intl",
+                 "nbs_release_candidates":"macro_cn","fed_press_rss":"macro_intl",
+                 "google_trends_us_rss":"society_intl","ithome_rss":"tech_cn",
+                 **{name:scope for name,(_,scope) in NEWS_FEEDS.items()}}
+    for name,scope in feed_scopes.items():
         rr=source(name)
         if not rr:
             continue
@@ -346,7 +350,7 @@ def normalize(probe, cutoff, expected_dates=None):
                     eligible=cutoff-dt.timedelta(hours=12)<stamp(pub)<=cutoff and observed<=cutoff
                 except ValueError:
                     pass
-            feeds.append({**item,"source":rr["source"],"observed_at":rr["finished_at"],
+            feeds.append({**item,"source":rr["data"].get("source_url",rr["source"]),"source_id":name,"discovery_scope":scope,"observed_at":rr["finished_at"],
                           "within_window_candidate":eligible,"content_verified":False})
 
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
@@ -359,6 +363,10 @@ def normalize(probe, cutoff, expected_dates=None):
             "domestic_hotlist_candidates":hot_candidates,"supplemental_domestic_candidates":supplemental_domestic,"calendar_sources":calendar_sources,
             "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
             "rss_candidates":feeds,
+            "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
+                                        "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
+                                        "primary_error":rows.get(name,{}).get("data",{}).get("primary_error")}
+                                       for name,scope in feed_scopes.items()],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],
