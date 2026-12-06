@@ -203,7 +203,7 @@ YAHOO = {
     "gold": ("GC=F","FUTURE","America/New_York","USD","USD/troy oz"),
     "silver": ("SI=F","FUTURE","America/New_York","USD","USD/troy oz"),
     "copper": ("HG=F","FUTURE","America/New_York","USD","USD/lb"),
-    "brent": ("BZ=F","FUTURE","America/New_York","USD","USD/bbl"),
+    "wti": ("CL=F","FUTURE","America/New_York","USD","USD/bbl"),
 }
 # Yahoo is a new candidate, not a production dependency; a failed source
 # remains failed, including HTTP restrictions, without attempts to bypass them.
@@ -226,8 +226,9 @@ def positive(value):
         raise ValueError("INVALID_PRICE")
     return float(value)
 
-def parse_yahoo(raw, key, observed):
-    sym, kind, tz, currency, unit = YAHOO[key]
+def parse_yahoo(raw, key, observed, expected_symbol=None, expected_name=None):
+    alias, kind, tz, currency, unit = YAHOO[key]
+    sym=expected_symbol or alias
     payload = json.loads(raw)
     chart = payload.get("chart", {})
     if chart.get("error") or not isinstance(chart.get("result"),list) or len(chart["result"]) != 1:
@@ -278,6 +279,8 @@ def parse_yahoo(raw, key, observed):
     if not valid or bars[-1] is None:
         raise ValueError("LATEST_BAR_MISSING")
     name = meta.get("longName") or meta.get("shortName")
+    if expected_name is not None and name!=expected_name:
+        raise ValueError("NAMED_CONTRACT_NAME_MISMATCH")
     return {"market_id":key,"provider_symbol":sym,"provider_name":name,
             "provider_market_time_raw":meta.get("regularMarketTime"),"provider_market_price_raw":meta.get("regularMarketPrice"),"provider_exchange":meta.get("exchangeName"),
             "provider_currency":raw_currency,"reference_currency":currency,"provider_timezone":actual_tz,
@@ -286,10 +289,50 @@ def parse_yahoo(raw, key, observed):
             "session_validation":"UNVERIFIED","contract_roll":"UNVERIFIED" if kind=="FUTURE" else None,
             "temporal_eligibility":"UNVERIFIED"}
 
+FUTURE_PRODUCTS={"gold":("GC","Gold","CMX"),"silver":("SI","Silver","CMX"),
+                 "copper":("HG","Copper","CMX"),"wti":("CL","Crude Oil","NYM")}
+MONTH_CODES=dict(zip(("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"),"FGHJKMNQUVXZ"))
+def contract_identity(key,name,as_of):
+    product,label,exchange=FUTURE_PRODUCTS[key]
+    m=re.fullmatch(re.escape(label)+r" ([A-Z][a-z]{2}) (\d{2})",name or "")
+    if not m or m.group(1) not in MONTH_CODES:
+        raise ValueError("FUTURES_CONTRACT_NAME_UNPARSED")
+    month,yy=m.groups()
+    year=2000+int(yy)
+    number=list(MONTH_CODES).index(month)+1
+    local=as_of.astimezone(ZoneInfo("America/Chicago")).date()
+    if not (0 <= (year-local.year)*12+number-local.month <= 18):
+        raise ValueError("FUTURES_CONTRACT_MONTH_OUT_OF_RANGE")
+    return product+MONTH_CODES[month]+yy+"."+exchange,f"{year}-{number:02d}",exchange
+
 def yahoo(key):
     sym = YAHOO[key][0]
-    raw, _ = get(YBASE+quote(sym,safe="")+"?range=1mo&interval=1d")
-    return parse_yahoo(raw,key,dt.datetime.now(UTC))
+    url=YBASE+quote(sym,safe="")+"?range=1mo&interval=1d"
+    raw, _ = get(url)
+    observed=dt.datetime.now(UTC)
+    data=parse_yahoo(raw,key,observed)
+    if key not in FUTURE_PRODUCTS:
+        return {**data,"source_url":url}
+    # Resolve the displayed contract, but NEVER use the continuous-alias
+    # historical close as that contract's price. The alias can roll while
+    # the history still contains an expiring contract.
+    contract,month,exchange=contract_identity(key,data["provider_name"],observed)
+    if data["provider_exchange"]!=exchange:
+        raise ValueError("FUTURES_ALIAS_EXCHANGE_MISMATCH")
+    exact_url=YBASE+quote(contract,safe="")+"?range=1mo&interval=1d"
+    exact_raw,_=get(exact_url)
+    exact=parse_yahoo(exact_raw,key,dt.datetime.now(UTC),contract,data["provider_name"])
+    if exact["provider_exchange"]!=exchange:
+        raise ValueError("FUTURES_CONTRACT_EXCHANGE_MISMATCH")
+    if exact["bars"][-1]["provider_local_date"]!=data["bars"][-1]["provider_local_date"]:
+        raise ValueError("ALIAS_CONTRACT_DATE_MISMATCH")
+    return {**exact,"source_url":exact_url,"continuous_alias":sym,"contract_month":month,
+            "contract_selection":"supplier_displayed_named_contract",
+            "quote_type":"supplier_named_contract_daily_bar_close_candidate",
+            "contract_roll":"NAMED_CONTRACT_SERIES",
+            "alias_history_close_diagnostic":data["bars"][-1]["close"],
+            "alias_market_price_diagnostic":data.get("provider_market_price_raw")}
+
 
 def parse_cn_quote(text, provider, symbol):
     # Reuse the field contract already used by the repository's intraday
@@ -684,6 +727,12 @@ def extra_test():
     except ValueError: pass
     else: raise AssertionError("HTML is not RSS")
     print("2 RSS checks passed")
+    for key,name,symbol in (("gold","Gold Feb 27","GCG27.CMX"),("silver","Silver Mar 27","SIH27.CMX"),("copper","Copper Mar 27","HGH27.CMX"),("wti","Crude Oil Jan 27","CLF27.NYM")):
+        assert contract_identity(key,name,dt.datetime(2026,12,6,tzinfo=UTC))[0]==symbol
+    try: contract_identity("silver","Micro Silver Mar 27",dt.datetime(2026,12,6,tzinfo=UTC))
+    except ValueError: pass
+    else: raise AssertionError("wrong commodity contract")
+    print("5 named futures contract mapping checks passed")
 
 
 
