@@ -43,15 +43,15 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
                 if key in ("gold","silver"):
                     gap["permitted_reference"]="Sina London spot-linked CFD, label source and quote time; not a futures contract or official fixing."
                 gap["alternate_sources"]=["https://www.lme.com/en/Market-data/Reports-and-data/LME-Official-Prices","https://www.lme.com/en/market-data/reports-and-data/lme-closing-prices"] if key=="copper" else []
-                if s.get("status")=="CANDIDATE_ONLY":
-                    gap["unverified_candidate"]=s["selected"]
+            if s.get("status")=="CANDIDATE_ONLY":
+                gap["unverified_candidate"]=s["selected"]
             gaps.append(gap)
             continue
         q=s["selected"]
         if q["price"]!=r["price"] or q["trade_date"]!=r["session"]["expected_trade_date"] or r["session"]["cutoff_at"]!=snapshot["cutoff_at"]:
             raise ValueError("MARKET_PAIR_MISMATCH:"+key)
         if r.get("blockers"):
-            gaps.append({"module":"markets","key":key,"reason":r["blockers"]})
+            gaps.append({"module":"markets","key":key,"reason":r["blockers"],"unverified_candidate":q,"independent_close":s.get("independent_close",[])})
             continue
         data[key]={"market_id":key,"price":q["price"],"trade_date":q["trade_date"],"unit":q["unit"],
                    "provider_symbol":q["provider_symbol"],"provider_name":q["provider_name"],
@@ -117,7 +117,14 @@ def self_test():
     try: build(late,r,"fixture","a","b")
     except ValueError: pass
     else: raise AssertionError("after-cutoff capture accepted")
-    print("Model handoff gap and mismatch regression checks passed")
+    # Every usable but unverified quote travels with its gap; no second
+    # discovery pass is needed just to recover its original evidence.
+    candidate=copy.deepcopy(s)
+    candidate["market_candidates"]["hstech"]={"status":"CANDIDATE_ONLY","selected":{"price":3469.14,"source":"fixture"}}
+    pending=build(candidate,r,"fixture","a","b")
+    gap=next(g for g in pending["gaps"] if g.get("key")=="hstech")
+    assert gap["unverified_candidate"]["price"]==3469.14 and pending["market_mechanical_count"]==0
+    print("Model handoff gap, candidate preservation and mismatch regression checks passed")
 
 def main():
     p=argparse.ArgumentParser()
