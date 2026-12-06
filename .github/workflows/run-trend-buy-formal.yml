@@ -84,7 +84,7 @@ jobs:
             --admission research/trend_buy_candidates/latest.json \
             --structure-output /tmp/mainline-scoped-structure.json \
             --output /tmp/mainline-fresh-research.json
-      - name: Compute only selected TOP1 risk and stage sole formal result
+      - name: Predict only selected TOP1 and stage sole formal result
         if: steps.admission.outputs.should_run == 'true'
         run: |
           python scripts/run_model_top1_formal.py \
@@ -116,7 +116,7 @@ jobs:
           assert res['production_eligible'] and res['selection_policy']=='MODEL_TOP1_V1_6_R1'
           res['fresh_mainline_provenance']={
               'source_trade_date':res['trade_date'],
-              'run':'frozen_top5_locked_model_top1_independent_risk',
+              'run':'frozen_top5_locked_model_top1_unified_prediction',
               'old_formal_or_replay_used_as_input':False,
               'github_actions_run_id':os.environ['GITHUB_RUN_ID'],
               'technical_rebuilt_at':technical['generated_at']}
@@ -150,7 +150,7 @@ jobs:
           h=json.loads(Path('research/trend_buy_handoff.json').read_bytes())
           assert h['trade_date']==f['trade_date'] and h['source_run_id']==f['run_id']
           assert h['shadow'] is False
-          assert [x['code'] for x in h['items']]==[x['top1_code'] for x in f['top1_decisions'] if x['risk_status'] in ('READY','WAIT')]
+          assert [x['code'] for x in h['items']]==[x['top1_code'] for x in f['top1_decisions'] if x['monitoring_eligible']]
           print('TOP1_HANDOFF_SCOPE_VERIFIED',len(h['items']))
           PY
       - name: Atomically publish both artifacts and verify main readback

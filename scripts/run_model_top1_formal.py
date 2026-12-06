@@ -1,4 +1,4 @@
-"""Production adapter for V1.6-R1; never computes a plan for non-TOP1."""
+"""Sole production adapter: locked TOP1 and one price prediction, no trade plan."""
 from __future__ import annotations
 import argparse
 import json
@@ -34,60 +34,39 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
     selections = evidence["top1_selection"]
     admission = json.loads(admission_raw)
     funds.validate_selections(admission, selections)
-    result = model.run(admission_raw, research, structure, selections, protected_decisions=protected_decisions)
-    roster = {c["code"]: c for c in research["companies"]}
-    states = {s.lower(): [] for s in engine.STATES}
+    result = model.run(admission_raw, research, structure, selections,
+                       protected_decisions=protected_decisions, price_only=True)
+    roster = {c["code"]:c for c in research["companies"]}
     groups, focus = [], []
+    states = {"eligible":[], "excluded":[], "unverified":[]}
     admitted={g["industry_code"]:g for g in admission["industries"]}
     for item in result["items"]:
-        industry, code, status = item["industry_code"], item["top1_code"], item["risk_status"]
+        industry, code = item["industry_code"], item["top1_code"]
         theme = (roster[item["candidate_codes"][0]]["trend_name"]
                  if item["candidate_codes"] else admitted[industry]["trend_name"])
-        group = {"trend_name": theme, "industry_code": industry,
-                 "attention_ranking_policy": POLICY, "items": []}
+        group={"trend_name":theme,"industry_code":industry,"items":[]}
         if code is not None:
-            row = dict(item["risk_result"])
-            row.update({k: None for k in model.PLAN_FIELDS})
-            if status == "READY":
-                row.update(item["conditional_plan"])
-            states[status.lower()].append(row)
-            if status in ("READY", "WAIT"):
-                ref = item["watch_reference"] if status == "WAIT" else engine.early_watch_reference(row)
-                group["items"].append({"code": code, "company_name": row["company_name"],
-                    "status": status, "trend_phase": row.get("trend_phase"),
-                    "current_price": row["current_price"], "attention_rank": 1,
-                    "attention_judgement": item["selection_reason"],
-                    "reference": ref, "decision_reason": row.get("decision_reason"),
-                    "entry_opportunity": "READY" if status == "READY" else "TREND_WATCH_ONLY"})
+            row=dict(item["candidate"])
+            states[item["candidate_status"].lower()].append(row)
+            if item["monitoring_eligible"]:
+                group["items"].append(row)
+                focus.append({"code":code,"industry_code":industry,"trend_name":theme,
+                              "trade_date":day,"decision_reason":item["selection_reason"],
+                              "not_buy_order":True})
         groups.append(group)
-        focus.append({"trend_name": theme, "industry_code": industry, "code": code,
-                      "status": ("CURRENT_READY_FOCUS" if status == "READY" else
-                                 "EARLY_FOCUS_NOT_READY" if status == "WAIT" else
-                                 status or item["selection_status"]),
-                      "trade_date": day, "decision_reason": item["selection_reason"],
-                      "reference": item["watch_reference"], "not_buy_order": True})
-    for i,row in enumerate(states["ready"]+states["wait"],1):
-        row["rank"]=i
-    out = {"schema_version":"trend_buy_result_v2", "result_kind":"a_share_trend_buy_result",
-           "status":"COMPLETE", "mode":"FORMAL", "production_eligible":True,
-           "selection_policy":POLICY, "prescreen_version":"CANONICAL",
-           "run_id":run_id, "trade_date":day, "structure_trade_date":day,
-           "structure_contract":structure["contract_id"],
-           "publication_audit":research["publication_audit"],
-           "coverage":{"selected":len(roster),"judged":result["risk_evaluated_count"],
-                       "complete":True, "groups":len(groups)},
-           "summary":{k:len(v) for k,v in states.items()},
-           "model_thresholds":{"max_entry_risk_pct":engine.MAX_ENTRY_RISK_PCT,
-                               "max_ma20_distance_pct":engine.MAX_MA20_DISTANCE_PCT,
-                               "min_resistance_reward_R":engine.MIN_UPSIDE_R,
-                               "status":"PROVISIONAL_LIVE_PARAMETERS_MONITOR_AND_REVISE"},
-           "python_top5_by_industry":admission["industries"],
-           "model_top1_selection":selections, "top1_decisions":result["items"],
-           "company_reviews":reviews, "top1_by_industry":groups, "focus_watchlist":focus, **states}
-    # The frozen Python roster and selected execution groups are distinct.
-    projected = handoff.project(out, "prepublish-validation")
-    wanted = [x["top1_code"] for x in result["items"] if x["risk_status"] in ("READY","WAIT")]
-    model.require([x["code"] for x in projected["items"]] == wanted, "TOP1_HANDOFF_SCOPE_MISMATCH")
+    out={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
+         "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
+         "selection_policy":POLICY,"prescreen_version":"CANONICAL","run_id":run_id,
+         "trade_date":day,"structure_trade_date":day,"structure_contract":structure["contract_id"],
+         "publication_audit":research["publication_audit"],
+         "coverage":{"selected":len(roster),"judged":result["evaluated_count"],"complete":True,"groups":len(groups)},
+         "summary":{k:len(v) for k,v in states.items()},
+         "python_top5_by_industry":admission["industries"],"model_top1_selection":selections,
+         "top1_decisions":result["items"],"company_reviews":reviews,
+         "top1_by_industry":groups,"focus_watchlist":focus,**states}
+    projected=handoff.project(out,"prepublish-validation")
+    wanted=[x["top1_code"] for x in result["items"] if x["monitoring_eligible"]]
+    model.require([x["code"] for x in projected["items"]]==wanted,"TOP1_HANDOFF_SCOPE_MISMATCH")
     return out
 
 def main():
@@ -115,6 +94,8 @@ def main():
             manual=active_manual_request(previous,day)
             validate_revision(previous,admission,evidence,manual_request=manual)
             if manual is None:
+                model.require(previous.get("schema_version")=="trend_buy_result_v3",
+                              "LEGACY_SAME_SESSION_REQUIRES_AUTHORIZED_RERUN")
                 retry=retryable_groups(previous,day)
                 protected={d["industry_code"]:d for d in previous["top1_decisions"]
                            if d["industry_code"] not in retry}

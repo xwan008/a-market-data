@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analyze import compile_results, future_result, basket_result
+from analyze import compile_results, future_result, basket_result, prediction_result
 
 
 def save(path, payload):
@@ -13,6 +13,19 @@ def save(path, payload):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_frozen_price_prediction_adjacent_day(self):
+        d,n='2026-11-27','2026-11-30'
+        item={'code':'600001','prediction':{'code':'600001','as_of_date':d,'prediction_status':'AVAILABLE','prediction_zone':[9.7,10.0],'source_close':10,'source_atr':.4}}
+        data={d:{'stocks':{'600001':{'close':10,'history_basis':'qfq'}}},n:{'stocks':{'600001':{'open':10.1,'high':10.5,'low':9.8,'close':10.4,'history_basis':'qfq','previous_date':d,'previous_close':10}}}}
+        r=prediction_result(item,d,data,[d,n],n)
+        self.assertEqual(r['state'],'matured')
+        self.assertTrue(r['ad']['touch'] and r['ad']['recovery'])
+        self.assertEqual(prediction_result(item,d,data,[d,n],d)['state'],'pending')
+        data[n]['stocks']['600001']['previous_close']=9
+        self.assertEqual(prediction_result(item,d,data,[d,n],n)['state'],'data_gap')
+        item['prediction']['prediction_status']='UNAVAILABLE'
+        self.assertEqual(prediction_result(item,d,data,[d,n],n)['state'],'prediction_missing')
+
     def test_future_is_pending_before_horizon_matures(self):
         prices = {"2026-10-13": {"stocks": {"000001": {"close": 10, "history_basis": "qfq"}}}}
         calendar = ["2026-10-13", "2026-10-14"]

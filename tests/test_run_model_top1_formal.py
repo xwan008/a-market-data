@@ -36,10 +36,11 @@ class FormalTop1Tests(unittest.TestCase):
         f=self.f
         return formal.generate(f.raw,f.research,f.structure,self.evidence,"synthetic-run")
 
-    def test_wait_only_top1_and_roster_retained(self):
+    def test_price_only_top1_and_roster_retained(self):
+        self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
         with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
             result=self.run_formal()
-        self.assertEqual(evaluate.call_count,1)
+        evaluate.assert_not_called()
         self.assertEqual(result["python_top5_by_industry"][0]["selected_codes"],self.f.codes)
         self.assertEqual(result["selection_policy"],formal.POLICY)
         self.assertNotIn("top5_by_theme",result)
@@ -48,12 +49,14 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertTrue(result["production_eligible"])
         self.assertEqual(result["coverage"]["selected"],5)
         self.assertEqual(result["coverage"]["judged"],1)
-        self.assertEqual(result["summary"]["wait"],1)
+        self.assertEqual(result["summary"]["eligible"],1)
         h=handoff.project(result,"synthetic-sha")
         self.assertEqual([x["code"] for x in h["items"]],["601328"])
         self.assertEqual(h["selection_policy"],formal.POLICY)
-        self.assertIsNone(h["items"][0]["entry_zone"])
-        self.assertEqual(h["items"][0]["attention_rank"],1)
+        self.assertEqual(h["schema_version"],"trend_buy_handoff_v3")
+        self.assertEqual(h["items"][0]["prediction"]["prediction_status"],"AVAILABLE")
+        self.assertNotIn("entry_zone",h["items"][0])
+        self.assertNotIn("status",h["items"][0])
 
     def test_empty_peer_group_does_not_block_other_groups(self):
         f=self.f
@@ -72,7 +75,7 @@ class FormalTop1Tests(unittest.TestCase):
         bind()
         with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
             result=self.run_formal()
-        self.assertEqual(evaluate.call_count,1)
+        evaluate.assert_not_called()
         self.assertEqual(result["top1_decisions"][1]["selection_status"],"NO_SELECTION")
         self.assertEqual(result["top1_by_industry"][1]["items"],[])
         self.assertEqual(len(handoff.project(result,"synthetic-sha")["items"]),1)
@@ -110,13 +113,24 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(result["coverage"]["judged"],0)
         self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
 
-    def test_drop_uncertain_no_handoff(self):
-        for status in ("DROP","UNCERTAIN"):
-            with self.subTest(status=status), patch.object(formal.engine,"evaluate_candidate",
-                    return_value={"code":"601328","status":status}):
+    def test_hard_eligibility_retained(self):
+        company=next(c for c in self.f.research["companies"] if c["code"]=="601328")
+        for key,value,status in (("transmission","NOT_SUPPORTED","excluded"),("material_risk_unresolved",True,"unverified")):
+            with self.subTest(status=status):
+                original=copy.deepcopy(company)
+                company[key]=value
                 result=self.run_formal()
                 self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
-                self.assertEqual(result["summary"][status.lower()],1)
+                self.assertEqual(result["summary"][status],1)
+                company.clear()
+                company.update(original)
+
+    def test_missing_prediction_does_not_block_monitoring(self):
+        result=self.run_formal()
+        item=handoff.project(result,"synthetic-sha")["items"][0]
+        self.assertEqual(item["code"],"601328")
+        self.assertEqual(item["prediction"]["prediction_status"],"UNAVAILABLE")
+        self.assertIsNone(item["prediction"]["prediction_zone"])
 
     def test_reject_legacy_or_fake_extra_handoff(self):
         result=self.run_formal()
@@ -152,6 +166,42 @@ class FormalTop1Tests(unittest.TestCase):
             "asof":self.f.day,"published_at":"2026-11-25","url":"https://example.com"}]
         with self.assertRaises(ValueError):
             self.run_formal()
+
+
+class PricePredictionTests(unittest.TestCase):
+    def test_invalid_price_and_features_are_unavailable(self):
+        from scripts import trend_buy_price_prediction as prediction
+        for features in (None, [], [0]*13, [0]*13+[float("nan")], [0]*13+[True]):
+            result = prediction.predict("600000", "2026-12-04", 10, .3, features)
+            self.assertEqual(result["prediction_status"], "UNAVAILABLE")
+            self.assertIsNone(result["prediction_zone"])
+        self.assertIsNone(prediction.predict("600000", "2026-12-04", 10, 0, [0]*14)["prediction_zone"])
+        for code, day in (("bad", "2026-12-04"), ("600000", "2026-13-99")):
+            with self.assertRaises(ValueError):
+                prediction.predict(code, day, 10, .3, [0]*14)
+
+    def test_completed_day_features_and_source_gates(self):
+        from datetime import date, timedelta
+        from scripts import trend_buy_price_prediction as prediction
+        bars = [dict(date=(date(2026,11,1)+timedelta(days=i)).isoformat(),
+                     open=10+i*.1, high=10.3+i*.1, low=9.8+i*.1,
+                     close=10.1+i*.1, volume=1000) for i in range(21)]
+        day, close = bars[-1]["date"], bars[-1]["close"]
+        result = prediction.stock_features(bars, day, close)
+        self.assertAlmostEqual(result["atr"], .5)
+        self.assertEqual(len(result["features"]), 12)
+        for bad in (bars[:-1], bars+[dict(bars[-1], date="2099-01-01")],
+                    bars[:-1]+[dict(bars[-1], volume=0)],
+                    bars[:-1]+[dict(bars[-1], low=close+1)]):
+            self.assertIsNone(prediction.stock_features(bad, day, close))
+        self.assertIsNone(prediction.stock_features(bars, day, close+1))
+        market = dict(trade_date=day, benchmark_scope="VALID_QUOTED_MAPPED_MAIN_BOARD_STOCKS",
+                      scan_scope="MAPPED_SW_LEVEL3_ONLY", industry_count=2,
+                      market_median_return_1d_pct=.5,
+                      sectors=[dict(id="a", median_1d_pct=-1), dict(id="b", median_1d_pct=2)])
+        self.assertEqual(prediction.market_features(market, day), [.5, 1.5])
+        self.assertIsNone(prediction.market_features(market, "2099-01-01"))
+        self.assertIsNone(prediction.market_features(dict(market, industry_count=3), day))
 
 if __name__=="__main__":
     unittest.main()

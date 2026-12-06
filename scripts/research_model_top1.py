@@ -78,7 +78,62 @@ def validate_pick(pick, roster):
     require(not any(k in pick for k in PLAN_FIELDS), "MODEL_MUST_NOT_SUPPLY_TRADE_PLAN")
 
 
-def run(admission_raw, research, structure, selections, *, protected_decisions=None):
+def price_only_decision(c, s, day, packet, pick):
+    """Retain only research eligibility/data gates; never assess trade admission."""
+    try:
+        from . import trend_buy_price_prediction as predictor
+    except ImportError:
+        import trend_buy_price_prediction as predictor
+    code = c["code"]
+    s = s or {}
+    transmission = c.get("transmission")
+    if transmission == "NOT_SUPPORTED" or c.get("filter_passed") is False:
+        status, reason = "EXCLUDED", "主题传导被证伪或公司硬过滤失败"
+    elif transmission not in ("SUPPORTED", "EARLY_EVIDENCE") or not c.get("theme_link_verified"):
+        status, reason = "UNVERIFIED", "主题或关键研究证据不可靠"
+    elif c.get("material_risk_unresolved"):
+        status, reason = "UNVERIFIED", "重大财务或信息风险未解除"
+    elif (s.get("data_status") != "verified" or s.get("data_date") != day
+          or s.get("history_points", 0) < 65):
+        status, reason = "UNVERIFIED", "同日完整技术数据不足"
+    elif not s.get("low_risk_eligible"):
+        status, reason = "EXCLUDED", "公司风险提示，不符候选资格"
+    elif (not all(engine.pos(s.get(k)) for k in ("current_price","ma20","ma60"))
+          or not engine.pos(c.get("asof_price"))
+          or abs(s["current_price"]-c["asof_price"]) > max(.011,s["current_price"]*.001)):
+        status, reason = "UNVERIFIED", "冻结价格与同日技术事实未通过核验"
+    elif s.get("trend_phase") == "FAILED":
+        status, reason = "EXCLUDED", "已验证核心趋势结构破坏"
+    else:
+        status, reason = "ELIGIBLE", "研究证据与硬资格有效；价格预测不授权交易"
+    candidate = {k: c.get(k) for k in (
+        "code","company_name","industry_code","industry_name","trend_name","market_state",
+        "trend_state","transmission","research_falsifier")}
+    candidate["current_price"] = c.get("asof_price")
+    candidate["trend_phase"] = s.get("trend_phase","TRANSITION")
+    candidate["selection_reason"] = pick["reason"]
+    candidate["strongest_counter"] = pick["strongest_counter"]
+    candidate["falsifier"] = pick["falsifier"]
+    candidate["prediction"] = None
+    if status == "ELIGIBLE":
+        p = packet if isinstance(packet, dict) else {}
+        if p.get("as_of_date") != day or p.get("code") != code:
+            p = {}
+        if (not engine.pos(p.get("close")) or abs(p["close"]-c["asof_price"]) > max(.011,p["close"]*.001)
+            or not all(isinstance(p.get(k), str) and len(p[k])==40 for k in ("market_source_blob","history_source_blob"))):
+            p = {}
+        prediction = predictor.predict(code,day,p.get("close"),p.get("atr"),p.get("features"))
+        prediction["market_source_blob"] = p.get("market_source_blob")
+        prediction["history_source_blob"] = p.get("history_source_blob")
+        prediction["model_source_blob"] = predictor.SOURCE_MODEL_BLOB
+        prediction["source_close"] = p.get("close")
+        prediction["source_atr"] = p.get("atr")
+        prediction["source_features"] = p.get("features")
+        candidate["prediction"] = prediction
+    return {"candidate_status":status, "candidate_reason":reason, "candidate":candidate,
+            "monitoring_eligible":status=="ELIGIBLE"}
+    
+def run(admission_raw, research, structure, selections, *, protected_decisions=None, price_only=False):
     admission = json.loads(admission_raw)
     day = admission.get("trade_date")
     require(isinstance(day, str) and len(day) == 10, "INVALID_TRADE_DATE")
@@ -121,9 +176,11 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
     picks = selections["items"]
     lookup = {p["industry_code"]: p for p in picks}
     require(len(lookup) == len(picks) and set(lookup) == set(by_industry), "SELECTION_GROUP_MISMATCH")
-    # Validate every selection before calculating any plan.
+    # Validate every selection before calculating any forecast (legacy tests: plan).
     for industry, roster in by_industry.items():
         validate_pick(lookup[industry], roster)
+        if price_only:
+            require(not any(k in lookup[industry] for k in ("entry_assessment","prediction","prediction_zone")), "OBSOLETE_MODEL_ENTRY_FIELDS")
         if not roster:
             require(lookup[industry]["status"]=="NO_SELECTION" and
                     lookup[industry]["reason"]=="INSUFFICIENT_QUALIFIED_PEERS",
@@ -139,8 +196,21 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
             require(locked.get("industry_code") == industry and locked.get("candidate_codes") == roster
                     and locked.get("top1_code") == code and locked.get("selection_status") == pick["status"]
                     and locked.get("selection_reason") == pick["reason"], "PROTECTED_DECISION_MISMATCH")
+            if price_only:
+                require("monitoring_eligible" in locked and "candidate_status" in locked, "LEGACY_LOCKED_GROUP_REQUIRES_NEXT_SESSION_OR_AUTHORIZED_RERUN")
             items.append(copy.deepcopy(locked))
             continue
+        if price_only:
+            out = {"industry_code":industry, "candidate_codes":list(roster), "top1_code":code,
+                   "selection_status":pick["status"], "selection_reason":pick["reason"],
+                   "candidate_status":None, "candidate_reason":None, "candidate":None,
+                   "monitoring_eligible":False}
+            if code is not None:
+                out.update(price_only_decision(reviewed[code], (structure.get("companies") or {}).get(code),
+                           day, (structure.get("prediction_inputs") or {}).get(code), pick))
+            items.append(out)
+            continue
+        # Retained only for archived v2 research replay/tests; never production.
         out = {"industry_code": industry, "candidate_codes": list(roster),
                "top1_code": code, "selection_status": pick["status"],
                "selection_reason": pick["reason"], "risk_status": None,
@@ -174,6 +244,11 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
             # No actionable prices for WAIT/DROP/UNCERTAIN.
             out["risk_result"] = {k: v for k, v in row.items() if k not in PLAN_FIELDS}
         items.append(out)
+    if price_only:
+        return {"schema_version":"model_top1_research_v2","prompt_version":VERSION,
+                "trade_date":day,"source_blob":selections["source_blob"],"research_only":True,
+                "production_eligible":False,"no_order":True,"no_replacement":True,
+                "evaluated_count":sum(x["top1_code"] is not None for x in items),"items":items}
     return {"schema_version": "model_top1_research_v1",
             "prompt_version": VERSION, "trade_date": day,
             "source_blob": selections["source_blob"], "research_only": True,
@@ -196,7 +271,7 @@ def main():
     require(not any(out.is_relative_to(root / k) for k in ("research", "data", "automation")),
             "PRODUCTION_OUTPUT_PATH_FORBIDDEN")
     raw = paths[0].read_bytes()
-    result = run(raw, *(json.loads(path.read_bytes()) for path in paths[1:]))
+    result = run(raw, *(json.loads(path.read_bytes()) for path in paths[1:]), price_only=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2, allow_nan=False)

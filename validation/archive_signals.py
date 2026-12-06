@@ -110,6 +110,12 @@ def archive(requested_date: str | None = None) -> str:
                 or buy_handoff.get("selection_policy") != "MODEL_TOP1_V1_6_R1"):
             print("VALIDATION_WAIT_FOR_TOP1_POLICY", trade_date)
             return "waiting"
+    if formal.get("schema_version")=="trend_buy_result_v3":
+        import sys
+        sys.path.insert(0,str(ROOT/"scripts"))
+        from trend_buy_handoff import project
+        if project(formal,sha_blob(originals["trend_buy_formal_result.json"][0]),shadow=False)!=buy_handoff:
+            raise ValueError("VALIDATION_V3_PROJECTION_MISMATCH")
     universe = frozen_universe(registry, trade_date)
     metadata = {
         "schema_version": 1,
@@ -130,6 +136,10 @@ def archive(requested_date: str | None = None) -> str:
         "risk_evaluated_count": sum(len(formal.get(status, [])) for status in ("ready", "wait", "uncertain", "drop")),
     }
 
+    if formal.get("schema_version")=="trend_buy_result_v3":
+        metadata.pop("risk_evaluated_count",None)
+        metadata["buy_result_schema"]="trend_buy_result_v3"
+        metadata["prediction_eligible_count"]=len(formal["eligible"])
     # Write the manifest last.  GitHub Actions stages/commits this new directory
     # only after the complete and verified source copies exist.
     dest.mkdir(parents=True, exist_ok=False)
