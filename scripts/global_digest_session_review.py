@@ -1,13 +1,13 @@
 """Independent market-session research gate.
 
-The pinned calendar package is independent of the quotation provider but not
-a live exchange bulletin. CME's general calendar is only a proxy for each
-product. No production authorization is created by this script.
+The pinned calendar packages are independent of the quotation provider but
+not live exchange bulletins. No production authorization is created here.
 """
 from __future__ import annotations
 import argparse
 import datetime as dt
 import importlib.metadata
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -214,7 +214,9 @@ def main():
     a=p.parse_args()
     if a.self_test: self_test();return
     if not a.snapshot: p.error("--snapshot required")
-    out=assess(json.loads(a.snapshot.read_text(encoding="utf-8")))
+    raw=a.snapshot.read_bytes()
+    out=assess(json.loads(raw))
+    out["input_snapshot_sha256"]=hashlib.sha256(raw).hexdigest()
     a.output.write_text(json.dumps(out,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
     print(json.dumps({k:out[k] for k in ("date_matches","index_dates_matched","futures_product_dates_matched","mechanical_checks_clear","verified_market_count","publication_gate")}))
 if __name__=="__main__":
