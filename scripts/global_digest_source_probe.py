@@ -200,9 +200,9 @@ YAHOO = {
     "sp500": ("^GSPC","INDEX","America/New_York","USD","points"),
     "nasdaq_composite": ("^IXIC","INDEX","America/New_York","USD","points"),
     "dow": ("^DJI","INDEX","America/New_York","USD","points"),
-    "gold": ("GC=F","FUTURE","America/New_York","USD","USD/troy oz"),
-    "silver": ("SI=F","FUTURE","America/New_York","USD","USD/troy oz"),
-    "copper": ("HG=F","FUTURE","America/New_York","USD","USD/lb"),
+    "gold": ("XAU/USD","SPOT","America/New_York","USD","USD/troy oz"),
+    "silver": ("XAG/USD","SPOT","America/New_York","USD","USD/troy oz"),
+    "copper": ("LME_CU_3M","LME_3M","Europe/London","USD","USD/metric tonne"),
     "wti": ("CL=F","FUTURE","America/New_York","USD","USD/bbl"),
 }
 # Yahoo is a new candidate, not a production dependency; a failed source
@@ -289,8 +289,7 @@ def parse_yahoo(raw, key, observed, expected_symbol=None, expected_name=None):
             "session_validation":"UNVERIFIED","contract_roll":"UNVERIFIED" if kind=="FUTURE" else None,
             "temporal_eligibility":"UNVERIFIED"}
 
-FUTURE_PRODUCTS={"gold":("GC","Gold","CMX"),"silver":("SI","Silver","CMX"),
-                 "copper":("HG","Copper","CMX"),"wti":("CL","Crude Oil","NYM")}
+FUTURE_PRODUCTS={"wti":("CL","Crude Oil","NYM")}
 MONTH_CODES=dict(zip(("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"),"FGHJKMNQUVXZ"))
 def contract_identity(key,name,as_of):
     product,label,exchange=FUTURE_PRODUCTS[key]
@@ -732,6 +731,52 @@ def hstech_stockq_close():
     return {**latest_rows[0],"market_id":"hstech","provider_name":"Hang Seng TECH Index","unit":"points",
             "source_url":STOCKQ_HSTECH,"quote_type":"secondary_supplier_historical_close"}
 
+
+# Date-labelled public history tables, not exchange close timestamps.
+# Preserve their precise series; downstream model verifies session/cutoff
+# and source semantics. Never fall back to a different product.
+PUBLIC_COMMODITIES={
+    "gold":("https://www.investing.com/currencies/xau-usd-historical-data","Gold Spot US Dollar"),
+    "silver":("https://www.investing.com/currencies/xag-usd-historical-data","Silver Spot US Dollar"),
+    "copper":("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash","LME Copper 3-month")}
+def parse_public_commodity(raw,key,observed):
+    import pandas as pd
+    from io import StringIO
+    import html
+    url,identity=PUBLIC_COMMODITIES[key]
+    text=raw.decode("utf-8",errors="replace")
+    plain=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",text)).split())
+    if identity.lower() not in plain.lower():
+        raise ValueError("PUBLIC_COMMODITY_IDENTITY_MISSING")
+    sym,kind,zone,currency,unit=YAHOO[key]
+    today=observed.astimezone(ZoneInfo(zone)).date()
+    found={}
+    for tab in pd.read_html(StringIO(text)):
+        cols=[str(c).strip() for c in tab.columns]
+        if key=="copper":
+            if "LME Copper 3-month" not in cols or "date" not in cols: continue
+            dcol="date";pcol="LME Copper 3-month";fmt="%d. %B %Y"
+        else:
+            if not {"Date","Price","Open","High","Low"}.issubset(cols): continue
+            dcol="Date";pcol="Price";fmt="%b %d, %Y"
+        for row in tab.to_dict(orient="records"):
+            date=dt.datetime.strptime(str(row[dcol]).strip(),fmt).date()
+            if date>today: raise ValueError("FUTURE_COMMODITY_DATE")
+            price=positive(float(str(row[pcol]).replace(",","")))
+            if date in found and found[date]!=price: raise ValueError("COMMODITY_DATE_CONFLICT")
+            found[date]=price
+    if not found: raise ValueError("PUBLIC_COMMODITY_HISTORY_MISSING")
+    return {"market_id":key,"provider_symbol":sym,"provider_name":identity,
+            "instrument_type":kind,"provider_currency":currency,"expected_unit":unit,
+            "provider_timezone":zone,"source_url":url,
+            "quote_type":"supplier_spot_daily_close" if key!="copper" else "westmetall_lme_three_month_daily_reference",
+            "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
+            "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
+def public_commodity(key):
+    raw,kind=get(PUBLIC_COMMODITIES[key][0])
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    return parse_public_commodity(raw,key,dt.datetime.now(UTC))
+
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
     obs=dt.datetime.fromtimestamp(1796482000,UTC)
@@ -764,12 +809,16 @@ def extra_test():
     except ValueError: pass
     else: raise AssertionError("HTML is not RSS")
     print("2 RSS checks passed")
-    for key,name,symbol in (("gold","Gold Feb 27","GCG27.CMX"),("silver","Silver Mar 27","SIH27.CMX"),("copper","Copper Mar 27","HGH27.CMX"),("wti","Crude Oil Jan 27","CLF27.NYM")):
+    for key,name,symbol in (("wti","Crude Oil Jan 27","CLF27.NYM"),):
         assert contract_identity(key,name,dt.datetime(2026,12,6,tzinfo=UTC))[0]==symbol
-    try: contract_identity("silver","Micro Silver Mar 27",dt.datetime(2026,12,6,tzinfo=UTC))
+    try: contract_identity("wti","Gold Feb 27",dt.datetime(2026,12,6,tzinfo=UTC))
     except ValueError: pass
     else: raise AssertionError("wrong commodity contract")
-    print("5 named futures contract mapping checks passed")
+    print("2 named oil contract mapping checks passed")
+    assert YAHOO["gold"][:2]==("XAU/USD","SPOT") and YAHOO["silver"][:2]==("XAG/USD","SPOT")
+    assert YAHOO["copper"][0]=="LME_CU_3M" and YAHOO["copper"][4]=="USD/metric tonne"
+    assert set(FUTURE_PRODUCTS)=={"wti"}
+    print("3 commodity universe checks passed")
 
 
 
@@ -810,7 +859,8 @@ def main():
         for label,base in (("official_mirror",BLS_MIRROR),):
             jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
-             for key,value in YAHOO.items() if key not in CN]
+             for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
+    jobs += [("public_"+key,lambda key=key:public_commodity(key),value[0]) for key,value in PUBLIC_COMMODITIES.items()]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
