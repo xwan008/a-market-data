@@ -22,6 +22,8 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
         raise ValueError("RESEARCH_PAIR_REQUIRED")
     if not run_id or not isinstance(run_id,str):
         raise ValueError("RUN_ID_REQUIRED")
+    if review.get("input_snapshot_sha256")!=snapshot_sha:
+        raise ValueError("SNAPSHOT_DIGEST_MISMATCH")
     if snapshot.get("cutoff_at")!=review.get("cutoff_at"):
         raise ValueError("CUTOFF_PAIR_MISMATCH")
     if set(snapshot["market_candidates"])!=set(YAHOO) or set(review["market_checks"])!=set(YAHOO):
@@ -93,11 +95,11 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
 def self_test():
     cut="2026-12-06T07:45:00+08:00"
     s={"mode":"RESEARCH_ONLY","cutoff_at":cut,"probe_finished_at":cut,"market_candidates":{k:{"status":"MISSING_OR_CONFLICT"} for k in YAHOO}}
-    r={"mode":"RESEARCH_ONLY","cutoff_at":cut,"market_checks":{k:{"state":"MISSING"} for k in YAHOO}}
+    r={"mode":"RESEARCH_ONLY","cutoff_at":cut,"input_snapshot_sha256":"a","market_checks":{k:{"state":"MISSING"} for k in YAHOO}}
     h=build(s,r,"fixture","a","b")
     assert h["market_mechanical_count"]==0 and len([g for g in h["gaps"] if g["module"]=="markets"])==15
     assert h["publication_gate"]=="BLOCKED_RESEARCH_ONLY"
-    for field,value in (("cutoff_at","2026-12-06T19:45:00+08:00"),("mode","FORMAL")):
+    for field,value in (("cutoff_at","2026-12-06T19:45:00+08:00"),("mode","FORMAL"),("input_snapshot_sha256","wrong")):
         wrong=copy.deepcopy(r);wrong[field]=value
         try: build(s,wrong,"fixture","a","b")
         except ValueError: pass
