@@ -120,6 +120,7 @@ def baseline(expected):
     if project(f,formal_sha,shadow=False)!=h:
         raise ValueError("BASELINE_BUY_PAIR")
     rows=validate_items(h)
+    # Identity-only projection: neither historical trade plans nor v3 price forecasts enter intraday decisions.
     return {**source,"scope_status":"TOP1_AVAILABLE" if rows else "NO_TOP1",
             "run_id":h["source_run_id"],"buy_handoff_blob_sha":h_sha,"formal_result_blob_sha":formal_sha,
             "symbols":[symbol(x["code"]) for x in rows],

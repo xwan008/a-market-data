@@ -62,6 +62,30 @@ class CurrentBridgeTests(unittest.TestCase):
         self.assertEqual(result["run_id"],"formal-test")
         self.assertEqual(result["formal_result_blob_sha"],self.handoff["source_formal_blob_sha"])
 
+    def test_v3_forecast_is_not_an_intraday_input(self):
+        from scripts import trend_buy_price_prediction as predictor
+        for available in (True,False):
+            pred=predictor.predict("600001",DAY,20 if available else None,.3,[0]*14)
+            pred.update(market_source_blob="a"*40,history_source_blob="b"*40,
+                        model_source_blob=predictor.SOURCE_MODEL_BLOB,
+                        source_close=20 if available else None,source_atr=.3,source_features=[0]*14)
+            row={"code":"600001","company_name":"合成","industry_code":"S630702",
+                 "industry_name":"示例行业","trend_name":"示例","market_state":"趋势确认",
+                 "trend_state":"T1","transmission":"SUPPORTED","research_falsifier":None,
+                 "current_price":20,"trend_phase":"COOLING","selection_reason":"合成",
+                 "strongest_counter":"合成","falsifier":"合成","prediction":pred}
+            f={"schema_version":"trend_buy_result_v3","status":"COMPLETE","production_eligible":True,
+               "selection_policy":handoff.TOP1_POLICY,"run_id":"formal-test","trade_date":DAY,
+               "eligible":[row],"excluded":[],"unverified":[],
+               "top1_by_industry":[{"industry_code":"S630702","trend_name":"示例","items":[row]}],
+               "top1_decisions":[{"industry_code":"S630702","top1_code":"600001",
+                  "selection_status":"COMPLETE","candidate_status":"ELIGIBLE","monitoring_eligible":True,"candidate":row}]}
+            self.publish(f)
+            result=focus.baseline(DAY)
+            self.assertEqual(result["symbols"],["sh600001"])
+            self.assertNotIn("prediction",result)
+            self.assertNotIn("entry_zone",result)
+
     def test_changed_formal_blob_rejected(self):
         self.put("trend_buy_formal_result.json",{**self.formal,"unpublished_note":"changed"})
         with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):

@@ -94,6 +94,8 @@ def main():
             manual=active_manual_request(previous,day)
             validate_revision(previous,admission,evidence,manual_request=manual)
             if manual is None:
+                model.require(previous.get("schema_version")=="trend_buy_result_v3",
+                              "LEGACY_SAME_SESSION_REQUIRES_AUTHORIZED_RERUN")
                 retry=retryable_groups(previous,day)
                 protected={d["industry_code"]:d for d in previous["top1_decisions"]
                            if d["industry_code"] not in retry}

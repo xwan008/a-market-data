@@ -36,10 +36,11 @@ class FormalTop1Tests(unittest.TestCase):
         f=self.f
         return formal.generate(f.raw,f.research,f.structure,self.evidence,"synthetic-run")
 
-    def test_wait_only_top1_and_roster_retained(self):
+    def test_price_only_top1_and_roster_retained(self):
+        self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
         with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
             result=self.run_formal()
-        self.assertEqual(evaluate.call_count,1)
+        evaluate.assert_not_called()
         self.assertEqual(result["python_top5_by_industry"][0]["selected_codes"],self.f.codes)
         self.assertEqual(result["selection_policy"],formal.POLICY)
         self.assertNotIn("top5_by_theme",result)
@@ -48,12 +49,14 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertTrue(result["production_eligible"])
         self.assertEqual(result["coverage"]["selected"],5)
         self.assertEqual(result["coverage"]["judged"],1)
-        self.assertEqual(result["summary"]["wait"],1)
+        self.assertEqual(result["summary"]["eligible"],1)
         h=handoff.project(result,"synthetic-sha")
         self.assertEqual([x["code"] for x in h["items"]],["601328"])
         self.assertEqual(h["selection_policy"],formal.POLICY)
-        self.assertIsNone(h["items"][0]["entry_zone"])
-        self.assertEqual(h["items"][0]["attention_rank"],1)
+        self.assertEqual(h["schema_version"],"trend_buy_handoff_v3")
+        self.assertEqual(h["items"][0]["prediction"]["prediction_status"],"AVAILABLE")
+        self.assertNotIn("entry_zone",h["items"][0])
+        self.assertNotIn("status",h["items"][0])
 
     def test_empty_peer_group_does_not_block_other_groups(self):
         f=self.f
@@ -72,7 +75,7 @@ class FormalTop1Tests(unittest.TestCase):
         bind()
         with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
             result=self.run_formal()
-        self.assertEqual(evaluate.call_count,1)
+        evaluate.assert_not_called()
         self.assertEqual(result["top1_decisions"][1]["selection_status"],"NO_SELECTION")
         self.assertEqual(result["top1_by_industry"][1]["items"],[])
         self.assertEqual(len(handoff.project(result,"synthetic-sha")["items"]),1)
@@ -110,13 +113,24 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(result["coverage"]["judged"],0)
         self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
 
-    def test_drop_uncertain_no_handoff(self):
-        for status in ("DROP","UNCERTAIN"):
-            with self.subTest(status=status), patch.object(formal.engine,"evaluate_candidate",
-                    return_value={"code":"601328","status":status}):
+    def test_hard_eligibility_retained(self):
+        company=next(c for c in self.f.research["companies"] if c["code"]=="601328")
+        for key,value,status in (("transmission","NOT_SUPPORTED","excluded"),("material_risk_unresolved",True,"unverified")):
+            with self.subTest(status=status):
+                original=copy.deepcopy(company)
+                company[key]=value
                 result=self.run_formal()
                 self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
-                self.assertEqual(result["summary"][status.lower()],1)
+                self.assertEqual(result["summary"][status],1)
+                company.clear()
+                company.update(original)
+
+    def test_missing_prediction_does_not_block_monitoring(self):
+        result=self.run_formal()
+        item=handoff.project(result,"synthetic-sha")["items"][0]
+        self.assertEqual(item["code"],"601328")
+        self.assertEqual(item["prediction"]["prediction_status"],"UNAVAILABLE")
+        self.assertIsNone(item["prediction"]["prediction_zone"])
 
     def test_reject_legacy_or_fake_extra_handoff(self):
         result=self.run_formal()

@@ -25,7 +25,7 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             self.skipTest("no_current_confirmed_sw3_to_run_positive_admission_cases")
         return handoff["trade_date"]
 
-    def test_frozen_candidates_and_funds_reach_only_top1_risk_engine(self):
+    def test_frozen_candidates_and_funds_reach_price_only_top1(self):
         self.require_current_paired_working_set()
         # Tests contract wiring only, NOT real issuer evidence or an executable
         # financial recommendation. All synthetic inputs live in /tmp.
@@ -103,11 +103,11 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             technical=json.loads(structures.read_text())
             with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
                 output=formal.generate(raw,research,technical,ev,"synthetic-only")
-            self.assertEqual(evaluate.call_count,sum(p["top1_code"] is not None for p in picks))
+            evaluate.assert_not_called()
             self.assertEqual([p["top1_code"] for p in output["top1_decisions"]],[p["top1_code"] for p in picks])
             self.assertEqual(output["python_top5_by_industry"],a["industries"])
             self.assertEqual([x["code"] for x in handoff.project(output,"synthetic-sha")["items"]],
-                             [p["top1_code"] for p in output["top1_decisions"] if p["risk_status"] in ("READY","WAIT")])
+                             [p["top1_code"] for p in output["top1_decisions"] if p["monitoring_eligible"]])
             with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
                 engine.generate({**research,"mode":"FORMAL"},technical)
 
