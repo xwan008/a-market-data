@@ -98,7 +98,17 @@ def normalize(probe, cutoff, expected_dates=None):
                 raise ValueError("BAR_DATE_INVALID")
             dates.add(b["provider_local_date"])
             positive(b["close"])
-        last=bars[-1]
+        # The requested session comes from the independent exchange
+        # calendar, not the last supplier bar. The latter can be unfinished
+        # during the Beijing evening slot (especially CME futures).
+        index=len(bars)-1
+        if key in expected_dates:
+            if not expected_dates[key]:
+                raise ValueError("INDEPENDENT_CALENDAR_UNAVAILABLE")
+            index=next((i for i,b in enumerate(bars) if b["provider_local_date"]==expected_dates[key]),-1)
+            if index<0:
+                raise ValueError("EXPECTED_COMPLETED_BAR_MISSING")
+        last=bars[index]
         if stamp(last["bar_start_at"])>cutoff:
             raise ValueError("FUTURE_BAR")
         price=positive(last["close"])
@@ -113,7 +123,10 @@ def normalize(probe, cutoff, expected_dates=None):
                 "continuous_alias":q.get("continuous_alias"),"contract_selection":q.get("contract_selection"),
                 "alias_history_close_diagnostic":q.get("alias_history_close_diagnostic"),
                 "alias_market_price_diagnostic":q.get("alias_market_price_diagnostic"),
-                "prior_bar":bars[-2] if len(bars)>1 else None,
+                "prior_bar":bars[index-1] if index>0 else None,
+                "later_bar_dates":[b["provider_local_date"] for b in bars[index+1:]],
+                "provider_latest_bar_date":bars[-1]["provider_local_date"],
+                "provider_timezone":q["provider_timezone"],
                 "provider_exchange":q.get("provider_exchange"),"provider_market_time_raw":q.get("provider_market_time_raw"),
                 "provider_market_price_raw":q.get("provider_market_price_raw")}
 
@@ -135,7 +148,7 @@ def normalize(probe, cutoff, expected_dates=None):
             if a["trade_date"]!=b["trade_date"] or abs(a["price"]/b["price"]-1)>0.0005:
                 errors.append({"reason":"CROSS_SOURCE_CONFLICT"})
                 candidates=[]
-        if expected_dates.get(key):
+        if key in expected_dates:
             candidates=[c for c in candidates if c["trade_date"]==expected_dates[key]]
             if not candidates:
                 errors.append({"reason":"EXPECTED_DATE_MISSING_OR_MISMATCH"})
@@ -324,11 +337,24 @@ def self_test():
     assert normalize(sample,stamp("2026-12-04T00:00:00+00:00"))["candidate_count"]==0
     print("9 snapshot research assertions passed")
 
+    # Historical selection: use the independently supplied completed
+    # date even when a later bar exists, never substitute a stale date.
+    barsample={"schema_version":3,"mode":"RESEARCH_ONLY","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_gold","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Gold Feb 27","provider_symbol":"GCG27.CMX","provider_exchange":"CMX","continuous_alias":"GC=F","contract_month":"2027-02","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["gold"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
+    bar_cut=stamp("2026-12-07T19:45:00+08:00")
+    item=normalize(barsample,bar_cut,{"gold":"2026-12-04"})["market_candidates"]["gold"]["selected"]
+    assert item["price"]==100 and item["prior_bar"]["close"]==99
+    assert item["later_bar_dates"]==["2026-12-07"]
+    assert normalize(barsample,bar_cut,{"gold":"2026-12-02"})["candidate_count"]==0
+    assert normalize(barsample,bar_cut,{"gold":None})["candidate_count"]==0
+    print("4 completed-session bar selection checks passed")
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--probe",type=Path)
     p.add_argument("--cutoff")
     p.add_argument("--expected-dates",type=Path)
+    p.add_argument("--calendar-select",action="store_true")
     p.add_argument("--output",type=Path,default=Path("global_digest_snapshot_research.json"))
     p.add_argument("--self-test",action="store_true")
     a=p.parse_args()
@@ -340,6 +366,14 @@ def main():
     raw=json.loads(a.probe.read_text(encoding="utf-8"))
     cutoff=stamp(a.cutoff or raw["finished_at"])
     expected=json.loads(a.expected_dates.read_text(encoding="utf-8")) if a.expected_dates else None
+    if a.calendar_select:
+        if a.expected_dates:
+            p.error("choose calendar-select or explicit research dates")
+        from global_digest_session_review import session_reference
+        expected={}
+        for key in YAHOO:
+            try: expected[key]=session_reference(key,cutoff)["expected_trade_date"]
+            except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
     snapshot=normalize(raw,cutoff,expected)
     a.output.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
     print(json.dumps({k:snapshot[k] for k in ("mode","candidate_count","required_count","verified_market_count","missing_markets","publication_gate")},ensure_ascii=False))
