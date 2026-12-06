@@ -587,7 +587,7 @@ FED_PRESS_FEED="https://www.federalreserve.gov/feeds/press_all.xml"
 NEWS_FEEDS={
     "cns_finance_rss":("https://www.chinanews.com.cn/rss/finance.xml","macro_cn"),
     "bbc_business_rss":("https://feeds.bbci.co.uk/news/business/rss.xml","macro_intl"),
-    "kr36_rss":("https://36kr.com/feed-newsflash","tech_cn"),
+    # 36Kr RSS variants failed live XML parsing; model reads its official news page.
     "cns_society_rss":("https://www.chinanews.com.cn/rss/society.xml","society_cn"),
     "bbc_world_rss":("https://feeds.bbci.co.uk/news/world/rss.xml","society_intl"),
 }
