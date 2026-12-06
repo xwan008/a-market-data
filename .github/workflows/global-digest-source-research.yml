@@ -32,11 +32,13 @@ jobs:
         if: github.event_name == 'push'
         run: |
           python - <<'PY'
-          import json, os, re
+          import datetime, json, os, re
           from pathlib import Path
           r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
-          assert set(r) == {'request_id', 'mode'} and r['mode'] == 'RESEARCH_ONLY'
+          assert set(r) == {'request_id', 'mode', 'requested_at'} and r['mode'] == 'RESEARCH_ONLY'
           assert re.fullmatch(r'digest-trigger-test-[A-Za-z0-9-]{1,80}', r['request_id'])
+          t = datetime.datetime.fromisoformat(r['requested_at'])
+          assert t.tzinfo is not None and t <= datetime.datetime.now(datetime.timezone.utc)
           print('REQUEST_ACCEPTED', r['request_id'], os.environ['GITHUB_SHA'])
           PY
       - name: Offline parser checks
@@ -57,8 +59,13 @@ jobs:
         run: python scripts/global_digest_session_review.py --snapshot global_digest_snapshot_research.json
       - name: Prepare bounded model research input
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json --review global_digest_session_review.json
-      - name: Classify actual capture against Beijing edition window (research only)
-        run: python scripts/global_digest_slot_research.py
+      - name: Check actual capture chronology (research only)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python scripts/global_digest_slot_research.py --request research/global_digest_trigger_request.json
+          else
+            python scripts/global_digest_slot_research.py
+          fi
       - name: Bind result to request and exact commit
         if: github.event_name == 'push'
         run: |
@@ -69,7 +76,7 @@ jobs:
           p = Path('global_digest_model_handoff.json')
           h = json.loads(p.read_text())
           assert h['mode'] == 'RESEARCH_ONLY' and h['publication_gate'] == 'BLOCKED_RESEARCH_ONLY'
-          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
+          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], requested_at=r['requested_at'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
           Path('global_digest_trigger_receipt.json').write_text(json.dumps(out, indent=2))
           print('REQUEST_COMPLETED', json.dumps(out))
           PY
