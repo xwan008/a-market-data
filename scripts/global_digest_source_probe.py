@@ -856,6 +856,39 @@ def statmuse_spot(key):
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
     return parse_statmuse_spot(raw,key,dt.datetime.now(UTC))
 
+# Direct, fixed quote endpoint. Keep spot-linked CFD quotes distinct from
+# completed daily bars until the supplier session/trading-date is checked.
+SINA_SPOT_URL="https://hq.sinajs.cn/list=hf_XAU,hf_XAG"
+def parse_sina_spot_quotes(text,observed):
+    result={}; errors={}
+    for key,code,expected in (("gold","XAU","伦敦金"),("silver","XAG","伦敦银")):
+        try:
+            matches=re.findall(r'var\s+hq_str_hf_'+code+r'\s*=\s*"([^"]*)"\s*;',text)
+            if len(matches)!=1: raise ValueError("SINA_SPOT_SYMBOL_MISSING_OR_AMBIGUOUS")
+            f=matches[0].split(",")
+            if len(f) not in (14,15) or expected not in f[13]:
+                raise ValueError("SINA_SPOT_IDENTITY_OR_SCHEMA")
+            price=positive(float(f[0])); prior=positive(float(f[7]))
+            quote_date=dt.date.fromisoformat(f[12])
+            quote_time=dt.time.fromisoformat(f[6])
+            if quote_date>observed.astimezone(ZoneInfo("Asia/Shanghai")).date():
+                raise ValueError("FUTURE_QUOTE_DATE")
+            if not ((200<price<30000 and 200<prior<30000) if key=="gold" else (1<price<500 and 1<prior<500)):
+                raise ValueError("SINA_SPOT_SCALE")
+            result[key]={"provider_symbol":"hf_"+code,"provider_name":f[13],"price":price,
+                         "prior_reference":prior,"change_pct":(price/prior-1)*100,
+                         "provider_date_raw":quote_date.isoformat(),"provider_time_raw":quote_time.isoformat(),
+                         "unit":"USD/troy oz","source_url":SINA_SPOT_URL,
+                         "quote_type":"sina_london_spot_cfd_latest_quote",
+                         "session_validation":"MODEL_REVIEW_REQUIRED"}
+        except (ValueError,TypeError,IndexError) as exc:
+            errors[key]=str(exc)[:180]
+    if not result: raise ValueError("SINA_SPOT_NO_VALID_QUOTE:"+json.dumps(errors,ensure_ascii=False))
+    return {"candidates":result,"missing":errors}
+def sina_spot_quotes():
+    raw,_=get(SINA_SPOT_URL,"https://finance.sina.com.cn/")
+    return parse_sina_spot_quotes(raw.decode("gb18030"),dt.datetime.now(UTC))
+
 def public_commodity(key):
     if key=="copper":
         raw,kind=get(PUBLIC_COMMODITIES[key][0])
@@ -923,6 +956,11 @@ def extra_test():
     assert YAHOO["copper"][0]=="LME_CU_3M" and YAHOO["copper"][4]=="USD/metric tonne"
     assert set(FUTURE_PRODUCTS)=={"wti"}
     print("3 commodity universe checks passed")
+    fixture='var hq_str_hf_XAU="3700,0,3699,3701,3710,3680,05:55:00,3650,3660,0,0,0,2026-12-05,伦敦金";var hq_str_hf_XAG="46,0,45.9,46.1,47,45,05:55:00,45,45.5,0,0,0,2026-12-05,伦敦银";'
+    q=parse_sina_spot_quotes(fixture,dt.datetime(2026,12,6,3,tzinfo=UTC))
+    assert len(q["candidates"])==2 and abs(q["candidates"]["silver"]["change_pct"]-100/45)<1e-8
+    assert "gold" in parse_sina_spot_quotes(fixture.replace("伦敦金","COMEX黄金"),dt.datetime(2026,12,6,3,tzinfo=UTC))["missing"]
+    print("Sina spot quote identity and previous-reference checks passed")
     import lzma, struct
     observed=dt.datetime(2026,12,6,3,tzinfo=UTC)
     sec=(dt.date(2026,12,4)-dt.date(2026,1,1)).days*86400
@@ -971,6 +1009,7 @@ def main():
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
     jobs += [("public_"+key,lambda key=key:public_commodity(key),value[0]) for key,value in PUBLIC_COMMODITIES.items()]
+    jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
