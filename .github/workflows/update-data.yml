@@ -404,3 +404,8 @@ jobs:
       - name: Report skipped persistence
         if: steps.gate.outputs.persist != 'true'
         run: echo "Current market dataset did not pass the completed-session data gate; repository data was not changed."
+
+      - name: Score matured prospective TOP1 price evidence after daily readback
+        if: steps.gate.outputs.persist == 'true'
+        continue-on-error: true
+        run: bash scripts/append_entry_forward.sh score
