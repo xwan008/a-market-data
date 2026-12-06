@@ -355,13 +355,13 @@ class Links(HTMLParser):
             self.links.append((href," ".join(" ".join(parts).split())))
             self.current=None
 
-def parse_aggregate(raw):
+def parse_aggregate(raw,base=HOT_AGG):
     parser=Links()
     parser.feed(raw.decode("utf-8",errors="replace"))
     results={"weibo":[],"zhihu":[]}
     seen=set()
     for href,title in parser.links:
-        u=urlsplit(urljoin(HOT_AGG,href))
+        u=urlsplit(urljoin(base,href))
         host=u.hostname or ""
         provider="weibo" if host=="s.weibo.com" else "zhihu" if host=="www.zhihu.com" and u.path.startswith("/question/") else None
         # Only outbound topic links, not generic entry/navigation links.
@@ -370,7 +370,7 @@ def parse_aggregate(raw):
             seen.add(u.geturl())
     if not any(results.values()):
         raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
-    return {"counts":{k:len(v) for k,v in results.items()},"sample":{k:v[:5] for k,v in results.items()},"items":results,
+    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"sample":{k:v[:5] for k,v in results.items()},"items":results,
             "temporal_eligibility":"UNVERIFIED","discussion_verified":False}
 
 def hot_aggregate():
@@ -555,11 +555,23 @@ def customs_calendar():
     if kind!="text/html" or f"{year}年中国海关统计数据公布时间表" not in text:
         raise ValueError("CUSTOMS_YEAR_IDENTITY")
     matching=[]
-    for tab in pd.read_html(StringIO(text)):
-        if [str(c).strip() for c in tab.columns]!=["时间","快讯","月刊","在线查询数据","年鉴"]:
+    expected=["时间","快讯","月刊","在线查询数据","年鉴"]
+    def clean_cell(value): return "".join(str(value).split())
+    for tab in pd.read_html(StringIO(text),header=None):
+        # Some reposts use a regular first row, others use <th>.
+        # pandas may treat them differently, so locate the exact table header.
+        if len(tab.columns)!=5:
             continue
+        if [clean_cell(c) for c in tab.columns]==expected:
+            values=tab.to_numpy().tolist()
+        else:
+            values=tab.to_numpy().tolist()
+            index=next((i for i,row in enumerate(values) if [clean_cell(x) for x in row]==expected),None)
+            if index is None: continue
+            values=values[index+1:]
         events=[]; months=set()
-        for row in tab.to_dict(orient="records"):
+        for values_row in values:
+            row=dict(zip(expected,values_row))
             m=re.fullmatch(r"(\d{1,2})月",str(row["时间"]).strip())
             if not m: continue
             month=int(m.group(1))
@@ -615,6 +627,30 @@ def nbs_release_candidates():
         seen.add(u.geturl());items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
     if not items: raise ValueError("NO_RELEASE_LINKS")
     return {"source_url":url,"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+
+
+WEIBO_HOT="https://s.weibo.com/top/summary"
+BAIDU_HOT="https://top.baidu.com/board?tab=realtime"
+def weibo_fallback():
+    raw,kind=get(WEIBO_HOT)
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    data=parse_aggregate(raw,WEIBO_HOT)
+    if not data["counts"]["weibo"]: raise ValueError("NO_WEIBO_TOPIC_LINKS")
+    return data
+
+def baidu_fallback():
+    raw,kind=get(BAIDU_HOT)
+    if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    parser=Links();parser.feed(raw.decode("utf-8",errors="replace"))
+    items=[];seen=set()
+    for href,title in parser.links:
+        u=urlsplit(urljoin(BAIDU_HOT,href))
+        if u.hostname!="www.baidu.com" or u.path!="/s" or not u.query or len(title)<5 or u.geturl() in seen:
+            continue
+        seen.add(u.geturl());items.append({"title_raw":title[:250],"url":u.geturl()})
+    if not items: raise ValueError("NO_BAIDU_TOPIC_LINKS")
+    return {"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+
 
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
@@ -692,6 +728,17 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
+    # Only investigate fallback paths for the affected module. A partially
+    # readable aggregator is not evidence of both platforms being scanned.
+    agg=next((r for r in results if r["name"]=="hot_aggregate"),{})
+    counts=agg.get("data",{}).get("counts",{})
+    if not counts.get("weibo"):
+        backup=run_one("weibo_direct",weibo_fallback,WEIBO_HOT)
+        results.append(backup)
+        if backup.get("status")=="PROBE_OK":
+            counts={**counts,"weibo":backup["data"]["counts"]["weibo"]}
+    if not counts.get("weibo") or not counts.get("zhihu"):
+        results.append(run_one("baidu_hot_fallback",baidu_fallback,BAIDU_HOT))
     report = {"schema_version": 3, "mode": "RESEARCH_ONLY",
               "production_ready": False, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
