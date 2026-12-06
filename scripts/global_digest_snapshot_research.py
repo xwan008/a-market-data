@@ -157,6 +157,70 @@ def normalize(probe, cutoff, expected_dates=None):
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(("bls_","nbs_"))]
+
+    # Candidate schedule rows are kept separate from validated upcoming
+    # calendar. BLS's published release times are Eastern local time.
+    import re
+    import calendar
+    upcoming=[]
+    schedule_errors=[]
+    for row in calendar_sources:
+        data=row.get("data") or {}
+        if row["status"]!="PROBE_OK":
+            continue
+        try:
+            if row["name"]=="nbs_annual_schedule":
+                for e in data["events"]:
+                    t=stamp(e["beijing_at"])
+                    upcoming.append({"title":e["title"],"beijing_at":t.astimezone(BJ).isoformat(),
+                                     "region":"China","source_url":data["source_url"],
+                                     "observed_at":row["observed_at"],"schedule_kind":"published_preliminary_plan"})
+            elif row["name"].startswith("bls_official_mirror_"):
+                yr,mo=map(int,data["month"].split("-"))
+                month_name=calendar.month_name[mo]
+                pattern=rf"(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+{month_name}\s+(\d{{1,2}}),?\s+{yr}\s+(\d{{1,2}}:\d{{2}}\s+(?:AM|PM))\s+(.+)"
+                for raw in data["sample"]:
+                    m=re.fullmatch(pattern,raw.strip(),re.I)
+                    if not m:
+                        raise ValueError("BLS_ROW_UNPARSED")
+                    wd,d,clock,title=m.groups()
+                    local=dt.datetime.strptime(f"{yr}-{mo:02d}-{int(d):02d} {clock.upper()}","%Y-%m-%d %I:%M %p").replace(tzinfo=ZoneInfo("America/New_York"))
+                    if calendar.day_name[local.weekday()].lower()!=wd.lower():
+                        raise ValueError("BLS_WEEKDAY_MISMATCH")
+                    title=re.split(r"\s+(?:NOTE:|Last Modified Date:|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+"+month_name+r"\s+\d)",title,1)[0].strip()
+                    if not title:
+                        raise ValueError("BLS_TITLE_EMPTY")
+                    upcoming.append({"title":title,"beijing_at":local.astimezone(BJ).isoformat(),
+                                     "region":"US","source_url":data["source_url"],
+                                     "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
+        except (ValueError,TypeError,KeyError) as exc:
+            schedule_errors.append({"source":row["name"],"reason":str(exc)[:100]})
+            # No partial rows from a structurally failed calendar.
+            upcoming=[e for e in upcoming if e["source_url"]!=data.get("source_url")]
+    cutoff_local=cutoff.astimezone(BJ)
+    until=cutoff_local+dt.timedelta(days=7)
+    upcoming=sorted([e for e in upcoming if cutoff_local<stamp(e["beijing_at"])<=until],
+                    key=lambda e:(e["beijing_at"],e["title"]))
+    for e in upcoming:
+        e["observed_by_cutoff"]=stamp(e["observed_at"])<=cutoff
+        e["adjustments_verified"]=False
+    feeds=[]
+    for name in ("techmeme_rss","hacker_news_rss"):
+        rr=source(name)
+        if not rr:
+            continue
+        observed=stamp(rr["finished_at"])
+        for item in rr["data"]["items"]:
+            pub=item.get("published_at")
+            eligible=False
+            if pub:
+                try:
+                    eligible=cutoff-dt.timedelta(hours=12)<stamp(pub)<=cutoff and observed<=cutoff
+                except ValueError:
+                    pass
+            feeds.append({**item,"source":rr["source"],"observed_at":rr["finished_at"],
+                          "within_window_candidate":eligible,"content_verified":False})
+
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
     return {"schema_version":1,"mode":"RESEARCH_ONLY","production_ready":False,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
@@ -165,11 +229,13 @@ def normalize(probe, cutoff, expected_dates=None):
             "verified_market_count":0,
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
             "domestic_hotlist_candidates":hot_candidates,"calendar_sources":calendar_sources,
+            "upcoming_schedule_candidates":upcoming,"schedule_parse_errors":schedule_errors,
+            "rss_candidates":feeds,
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],
             "publication_gate":"BLOCKED_RESEARCH_ONLY",
-            "remaining":["market_session_calendars","HSTECH_identity_or_fallback",
+            "remaining":["market_session_calendars","HSTECH_independent_close_confirmation",
                          "futures_contract_and_close_semantics","international_hotlists",
                          "china_and_international_calendar_normalization",
                          "macro_and_technology_scan","model_evidence_review"]}
