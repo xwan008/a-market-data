@@ -432,6 +432,107 @@ def hstech_investing():
         raise ValueError("HISTORY_TABLE_NOT_FOUND")
     return {"source_url":url,"tables":candidates,"scope":"DIAGNOSTIC_ONLY","temporal_eligibility":"UNVERIFIED"}
 
+
+def parse_nbs_calendar(raw,year):
+    import pandas as pd
+    from io import StringIO
+    text=raw.decode("utf-8",errors="replace")
+    if f"{year}年国家统计局主要统计信息发布日程表" not in text:
+        # The title may contain markup or spacing.
+        clean="".join(re.sub(r"<[^>]*>","",text).split())
+        if f"{year}年国家统计局主要统计信息发布日程表" not in clean:
+            raise ValueError("NBS_YEAR_IDENTITY")
+    tables=pd.read_html(StringIO(text),header=None)
+    wanted=["序号","内容"]+[f"{m}月" for m in range(1,13)]
+    def compact(v):
+        return "".join(str(v).replace("：",":").split())
+    valid=[]
+    for tab in tables:
+        if len(tab.columns)!=14:
+            continue
+        vals=[[compact(v) for v in row] for row in tab.to_numpy().tolist()]
+        headers=[compact(v) for v in tab.columns]
+        if headers==wanted:
+            body=vals
+        else:
+            ix=next((i for i,v in enumerate(vals) if v==wanted),None)
+            if ix is None:
+                continue
+            body=vals[ix+1:]
+        events=[]
+        by_id={}
+        for row in body:
+            if not row[0].isdigit() or not row[1] or row[1]=="nan":
+                continue
+            key=(row[0],row[1])
+            by_id.setdefault(key,[]).append(row[2:])
+        if len(by_id)<10:
+            continue
+        for (_,title),rr in by_id.items():
+            for m in range(1,13):
+                cell=" ".join(dict.fromkeys(row[m-1] for row in rr))
+                days=re.findall(r"(\d{1,2})/([一二三四五六日天])",cell)
+                times=re.findall(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)",cell)
+                days=list(dict.fromkeys(days)); times=list(dict.fromkeys(times))
+                if not days and not times:
+                    if not re.search(r"[0-9]",cell):
+                        continue
+                    raise ValueError("NBS_CELL_UNPARSED")
+                if len(days)!=len(times):
+                    raise ValueError("NBS_DAY_TIME_PAIR_MISMATCH")
+                for (d,wd),(h,minute) in zip(days,times):
+                    value=dt.datetime(year,m,int(d),int(h),int(minute),tzinfo=ZoneInfo("Asia/Shanghai"))
+                    if "一二三四五六日"[value.weekday()]!=wd.replace("天","日"):
+                        raise ValueError("NBS_WEEKDAY_MISMATCH")
+                    events.append({"title":title,"beijing_at":value.isoformat(),"schedule_kind":"published_preliminary_plan"})
+        if events:
+            valid.append(events)
+    if len(valid)!=1:
+        raise ValueError("NBS_ANNUAL_TABLE_AMBIGUOUS_OR_MISSING")
+    events=sorted(valid[0],key=lambda x:(x["beijing_at"],x["title"]))
+    if len(events)!=len({(x["title"],x["beijing_at"]) for x in events}):
+        raise ValueError("NBS_DUPLICATE_EVENT")
+    return {"year":year,"events":events,"count":len(events),"schedule_kind":"published_preliminary_plan",
+            "adjustments_verified":False,"source_url":NBS,"temporal_eligibility":"UNVERIFIED"}
+
+def nbs_annual():
+    raw,kind=get(NBS)
+    if kind!="text/html":
+        raise ValueError("EXPECTED_HTML")
+    return parse_nbs_calendar(raw,dt.datetime.now(ZoneInfo("Asia/Shanghai")).year)
+
+def parse_rss_candidates(raw,url):
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    root=ET.fromstring(raw)
+    channel=root.find("channel")
+    if channel is None:
+        raise ValueError("NOT_RSS_CHANNEL")
+    items=[]
+    for item in channel.findall("item"):
+        title=(item.findtext("title") or "").strip()
+        link=(item.findtext("link") or "").strip()
+        u=urlsplit(link)
+        if not title or u.scheme not in ("https","http") or not u.netloc:
+            continue
+        pub=item.findtext("pubDate")
+        published=None
+        if pub:
+            parsed=parsedate_to_datetime(pub)
+            if parsed.tzinfo:
+                published=parsed.isoformat()
+        items.append({"title":title[:400],"url":link,"published_at":published,
+                      "provider_date_raw":pub,"discussion_url":item.findtext("comments")})
+    if not items:
+        raise ValueError("NO_RSS_ITEMS")
+    return {"source_url":url,"count":len(items),"items":items[:100],
+            "scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+
+def rss_probe(url):
+    raw,_=get(url)
+    return parse_rss_candidates(raw,url)
+
+
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
     obs=dt.datetime.fromtimestamp(1796482000,UTC)
@@ -458,6 +559,13 @@ def extra_test():
         except ValueError: pass
         else: raise AssertionError("must reject wrong HSTECH metadata")
     print("5 HSTECH identity checks passed")
+    fixture_rss=b'<rss><channel><item><title>Example</title><link>https://example.org/a</link><pubDate>Fri, 04 Dec 2026 08:30:00 GMT</pubDate></item></channel></rss>'
+    assert parse_rss_candidates(fixture_rss,"https://example.org/feed")["items"][0]["published_at"]=="2026-12-04T08:30:00+00:00"
+    try: parse_rss_candidates(b"<html/>","https://example.org/feed")
+    except ValueError: pass
+    else: raise AssertionError("HTML is not RSS")
+    print("2 RSS checks passed")
+
 
 
 
@@ -478,6 +586,9 @@ def main():
     # Round 3: retire consistently failed/undated discovery routes from the
     # default probe; preserve original CI artifacts for comparison.
     jobs = [("nbs_calendar_page", nbs, NBS),
+            ("nbs_annual_schedule",nbs_annual,NBS),
+            ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
+            ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss"),
             ("hstech_yahoo_metadata",hstech_metadata,YBASE+"HSTECH.HK")]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
