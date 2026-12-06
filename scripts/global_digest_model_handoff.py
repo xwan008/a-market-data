@@ -78,6 +78,23 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
     # Unknown publication times remain discovery clues, never period evidence.
     eligible=[x for x in feeds if x.get("within_window_candidate") and stamp(x["observed_at"])<=cutoff]
     clues=[x for x in feeds if not x.get("within_window_candidate") and stamp(x["observed_at"])<=cutoff]
+    # Coverage counts are discovery diagnostics, not editorial quotas or
+    # evidence that the corresponding domestic/international scan is done.
+    directions=("macro_cn","macro_intl","tech_cn","tech_intl","society_cn","society_intl")
+    platform_counts={k:sum(x.get("platform")==k for x in domestic) for k in ("weibo","zhihu","baidu")}
+    source_status=snapshot.get("discovery_source_status",[])
+    discovery_coverage={k:{"window_candidates":sum(x.get("discovery_scope")==k for x in eligible),
+                           "other_clues":sum(x.get("discovery_scope")==k for x in clues),
+                           "sources":[x for x in source_status if x["scope"]==k],
+                           "model_scan_required":True} for k in directions}
+    discovery_coverage["society_cn"]["platform_candidates"]=platform_counts
+    for platform in ("weibo","zhihu"):
+        if not platform_counts[platform]:
+            gaps.append({"module":"society_cn","key":platform,"reason":["PLATFORM_CANDIDATES_MISSING_MODEL_FALLBACK_REQUIRED"]})
+    discovery_coverage["society_intl"]["model_platform_scan"]=["X","Reddit"]
+    for k in directions:
+        if not discovery_coverage[k]["window_candidates"] and not (k=="society_cn" and domestic):
+            gaps.append({"module":k,"reason":["NO_DATED_FEED_CANDIDATES_DO_NOT_ASSUME_NO_NEWS"]})
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
     schedule_status={r["name"]:r["status"] for r in snapshot.get("calendar_sources",[])}
     for name in ("nbs_annual_schedule","customs_annual_schedule","fed_meeting_calendar"):
@@ -87,9 +104,9 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
         gaps.append({"module":"calendar","key":"bls","reason":["SCHEDULE_SOURCE_FAILED_OR_MISSING"]})
     # Human/model review remains explicitly separate from mechanical checks.
     research_tasks=[
-        "市场：仅针对market_gaps或异常日期、具体期货口径进行可信来源补查，不重复搜索机械校验通过的常规价格；模型不得自行填补价格。黄金/白银必须为XAU/USD、XAG/USD现货或明确标注的新浪伦敦金银现货关联CFD参考报价，不能称为官方现货定盘；核验报价时间、最近有效交易时段及前一参考价的涨跌幅，不将北京时间跨午夜的自然日期直接作为交易日。铜必须为LME三个月期铜美元/公吨，不得采用COMEX替代；对日期型报价核验最新有效交易日、报价系列及同口径涨跌幅，不假造收盘时间。核验交易所临时调整或异常交易日，任何冲突保持阻断。",
-        "宏观和科技：中国及国际分别扫描，使用本期新增与原文核验；RSS仅为候选，未知发布时间不能证明本期。",
-        "社会：中国及国际分别完成有效扫描。热榜是候选入口，不是事实或公众观点；读取实质内容、按信息价值筛选，未确认属于本期不收录；补查未覆盖区域。",
+        "市场：仅针对market_gaps或异常日期、具体期货口径进行可信来源补查，不重复搜索机械校验通过的常规价格；模型不得自行填补价格。黄金/白银优先采用明确标注的新浪伦敦金银现货关联CFD参考报价，失败再补查XAU/USD、XAG/USD纯现货，不混用不同来源涨跌幅，不能称为官方现货定盘；核验报价时间、最近有效交易时段及前一参考价的涨跌幅，不将北京时间跨午夜的自然日期直接作为交易日。铜必须为LME三个月期铜美元/公吨，不得采用COMEX替代；对日期型报价核验最新有效交易日、报价系列及同口径涨跌幅，不假造收盘时间。核验交易所临时调整或异常交易日，任何冲突保持阻断。",
+        "宏观、科技分别完成中国和国际四个方向的独立扫描：宏观补查政策、贸易、就业消费、住房、产业及国际经济；科技补查AI/Agent、芯片算力、机器人、科研能源及消费科技、实用工具。不以央行公告、单一消费科技媒体或候选总数当覆盖；某一侧明显偏少就定向补查，不设置强制条数。RSS仅供发现，未知发布时间线索须读原文核实。",
+        "社会：中国及国际分别实际扫描。微博缺失要按缺口补查现有入口，百度不能冒称微博；国际实际查看X、Reddit可读话题，不以Google Trends或媒体新闻代替。热榜是线索，读具体原帖、讨论或报道，收录真实、有启发或趣味性的生活文化、教育就业及公共事件；不局限重大新闻，不凭标题虚构公众观点。若明显偏少先补查对应主题及地区，确无新增才结束。",
         "日程：中国与国际分别核验最新调整和必要的其他重要事件，日期精度保持，不猜测时刻；不把无重要新增当采集失败。",
         "只生成通过正式协议门槛的五栏目日报；当前研究文件始终禁止正式发布。"
     ]
@@ -97,7 +114,7 @@ def build(snapshot,review,run_id,snapshot_sha,review_sha):
             "input_hashes":{"snapshot_sha256":snapshot_sha,"session_review_sha256":review_sha},
             "market_mechanical_count":len(data),"required_markets":len(YAHOO),"markets":data,
             "gaps":gaps,"domestic_topic_candidates":domestic,"current_window_feed_candidates":eligible,
-            "unverified_feed_clues":clues,"calendar_candidates":schedule,"calendar_source_status":schedule_status,
+            "unverified_feed_clues":clues,"discovery_coverage":discovery_coverage,"calendar_candidates":schedule,"calendar_source_status":schedule_status,
             "model_tasks":research_tasks,"model_review_complete":False,"production_ready":False,
             "publication_gate":"BLOCKED_RESEARCH_ONLY"}
 
@@ -124,7 +141,9 @@ def self_test():
     pending=build(candidate,r,"fixture","a","b")
     gap=next(g for g in pending["gaps"] if g.get("key")=="hstech")
     assert gap["unverified_candidate"]["price"]==3469.14 and pending["market_mechanical_count"]==0
-    print("Model handoff gap, candidate preservation and mismatch regression checks passed")
+    assert len(h["discovery_coverage"])==6 and all(x["model_scan_required"] for x in h["discovery_coverage"].values())
+    assert any(g.get("key")=="weibo" for g in h["gaps"])
+    print("Model handoff gap, candidate preservation, coverage and mismatch checks passed")
 
 def main():
     p=argparse.ArgumentParser()
