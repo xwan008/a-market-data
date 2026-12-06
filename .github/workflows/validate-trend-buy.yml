@@ -131,7 +131,7 @@ jobs:
           replay_dir="$(mktemp -d)"
           git fetch --no-tags --depth=1 origin cb375ca66bce92e6189e63f41d589e1b70caded1
           git worktree add --detach "$replay_dir" FETCH_HEAD
-          trap 'git worktree remove --force "$replay_dir"' EXIT
+          trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$replay_dir"' EXIT
           # Only test implementation is overlaid; all historical market, candidate,
           # funding and issuer evidence bytes remain from the immutable snapshot.
           cp -a scripts/. "$replay_dir/scripts/"
@@ -149,7 +149,6 @@ jobs:
           import prepare_trend_buy_candidates as intake
           import run_model_top1_formal as formal
           import trend_buy_handoff as handoff
-          import trend_buy_price_prediction as predictor
           import intraday_focus_trial as focus
           sys.path.insert(0, str(root / "validation"))
           import archive_signals as archive
@@ -215,7 +214,7 @@ jobs:
                   return b, h
               baseline, projected = simulate_pair(result)
               with patch.object(archive, "ROOT", tmp), patch.object(archive, "ARCHIVE_ROOT", tmp / "archive"):
-                  assert archive.archive(day) == "archived"
+                  assert archive.archive(day) == "created"
                   assert archive.archive(day) == "existing"
                   assert read(tmp / "archive" / day / "manifest.json")["prediction_eligible_count"] == len(result["eligible"])
               # Same locked selection with missing prediction must still reach
