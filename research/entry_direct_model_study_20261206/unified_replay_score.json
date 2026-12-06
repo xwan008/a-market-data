@@ -1,0 +1,1221 @@
+{
+  "scope": "Re-score immutable previously frozen low-price forecasts for EVERY TOP1; same [next low,next open] evaluation for all, no mode switching. Old prompt did include original mode labels, so this is not a fresh unified prompt prediction nor blind validation. Hybrid shadow veto uses original READY plus confirmed stop, no changes to official state. No orders. Unknown overhead not counted as proven 1.5R.",
+  "source": {
+    "scoreSha": "85a9ca2d4fc4acd984c11afb93727a6ae301006f",
+    "inputSha": "513ee45148cd21a41f1bdef4d65e37c3736394aa",
+    "ready": [
+      {
+        "date": "2026-11-25",
+        "code": "601328",
+        "status": "READY",
+        "stop": 9.054,
+        "overhead": null,
+        "structureConfirmed": true,
+        "anchor": {
+          "source": "confirmed_breakout_boundary",
+          "anchor_price": 9.1,
+          "buffer_pct": 0.5,
+          "asof_date": "2026-11-25",
+          "confirmation": "same_day_completed_bar"
+        },
+        "sourceSha": "95fa82d1659d233f7c4f2cd479d7ab107c832bb5"
+      },
+      {
+        "date": "2026-11-26",
+        "code": "601328",
+        "status": "READY",
+        "stop": 9.204,
+        "overhead": null,
+        "structureConfirmed": true,
+        "anchor": {
+          "source": "confirmed_breakout_boundary",
+          "anchor_price": 9.25,
+          "buffer_pct": 0.5,
+          "asof_date": "2026-11-26",
+          "confirmation": "same_day_completed_bar"
+        },
+        "sourceSha": "ed8089e11202fb3c71bc1ab125b91bf99061ed07"
+      }
+    ]
+  },
+  "tests": 8,
+  "summary": {
+    "all": {
+      "originalPrimary": {
+        "n": 13,
+        "priced": 11,
+        "touch": 4,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.33998229930294205,
+        "meanIoU": 0.021532255023941262
+      },
+      "originalAny": {
+        "n": 13,
+        "priced": 11,
+        "touch": 5,
+        "recovery": 2,
+        "closeBelow": 1,
+        "avgWidthATR": null,
+        "meanIoU": null
+      },
+      "model": {
+        "n": 13,
+        "priced": 13,
+        "touch": 11,
+        "recovery": 6,
+        "closeBelow": 1,
+        "avgWidthATR": 0.6269230769230769,
+        "meanIoU": 0.3446419867605406
+      },
+      "fixed": {
+        "n": 13,
+        "priced": 13,
+        "touch": 10,
+        "recovery": 6,
+        "closeBelow": 1,
+        "avgWidthATR": 0.7499999999999998,
+        "meanIoU": 0.33844168510316375
+      },
+      "ADmid75": {
+        "n": 13,
+        "priced": 13,
+        "touch": 12,
+        "recovery": 6,
+        "closeBelow": 1,
+        "avgWidthATR": 0.7499999999999989,
+        "meanIoU": 0.3475844456276624
+      },
+      "hybrid": {
+        "n": 13,
+        "priced": 0,
+        "touch": 0,
+        "recovery": 0,
+        "closeBelow": 0,
+        "avgWidthATR": null,
+        "meanIoU": null
+      }
+    },
+    "priced": {
+      "originalPrimary": {
+        "n": 11,
+        "priced": 11,
+        "touch": 4,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.33998229930294205,
+        "meanIoU": 0.021532255023941262
+      },
+      "originalAny": {
+        "n": 11,
+        "priced": 11,
+        "touch": 5,
+        "recovery": 2,
+        "closeBelow": 1,
+        "avgWidthATR": null,
+        "meanIoU": null
+      },
+      "model": {
+        "n": 11,
+        "priced": 11,
+        "touch": 10,
+        "recovery": 5,
+        "closeBelow": 1,
+        "avgWidthATR": 0.6045454545454544,
+        "meanIoU": 0.3553800373510568
+      },
+      "fixed": {
+        "n": 11,
+        "priced": 11,
+        "touch": 9,
+        "recovery": 5,
+        "closeBelow": 1,
+        "avgWidthATR": 0.7499999999999999,
+        "meanIoU": 0.33906237141930634
+      },
+      "ADmid75": {
+        "n": 11,
+        "priced": 11,
+        "touch": 11,
+        "recovery": 5,
+        "closeBelow": 1,
+        "avgWidthATR": 0.7499999999999987,
+        "meanIoU": 0.3490362919914866
+      },
+      "hybrid": {
+        "n": 11,
+        "priced": 0,
+        "touch": 0,
+        "recovery": 0,
+        "closeBelow": 0,
+        "avgWidthATR": null,
+        "meanIoU": null
+      }
+    },
+    "originalReady": {
+      "originalPrimary": {
+        "n": 2,
+        "priced": 2,
+        "touch": 2,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.5522772400099258,
+        "meanIoU": 0.07536289258379442
+      },
+      "originalAny": {
+        "n": 2,
+        "priced": 2,
+        "touch": 2,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": null,
+        "meanIoU": null
+      },
+      "model": {
+        "n": 2,
+        "priced": 2,
+        "touch": 2,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.5499999999999992,
+        "meanIoU": 0.3962987401487884
+      },
+      "fixed": {
+        "n": 2,
+        "priced": 2,
+        "touch": 2,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.75,
+        "meanIoU": 0.4780165538437596
+      },
+      "ADmid75": {
+        "n": 2,
+        "priced": 2,
+        "touch": 2,
+        "recovery": 1,
+        "closeBelow": 1,
+        "avgWidthATR": 0.749999999999996,
+        "meanIoU": 0.45598328629854934
+      },
+      "hybrid": {
+        "n": 2,
+        "priced": 0,
+        "touch": 0,
+        "recovery": 0,
+        "closeBelow": 0,
+        "avgWidthATR": null,
+        "meanIoU": null
+      }
+    }
+  },
+  "rejections": [
+    {
+      "id": "T1",
+      "status": "READY",
+      "reason": "FAILURE_NOT_BELOW_LOWER"
+    },
+    {
+      "id": "T2",
+      "status": "READY",
+      "reason": "FAILURE_NOT_BELOW_LOWER"
+    },
+    {
+      "id": "T3",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T4",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T5",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T6",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T7",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T8",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T9",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T10",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T11",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T12",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    },
+    {
+      "id": "T13",
+      "status": "WAIT",
+      "reason": "ORIGINAL_GATE_NOT_READY"
+    }
+  ],
+  "rows": [
+    {
+      "id": "T1",
+      "date": "2026-11-25",
+      "code": "601328",
+      "status": "READY",
+      "close": 9.14,
+      "atr": 0.21857142857142872,
+      "raw": [
+        9.019785714285716,
+        9.150928571428572
+      ],
+      "originalZones": [
+        [
+          9.118,
+          9.25
+        ]
+      ],
+      "hybrid": {
+        "status": "FAILURE_NOT_BELOW_LOWER",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.13199999999999967,
+          "overlap": 0.02200000000000024,
+          "precision": 0.1666666666666689,
+          "coverage": 0.31428571428571644,
+          "iou": 0.12222222222222376
+        },
+        "originalAny": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.13114285714285678,
+          "overlap": 0.07000000000000028,
+          "precision": 0.5337690631808315,
+          "coverage": 1,
+          "iou": 0.5337690631808315
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.1639285714285723,
+          "overlap": 0.07000000000000028,
+          "precision": 0.4270152505446617,
+          "coverage": 1,
+          "iou": 0.4270152505446617
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.16392857142857054,
+          "overlap": 0.06477654951014777,
+          "precision": 0.3951510645499232,
+          "coverage": 0.925379278716393,
+          "iou": 0.3829487154542413
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T2",
+      "date": "2026-11-26",
+      "code": "601328",
+      "status": "READY",
+      "close": 9.27,
+      "atr": 0.22571428571428584,
+      "raw": [
+        9.190999999999999,
+        9.303857142857142
+      ],
+      "originalZones": [
+        [
+          9.268,
+          9.381
+        ]
+      ],
+      "hybrid": {
+        "status": "FAILURE_NOT_BELOW_LOWER",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": true,
+          "day": true,
+          "width": 0.11299999999999955,
+          "overlap": 0.011999999999998678,
+          "precision": 0.10619469026547546,
+          "coverage": 0.03749999999999604,
+          "iou": 0.028503562945365074
+        },
+        "originalAny": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": true
+        },
+        "model": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": true,
+          "day": true,
+          "width": 0.11285714285714299,
+          "overlap": 0.08900000000000041,
+          "precision": 0.7886075949367116,
+          "coverage": 0.27812500000000256,
+          "iou": 0.25882841711674537
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": true,
+          "day": true,
+          "width": 0.1692857142857136,
+          "overlap": 0.1692857142857136,
+          "precision": 1,
+          "coverage": 0.5290178571428574,
+          "iou": 0.5290178571428574
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": true,
+          "day": true,
+          "width": 0.1692857142857136,
+          "overlap": 0.1692857142857136,
+          "precision": 1,
+          "coverage": 0.5290178571428574,
+          "iou": 0.5290178571428574
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T3",
+      "date": "2026-11-27",
+      "code": "002815",
+      "status": "WAIT",
+      "close": 16.79,
+      "atr": 1.1657142857142855,
+      "raw": [
+        16.265428571428572,
+        17.023142857142858
+      ],
+      "originalZones": [
+        [
+          15.86,
+          15.86
+        ],
+        [
+          17.094,
+          17.486
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 0,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": null
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.757714285714286,
+          "overlap": 0.1999999999999993,
+          "precision": 0.2639517345399688,
+          "coverage": 1,
+          "iou": 0.2639517345399688
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.8742857142857137,
+          "overlap": 0.1999999999999993,
+          "precision": 0.22875816993463988,
+          "coverage": 1,
+          "iou": 0.22875816993463988
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.8742857142857119,
+          "overlap": 0.1999999999999993,
+          "precision": 0.22875816993464035,
+          "coverage": 1,
+          "iou": 0.22875816993464035
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T4",
+      "date": "2026-11-27",
+      "code": "600105",
+      "status": "WAIT",
+      "close": 20.98,
+      "atr": 1.4457142857142864,
+      "raw": [
+        20.401714285714284,
+        21.196857142857144
+      ],
+      "originalZones": [
+        [
+          21.523,
+          22.017
+        ],
+        [
+          20.727,
+          21.795
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.4939999999999998,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "originalAny": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.79514285714286,
+          "overlap": 0.08685714285714496,
+          "precision": 0.10923463887890991,
+          "coverage": 0.31020408163265933,
+          "iou": 0.08788667244868655
+        },
+        "fixed": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 1.0842857142857163,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 1.0842857142857127,
+          "overlap": 0.28000000000000114,
+          "precision": 0.25823451910408574,
+          "coverage": 1,
+          "iou": 0.25823451910408574
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T5",
+      "date": "2026-11-30",
+      "code": "600460",
+      "status": "WAIT",
+      "close": 24,
+      "atr": 1.2071428571428566,
+      "raw": [
+        22.91357142857143,
+        23.75857142857143
+      ],
+      "originalZones": [
+        [
+          22.217,
+          23.362
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 1.1449999999999996,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.8449999999999989,
+          "overlap": 0.14857142857142946,
+          "precision": 0.17582417582417711,
+          "coverage": 0.6753246753246829,
+          "iou": 0.1621200311769306
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.9053571428571416,
+          "overlap": 0.21999999999999886,
+          "precision": 0.2429980276134113,
+          "coverage": 1,
+          "iou": 0.2429980276134113
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.9053571428571416,
+          "overlap": 0.21999999999999886,
+          "precision": 0.2429980276134113,
+          "coverage": 1,
+          "iou": 0.2429980276134113
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T6",
+      "date": "2026-11-30",
+      "code": "002916",
+      "status": "WAIT",
+      "close": 247.41,
+      "atr": 17.48785714285714,
+      "raw": [
+        241.28925,
+        251.78196428571428
+      ],
+      "originalZones": [
+        [
+          266.432,
+          272.547
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 6.115000000000009,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 10.492714285714271,
+          "overlap": 3.799999999999983,
+          "precision": 0.3621560538605007,
+          "coverage": 1,
+          "iou": 0.3621560538605007
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.115892857142853,
+          "overlap": 3.799999999999983,
+          "precision": 0.28972484308840024,
+          "coverage": 1,
+          "iou": 0.28972484308840024
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.115892857142853,
+          "overlap": 3.799999999999983,
+          "precision": 0.28972484308840024,
+          "coverage": 1,
+          "iou": 0.28972484308840024
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T7",
+      "date": "2026-11-30",
+      "code": "601869",
+      "status": "WAIT",
+      "close": 243.58,
+      "atr": 17.889285714285716,
+      "raw": [
+        234.63535714285715,
+        245.3689285714286
+      ],
+      "originalZones": [
+        [
+          227.796,
+          239.538
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 11.742000000000019,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 10.733571428571452,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "fixed": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 13.416964285714272,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.416964285714272,
+          "overlap": 0.5600000000000023,
+          "precision": 0.04173820456511634,
+          "coverage": 1,
+          "iou": 0.04173820456511634
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T8",
+      "date": "2026-12-01",
+      "code": "002815",
+      "status": "WAIT",
+      "close": 18.4,
+      "atr": 1.2464285714285712,
+      "raw": [
+        17.215892857142855,
+        18.088392857142857
+      ],
+      "originalZones": [],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": null,
+        "originalAny": null,
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.8725000000000023,
+          "overlap": 0.21839285714285595,
+          "precision": 0.2503069995906652,
+          "coverage": 0.7044930875576028,
+          "iou": 0.2265234302648621
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.9348214285714285,
+          "overlap": 0.3099999999999987,
+          "precision": 0.3316141356255956,
+          "coverage": 1,
+          "iou": 0.3316141356255956
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 0.9348214285714285,
+          "overlap": 0.3099999999999987,
+          "precision": 0.3316141356255956,
+          "coverage": 1,
+          "iou": 0.3316141356255956
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T9",
+      "date": "2026-12-01",
+      "code": "601869",
+      "status": "WAIT",
+      "close": 257.1,
+      "atr": 17.74214285714286,
+      "raw": [
+        240.2449642857143,
+        254.4386785714286
+      ],
+      "originalZones": [],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": null,
+        "originalAny": null,
+        "model": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 14.193714285714293,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": null,
+          "iou": null
+        },
+        "fixed": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 13.306607142857132,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": null,
+          "iou": null
+        },
+        "ADmid75": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 13.306607142857132,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": null,
+          "iou": null
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T10",
+      "date": "2026-12-02",
+      "code": "002409",
+      "status": "WAIT",
+      "close": 93.1,
+      "atr": 6.3571428571428585,
+      "raw": [
+        89.92142857142856,
+        93.41785714285713
+      ],
+      "originalZones": [
+        [
+          93.867,
+          96.022
+        ],
+        [
+          91.01,
+          91.01
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 2.155000000000001,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": 0
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 3.4964285714285666,
+          "overlap": 1.6799999999999926,
+          "precision": 0.48049029622063183,
+          "coverage": 1,
+          "iou": 0.48049029622063183
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 4.767857142857139,
+          "overlap": 1.6799999999999926,
+          "precision": 0.3523595505617965,
+          "coverage": 1,
+          "iou": 0.3523595505617965
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 4.767857142857139,
+          "overlap": 1.6799999999999926,
+          "precision": 0.3523595505617965,
+          "coverage": 1,
+          "iou": 0.3523595505617965
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T11",
+      "date": "2026-12-02",
+      "code": "600584",
+      "status": "WAIT",
+      "close": 62.32,
+      "atr": 3.5849999999999995,
+      "raw": [
+        59.98975,
+        62.14075
+      ],
+      "originalZones": [
+        [
+          60.84,
+          60.84
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 0,
+          "overlap": 0,
+          "precision": 1,
+          "coverage": 0,
+          "iou": null
+        },
+        "originalAny": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 2.1509999999999962,
+          "overlap": 1.4407499999999942,
+          "precision": 0.6698047419804727,
+          "coverage": 0.9604999999999961,
+          "iou": 0.6518493383101427
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 2.688749999999999,
+          "overlap": 1.5,
+          "precision": 0.5578800557880058,
+          "coverage": 1,
+          "iou": 0.5578800557880058
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 2.688749999999999,
+          "overlap": 1.5,
+          "precision": 0.5578800557880058,
+          "coverage": 1,
+          "iou": 0.5578800557880058
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T12",
+      "date": "2026-12-02",
+      "code": "002916",
+      "status": "WAIT",
+      "close": 265,
+      "atr": 17.42928571428571,
+      "raw": [
+        252.7995,
+        263.2570714285714
+      ],
+      "originalZones": [
+        [
+          254.5,
+          254.5
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 0,
+          "overlap": 0,
+          "precision": 1,
+          "coverage": 0,
+          "iou": null
+        },
+        "originalAny": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 10.457571428571413,
+          "overlap": 10.457571428571413,
+          "precision": 1,
+          "coverage": 0.8013464696223298,
+          "iou": 0.8013464696223298
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.071964285714273,
+          "overlap": 11.741964285714289,
+          "precision": 0.8982555359753027,
+          "coverage": 0.8997673782156536,
+          "iou": 0.8165482813431358
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.071964285714273,
+          "overlap": 10.47453284195501,
+          "precision": 0.8012975412885827,
+          "coverage": 0.8026461947858239,
+          "iou": 0.6694090898945979
+        },
+        "hybrid": null
+      }
+    },
+    {
+      "id": "T13",
+      "date": "2026-12-02",
+      "code": "601869",
+      "status": "WAIT",
+      "close": 282.81,
+      "atr": 18.114285714285714,
+      "raw": [
+        273.7528571428571,
+        286.43285714285713
+      ],
+      "originalZones": [
+        [
+          267.1,
+          267.1
+        ],
+        [
+          289.077,
+          295.712
+        ]
+      ],
+      "hybrid": {
+        "status": "ORIGINAL_GATE_NOT_READY",
+        "zone": null
+      },
+      "scored": {
+        "originalPrimary": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false,
+          "day": false,
+          "width": 0,
+          "overlap": 0,
+          "precision": 0,
+          "coverage": 0,
+          "iou": null
+        },
+        "originalAny": {
+          "touch": false,
+          "recovery": false,
+          "closeBelow": false
+        },
+        "model": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 12.680000000000007,
+          "overlap": 3.8899999999999864,
+          "precision": 0.3067823343848568,
+          "coverage": 1,
+          "iou": 0.3067823343848568
+        },
+        "fixed": {
+          "touch": true,
+          "recovery": true,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.585714285714289,
+          "overlap": 3.8799999999999955,
+          "precision": 0.28559411146161895,
+          "coverage": 0.9974293059125987,
+          "iou": 0.28538404959546054
+        },
+        "ADmid75": {
+          "touch": true,
+          "recovery": false,
+          "closeBelow": false,
+          "day": true,
+          "width": 13.585714285714289,
+          "overlap": 3.8899999999999864,
+          "precision": 0.28633017875919975,
+          "coverage": 1,
+          "iou": 0.28633017875919975
+        },
+        "hybrid": null
+      }
+    }
+  ]
+}
