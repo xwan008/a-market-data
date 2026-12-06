@@ -154,6 +154,13 @@ def normalize(probe, cutoff, expected_dates=None):
             reasons.append("EXPECTED_TRADE_DATE_NOT_PROVIDED")
         markets[key]={"status":"CANDIDATE_ONLY","selected":chosen,
                       "alternate":candidates[1:],"blockers":reasons,"errors":errors}
+        if key=="hstech":
+            refs=[]
+            for name in ("hstech_official_close","hstech_stockq_close"):
+                ref=source(name)
+                if ref:
+                    refs.append({**ref["data"],"observed_at":ref["finished_at"],"provider":name})
+            markets[key]["independent_close"]=refs
     hot=source("hot_aggregate")
     hot_candidates=None
     if hot:
