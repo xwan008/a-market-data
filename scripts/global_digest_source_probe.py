@@ -732,50 +732,100 @@ def hstech_stockq_close():
             "source_url":STOCKQ_HSTECH,"quote_type":"secondary_supplier_historical_close"}
 
 
-# Date-labelled public history tables, not exchange close timestamps.
-# Preserve their precise series; downstream model verifies session/cutoff
-# and source semantics. Never fall back to a different product.
+# Exact commodity series only. Spot uses the provider's USD-denominated
+# bid D1 candles; LME uses the named 3-month reference column.
+DUKA_BASE="https://datafeed.dukascopy.com/datafeed/"
 PUBLIC_COMMODITIES={
-    "gold":("https://www.investing.com/currencies/xau-usd-historical-data","Gold Spot US Dollar"),
-    "silver":("https://www.investing.com/currencies/xag-usd-historical-data","Silver Spot US Dollar"),
+    "gold":("https://www.dukascopy-node.app/instrument/xauusd","XAU/USD"),
+    "silver":("https://www.dukascopy-node.app/instrument/xagusd","XAG/USD"),
     "copper":("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash","LME Copper 3-month")}
-def parse_public_commodity(raw,key,observed):
+def parse_lme_copper(raw,observed):
     import pandas as pd
     from io import StringIO
     import html
-    url,identity=PUBLIC_COMMODITIES[key]
+    url,identity=PUBLIC_COMMODITIES["copper"]
     text=raw.decode("utf-8",errors="replace")
     plain=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",text)).split())
     if identity.lower() not in plain.lower():
-        raise ValueError("PUBLIC_COMMODITY_IDENTITY_MISSING")
-    sym,kind,zone,currency,unit=YAHOO[key]
-    today=observed.astimezone(ZoneInfo(zone)).date()
+        raise ValueError("LME_3M_IDENTITY_MISSING")
+    today=observed.astimezone(ZoneInfo("Europe/London")).date()
     found={}
-    for tab in pd.read_html(StringIO(text)):
-        cols=[str(c).strip() for c in tab.columns]
-        if key=="copper":
-            if "LME Copper 3-month" not in cols or "date" not in cols: continue
-            dcol="date";pcol="LME Copper 3-month";fmt="%d. %B %Y"
-        else:
-            if not {"Date","Price","Open","High","Low"}.issubset(cols): continue
-            dcol="Date";pcol="Price";fmt="%b %d, %Y"
-        for row in tab.to_dict(orient="records"):
-            date=dt.datetime.strptime(str(row[dcol]).strip(),fmt).date()
+    for tab in pd.read_html(StringIO(text),header=None):
+        # Westmetall uses separate monthly tables and sometimes regular
+        # cells for header rows. Locate exact labels, never a column index
+        # guessed from numeric values.
+        rows=tab.to_numpy().tolist()
+        def norm(v): return " ".join(str(v).split()).lower()
+        head=[norm(c) for c in tab.columns]
+        if "date" not in head or identity.lower() not in head:
+            idx=next((i for i,row in enumerate(rows) if "date" in [norm(x) for x in row] and identity.lower() in [norm(x) for x in row]),None)
+            if idx is None: continue
+            head=[norm(v) for v in rows[idx]]
+            rows=rows[idx+1:]
+        di=head.index("date"); pi=head.index(identity.lower())
+        for row in rows:
+            d=str(row[di]).strip()
+            if norm(d)=="date" or norm(d)=="nan": continue
+            date=dt.datetime.strptime(d,"%d. %B %Y").date()
             if date>today: raise ValueError("FUTURE_COMMODITY_DATE")
-            price=positive(float(str(row[pcol]).replace(",","")))
+            price=positive(float(str(row[pi]).replace(",","")))
             if date in found and found[date]!=price: raise ValueError("COMMODITY_DATE_CONFLICT")
             found[date]=price
-    if not found: raise ValueError("PUBLIC_COMMODITY_HISTORY_MISSING")
-    return {"market_id":key,"provider_symbol":sym,"provider_name":identity,
-            "instrument_type":kind,"provider_currency":currency,"expected_unit":unit,
-            "provider_timezone":zone,"source_url":url,
-            "quote_type":"supplier_spot_daily_close" if key!="copper" else "westmetall_lme_three_month_daily_reference",
+    if not found: raise ValueError("LME_3M_HISTORY_MISSING")
+    return {"market_id":"copper","provider_symbol":"LME_CU_3M","provider_name":identity,
+            "instrument_type":"LME_3M","provider_currency":"USD","expected_unit":"USD/metric tonne",
+            "provider_timezone":"Europe/London","source_url":url,
+            "quote_type":"westmetall_lme_three_month_daily_reference",
             "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
             "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
+
+def parse_duka_daily(raw,key,year,observed):
+    import lzma, struct
+    sym,kind,_,currency,unit=YAHOO[key]
+    if key not in ("gold","silver") or kind!="SPOT": raise ValueError("SPOT_IDENTITY")
+    d=lzma.LZMADecompressor()
+    unpacked=d.decompress(raw,max_length=65536)
+    if not d.eof or d.unused_data or not unpacked or len(unpacked)%24:
+        raise ValueError("DUKA_CANDLE_LENGTH")
+    rows=[]
+    origin=dt.datetime(year,1,1,tzinfo=UTC)
+    prev=None
+    for sec,o,c,lo,hi,vol in struct.iter_unpack(">5If",unpacked):
+        t=origin+dt.timedelta(seconds=sec)
+        if t.year!=year or sec%86400 or (prev and t<=prev):
+            raise ValueError("DUKA_DATE_SEQUENCE")
+        prev=t
+        if t>observed: raise ValueError("FUTURE_COMMODITY_DATE")
+        if not (0<lo<=min(o,c)<=max(o,c)<=hi and math.isfinite(vol) and vol>=0):
+            raise ValueError("DUKA_INVALID_OHLC")
+        # XAUUSD and XAGUSD use 3 decimal places in this feed.
+        # Fixed divisor; no heuristic scale guessing.
+        price=c/1000
+        if not (200<price<30000 if key=="gold" else 1<price<500):
+            raise ValueError("DUKA_PRICE_SCALE_CHECK")
+        # Do not use a still-forming UTC day or weekend fragments.
+        if t.date()>=observed.date() or t.weekday()>=5: continue
+        rows.append({"provider_local_date":t.date().isoformat(),"close":price})
+    if not rows: raise ValueError("DUKA_COMPLETED_BARS_MISSING")
+    return rows[-5:]
+
 def public_commodity(key):
-    raw,kind=get(PUBLIC_COMMODITIES[key][0])
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    return parse_public_commodity(raw,key,dt.datetime.now(UTC))
+    if key=="copper":
+        raw,kind=get(PUBLIC_COMMODITIES[key][0])
+        if kind!="text/html": raise ValueError("EXPECTED_HTML")
+        return parse_lme_copper(raw,dt.datetime.now(UTC))
+    observed=dt.datetime.now(UTC)
+    sym,kind,_,currency,unit=YAHOO[key]
+    instrument=sym.replace("/","")
+    year=observed.year
+    url=f"{DUKA_BASE}{instrument}/{year}/BID_candles_day_1.bi5"
+    raw,_=get(url)
+    bars=parse_duka_daily(raw,key,year,observed)
+    return {"market_id":key,"provider_symbol":sym,"provider_name":PUBLIC_COMMODITIES[key][1],
+            "instrument_type":kind,"provider_currency":currency,"expected_unit":unit,
+            "provider_timezone":"UTC","source_url":url,
+            "quote_type":"dukascopy_spot_bid_daily_close",
+            "bars":bars,"time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
 
 def extra_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
@@ -819,6 +869,12 @@ def extra_test():
     assert YAHOO["copper"][0]=="LME_CU_3M" and YAHOO["copper"][4]=="USD/metric tonne"
     assert set(FUTURE_PRODUCTS)=={"wti"}
     print("3 commodity universe checks passed")
+    import lzma, struct
+    observed=dt.datetime(2026,12,6,3,tzinfo=UTC)
+    sec=(dt.date(2026,12,4)-dt.date(2026,1,1)).days*86400
+    fixture=lzma.compress(struct.pack(">5If",sec,3700000,3710000,3690000,3720000,1.0))
+    assert parse_duka_daily(fixture,"gold",2026,observed)==[{"provider_local_date":"2026-12-04","close":3710.0}]
+    print("Dukascopy fixed-scale completed-day parser check passed")
 
 
 
