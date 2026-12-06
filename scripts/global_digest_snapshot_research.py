@@ -105,7 +105,9 @@ def normalize(probe, cutoff, expected_dates=None):
                 "bar_start_at":last["bar_start_at"],"observed_at":r["finished_at"],
                 "source":r["source"],"quote_type":"supplier_daily_bar_close_candidate",
                 "contract_roll":"UNVERIFIED" if key in FUTURES else None,
-                "prior_bar":bars[-2] if len(bars)>1 else None}
+                "prior_bar":bars[-2] if len(bars)>1 else None,
+                "provider_exchange":q.get("provider_exchange"),"provider_market_time_raw":q.get("provider_market_time_raw"),
+                "provider_market_price_raw":q.get("provider_market_price_raw")}
 
     markets={}
     for key in YAHOO:
@@ -156,13 +158,14 @@ def normalize(probe, cutoff, expected_dates=None):
                         "discussion_verified":False}
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
-                      for k,v in rows.items() if k.startswith(("bls_","nbs_"))]
+                      for k,v in rows.items() if k.startswith(("bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
 
     # Candidate schedule rows are kept separate from validated upcoming
     # calendar. BLS's published release times are Eastern local time.
     import re
     import calendar
     upcoming=[]
+    dated_only=[]
     schedule_errors=[]
     for row in calendar_sources:
         data=row.get("data") or {}
@@ -175,6 +178,22 @@ def normalize(probe, cutoff, expected_dates=None):
                     upcoming.append({"title":e["title"],"beijing_at":t.astimezone(BJ).isoformat(),
                                      "region":"China","source_url":data["source_url"],
                                      "observed_at":row["observed_at"],"schedule_kind":"published_preliminary_plan"})
+            elif row["name"]=="customs_annual_schedule":
+                for e in data["events"]:
+                    d=dt.date.fromisoformat(e["beijing_date"])
+                    dated_only.append({"title":e["title"],"beijing_date":d.isoformat(),"region":"China",
+                                       "source_url":data["source_url"],"official_announcement_url":data["official_announcement_url"],
+                                       "observed_at":row["observed_at"],"schedule_kind":"reprinted_annual_calendar",
+                                       "time_precision":"date"})
+            elif row["name"]=="fed_meeting_calendar":
+                for e in data["events"]:
+                    d1=dt.date.fromisoformat(e["local_start_date"])
+                    d2=dt.date.fromisoformat(e["local_end_date"])
+                    if d2<d1: raise ValueError("FED_DATE_RANGE_INVALID")
+                    dated_only.append({"title":e["title"],"local_start_date":d1.isoformat(),"local_end_date":d2.isoformat(),
+                                       "timezone":e["timezone"],"region":"US","projection":e["projection"],
+                                       "source_url":data["source_url"],"observed_at":row["observed_at"],
+                                       "schedule_kind":"official_meeting_calendar","time_precision":"local_date_range"})
             elif row["name"].startswith("bls_official_mirror_"):
                 yr,mo=map(int,data["month"].split("-"))
                 month_name=calendar.month_name[mo]
@@ -197,6 +216,7 @@ def normalize(probe, cutoff, expected_dates=None):
             schedule_errors.append({"source":row["name"],"reason":str(exc)[:100]})
             # No partial rows from a structurally failed calendar.
             upcoming=[e for e in upcoming if e["source_url"]!=data.get("source_url")]
+            dated_only=[e for e in dated_only if e["source_url"]!=data.get("source_url")]
     cutoff_local=cutoff.astimezone(BJ)
     until=cutoff_local+dt.timedelta(days=7)
     upcoming=sorted([e for e in upcoming if cutoff_local<stamp(e["beijing_at"])<=until],
@@ -204,8 +224,27 @@ def normalize(probe, cutoff, expected_dates=None):
     for e in upcoming:
         e["observed_by_cutoff"]=stamp(e["observed_at"])<=cutoff
         e["adjustments_verified"]=False
+    # Dates without times must not acquire a guessed Beijing timestamp.
+    # For US date-only ranges, preserve the original local dates; include if
+    # any part overlaps the seven-day Beijing window, using local midnight
+    # only for overlap arithmetic, not as an event time.
+    date_candidates=[]
+    for e in dated_only:
+        if "beijing_date" in e:
+            first=dt.date.fromisoformat(e["beijing_date"])
+            last=first
+            zone=BJ
+        else:
+            first=dt.date.fromisoformat(e["local_start_date"])
+            last=dt.date.fromisoformat(e["local_end_date"])
+            zone=ZoneInfo(e["timezone"])
+        begin=dt.datetime.combine(first,dt.time.min,tzinfo=zone)
+        end=dt.datetime.combine(last+dt.timedelta(days=1),dt.time.min,tzinfo=zone)
+        if end>cutoff_local and begin<=until:
+            date_candidates.append({**e,"observed_by_cutoff":stamp(e["observed_at"])<=cutoff,
+                                    "adjustments_verified":False})
     feeds=[]
-    for name in ("techmeme_rss","hacker_news_rss"):
+    for name in ("techmeme_rss","hacker_news_rss","nbs_release_candidates","fed_press_rss","google_trends_us_rss","ithome_rss"):
         rr=source(name)
         if not rr:
             continue
@@ -229,7 +268,7 @@ def normalize(probe, cutoff, expected_dates=None):
             "verified_market_count":0,
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
             "domestic_hotlist_candidates":hot_candidates,"calendar_sources":calendar_sources,
-            "upcoming_schedule_candidates":upcoming,"schedule_parse_errors":schedule_errors,
+            "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
             "rss_candidates":feeds,
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
