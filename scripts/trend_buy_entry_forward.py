@@ -259,6 +259,42 @@ def score(commit, root=LEDGER, read=read_git):
         print("ENTRY_FORWARD_SCORED",p["trade_date"],day,len(rows),out)
 
 
+def summarize_scores(scores):
+    groups={}
+    paired=[]
+    missing=0
+    for row in scores:
+        if row.get("status")!="SCORED_DAILY_PROXY":
+            if row.get("code") is not None: missing+=1
+            continue
+        fixed=row.get("fixed75")
+        if fixed is not None:
+            groups.setdefault("fixed75",[]).append(fixed)
+        for s in row["scenarios"]:
+            label=("primary" if s["index"]==0 else "alternate")+"_"+s["mode"]
+            if s["price"] is not None:
+                groups.setdefault(label,[]).append(s["price"])
+                if label=="primary_PULLBACK" and fixed is not None:
+                    paired.append((s["price"],fixed))
+            if s["risk_subset"] is not None:
+                groups.setdefault("risk_subset_"+s["mode"],[]).append(s["risk_subset"])
+    def metrics(items):
+        return {"n":len(items),"touch":sum(x["touch"] for x in items),
+                "day_touch":sum(x["day_touch"] for x in items),
+                "recovery_proxy":sum(x["recovery_proxy"] for x in items),
+                "close_below":sum(x["close_below"] for x in items),
+                **{k+"_mean":mean(v) if (v:=[x[k] for x in items if x[k] is not None]) else None
+                   for k in ("width_atr","precision","coverage","iou")},
+                "stop_known":sum(x["stop_touched"] is not None for x in items),
+                "stop_touched":sum(x["stop_touched"] is True for x in items)}
+    return {"groups":{k:metrics(v) for k,v in sorted(groups.items())},
+            "paired_primary_pullback_vs_fixed75":{"n":len(paired),
+              "touch_delta":sum(a["touch"]-b["touch"] for a,b in paired),
+              "recovery_delta":sum(a["recovery_proxy"]-b["recovery_proxy"] for a,b in paired),
+              "close_below_delta":sum(a["close_below"]-b["close_below"] for a,b in paired)},
+            "unknown_quotes":missing}
+
+
 def summary(root=LEDGER):
     # Latest actually frozen revision per date; keep all original versions on disk.
     by_day={}
@@ -269,20 +305,31 @@ def summary(root=LEDGER):
     priced=0
     matured=0
     unknown=0
-    for p,file in by_day.values():
+    matured_days=0
+    all_scores=[]
+    by_date={}
+    for p,file in sorted(by_day.values(),key=lambda x:x[0]["trade_date"]):
         codes={r["code"] for r in p["rows"] if r["code"] and any(s["zone"] for s in r["scenarios"])}
         priced+=len(codes)
         outcome=root/"scored"/file.name
         if outcome.exists():
             s=json.loads(outcome.read_bytes())
             require(s["freeze_blob_sha"]==sha(file.read_bytes()),"FROZEN_RECORD_CHANGED")
+            matured_days+=1
             matured+=sum(r["status"]=="SCORED_DAILY_PROXY" and r["code"] in codes for r in s["rows"])
             unknown+=sum(r["status"]=="UNKNOWN" and r["code"] in codes for r in s["rows"])
-    print(json.dumps({"version":VERSION,"published_days":len(by_day),"priced_top1":priced,
-                      "matured_priced_top1":matured,"unknown_priced_top1":unknown,
-                      "checkpoint_eligible":len(by_day)>=20 and priced>=30,
-                      "not_trade_authority":True},ensure_ascii=False))
-
+            all_scores.extend(s["rows"])
+            by_date[p["trade_date"]]=summarize_scores(s["rows"])
+    result={"version":VERSION,"published_days":len(by_day),"priced_top1":priced,
+            "matured_days":matured_days,"matured_priced_top1":matured,
+            "unknown_priced_top1":unknown,
+            "pending_priced_top1":priced-matured-unknown,
+            "checkpoint_eligible":matured_days>=20 and matured>=30,
+            "not_trade_authority":True,"daily_metrics":summarize_scores(all_scores),
+            "normal_open_metrics":summarize_scores([r for r in all_scores if r.get("abnormal_open") is False and not r.get("all_same")]),
+            "by_date":by_date}
+    print(json.dumps(result,ensure_ascii=False,allow_nan=False))
+    return result
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
