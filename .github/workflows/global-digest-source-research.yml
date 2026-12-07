@@ -54,8 +54,11 @@ jobs:
               requested = dt.datetime.fromisoformat(requested_at)
               assert slot.utcoffset() == dt.timedelta(0)
               assert requested.utcoffset() == dt.timedelta(0)
-              assert slot.hour in (11, 23) and slot.minute == 40 and slot.second == slot.microsecond == 0
-              assert slot <= requested <= now and requested - slot < dt.timedelta(minutes=3)
+              assert slot.hour in (11, 23) and slot.minute == 40
+              # Normalize the edition; retain the actual dispatch timestamp.
+              slot = slot.replace(second=0, microsecond=0)
+              scheduled_at = slot.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+              assert slot <= requested <= now and requested < slot + dt.timedelta(hours=12)
               request_id = 'digest-run-' + slot.strftime('%Y%m%dT%H%MZ')
           else:
               scheduled_at = None
@@ -92,7 +95,7 @@ jobs:
             if (expected) assert.ok(posts[0].url.includes(expected + '/dispatches'));
             if (expected === 'global-digest-source-research.yml') {
               assert.equal(posts[0].body.ref, 'main');
-              assert.equal(posts[0].body.inputs.scheduled_at, new RealDate(planned).toISOString());
+              assert.equal(posts[0].body.inputs.scheduled_at, new RealDate(Math.floor(planned / 60000) * 60000).toISOString());
               assert.equal(posts[0].body.inputs.requested_at, new RealDate(planned + delay).toISOString());
             }
           }
@@ -104,9 +107,17 @@ jobs:
             await check('2026-12-12T11:40:00Z', cron, digest);
             await check('2027-01-01T11:40:00Z', cron, digest);
             await check('2026-10-01T11:40:00Z', cron, digest);
-            await check('2026-12-07T11:40:00Z', cron, null, [], 180000);
+            await check('2026-12-07T11:40:26Z', cron, digest, [], 2000);
+            await check('2026-12-07T11:40:00Z', cron, digest, [], 180000);
+            await check('2026-12-07T11:40:00Z', cron, digest, [], 600000);
+            await check('2026-12-07T11:40:00Z', cron, null, [], 43200000);
             await check('2026-12-07T11:40:00Z', cron, null, [{
-              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:00.000Z'
+              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:26.000Z',
+              status:'completed', conclusion:'success'
+            }]);
+            await check('2026-12-07T11:40:00Z', cron, digest, [{
+              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:26.000Z',
+              status:'completed', conclusion:'failure'
             }]);
             await check('2026-12-07T01:37:00Z', '37 1,2 * * MON-FRI', 'update-intraday-snapshot.yml');
             await check('2026-12-07T09:00:00Z', '0,5,10 9 * * *', 'update-data.yml');
