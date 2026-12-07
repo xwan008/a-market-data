@@ -1,7 +1,7 @@
 """Research-only request-to-capture chronology check, not a minute-level gate.
 
 The scheduled edition identifies the request. Capture and model review may
-finish later. No early collection, fixed consumer deadline or tail scan.
+finish later. Collection may start five minutes before model review.
 A request-bound receipt and byte hashes prevent reuse of another round.
 """
 from __future__ import annotations

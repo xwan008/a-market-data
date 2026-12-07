@@ -1,12 +1,13 @@
-// A-share unified GitHub Actions scheduler: intraday + daily + weekly.
+// A-share unified GitHub Actions scheduler: intraday + daily + weekly + global digest.
 // GitHub Actions remains the data producer. This Worker only DISPATCHES.
 // Keep GH_TOKEN in Cloudflare Secrets; public HTTP requests NEVER trigger jobs.
 //
-// Cloudflare Cron Triggers use UTC; configure FOUR rules total:
+// Cloudflare Cron Triggers use UTC; configure FIVE rules total:
 //   37 1,2 * * MON-FRI  => Beijing 09:37, 10:37 (intraday)
 //   17 5 * * MON-FRI    => Beijing 13:17 (intraday)
 //   27 6 * * MON-FRI    => Beijing 14:27 (intraday)
 //   0,5,10 9 * * *      => Beijing 17:00, 17:05, 17:10
+//   40 11,23 * * *     => Beijing 07:40, 19:40 (global digest, every day)
 // At 17:00/05/10: trading weekdays = daily; Sunday = weekly; Saturday = NO-OP.
 // 17:05 and 17:10 are recovery checks, NOT unconditional extra workflow runs.
 // No built-in scheduled() request is allowed outside the clock windows below.
@@ -15,9 +16,11 @@ const API = "https://api.github.com/repos/xwan008/a-market-data";
 const WORKFLOWS = Object.freeze({
   intraday: "update-intraday-snapshot.yml",
   daily: "update-data.yml",
-  weekly: "update-weekly-research.yml"
+  weekly: "update-weekly-research.yml",
+  digest: "global-digest-source-research.yml"
 });
 const INTRADAY_SLOTS = new Set(["09:37", "10:37", "13:17", "14:27"]);
+const DIGEST_SLOTS = new Set(["07:40", "19:40"]);
 const FALLBACK_17 = new Set(["17:00", "17:05", "17:10"]);
 
 // Official SSE 2026 holiday list for dates remaining after 2026-09-29.
@@ -102,6 +105,28 @@ async function runIntraday(env, planned) {
   await dispatch(env, workflow);
 }
 
+async function runDigest(env, planned) {
+  const delay = Date.now() - planned.getTime();
+  if (delay < 0 || delay >= 180_000) {
+    console.warn("Skip late global digest Cron", planned.toISOString());
+    return;
+  }
+  const workflow = WORKFLOWS.digest;
+  const scheduled_at = planned.toISOString();
+  const title = "Global digest " + scheduled_at;
+  const runs = await recentWorkflowRuns(env, workflow, 20);
+  if (runs.some(run =>
+    run.event === "workflow_dispatch" && run.head_branch === "main" &&
+    run.display_title === title
+  )) {
+    console.log(JSON.stringify({ event: "SKIP_EXISTING", workflow, scheduled_at }));
+    return;
+  }
+  const requested_at = new Date().toISOString();
+  if (Date.parse(requested_at) - planned.getTime() >= 180_000) return;
+  await dispatch(env, workflow, { scheduled_at, requested_at });
+}
+
 function in17Window(planned) {
   const expected = beijingTime(planned);
   const actual = beijingTime(new Date());
@@ -173,14 +198,20 @@ export default {
     return Response.json({
       service: "a-share-scheduler",
       mode: "scheduled-only",
-      scope: ["intraday", "daily", "weekly"],
-      release: "2026-09-29-unified"
+      scope: ["intraday", "daily", "weekly", "global-digest"]
     }, { headers: { "Cache-Control": "no-store" } });
   },
 
   async scheduled(controller, env) {
     const planned = new Date(controller.scheduledTime);
     const cn = beijingTime(planned);
+
+    // Global digest runs every day, independent of the exchange calendar.
+    if (DIGEST_SLOTS.has(cn.time) && controller.cron === "40 11,23 * * *") {
+      if (!env.GH_TOKEN) throw new Error("GH_TOKEN Secret is missing");
+      await runDigest(env, planned);
+      return;
+    }
 
     // Weekly refresh must run on Sundays even on an exchange holiday.
     if (cn.weekday === 0 && FALLBACK_17.has(cn.time)) {

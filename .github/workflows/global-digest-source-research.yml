@@ -1,9 +1,16 @@
 name: Global digest source research
+run-name: Global digest ${{ inputs.scheduled_at || 'PR regression' }}
 on:
-  push:
-    branches: [research/global-digest-hybrid-collector, automation/global-digest-collector]
-    paths:
-      - 'research/global_digest_trigger_request.json'
+  workflow_dispatch:
+    inputs:
+      scheduled_at:
+        description: 'Cloudflare scheduled UTC ISO timestamp'
+        required: true
+        type: string
+      requested_at:
+        description: 'Actual dispatch UTC ISO timestamp'
+        required: true
+        type: string
   pull_request:
     branches: [main]
     paths:
@@ -13,12 +20,15 @@ on:
       - 'scripts/global_digest_model_handoff.py'
       - 'scripts/global_digest_slot_research.py'
       - 'docs/global_digest_hybrid_research.md'
+      - 'cloudflare/a-share-scheduler.js'
+      - 'skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md'
+      - 'skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md'
       - '.github/workflows/global-digest-source-research.yml'
 permissions:
   contents: read
 jobs:
   probe:
-    if: github.event_name == 'push' || github.head_ref == 'research/global-digest-hybrid-collector'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -28,19 +38,82 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate active research request
-        if: github.event_name == 'push'
+      - name: Validate and bind research request
+        env:
+          SCHEDULED_AT: ${{ inputs.scheduled_at }}
+          REQUESTED_AT: ${{ inputs.requested_at }}
         run: |
           python - <<'PY'
-          import datetime, json, os, re
+          import datetime as dt, json, os
           from pathlib import Path
-          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
-          assert set(r) == {'request_id', 'mode', 'requested_at'} and r['mode'] == 'RESEARCH_ONLY'
-          assert re.fullmatch(r'digest-(?:trigger-test|run)-[A-Za-z0-9-]{1,80}', r['request_id'])
-          t = datetime.datetime.fromisoformat(r['requested_at'])
-          assert t.tzinfo is not None and t <= datetime.datetime.now(datetime.timezone.utc)
-          print('REQUEST_ACCEPTED', r['request_id'], os.environ['GITHUB_SHA'])
+          now = dt.datetime.now(dt.timezone.utc)
+          if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+              scheduled_at = os.environ['SCHEDULED_AT']
+              requested_at = os.environ['REQUESTED_AT']
+              slot = dt.datetime.fromisoformat(scheduled_at)
+              requested = dt.datetime.fromisoformat(requested_at)
+              assert slot.utcoffset() == dt.timedelta(0)
+              assert requested.utcoffset() == dt.timedelta(0)
+              assert slot.hour in (11, 23) and slot.minute == 40 and slot.second == slot.microsecond == 0
+              assert slot <= requested <= now and requested - slot < dt.timedelta(minutes=3)
+              request_id = 'digest-run-' + slot.strftime('%Y%m%dT%H%MZ')
+          else:
+              scheduled_at = None
+              requested_at = now.isoformat()
+              request_id = 'digest-run-pr-' + os.environ['GITHUB_RUN_ID']
+          r = dict(request_id=request_id, mode='RESEARCH_ONLY', requested_at=requested_at, scheduled_at=scheduled_at)
+          Path('global_digest_request.json').write_text(json.dumps(r))
+          print('REQUEST_ACCEPTED', r, os.environ['GITHUB_SHA'])
           PY
+      - name: Scheduler regression (no external requests)
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const worker = (await import('data:text/javascript;base64,' +
+            Buffer.from(readFileSync('cloudflare/a-share-scheduler.js')).toString('base64'))).default;
+          const RealDate = Date;
+          async function check(at, cron, expected, runs = [], delay = 0) {
+            const planned = RealDate.parse(at);
+            globalThis.Date = class extends RealDate {
+              constructor(...args) { super(...(args.length ? args : [planned + delay])); }
+              static now() { return planned + delay; }
+            };
+            const posts = [];
+            globalThis.fetch = async (url, init) => {
+              if (init.method === 'POST') {
+                posts.push({url, body: JSON.parse(init.body)});
+                return Response.json({workflow_run_id: 123, html_url: 'https://example.invalid'});
+              }
+              return Response.json({workflow_runs: runs});
+            };
+            await worker.scheduled({scheduledTime: planned, cron}, {GH_TOKEN:'test'});
+            assert.equal(posts.length, expected ? 1 : 0);
+            if (expected) assert.ok(posts[0].url.includes(expected + '/dispatches'));
+            if (expected === 'global-digest-source-research.yml') {
+              assert.equal(posts[0].body.ref, 'main');
+              assert.equal(posts[0].body.inputs.scheduled_at, new RealDate(planned).toISOString());
+              assert.equal(posts[0].body.inputs.requested_at, new RealDate(planned + delay).toISOString());
+            }
+          }
+          const digest = 'global-digest-source-research.yml';
+          const cron = '40 11,23 * * *';
+          try {
+            await check('2026-12-07T11:40:00Z', cron, digest);
+            await check('2026-12-11T23:40:00Z', cron, digest);
+            await check('2026-12-12T11:40:00Z', cron, digest);
+            await check('2027-01-01T11:40:00Z', cron, digest);
+            await check('2026-10-01T11:40:00Z', cron, digest);
+            await check('2026-12-07T11:40:00Z', cron, null, [], 180000);
+            await check('2026-12-07T11:40:00Z', cron, null, [{
+              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:00.000Z'
+            }]);
+            await check('2026-12-07T01:37:00Z', '37 1,2 * * MON-FRI', 'update-intraday-snapshot.yml');
+            await check('2026-12-07T09:00:00Z', '0,5,10 9 * * *', 'update-data.yml');
+            await check('2026-12-06T09:00:00Z', '0,5,10 9 * * *', 'update-weekly-research.yml');
+            await check('2026-12-05T09:00:00Z', '0,5,10 9 * * *', null);
+          } finally { globalThis.Date = RealDate; }
+          JS
       - name: Offline parser checks
         run: |
           python scripts/global_digest_source_probe.py --self-test
@@ -61,22 +134,17 @@ jobs:
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json --review global_digest_session_review.json
       - name: Check actual capture chronology (research only)
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            python scripts/global_digest_slot_research.py --request research/global_digest_trigger_request.json
-          else
-            python scripts/global_digest_slot_research.py
-          fi
+          python scripts/global_digest_slot_research.py --request global_digest_request.json
       - name: Bind result to request and exact commit
-        if: github.event_name == 'push'
         run: |
           python - <<'PY'
           import hashlib, json, os
           from pathlib import Path
-          r = json.loads(Path('research/global_digest_trigger_request.json').read_text())
+          r = json.loads(Path('global_digest_request.json').read_text())
           p = Path('global_digest_model_handoff.json')
           h = json.loads(p.read_text())
           assert h['mode'] == 'RESEARCH_ONLY' and h['publication_gate'] == 'BLOCKED_RESEARCH_ONLY'
-          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], requested_at=r['requested_at'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
+          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], requested_at=r['requested_at'], scheduled_at=r['scheduled_at'], event=os.environ['GITHUB_EVENT_NAME'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
           Path('global_digest_trigger_receipt.json').write_text(json.dumps(out, indent=2))
           print('REQUEST_COMPLETED', json.dumps(out))
           PY
