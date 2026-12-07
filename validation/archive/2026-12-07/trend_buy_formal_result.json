@@ -1,0 +1,1377 @@
+{
+  "schema_version": "trend_buy_result_v3",
+  "result_kind": "a_share_trend_buy_result",
+  "status": "COMPLETE",
+  "mode": "FORMAL",
+  "production_eligible": true,
+  "selection_policy": "MODEL_TOP1_V1_6_R1",
+  "prescreen_version": "CANONICAL",
+  "run_id": "trend-buy-formal-main-47807857114",
+  "trade_date": "2026-12-07",
+  "structure_trade_date": "2026-12-07",
+  "structure_contract": "a-share-low-risk-price-structure",
+  "publication_audit": {
+    "fresh_company_research": true,
+    "working_set_frozen": true,
+    "pre_screen_coverage": true,
+    "company_research_coverage": true,
+    "structure_same_day": true,
+    "no_future_evidence": true,
+    "json_schema_valid": true
+  },
+  "coverage": {
+    "selected": 9,
+    "judged": 2,
+    "complete": true,
+    "groups": 2
+  },
+  "summary": {
+    "eligible": 2,
+    "excluded": 0,
+    "unverified": 0
+  },
+  "python_top5_by_industry": [
+    {
+      "industry_code": "S340501",
+      "selected_codes": [
+        "603198",
+        "600519",
+        "000858",
+        "600809",
+        "603369"
+      ],
+      "source_hard_eligible_count": 9,
+      "source_financial_provenance_verified_count": 9,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S370403",
+      "selected_codes": [
+        "603233",
+        "603883",
+        "603939",
+        "002727"
+      ],
+      "source_hard_eligible_count": 4,
+      "source_financial_provenance_verified_count": 4,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 4,
+      "watch_fallback_count": 0
+    }
+  ],
+  "model_top1_selection": {
+    "schema_version": "model_top1_selection_v2",
+    "prompt_version": "V1.6-R1",
+    "trade_date": "2026-12-07",
+    "source_blob": "32730d46d48c16ecad4f05e395892e60fa5b5a22",
+    "items": [
+      {
+        "industry_code": "S340501",
+        "candidate_codes": [
+          "603198",
+          "600519",
+          "000858",
+          "600809",
+          "603369"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "600809",
+        "reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600519": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600519&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/600519"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600519"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202611021831304660.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.bjnews.com.cn/detail/1795857484168836.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            }
+          },
+          "600809": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600809&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/600809"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600809"
+              ],
+              "published_at": "2026-10-29",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/zw_stock.jshtml?encodeUrl=%2Fuy7+f+BVl3tRiiDdhGM3ToUX+HNzr0vV5ylwp6AzgQ%3D"
+              ],
+              "published_at": "2026-10-29",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.bjnews.com.cn/detail/1795857484168836.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            }
+          },
+          "603198": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603198&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/603198"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603198"
+              ],
+              "published_at": "2026-11-08",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202611081831533415.html"
+              ],
+              "published_at": "2026-11-08",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.bjnews.com.cn/detail/1795857484168836.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            }
+          },
+          "603369": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603369&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/603369"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603369"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/stockcalendar/603369.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.bjnews.com.cn/detail/1795857484168836.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            }
+          },
+          "000858": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000858&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/000858"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=000858"
+              ],
+              "published_at": "2026-12-04",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html"
+              ],
+              "published_at": "2026-11-17",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/zw_stock.jshtml?infocode=AP202610281831091421"
+              ],
+              "published_at": "2026-12-04",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.bjnews.com.cn/detail/1795857484168836.html"
+              ],
+              "published_at": "2026-11-28",
+              "asof": "2026-12-07"
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600519": {
+            "trend_structure": "创60日新高且20日均线高于60日均线，趋势结构完整、延续性良好。",
+            "fund_flow": "当日主力净流入明显，20日累计为正，但5日仅两天净流入，边际资金不够连续。",
+            "quarterly_profit": "Q3收入约+3.08%、归母净利约+3.78%，好于前三季累计，单季边际温和改善。"
+          },
+          "600809": {
+            "trend_structure": "20日均线高于60日均线、接近阶段新高，5日和20日涨幅组内领先，趋势延续最强但明显加速。",
+            "fund_flow": "1/5/10/20日窗口均为净流入，20日15个正流入日，资金持续性为组内最优。",
+            "quarterly_profit": "前三季收入约-13.8%、扣非净利约-26.9%，单季仍处深度调整，经营改善尚未确认。"
+          },
+          "603198": {
+            "trend_structure": "价格站上20/60日均线并逼近48.92附近阻力，属修复过渡而非已确认主升。",
+            "fund_flow": "1日与5日资金转正，但20日净流出且正流入天数少，连续性偏弱。",
+            "quarterly_profit": "Q3收入约+4.25%、归母净利约+8.58%，较累计增速改善，盈利边际向上。"
+          },
+          "603369": {
+            "trend_structure": "价格重回20/60日均线上方并接近36.95阻力，但冻结结构仍偏弱，突破尚待确认。",
+            "fund_flow": "5日全部为净流入、1日强度高，20日累计仅小幅为正，近期改善快于中期。",
+            "quarterly_profit": "前三季收入约-2.43%、扣非净利约-0.93%，Q3被报告评价为改善但累计尚未转正。"
+          },
+          "000858": {
+            "trend_structure": "价格已重回20/60日均线上方且5日反弹强，但冻结结构仍标记受威胁，确认度低于完整多头。",
+            "fund_flow": "1/5/10日资金强度全组最高且5日全部净流入，边际资金显著转强。",
+            "quarterly_profit": "Q3收入约-37.7%、归母净利约-48.3%，显著差于上季和累计表观增速，基本面反证最重。"
+          }
+        },
+        "comparison_reasons": {
+          "600519": "趋势完整且经营最稳，但5/10日资金连续性和短周期强度弱于山西汾酒。",
+          "603198": "盈利边际改善，但20日资金仍净流出且结构仅为修复过渡。",
+          "603369": "5日资金连续改善，但累计盈利未转正且趋势确认度低于山西汾酒。",
+          "000858": "近期资金最强，但Q3收入利润大幅下滑且冻结结构受威胁，重大经营反证更重。"
+        },
+        "strongest_counter": "股价5日上涨约18.4%、较20日均线明显扩张，同时前三季扣非利润下降约26.9%，短线拥挤与基本面出清仍是最强反证。",
+        "falsifier": "若下一交易日前后5日资金窗口转负、价格跌回近期突破平台，或后续经营披露显示去库存继续恶化，则本轮趋势延续判断失效。",
+        "material_conflicts": []
+      },
+      {
+        "industry_code": "S370403",
+        "candidate_codes": [
+          "603233",
+          "603883",
+          "603939",
+          "002727"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "603233",
+        "reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "603233": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603233&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S370403/stocks/603233"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603233"
+              ],
+              "published_at": "2026-12-05",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html"
+              ],
+              "published_at": "2026-11-14",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202611011831282218.html"
+              ],
+              "published_at": "2026-12-05",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html"
+              ],
+              "published_at": "2026-02-02",
+              "asof": "2026-12-07"
+            }
+          },
+          "603883": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603883&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S370403/stocks/603883"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://money.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/603883.phtml"
+              ],
+              "published_at": "2026-12-04",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html"
+              ],
+              "published_at": "2026-11-14",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202610291831147975.html"
+              ],
+              "published_at": "2026-12-04",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html"
+              ],
+              "published_at": "2026-02-02",
+              "asof": "2026-12-07"
+            }
+          },
+          "603939": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603939&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S370403/stocks/603939"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603939"
+              ],
+              "published_at": "2026-11-12",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html"
+              ],
+              "published_at": "2026-11-14",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/report/info/AP202610301831201161.html"
+              ],
+              "published_at": "2026-11-12",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html"
+              ],
+              "published_at": "2026-02-02",
+              "asof": "2026-12-07"
+            }
+          },
+          "002727": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002727&type=historyFundFlow&klineNeedDay=20"
+              ],
+              "published_at": "2026-12-07",
+              "asof": "2026-12-07",
+              "frozen_fund_ref": "fund_flow.groups/S370403/stocks/002727"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900023195&stockCode=002727"
+              ],
+              "published_at": "2026-12-03",
+              "asof": "2026-12-07"
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html"
+              ],
+              "published_at": "2026-11-14",
+              "asof": "2026-12-07"
+            },
+            "D": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://data.eastmoney.com/stockcalendar/002727.html"
+              ],
+              "published_at": "2026-12-03",
+              "asof": "2026-12-07"
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html"
+              ],
+              "published_at": "2026-02-02",
+              "asof": "2026-12-07"
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "603233": {
+            "trend_structure": "20日均线高于60日均线并创阶段新高，5日与20日涨幅均强，趋势结构完整。",
+            "fund_flow": "1/5/10/20日窗口全部净流入，10日7个正流入日，强度和连续性明显优于老百姓。",
+            "quarterly_profit": "前三季归母净利约+17.56%、扣非约+18.49%；Q2归母约+22.89%，Q3仍保持正增长但边际略放缓。"
+          },
+          "603883": {
+            "trend_structure": "价格位于20/60日均线上方并创阶段新高，技术趋势完整。",
+            "fund_flow": "1/5/10/20日窗口均为净流出，资金与价格上涨明显背离，为组内主要反证。",
+            "quarterly_profit": "前三季归母净利约+16.85%、扣非约+22.17%，Q3报告显示经营质量改善，盈利边际仍正。"
+          },
+          "603939": {
+            "trend_structure": "价格接近27.68至28.13阻力区，20日涨幅较强但趋势仍处过渡。",
+            "fund_flow": "1/5/10/20日资金均为净流入，5日4个正流入日，连续性良好但绝对强度低于大参林。",
+            "quarterly_profit": "前三季归母净利约+10.36%、扣非约+13.54%；Q3收入利润延续正增，较H1稳中改善。"
+          },
+          "002727": {
+            "trend_structure": "价格站上20/60日均线并逼近14.02阻力，处于修复过渡，尚未形成完整多头确认。",
+            "fund_flow": "1/5/10/20日资金全部净流入，10日净流入强度组内最高，资金边际较强。",
+            "quarterly_profit": "前三季归母净利约+41.86%、扣非约+36.01%，但收入约-2.33%，利润修复与收入压力并存。"
+          }
+        },
+        "comparison_reasons": {
+          "603883": "盈利与价格结构良好，但全部资金窗口净流出，价格资金背离明显。",
+          "603939": "经营稳健且资金为正，但结构仍处过渡并接近阻力，趋势确认弱于大参林。",
+          "002727": "利润与资金修复突出，但收入仍负增、股东质押延期且结构尚处过渡。"
+        },
+        "strongest_counter": "大参林扩店与子公司担保增加执行和现金流压力，且20日资金净流入强度仅中等，医保监管趋严也可能压缩门店非合规品类空间。",
+        "falsifier": "若同店与经营现金流因扩店明显转弱、医保合规出现重大问题，或5/10日资金转负并跌破20日均线，则本轮选择失效。",
+        "material_conflicts": []
+      }
+    ]
+  },
+  "top1_decisions": [
+    {
+      "industry_code": "S340501",
+      "candidate_codes": [
+        "603198",
+        "600519",
+        "000858",
+        "600809",
+        "603369"
+      ],
+      "top1_code": "600809",
+      "selection_status": "COMPLETE",
+      "selection_reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "600809",
+        "company_name": "山西汾酒",
+        "industry_code": "S340501",
+        "industry_name": "白酒Ⅲ",
+        "trend_name": "白酒消费修复",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金5日窗口转负、价格跌破近期突破平台，或省外去库存导致利润降幅继续扩大，则短周期领先结论失效。",
+        "current_price": 159.83,
+        "trend_phase": "INITIATING",
+        "selection_reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+        "strongest_counter": "股价5日上涨约18.4%、较20日均线明显扩张，同时前三季扣非利润下降约26.9%，短线拥挤与基本面出清仍是最强反证。",
+        "falsifier": "若下一交易日前后5日资金窗口转负、价格跌回近期突破平台，或后续经营披露显示去库存继续恶化，则本轮趋势延续判断失效。",
+        "prediction": {
+          "code": "600809",
+          "as_of_date": "2026-12-07",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            154.95456680338674,
+            159.1454596605296
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.4975049821371037,
+          "width_atr": 0.75,
+          "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+          "history_source_blob": "d716b2bd6fcfba8085dc88854eb63bc3b923f336",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 159.83,
+          "source_atr": 5.587857142857145,
+          "source_features": [
+            14.49140401146134,
+            20.263355906696766,
+            0.9284586398971325,
+            0.43868107452608757,
+            0.9880450070323497,
+            2.514380672376327,
+            2.544803783714686,
+            2.249520644254125,
+            2.206570369423496,
+            4.721577399974432,
+            0.034961253474674,
+            1,
+            -0.579,
+            1.8845326747682183
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    },
+    {
+      "industry_code": "S370403",
+      "candidate_codes": [
+        "603233",
+        "603883",
+        "603939",
+        "002727"
+      ],
+      "top1_code": "603233",
+      "selection_status": "COMPLETE",
+      "selection_reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "603233",
+        "company_name": "大参林",
+        "industry_code": "S370403",
+        "industry_name": "线下药店",
+        "trend_name": "线下药店盈利改善",
+        "market_state": "趋势确认",
+        "trend_state": "T1",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若新增门店爬坡拖累同店与现金流、医保监管暴露合规问题，或5/10日资金转负并跌破20日均线，则选择失效。",
+        "current_price": 22.81,
+        "trend_phase": "TRANSITION",
+        "selection_reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+        "strongest_counter": "大参林扩店与子公司担保增加执行和现金流压力，且20日资金净流入强度仅中等，医保监管趋严也可能压缩门店非合规品类空间。",
+        "falsifier": "若同店与经营现金流因扩店明显转弱、医保合规出现重大问题，或5/10日资金转负并跌破20日均线，则本轮选择失效。",
+        "prediction": {
+          "code": "603233",
+          "as_of_date": "2026-12-07",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            22.200190346960667,
+            22.83822606124638
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.3418207508438835,
+          "width_atr": 0.75,
+          "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+          "history_source_blob": "db2d113d319a0d8abf85077baf07528f9f6b108e",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 22.81,
+          "source_atr": 0.8507142857142862,
+          "source_features": [
+            8.258186995728511,
+            8.258186995728511,
+            0.4041819052936493,
+            0.03164286782185337,
+            0.7803030303030283,
+            1.2107472712006682,
+            1.5516372795969768,
+            0.9638958858102433,
+            0.7640638119227519,
+            2.234005037783371,
+            0.037295672324168624,
+            1,
+            -0.579,
+            1.8845326747682183
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    }
+  ],
+  "company_reviews": [
+    {
+      "code": "600519",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600519&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "贵州茅台公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600519",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "白酒行业弱复苏与分化",
+          "url": "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "贵州茅台财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/info/AP202611021831304660.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "酒类终端库存与需求反证",
+          "url": "https://www.bjnews.com.cn/detail/1795857484168836.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "三季度收入利润保持正增长且中期分红明确，龙头韧性和行业集中度受益最清晰；趋势结构完整，但5/10日资金连续性弱于山西汾酒。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若核心产品批价与真实动销同步转弱、季度收入转负或20日资金由正转负，则龙头修复逻辑被削弱。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600809",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh600809&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "山西汾酒公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=600809",
+          "published_at": "2026-10-29",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "白酒行业弱复苏与分化",
+          "url": "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "山西汾酒财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/zw_stock.jshtml?encodeUrl=%2Fuy7+f+BVl3tRiiDdhGM3ToUX+HNzr0vV5ylwp6AzgQ%3D",
+          "published_at": "2026-10-29",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "酒类终端库存与需求反证",
+          "url": "https://www.bjnews.com.cn/detail/1795857484168836.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "价格趋势与1/5/10/20日资金连续性在组内最强，符合短周期趋势延续核心；但股价显著偏离20日均线且前三季扣非利润下降，追高与经营出清风险突出。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若资金5日窗口转负、价格跌破近期突破平台，或省外去库存导致利润降幅继续扩大，则短周期领先结论失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603198",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603198&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "迎驾贡酒公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603198",
+          "published_at": "2026-11-08",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "白酒行业弱复苏与分化",
+          "url": "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "迎驾贡酒财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/info/AP202611081831533415.html",
+          "published_at": "2026-11-08",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "酒类终端库存与需求反证",
+          "url": "https://www.bjnews.com.cn/detail/1795857484168836.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "三季报显示产品结构升级、单季利润改善，主题传导成立；但20日资金仍为净流出且当前处于修复过渡，短期延续强度弱于组内领先者。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若渠道库存再次上升、核心产品动销转弱或资金20日窗口继续恶化，则消费修复传导失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603233",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603233&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "大参林公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603233",
+          "published_at": "2026-12-05",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "医保目录与定点零售药店规则",
+          "url": "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html",
+          "published_at": "2026-11-14",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "大参林财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/info/AP202611011831282218.html",
+          "published_at": "2026-12-05",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "医保基金监管风险",
+          "url": "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html",
+          "published_at": "2026-02-02",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "三季度收入与利润改善、门店扩张提速，价格创阶段新高且各资金窗口均为净流入，经营兑现与趋势延续组合在药店组最均衡。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若新增门店爬坡拖累同店与现金流、医保监管暴露合规问题，或5/10日资金转负并跌破20日均线，则选择失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603369",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603369&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "今世缘公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603369",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "白酒行业弱复苏与分化",
+          "url": "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "今世缘财报及市场预期资料",
+          "url": "https://data.eastmoney.com/stockcalendar/603369.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "酒类终端库存与需求反证",
+          "url": "https://www.bjnews.com.cn/detail/1795857484168836.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "近5日资金连续净流入且市场预期出现Q3改善评价，区域酒修复具备早期证据；但累计收入利润仍小幅下降、冻结结构分类偏弱，尚非组内最强趋势。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若省内主流价格带动销不及预期、5日资金转负或价格无法站稳前高附近，则区域修复假设失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603883",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603883&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "老百姓公司公告检索",
+          "url": "https://money.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/603883.phtml",
+          "published_at": "2026-12-04",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "医保目录与定点零售药店规则",
+          "url": "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html",
+          "published_at": "2026-11-14",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "老百姓财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/info/AP202610291831147975.html",
+          "published_at": "2026-12-04",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "医保基金监管风险",
+          "url": "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html",
+          "published_at": "2026-02-02",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "盈利质量持续改善、扣非增速领先且价格结构完整；但1/5/10/20日主力资金全部净流出，高管离任与资金背离使短周期延续证据不足。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若高管变动影响经营执行、资金持续净流出或价格跌破20日均线，则经营改善无法转化为短期趋势。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603939",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603939&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "益丰药房公司公告检索",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603939",
+          "published_at": "2026-11-12",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "医保目录与定点零售药店规则",
+          "url": "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html",
+          "published_at": "2026-11-14",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "益丰药房财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/info/AP202610301831201161.html",
+          "published_at": "2026-11-12",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "医保基金监管风险",
+          "url": "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html",
+          "published_at": "2026-02-02",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "前三季收入利润稳健增长，费用优化与激励计划支持中期改善；近20日价格强、资金各窗口为正，但技术仍属过渡且接近阻力。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若门店扩张放缓超过预期、费用改善不可持续、医保规则压缩非药销售，或突破失败跌回20日均线，则修复失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "000858",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000858&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "五粮液公司公告检索",
+          "url": "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=000858",
+          "published_at": "2026-12-04",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "白酒行业弱复苏与分化",
+          "url": "https://www.cnfin.com/cy-lb/detail/20261117/4496619_1.html",
+          "published_at": "2026-11-17",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "五粮液财报及市场预期资料",
+          "url": "https://data.eastmoney.com/report/zw_stock.jshtml?infocode=AP202610281831091421",
+          "published_at": "2026-12-04",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "酒类终端库存与需求反证",
+          "url": "https://www.bjnews.com.cn/detail/1795857484168836.html",
+          "published_at": "2026-11-28",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "控量稳价与回购增持提供预期支撑，近5日资金净流入全组最强；但Q3收入与利润大幅下滑且冻结技术分类仍受威胁，经营兑现反证重大。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若控量后批价未稳、Q4收入利润仍大幅下滑或价格重新跌回20/60日均线下方，则修复预期证伪。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "002727",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-07",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "冻结主力资金逐日与窗口数据",
+          "url": "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002727&type=historyFundFlow&klineNeedDay=20",
+          "published_at": "2026-12-07",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "B",
+          "title": "一心堂公司公告检索",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900023195&stockCode=002727",
+          "published_at": "2026-12-03",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "C",
+          "title": "医保目录与定点零售药店规则",
+          "url": "https://www.nhsa.gov.cn/art/2026/11/14/art_104_23384.html",
+          "published_at": "2026-11-14",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "D",
+          "title": "一心堂财报及市场预期资料",
+          "url": "https://data.eastmoney.com/stockcalendar/002727.html",
+          "published_at": "2026-12-03",
+          "asof": "2026-12-07"
+        },
+        {
+          "category": "E",
+          "title": "医保基金监管风险",
+          "url": "https://www.nhsa.gov.cn/art/2026/2/2/art_104_19556.html",
+          "published_at": "2026-02-02",
+          "asof": "2026-12-07"
+        }
+      ],
+      "source_review": "利润修复幅度和10/20日资金强度突出，价格接近突破位；但收入仍为负增长、股东质押延期与过渡结构构成重要反证。",
+      "review_basis": "FROZEN_TOP5_FRESH_A_E_RESEARCH_2026-12-07",
+      "research_falsifier": "若收入降幅扩大、质押风险上升、医保合规或现金流出现异常，或价格突破失败跌破20日均线，则修复逻辑失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    }
+  ],
+  "top1_by_industry": [
+    {
+      "trend_name": "白酒消费修复",
+      "industry_code": "S340501",
+      "items": [
+        {
+          "code": "600809",
+          "company_name": "山西汾酒",
+          "industry_code": "S340501",
+          "industry_name": "白酒Ⅲ",
+          "trend_name": "白酒消费修复",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金5日窗口转负、价格跌破近期突破平台，或省外去库存导致利润降幅继续扩大，则短周期领先结论失效。",
+          "current_price": 159.83,
+          "trend_phase": "INITIATING",
+          "selection_reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+          "strongest_counter": "股价5日上涨约18.4%、较20日均线明显扩张，同时前三季扣非利润下降约26.9%，短线拥挤与基本面出清仍是最强反证。",
+          "falsifier": "若下一交易日前后5日资金窗口转负、价格跌回近期突破平台，或后续经营披露显示去库存继续恶化，则本轮趋势延续判断失效。",
+          "prediction": {
+            "code": "600809",
+            "as_of_date": "2026-12-07",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              154.95456680338674,
+              159.1454596605296
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.4975049821371037,
+            "width_atr": 0.75,
+            "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+            "history_source_blob": "d716b2bd6fcfba8085dc88854eb63bc3b923f336",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 159.83,
+            "source_atr": 5.587857142857145,
+            "source_features": [
+              14.49140401146134,
+              20.263355906696766,
+              0.9284586398971325,
+              0.43868107452608757,
+              0.9880450070323497,
+              2.514380672376327,
+              2.544803783714686,
+              2.249520644254125,
+              2.206570369423496,
+              4.721577399974432,
+              0.034961253474674,
+              1,
+              -0.579,
+              1.8845326747682183
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trend_name": "线下药店盈利改善",
+      "industry_code": "S370403",
+      "items": [
+        {
+          "code": "603233",
+          "company_name": "大参林",
+          "industry_code": "S370403",
+          "industry_name": "线下药店",
+          "trend_name": "线下药店盈利改善",
+          "market_state": "趋势确认",
+          "trend_state": "T1",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若新增门店爬坡拖累同店与现金流、医保监管暴露合规问题，或5/10日资金转负并跌破20日均线，则选择失效。",
+          "current_price": 22.81,
+          "trend_phase": "TRANSITION",
+          "selection_reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+          "strongest_counter": "大参林扩店与子公司担保增加执行和现金流压力，且20日资金净流入强度仅中等，医保监管趋严也可能压缩门店非合规品类空间。",
+          "falsifier": "若同店与经营现金流因扩店明显转弱、医保合规出现重大问题，或5/10日资金转负并跌破20日均线，则本轮选择失效。",
+          "prediction": {
+            "code": "603233",
+            "as_of_date": "2026-12-07",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              22.200190346960667,
+              22.83822606124638
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.3418207508438835,
+            "width_atr": 0.75,
+            "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+            "history_source_blob": "db2d113d319a0d8abf85077baf07528f9f6b108e",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 22.81,
+            "source_atr": 0.8507142857142862,
+            "source_features": [
+              8.258186995728511,
+              8.258186995728511,
+              0.4041819052936493,
+              0.03164286782185337,
+              0.7803030303030283,
+              1.2107472712006682,
+              1.5516372795969768,
+              0.9638958858102433,
+              0.7640638119227519,
+              2.234005037783371,
+              0.037295672324168624,
+              1,
+              -0.579,
+              1.8845326747682183
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "focus_watchlist": [
+    {
+      "code": "600809",
+      "industry_code": "S340501",
+      "trend_name": "白酒消费修复",
+      "trade_date": "2026-12-07",
+      "decision_reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+      "not_buy_order": true
+    },
+    {
+      "code": "603233",
+      "industry_code": "S370403",
+      "trend_name": "线下药店盈利改善",
+      "trade_date": "2026-12-07",
+      "decision_reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+      "not_buy_order": true
+    }
+  ],
+  "eligible": [
+    {
+      "code": "600809",
+      "company_name": "山西汾酒",
+      "industry_code": "S340501",
+      "industry_name": "白酒Ⅲ",
+      "trend_name": "白酒消费修复",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金5日窗口转负、价格跌破近期突破平台，或省外去库存导致利润降幅继续扩大，则短周期领先结论失效。",
+      "current_price": 159.83,
+      "trend_phase": "INITIATING",
+      "selection_reason": "山西汾酒在组内同时具备最强的趋势延续与资金连续性：价格结构完整、5日及20日相对强度领先，且1/5/10/20日资金均为净流入。尽管盈利仍在深度调整且短线明显加速，这些反证已记录但不足以否定本次1—3日相对延续选择。",
+      "strongest_counter": "股价5日上涨约18.4%、较20日均线明显扩张，同时前三季扣非利润下降约26.9%，短线拥挤与基本面出清仍是最强反证。",
+      "falsifier": "若下一交易日前后5日资金窗口转负、价格跌回近期突破平台，或后续经营披露显示去库存继续恶化，则本轮趋势延续判断失效。",
+      "prediction": {
+        "code": "600809",
+        "as_of_date": "2026-12-07",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          154.95456680338674,
+          159.1454596605296
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.4975049821371037,
+        "width_atr": 0.75,
+        "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+        "history_source_blob": "d716b2bd6fcfba8085dc88854eb63bc3b923f336",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 159.83,
+        "source_atr": 5.587857142857145,
+        "source_features": [
+          14.49140401146134,
+          20.263355906696766,
+          0.9284586398971325,
+          0.43868107452608757,
+          0.9880450070323497,
+          2.514380672376327,
+          2.544803783714686,
+          2.249520644254125,
+          2.206570369423496,
+          4.721577399974432,
+          0.034961253474674,
+          1,
+          -0.579,
+          1.8845326747682183
+        ]
+      }
+    },
+    {
+      "code": "603233",
+      "company_name": "大参林",
+      "industry_code": "S370403",
+      "industry_name": "线下药店",
+      "trend_name": "线下药店盈利改善",
+      "market_state": "趋势确认",
+      "trend_state": "T1",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若新增门店爬坡拖累同店与现金流、医保监管暴露合规问题，或5/10日资金转负并跌破20日均线，则选择失效。",
+      "current_price": 22.81,
+      "trend_phase": "TRANSITION",
+      "selection_reason": "大参林在药店组形成最均衡的趋势、资金和经营兑现组合：价格创阶段新高、1/5/10/20日资金均为净流入，前三季扣非利润保持双位数增长；相比一心堂的收入负增、益丰的过渡结构和老百姓的资金背离，短周期延续证据更完整。",
+      "strongest_counter": "大参林扩店与子公司担保增加执行和现金流压力，且20日资金净流入强度仅中等，医保监管趋严也可能压缩门店非合规品类空间。",
+      "falsifier": "若同店与经营现金流因扩店明显转弱、医保合规出现重大问题，或5/10日资金转负并跌破20日均线，则本轮选择失效。",
+      "prediction": {
+        "code": "603233",
+        "as_of_date": "2026-12-07",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          22.200190346960667,
+          22.83822606124638
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.3418207508438835,
+        "width_atr": 0.75,
+        "market_source_blob": "82e6295ca6187898fad3c19ccc45602d52e21286",
+        "history_source_blob": "db2d113d319a0d8abf85077baf07528f9f6b108e",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 22.81,
+        "source_atr": 0.8507142857142862,
+        "source_features": [
+          8.258186995728511,
+          8.258186995728511,
+          0.4041819052936493,
+          0.03164286782185337,
+          0.7803030303030283,
+          1.2107472712006682,
+          1.5516372795969768,
+          0.9638958858102433,
+          0.7640638119227519,
+          2.234005037783371,
+          0.037295672324168624,
+          1,
+          -0.579,
+          1.8845326747682183
+        ]
+      }
+    }
+  ],
+  "excluded": [],
+  "unverified": [],
+  "fresh_mainline_provenance": {
+    "source_trade_date": "2026-12-07",
+    "run": "frozen_top5_locked_model_top1_unified_prediction",
+    "old_formal_or_replay_used_as_input": false,
+    "github_actions_run_id": "47807857114",
+    "technical_rebuilt_at": "2026-12-07T19:13:47.766157+08:00",
+    "industry_handoff_sha": "6a6075d0483ca4ff2a82943684a2db43e3914549",
+    "frozen_company_index_sha": "1973422fc7e52778acd0ef9b2d9d0fb24ea37d07",
+    "company_review_sha": "48a0a1c12a4344c2941b001e337f4d4e0b4ec7a9",
+    "company_research_admission_sha": "32730d46d48c16ecad4f05e395892e60fa5b5a22"
+  }
+}
