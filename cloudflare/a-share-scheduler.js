@@ -23,12 +23,27 @@ const INTRADAY_SLOTS = new Set(["09:37", "10:37", "13:17", "14:27"]);
 const DIGEST_SLOTS = new Set(["07:40", "19:40"]);
 const FALLBACK_17 = new Set(["17:00", "17:05", "17:10"]);
 
-// Official SSE 2026 holiday list for dates remaining after 2026-09-29.
-// Review official SSE/SZSE calendars and update before 2027.
-const CLOSED_2026 = new Set([
-  "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04",
-  "2026-10-05", "2026-10-06", "2026-10-07"
-]);
+// Exchange holidays; weekends are excluded separately.
+// 2026: SSE annual closure notice (remaining dates).
+// 2027: State Council holiday notice of 2026-11-05; reconcile with SSE/SZSE
+// when their annual closure notices are published.
+const CLOSED_BY_YEAR = Object.freeze({
+  2026: new Set([
+    "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04",
+    "2026-10-05", "2026-10-06", "2026-10-07"
+  ]),
+  2027: new Set([
+    "2027-01-01", "2027-01-02", "2027-01-03",
+    "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08",
+    "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13",
+    "2027-04-03", "2027-04-04", "2027-04-05",
+    "2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04", "2027-05-05",
+    "2027-06-09",
+    "2027-09-15",
+    "2027-10-01", "2027-10-02", "2027-10-03", "2027-10-04",
+    "2027-10-05", "2027-10-06", "2027-10-07"
+  ])
+});
 
 function beijingTime(date) {
   const d = new Date(date.getTime() + 8 * 60 * 60 * 1000);
@@ -223,11 +238,12 @@ export default {
 
     // Saturday and all unapproved future trading calendars fail closed.
     if (cn.weekday < 1 || cn.weekday > 5) return;
-    if (cn.year !== 2026) {
-      console.error("Trading calendar not approved for " + cn.year);
+    const closed = CLOSED_BY_YEAR[cn.year];
+    if (!closed) {
+      console.error("Trading calendar not configured for " + cn.year);
       return;
     }
-    if (CLOSED_2026.has(cn.date)) return;
+    if (closed.has(cn.date)) return;
 
     if (INTRADAY_SLOTS.has(cn.time)) {
       if (Math.abs(Date.now() - planned.getTime()) > 90_000) {
