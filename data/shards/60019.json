@@ -1,7 +1,7 @@
 {
   "schema_version": 7,
-  "generated_at": "2026-12-04T17:01:21.004455+08:00",
-  "trade_date": "2026-12-04",
+  "generated_at": "2026-12-07T17:01:14.095564+08:00",
+  "trade_date": "2026-12-07",
   "market_status": "closed",
   "shard_key_length": 5,
   "shard": "60019",
@@ -13,7 +13,7 @@
       "open": 0.0,
       "high": 0.0,
       "low": 0.0,
-      "price_time": "2026-12-04T09:00:00+08:00",
+      "price_time": "2026-12-07T09:00:00+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
@@ -31,12 +31,13 @@
           "financial": null
         },
         "warnings": [
-          "financial_unavailable"
+          "financial_unavailable",
+          "valuation_unavailable"
         ]
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
+        "last_date": "2026-12-07",
         "last_close": 0.63,
         "history_confidence": "invalid",
         "history_warnings": [
@@ -50,10 +51,6 @@
         "close_change_7d_pct": 0.0,
         "close_change_20d_pct": 0.0,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 0.63
-          },
           {
             "date": "2026-12-01",
             "close": 0.63
@@ -69,10 +66,14 @@
           {
             "date": "2026-12-04",
             "close": 0.63
+          },
+          {
+            "date": "2026-12-07",
+            "close": 0.63
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
+          "data_date": "2026-12-07",
           "return_3d_pct": 0.0,
           "return_5d_pct": 0.0,
           "return_20d_pct": 0.0,
@@ -80,13 +81,20 @@
         },
         "structure_60d": {
           "points": 60,
-          "high": 0.65,
-          "low": 0.59,
+          "high": 0.63,
+          "low": 0.63,
           "close_change_pct": 0.0,
           "ma20": 0.63,
           "ma60": 0.63,
-          "position_pct": 66.66666666666666,
+          "position_pct": 50.0,
           "support_zones": [
+            {
+              "low": 0.0,
+              "high": 0.0,
+              "center": 0.0,
+              "touches": 1,
+              "last_touch_date": "2026-12-03"
+            },
             {
               "low": 0.0,
               "high": 0.0,
@@ -100,13 +108,6 @@
               "center": 0.0,
               "touches": 1,
               "last_touch_date": "2026-12-01"
-            },
-            {
-              "low": 0.0,
-              "high": 0.0,
-              "center": 0.0,
-              "touches": 1,
-              "last_touch_date": "2026-11-30"
             }
           ],
           "resistance_zones": [],
@@ -117,20 +118,8 @@
             "break_state": "insufficient",
             "invalidation": null,
             "latest_high": null,
-            "latest_low": {
-              "date": "2026-09-08",
-              "type": "low",
-              "price": 0.0,
-              "label": null
-            },
-            "pivots": [
-              {
-                "date": "2026-09-08",
-                "type": "low",
-                "price": 0.0,
-                "label": null
-              }
-            ]
+            "latest_low": null,
+            "pivots": []
           },
           "dense_price_zones": [
             {
@@ -139,7 +128,7 @@
               "center": 0.63,
               "closes": 60,
               "relation": "current",
-              "last_date": "2026-12-04"
+              "last_date": "2026-12-07"
             }
           ],
           "volume_profile_method": "daily_typical_price_approx",
@@ -153,17 +142,17 @@
     },
     "600191": {
       "name": "华资实业",
-      "price": 6.81,
-      "prev_close": 7.26,
-      "open": 7.27,
-      "high": 7.41,
-      "low": 6.78,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price": 6.65,
+      "prev_close": 6.81,
+      "open": 6.85,
+      "high": 6.92,
+      "low": 6.54,
+      "price_time": "2026-12-07T15:34:58+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 6.81,
-        "tencent": 6.81
+        "sina": 6.65,
+        "tencent": 6.65
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -190,7 +179,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": 27408992.46,
         "nonrecurring_profit_share_pct": 35.6879,
         "core_profit_notice_date": "2026-10-31",
@@ -198,24 +189,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 6.81,
+        "last_date": "2026-12-07",
+        "last_close": 6.65,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 8.05,
+        "high_20d": 7.96,
         "low_20d": 6.18,
-        "close_change_5d_pct": 2.0989505247376306,
-        "close_change_7d_pct": 7.0754716981132,
-        "close_change_20d_pct": -12.355212355212352,
+        "close_change_5d_pct": -4.864091559370531,
+        "close_change_7d_pct": 6.230031948881809,
+        "close_change_20d_pct": -14.743589743589736,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 6.67
-          },
           {
             "date": "2026-12-01",
             "close": 6.99
@@ -231,23 +218,27 @@
           {
             "date": "2026-12-04",
             "close": 6.81
+          },
+          {
+            "date": "2026-12-07",
+            "close": 6.65
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -2.58,
-          "return_5d_pct": 2.56,
-          "return_20d_pct": -14.88,
-          "volume_ratio_1d": 1.698
+          "data_date": "2026-12-07",
+          "return_3d_pct": -7.25,
+          "return_5d_pct": -0.3,
+          "return_20d_pct": -14.41,
+          "volume_ratio_1d": 1.004
         },
         "structure_60d": {
           "points": 60,
           "high": 11.44,
           "low": 6.18,
-          "close_change_pct": -34.20289855072463,
-          "ma20": 7.061,
-          "ma60": 8.321166666666667,
-          "position_pct": 11.97718631178707,
+          "close_change_pct": -36.66666666666666,
+          "ma20": 7.005,
+          "ma60": 8.2595,
+          "position_pct": 8.935361216730051,
           "support_zones": [
             {
               "low": 6.1491,
@@ -354,44 +345,44 @@
           },
           "dense_price_zones": [
             {
-              "low": 7.8008,
-              "high": 8.05,
-              "center": 7.9617,
-              "closes": 6,
+              "low": 7.9501,
+              "high": 8.2209,
+              "center": 8.0543,
+              "closes": 7,
               "relation": "above",
               "last_date": "2026-11-06"
             },
             {
-              "low": 7.6118,
-              "high": 7.839,
-              "center": 7.752,
+              "low": 6.5272,
+              "high": 6.7636,
+              "center": 6.635,
+              "closes": 6,
+              "relation": "current",
+              "last_date": "2026-12-07"
+            },
+            {
+              "low": 7.562,
+              "high": 7.8088,
+              "center": 7.712,
               "closes": 5,
               "relation": "above",
               "last_date": "2026-11-13"
             },
             {
-              "low": 8.3978,
-              "high": 8.643,
-              "center": 8.522,
-              "closes": 5,
-              "relation": "above",
-              "last_date": "2026-10-20"
-            },
-            {
-              "low": 9.0048,
-              "high": 9.2661,
-              "center": 9.1,
+              "low": 7.1341,
+              "high": 7.3465,
+              "center": 7.2375,
               "closes": 4,
               "relation": "above",
-              "last_date": "2026-10-13"
+              "last_date": "2026-12-03"
             },
             {
-              "low": 6.7759,
-              "high": 7.0249,
-              "center": 6.9167,
-              "closes": 3,
-              "relation": "current",
-              "last_date": "2026-12-04"
+              "low": 8.3978,
+              "high": 8.6028,
+              "center": 8.5025,
+              "closes": 4,
+              "relation": "above",
+              "last_date": "2026-10-20"
             }
           ],
           "volume_profile_method": "daily_typical_price_approx",
@@ -399,48 +390,48 @@
           "volume_profile_zones": [
             {
               "low": 6.9418,
-              "high": 7.1757,
-              "center": 7.031,
-              "volume_share_pct": 11.45,
-              "days": 5,
+              "high": 7.1388,
+              "center": 7.021,
+              "volume_share_pct": 10.41,
+              "days": 4,
               "relation": "above",
               "last_date": "2026-12-04"
+            },
+            {
+              "low": 6.5637,
+              "high": 6.7368,
+              "center": 6.6435,
+              "volume_share_pct": 10.12,
+              "days": 6,
+              "relation": "current",
+              "last_date": "2026-12-07"
             },
             {
               "low": 7.7544,
               "high": 7.9596,
               "center": 7.8669,
-              "volume_share_pct": 8.84,
+              "volume_share_pct": 8.78,
               "days": 8,
               "relation": "above",
               "last_date": "2026-11-11"
             },
             {
-              "low": 6.5637,
-              "high": 6.7134,
-              "center": 6.6311,
-              "volume_share_pct": 8.45,
-              "days": 5,
-              "relation": "below",
-              "last_date": "2026-11-30"
-            },
-            {
-              "low": 9.5653,
-              "high": 9.8356,
-              "center": 9.6956,
-              "volume_share_pct": 6.91,
-              "days": 3,
-              "relation": "above",
-              "last_date": "2026-09-22"
-            },
-            {
               "low": 10.3779,
               "high": 10.596,
               "center": 10.4715,
-              "volume_share_pct": 6.63,
+              "volume_share_pct": 6.58,
               "days": 2,
               "relation": "above",
               "last_date": "2026-09-10"
+            },
+            {
+              "low": 9.5321,
+              "high": 9.6815,
+              "center": 9.6077,
+              "volume_share_pct": 5.95,
+              "days": 4,
+              "relation": "above",
+              "last_date": "2026-09-22"
             }
           ]
         }
@@ -451,17 +442,17 @@
     },
     "600192": {
       "name": "长城电工",
-      "price": 5.88,
-      "prev_close": 6.16,
-      "open": 6.19,
-      "high": 6.21,
-      "low": 5.86,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price": 5.78,
+      "prev_close": 5.88,
+      "open": 5.85,
+      "high": 5.94,
+      "low": 5.71,
+      "price_time": "2026-12-07T15:34:58+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 5.88,
-        "tencent": 5.88
+        "sina": 5.78,
+        "tencent": 5.78
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -488,7 +479,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": -201205672.23,
         "nonrecurring_profit_share_pct": 1.7484,
         "core_profit_notice_date": "2026-10-30",
@@ -496,24 +489,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 5.88,
+        "last_date": "2026-12-07",
+        "last_close": 5.78,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 7.15,
+        "high_20d": 7.11,
         "low_20d": 5.36,
-        "close_change_5d_pct": -1.176470588235301,
-        "close_change_7d_pct": 8.088235294117641,
-        "close_change_20d_pct": -14.035087719298245,
+        "close_change_5d_pct": -2.529510961214154,
+        "close_change_7d_pct": 5.860805860805862,
+        "close_change_20d_pct": -17.780938833570413,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 5.95
-          },
           {
             "date": "2026-12-01",
             "close": 5.93
@@ -529,23 +518,27 @@
           {
             "date": "2026-12-04",
             "close": 5.88
+          },
+          {
+            "date": "2026-12-07",
+            "close": 5.78
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -0.84,
-          "return_5d_pct": 2.08,
-          "return_20d_pct": -14.04,
-          "volume_ratio_1d": 0.805
+          "data_date": "2026-12-07",
+          "return_3d_pct": -4.3,
+          "return_5d_pct": -2.86,
+          "return_20d_pct": -15.5,
+          "volume_ratio_1d": 0.67
         },
         "structure_60d": {
           "points": 60,
           "high": 8.78,
           "low": 5.36,
-          "close_change_pct": -19.11966987620357,
-          "ma20": 6.173,
-          "ma60": 7.098833333333333,
-          "position_pct": 15.204678362573091,
+          "close_change_pct": -19.27374301675977,
+          "ma20": 6.12,
+          "ma60": 7.074,
+          "position_pct": 12.280701754385966,
           "support_zones": [
             {
               "low": 5.3332,
@@ -603,7 +596,7 @@
                 "date": "2026-10-09",
                 "type": "low",
                 "price": 6.82,
-                "label": "LL"
+                "label": null
               },
               {
                 "date": "2026-10-13",
@@ -646,92 +639,92 @@
           "dense_price_zones": [
             {
               "low": 7.5122,
-              "high": 7.7485,
-              "center": 7.6256,
-              "closes": 9,
+              "high": 7.7284,
+              "center": 7.615,
+              "closes": 8,
               "relation": "above",
               "last_date": "2026-10-29"
             },
             {
-              "low": 6.9949,
-              "high": 7.2058,
-              "center": 7.12,
-              "closes": 6,
-              "relation": "above",
-              "last_date": "2026-11-11"
-            },
-            {
-              "low": 7.1541,
-              "high": 7.3063,
-              "center": 7.2217,
+              "low": 7.1341,
+              "high": 7.2862,
+              "center": 7.205,
               "closes": 6,
               "relation": "above",
               "last_date": "2026-10-09"
             },
             {
-              "low": 7.7411,
-              "high": 7.9294,
-              "center": 7.814,
+              "low": 6.6068,
+              "high": 6.834,
+              "center": 6.71,
+              "closes": 5,
+              "relation": "above",
+              "last_date": "2026-11-13"
+            },
+            {
+              "low": 6.9949,
+              "high": 7.1958,
+              "center": 7.11,
+              "closes": 5,
+              "relation": "above",
+              "last_date": "2026-11-11"
+            },
+            {
+              "low": 7.6715,
+              "high": 7.849,
+              "center": 7.778,
               "closes": 5,
               "relation": "above",
               "last_date": "2026-10-19"
-            },
-            {
-              "low": 5.9003,
-              "high": 6.0702,
-              "center": 5.98,
-              "closes": 4,
-              "relation": "current",
-              "last_date": "2026-12-02"
             }
           ],
           "volume_profile_method": "daily_typical_price_approx",
           "volume_profile_unit": "shares",
           "volume_profile_zones": [
             {
-              "low": 7.5918,
-              "high": 7.7519,
-              "center": 7.6824,
-              "volume_share_pct": 19.2,
-              "days": 10,
+              "low": 8.0263,
+              "high": 8.2443,
+              "center": 8.1467,
+              "volume_share_pct": 19.57,
+              "days": 5,
+              "relation": "above",
+              "last_date": "2026-10-28"
+            },
+            {
+              "low": 7.6715,
+              "high": 7.906,
+              "center": 7.7757,
+              "volume_share_pct": 14.76,
+              "days": 7,
               "relation": "above",
               "last_date": "2026-10-29"
             },
             {
-              "low": 8.1093,
-              "high": 8.2443,
-              "center": 8.1829,
-              "volume_share_pct": 13.34,
-              "days": 3,
+              "low": 7.5918,
+              "high": 7.7418,
+              "center": 7.6709,
+              "volume_share_pct": 13.74,
+              "days": 7,
               "relation": "above",
-              "last_date": "2026-10-26"
-            },
-            {
-              "low": 8.0131,
-              "high": 8.1103,
-              "center": 8.0628,
-              "volume_share_pct": 9.67,
-              "days": 3,
-              "relation": "above",
-              "last_date": "2026-10-28"
+              "last_date": "2026-10-21"
             },
             {
               "low": 8.2585,
               "high": 8.4654,
               "center": 8.3754,
-              "volume_share_pct": 9.63,
+              "volume_share_pct": 9.66,
               "days": 2,
               "relation": "above",
               "last_date": "2026-10-27"
             },
             {
-              "low": 7.688,
-              "high": 7.906,
-              "center": 7.8143,
-              "volume_share_pct": 9.21,
-              "days": 4,
+              "low": 6.7826,
+              "high": 7.0048,
+              "center": 6.9322,
+              "volume_share_pct": 6.31,
+              "days": 5,
               "relation": "above",
-              "last_date": "2026-10-14"
+              "last_date": "2026-11-12"
             }
           ]
         }
@@ -747,7 +740,7 @@
       "open": 0.0,
       "high": 0.0,
       "low": 0.0,
-      "price_time": "2026-12-04T09:00:00+08:00",
+      "price_time": "2026-12-07T09:00:00+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
@@ -765,12 +758,13 @@
           "financial": null
         },
         "warnings": [
-          "financial_unavailable"
+          "financial_unavailable",
+          "valuation_unavailable"
         ]
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
+        "last_date": "2026-12-07",
         "last_close": 0.16,
         "history_confidence": "invalid",
         "history_warnings": [
@@ -784,10 +778,6 @@
         "close_change_7d_pct": 0.0,
         "close_change_20d_pct": 0.0,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 0.16
-          },
           {
             "date": "2026-12-01",
             "close": 0.16
@@ -803,10 +793,14 @@
           {
             "date": "2026-12-04",
             "close": 0.16
+          },
+          {
+            "date": "2026-12-07",
+            "close": 0.16
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
+          "data_date": "2026-12-07",
           "return_3d_pct": 0.0,
           "return_5d_pct": 0.0,
           "return_20d_pct": 0.0,
@@ -815,12 +809,19 @@
         "structure_60d": {
           "points": 60,
           "high": 0.16,
-          "low": 0.14,
+          "low": 0.16,
           "close_change_pct": 0.0,
           "ma20": 0.16,
           "ma60": 0.16,
-          "position_pct": 100.0,
+          "position_pct": 50.0,
           "support_zones": [
+            {
+              "low": 0.0,
+              "high": 0.0,
+              "center": 0.0,
+              "touches": 1,
+              "last_touch_date": "2026-12-03"
+            },
             {
               "low": 0.0,
               "high": 0.0,
@@ -834,13 +835,6 @@
               "center": 0.0,
               "touches": 1,
               "last_touch_date": "2026-12-01"
-            },
-            {
-              "low": 0.0,
-              "high": 0.0,
-              "center": 0.0,
-              "touches": 1,
-              "last_touch_date": "2026-11-30"
             }
           ],
           "resistance_zones": [],
@@ -851,20 +845,8 @@
             "break_state": "insufficient",
             "invalidation": null,
             "latest_high": null,
-            "latest_low": {
-              "date": "2026-09-08",
-              "type": "low",
-              "price": 0.0,
-              "label": null
-            },
-            "pivots": [
-              {
-                "date": "2026-09-08",
-                "type": "low",
-                "price": 0.0,
-                "label": null
-              }
-            ]
+            "latest_low": null,
+            "pivots": []
           },
           "dense_price_zones": [
             {
@@ -873,7 +855,7 @@
               "center": 0.16,
               "closes": 60,
               "relation": "current",
-              "last_date": "2026-12-04"
+              "last_date": "2026-12-07"
             }
           ],
           "volume_profile_method": "daily_typical_price_approx",
@@ -887,17 +869,17 @@
     },
     "600195": {
       "name": "中牧股份",
-      "price": 5.53,
-      "prev_close": 5.69,
-      "open": 5.66,
-      "high": 5.7,
+      "price": 5.56,
+      "prev_close": 5.53,
+      "open": 5.52,
+      "high": 5.62,
       "low": 5.5,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price_time": "2026-12-07T15:00:02+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 5.53,
-        "tencent": 5.53
+        "sina": 5.56,
+        "tencent": 5.56
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -924,7 +906,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": 112159371.87,
         "nonrecurring_profit_share_pct": -92.478,
         "core_profit_notice_date": "2026-10-28",
@@ -932,24 +916,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 5.53,
+        "last_date": "2026-12-07",
+        "last_close": 5.56,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 6.33,
+        "high_20d": 6.3,
         "low_20d": 5.5,
-        "close_change_5d_pct": -3.321678321678312,
-        "close_change_7d_pct": -0.8960573476702427,
-        "close_change_20d_pct": -11.378205128205131,
+        "close_change_5d_pct": -1.9400352733686121,
+        "close_change_7d_pct": 0.18018018018017834,
+        "close_change_20d_pct": -10.177705977382889,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 5.72
-          },
           {
             "date": "2026-12-01",
             "close": 5.67
@@ -965,23 +945,27 @@
           {
             "date": "2026-12-04",
             "close": 5.53
+          },
+          {
+            "date": "2026-12-07",
+            "close": 5.56
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -2.47,
-          "return_5d_pct": -2.98,
-          "return_20d_pct": -11.8,
-          "volume_ratio_1d": 1.296
+          "data_date": "2026-12-07",
+          "return_3d_pct": -1.59,
+          "return_5d_pct": -2.8,
+          "return_20d_pct": -10.9,
+          "volume_ratio_1d": 0.937
         },
         "structure_60d": {
           "points": 60,
           "high": 7.22,
           "low": 5.5,
-          "close_change_pct": -19.85507246376812,
-          "ma20": 5.863,
-          "ma60": 6.364333333333334,
-          "position_pct": 1.7441860465116426,
+          "close_change_pct": -21.02272727272728,
+          "ma20": 5.829,
+          "ma60": 6.342,
+          "position_pct": 3.4883720930232336,
           "support_zones": [
             {
               "low": 5.445,
@@ -1007,11 +991,11 @@
               "last_touch_date": "2026-11-09"
             },
             {
-              "low": 7.1839,
-              "high": 7.2561,
-              "center": 7.22,
-              "touches": 2,
-              "last_touch_date": "2026-09-09"
+              "low": 5.6826,
+              "high": 5.7974,
+              "center": 5.74,
+              "touches": 1,
+              "last_touch_date": "2026-12-01"
             }
           ],
           "structure_evolution": {
@@ -1088,93 +1072,93 @@
           },
           "dense_price_zones": [
             {
-              "low": 6.5471,
-              "high": 6.7435,
-              "center": 6.6505,
-              "closes": 19,
+              "low": 6.6068,
+              "high": 6.8139,
+              "center": 6.6828,
+              "closes": 18,
               "relation": "above",
               "last_date": "2026-10-26"
             },
             {
-              "low": 6.0496,
-              "high": 6.2611,
-              "center": 6.1378,
+              "low": 5.9899,
+              "high": 6.1707,
+              "center": 6.08,
               "closes": 9,
               "relation": "above",
-              "last_date": "2026-11-17"
+              "last_date": "2026-11-18"
             },
             {
-              "low": 5.5521,
-              "high": 5.7586,
-              "center": 5.6787,
-              "closes": 8,
-              "relation": "current",
+              "low": 5.6417,
+              "high": 5.839,
+              "center": 5.7157,
+              "closes": 7,
+              "relation": "above",
               "last_date": "2026-12-03"
             },
             {
-              "low": 6.6964,
-              "high": 6.8842,
-              "center": 6.7767,
-              "closes": 6,
+              "low": 6.1292,
+              "high": 6.3315,
+              "center": 6.2343,
+              "closes": 7,
               "relation": "above",
-              "last_date": "2026-10-09"
+              "last_date": "2026-11-10"
             },
             {
-              "low": 5.8904,
-              "high": 6.0501,
-              "center": 5.995,
-              "closes": 4,
+              "low": 6.5073,
+              "high": 6.6531,
+              "center": 6.5983,
+              "closes": 6,
               "relation": "above",
-              "last_date": "2026-11-19"
+              "last_date": "2026-10-23"
             }
           ],
           "volume_profile_method": "daily_typical_price_approx",
           "volume_profile_unit": "shares",
           "volume_profile_zones": [
             {
-              "low": 6.5571,
-              "high": 6.7703,
-              "center": 6.6671,
-              "volume_share_pct": 33.32,
-              "days": 21,
+              "low": 6.5272,
+              "high": 6.7234,
+              "center": 6.635,
+              "volume_share_pct": 22.74,
+              "days": 15,
               "relation": "above",
               "last_date": "2026-10-26"
             },
             {
-              "low": 6.0662,
-              "high": 6.2745,
-              "center": 6.1719,
-              "volume_share_pct": 16.51,
-              "days": 11,
+              "low": 6.6599,
+              "high": 6.8675,
+              "center": 6.7275,
+              "volume_share_pct": 17.17,
+              "days": 10,
               "relation": "above",
-              "last_date": "2026-11-17"
+              "last_date": "2026-10-12"
             },
             {
-              "low": 5.6151,
-              "high": 5.7486,
-              "center": 5.6749,
-              "volume_share_pct": 11.55,
-              "days": 7,
-              "relation": "above",
-              "last_date": "2026-12-03"
+              "low": 5.5322,
+              "high": 5.7218,
+              "center": 5.634,
+              "volume_share_pct": 13.94,
+              "days": 9,
+              "relation": "current",
+              "last_date": "2026-12-07"
             },
             {
-              "low": 6.7229,
-              "high": 6.9244,
-              "center": 6.8396,
-              "volume_share_pct": 9.78,
-              "days": 5,
+              "low": 6.0264,
+              "high": 6.2109,
+              "center": 6.1221,
+              "volume_share_pct": 13.89,
+              "days": 9,
               "relation": "above",
-              "last_date": "2026-09-22"
+              "last_date": "2026-11-18"
             },
             {
-              "low": 7.1209,
-              "high": 7.1924,
-              "center": 7.1567,
-              "volume_share_pct": 5.63,
-              "days": 2,
+              "low": 6.1922,
+              "high": 6.3047,
+              "center": 6.2449,
+              "volume_share_pct": 8.52,
+              "days": 6,
               "relation": "above",
-              "last_date": "2026-09-09"
+              "last_date": "2026-11-10"
             }
           ]
         }
@@ -1185,17 +1169,17 @@
     },
     "600196": {
       "name": "复星医药",
-      "price": 20.73,
-      "prev_close": 21.06,
-      "open": 21.19,
-      "high": 21.19,
-      "low": 20.63,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price": 21.24,
+      "prev_close": 20.73,
+      "open": 20.88,
+      "high": 21.25,
+      "low": 20.7,
+      "price_time": "2026-12-07T15:34:58+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 20.73,
-        "tencent": 20.73
+        "sina": 21.24,
+        "tencent": 21.24
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -1222,7 +1206,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": 1705668606.18,
         "nonrecurring_profit_share_pct": 36.0572,
         "core_profit_notice_date": "2026-10-28",
@@ -1230,24 +1216,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 20.73,
+        "last_date": "2026-12-07",
+        "last_close": 21.24,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 23.73,
+        "high_20d": 23.55,
         "low_20d": 20.08,
-        "close_change_5d_pct": -2.6760563380281654,
-        "close_change_7d_pct": -1.6603415559772183,
-        "close_change_20d_pct": -10.298572046733012,
+        "close_change_5d_pct": 0.047103155911432104,
+        "close_change_7d_pct": 2.21366698748795,
+        "close_change_20d_pct": -9.230769230769232,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 21.3
-          },
           {
             "date": "2026-12-01",
             "close": 21.23
@@ -1263,24 +1245,35 @@
           {
             "date": "2026-12-04",
             "close": 20.73
+          },
+          {
+            "date": "2026-12-07",
+            "close": 21.24
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -2.36,
-          "return_5d_pct": -3.13,
-          "return_20d_pct": -12.09,
-          "volume_ratio_1d": 0.801
+          "data_date": "2026-12-07",
+          "return_3d_pct": 0.47,
+          "return_5d_pct": -0.28,
+          "return_20d_pct": -8.09,
+          "volume_ratio_1d": 1.019
         },
         "structure_60d": {
           "points": 60,
           "high": 24.24,
           "low": 20.08,
-          "close_change_pct": -7.206803939122652,
-          "ma20": 21.4765,
-          "ma60": 22.4175,
-          "position_pct": 15.62500000000005,
+          "close_change_pct": -6.2251655629139035,
+          "ma20": 21.383,
+          "ma60": 22.399166666666666,
+          "position_pct": 27.884615384615387,
           "support_zones": [
+            {
+              "low": 21.3925,
+              "high": 21.708,
+              "center": 21.55,
+              "touches": 2,
+              "last_touch_date": "2026-09-17"
+            },
             {
               "low": 19.9796,
               "high": 20.502,
@@ -1291,10 +1284,10 @@
           ],
           "resistance_zones": [
             {
-              "low": 22.6562,
+              "low": 22.9248,
               "high": 23.9089,
-              "center": 23.3771,
-              "touches": 7,
+              "center": 23.4783,
+              "touches": 6,
               "last_touch_date": "2026-11-16"
             },
             {
@@ -1394,12 +1387,12 @@
               "last_date": "2026-11-12"
             },
             {
-              "low": 22.1984,
-              "high": 22.7934,
-              "center": 22.4925,
+              "low": 20.9547,
+              "high": 21.708,
+              "center": 21.2563,
               "closes": 8,
-              "relation": "above",
-              "last_date": "2026-11-16"
+              "relation": "current",
+              "last_date": "2026-12-07"
             },
             {
               "low": 23.2731,
@@ -1410,19 +1403,19 @@
               "last_date": "2026-11-10"
             },
             {
-              "low": 20.9547,
-              "high": 21.708,
-              "center": 21.2586,
+              "low": 22.1984,
+              "high": 22.7934,
+              "center": 22.5143,
               "closes": 7,
               "relation": "above",
-              "last_date": "2026-12-03"
+              "last_date": "2026-11-16"
             },
             {
               "low": 20.6065,
               "high": 20.9241,
               "center": 20.7633,
               "closes": 6,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-12-04"
             }
           ],
@@ -1433,7 +1426,7 @@
               "low": 22.6329,
               "high": 23.4299,
               "center": 23.0202,
-              "volume_share_pct": 29.36,
+              "volume_share_pct": 29.14,
               "days": 19,
               "relation": "above",
               "last_date": "2026-11-12"
@@ -1442,35 +1435,35 @@
               "low": 23.22,
               "high": 23.9391,
               "center": 23.5853,
-              "volume_share_pct": 18.11,
+              "volume_share_pct": 17.98,
               "days": 10,
               "relation": "above",
               "last_date": "2026-11-10"
             },
             {
+              "low": 20.958,
+              "high": 21.4299,
+              "center": 21.1581,
+              "volume_share_pct": 15.51,
+              "days": 7,
+              "relation": "current",
+              "last_date": "2026-12-07"
+            },
+            {
               "low": 20.3909,
               "high": 21.0078,
               "center": 20.7551,
-              "volume_share_pct": 14.63,
+              "volume_share_pct": 14.52,
               "days": 7,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-12-04"
             },
             {
-              "low": 20.9978,
-              "high": 21.4299,
-              "center": 21.1713,
-              "volume_share_pct": 13.71,
-              "days": 6,
-              "relation": "above",
-              "last_date": "2026-12-03"
-            },
-            {
-              "low": 22.2449,
+              "low": 22.3842,
               "high": 22.857,
-              "center": 22.575,
-              "volume_share_pct": 12.49,
-              "days": 9,
+              "center": 22.5972,
+              "volume_share_pct": 11.25,
+              "days": 8,
               "relation": "above",
               "last_date": "2026-11-16"
             }
@@ -1483,17 +1476,17 @@
     },
     "600197": {
       "name": "伊力特",
-      "price": 8.68,
-      "prev_close": 8.71,
-      "open": 8.7,
-      "high": 9.0,
-      "low": 8.64,
-      "price_time": "2026-12-04T15:00:00+08:00",
+      "price": 8.88,
+      "prev_close": 8.68,
+      "open": 8.77,
+      "high": 8.91,
+      "low": 8.67,
+      "price_time": "2026-12-07T15:00:01+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 8.68,
-        "tencent": 8.68
+        "sina": 8.88,
+        "tencent": 8.88
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -1520,7 +1513,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": 45511487.71,
         "nonrecurring_profit_share_pct": 19.3983,
         "core_profit_notice_date": "2026-10-28",
@@ -1528,24 +1523,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 8.68,
+        "last_date": "2026-12-07",
+        "last_close": 8.88,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 9.48,
+        "high_20d": 9.46,
         "low_20d": 8.12,
-        "close_change_5d_pct": 1.5204678362572999,
-        "close_change_7d_pct": 5.339805825242716,
-        "close_change_20d_pct": -7.757704569606805,
+        "close_change_5d_pct": 1.6018306636155666,
+        "close_change_7d_pct": 8.95705521472394,
+        "close_change_20d_pct": -5.4313099041533475,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 8.55
-          },
           {
             "date": "2026-12-01",
             "close": 8.74
@@ -1561,24 +1552,35 @@
           {
             "date": "2026-12-04",
             "close": 8.68
+          },
+          {
+            "date": "2026-12-07",
+            "close": 8.88
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -0.69,
-          "return_5d_pct": 2.12,
-          "return_20d_pct": -7.95,
-          "volume_ratio_1d": 1.484
+          "data_date": "2026-12-07",
+          "return_3d_pct": 0.91,
+          "return_5d_pct": 3.86,
+          "return_20d_pct": -5.63,
+          "volume_ratio_1d": 1.755
         },
         "structure_60d": {
           "points": 60,
           "high": 10.04,
           "low": 8.12,
-          "close_change_pct": -10.51546391752577,
-          "ma20": 8.807,
-          "ma60": 9.186166666666667,
-          "position_pct": 29.166666666666696,
+          "close_change_pct": -8.923076923076911,
+          "ma20": 8.7805,
+          "ma60": 9.1725,
+          "position_pct": 39.583333333333414,
           "support_zones": [
+            {
+              "low": 8.7858,
+              "high": 8.9646,
+              "center": 8.875,
+              "touches": 2,
+              "last_touch_date": "2026-10-30"
+            },
             {
               "low": 8.0388,
               "high": 8.2012,
@@ -1674,18 +1676,18 @@
           },
           "dense_price_zones": [
             {
-              "low": 9.2535,
+              "low": 9.2435,
               "high": 9.5374,
-              "center": 9.3941,
-              "closes": 22,
+              "center": 9.3854,
+              "closes": 24,
               "relation": "above",
               "last_date": "2026-11-10"
             },
             {
               "low": 9.0246,
-              "high": 9.3364,
-              "center": 9.1994,
-              "closes": 16,
+              "high": 9.3264,
+              "center": 9.1864,
+              "closes": 14,
               "relation": "above",
               "last_date": "2026-11-17"
             },
@@ -1698,12 +1700,12 @@
               "last_date": "2026-12-04"
             },
             {
-              "low": 9.5221,
-              "high": 9.7987,
-              "center": 9.664,
-              "closes": 5,
-              "relation": "above",
-              "last_date": "2026-11-05"
+              "low": 8.8356,
+              "high": 9.0953,
+              "center": 8.95,
+              "closes": 4,
+              "relation": "current",
+              "last_date": "2026-12-07"
             },
             {
               "low": 8.358,
@@ -1718,19 +1720,19 @@
           "volume_profile_unit": "shares",
           "volume_profile_zones": [
             {
-              "low": 9.2535,
+              "low": 9.2369,
               "high": 9.5341,
-              "center": 9.3914,
-              "volume_share_pct": 35.41,
-              "days": 21,
+              "center": 9.3891,
+              "volume_share_pct": 36.23,
+              "days": 22,
               "relation": "above",
               "last_date": "2026-11-10"
             },
             {
-              "low": 9.018,
-              "high": 9.3297,
-              "center": 9.1952,
-              "volume_share_pct": 16.7,
+              "low": 8.9981,
+              "high": 9.3096,
+              "center": 9.1714,
+              "volume_share_pct": 18.41,
               "days": 15,
               "relation": "above",
               "last_date": "2026-11-17"
@@ -1738,9 +1740,9 @@
             {
               "low": 9.479,
               "high": 9.7652,
-              "center": 9.5745,
-              "volume_share_pct": 16.2,
-              "days": 6,
+              "center": 9.5565,
+              "volume_share_pct": 13.49,
+              "days": 5,
               "relation": "above",
               "last_date": "2026-11-05"
             },
@@ -1748,19 +1750,19 @@
               "low": 8.6266,
               "high": 8.8407,
               "center": 8.7475,
-              "volume_share_pct": 9.34,
+              "volume_share_pct": 9.35,
               "days": 5,
               "relation": "current",
               "last_date": "2026-12-04"
             },
             {
-              "low": 9.7211,
-              "high": 9.9796,
-              "center": 9.8544,
-              "volume_share_pct": 7.08,
-              "days": 3,
-              "relation": "above",
-              "last_date": "2026-09-10"
+              "low": 8.3116,
+              "high": 8.5693,
+              "center": 8.4386,
+              "volume_share_pct": 7.38,
+              "days": 5,
+              "relation": "below",
+              "last_date": "2026-11-30"
             }
           ]
         }
@@ -1771,17 +1773,17 @@
     },
     "600198": {
       "name": "大唐电信",
-      "price": 8.01,
-      "prev_close": 7.28,
-      "open": 8.01,
-      "high": 8.01,
-      "low": 7.78,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price": 8.34,
+      "prev_close": 8.01,
+      "open": 7.93,
+      "high": 8.7,
+      "low": 7.68,
+      "price_time": "2026-12-07T15:34:58+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 8.01,
-        "tencent": 8.01
+        "sina": 8.34,
+        "tencent": 8.34
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -1808,7 +1810,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": -149511280.12,
         "nonrecurring_profit_share_pct": 1.5909,
         "core_profit_notice_date": "2026-10-30",
@@ -1816,24 +1820,20 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 8.01,
+        "last_date": "2026-12-07",
+        "last_close": 8.34,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
         ],
         "history_basis": "tencent_qfq_plus_live_tail",
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
-        "high_20d": 8.01,
+        "high_20d": 8.7,
         "low_20d": 5.46,
-        "close_change_5d_pct": 29.82171799027553,
-        "close_change_7d_pct": 43.54838709677418,
-        "close_change_20d_pct": 25.745682888540024,
+        "close_change_5d_pct": 38.53820598006645,
+        "close_change_7d_pct": 49.19499105545617,
+        "close_change_20d_pct": 29.302325581395337,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 6.17
-          },
           {
             "date": "2026-12-01",
             "close": 6.02
@@ -1849,23 +1849,27 @@
           {
             "date": "2026-12-04",
             "close": 8.01
+          },
+          {
+            "date": "2026-12-07",
+            "close": 8.34
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": 33.06,
-          "return_5d_pct": 33.72,
-          "return_20d_pct": 25.55,
-          "volume_ratio_1d": 6.703
+          "data_date": "2026-12-07",
+          "return_3d_pct": 25.98,
+          "return_5d_pct": 35.17,
+          "return_20d_pct": 30.93,
+          "volume_ratio_1d": 9.572
         },
         "structure_60d": {
           "points": 60,
-          "high": 8.26,
+          "high": 8.7,
           "low": 5.46,
-          "close_change_pct": 6.233421750663126,
-          "ma20": 6.251,
-          "ma60": 6.850833333333333,
-          "position_pct": 91.07142857142857,
+          "close_change_pct": 10.026385224274414,
+          "ma20": 6.3495,
+          "ma60": 6.864166666666667,
+          "position_pct": 88.8888888888889,
           "support_zones": [
             {
               "low": 6.5172,
@@ -2013,28 +2017,37 @@
           "volume_profile_unit": "shares",
           "volume_profile_zones": [
             {
+              "low": 8.1988,
+              "high": 8.2812,
+              "center": 8.24,
+              "volume_share_pct": 14.97,
+              "days": 1,
+              "relation": "current",
+              "last_date": "2026-12-07"
+            },
+            {
               "low": 7.9036,
               "high": 8.1204,
               "center": 7.9942,
-              "volume_share_pct": 15.64,
+              "volume_share_pct": 13.54,
               "days": 4,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-09-14"
             },
             {
               "low": 7.7842,
               "high": 7.973,
               "center": 7.9076,
-              "volume_share_pct": 12.11,
+              "volume_share_pct": 10.49,
               "days": 2,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-12-04"
             },
             {
               "low": 6.8821,
               "high": 7.0953,
               "center": 7.0078,
-              "volume_share_pct": 12.08,
+              "volume_share_pct": 10.45,
               "days": 6,
               "relation": "below",
               "last_date": "2026-12-03"
@@ -2043,19 +2056,10 @@
               "low": 7.562,
               "high": 7.7753,
               "center": 7.6708,
-              "volume_share_pct": 9.05,
+              "volume_share_pct": 7.84,
               "days": 5,
               "relation": "below",
               "last_date": "2026-09-22"
-            },
-            {
-              "low": 6.0264,
-              "high": 6.2109,
-              "center": 6.1455,
-              "volume_share_pct": 8.81,
-              "days": 7,
-              "relation": "below",
-              "last_date": "2026-12-01"
             }
           ]
         }
@@ -2066,17 +2070,17 @@
     },
     "600199": {
       "name": "金种子酒",
-      "price": 6.92,
-      "prev_close": 6.84,
-      "open": 6.81,
-      "high": 7.13,
-      "low": 6.78,
-      "price_time": "2026-12-04T15:34:58+08:00",
+      "price": 7.18,
+      "prev_close": 6.92,
+      "open": 6.8,
+      "high": 7.36,
+      "low": 6.76,
+      "price_time": "2026-12-07T15:34:58+08:00",
       "confidence": "high",
       "primary_source": "sina",
       "source_prices": {
-        "sina": 6.92,
-        "tencent": 6.92
+        "sina": 7.18,
+        "tencent": 7.18
       },
       "fundamentals": {
         "valuation_date": "2026-12-04",
@@ -2103,7 +2107,9 @@
           "financial": "eastmoney_RPT_LICO_FN_CPD",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [],
+        "warnings": [
+          "valuation_stale_fallback"
+        ],
         "deduct_net_profit": -106687849.02,
         "nonrecurring_profit_share_pct": 8.2572,
         "core_profit_notice_date": "2026-10-31",
@@ -2111,8 +2117,8 @@
       },
       "trend": {
         "points": 65,
-        "last_date": "2026-12-04",
-        "last_close": 6.92,
+        "last_date": "2026-12-07",
+        "last_close": 7.18,
         "history_confidence": "medium",
         "history_warnings": [
           "full_refresh_older_than_10d"
@@ -2121,14 +2127,10 @@
         "last_full_refresh": "2026-09-05T15:01:52.868577+08:00",
         "high_20d": 8.2,
         "low_20d": 6.16,
-        "close_change_5d_pct": 2.976190476190488,
-        "close_change_7d_pct": 9.14826498422714,
-        "close_change_20d_pct": -9.06701708278581,
+        "close_change_5d_pct": 2.1337126600284417,
+        "close_change_7d_pct": 11.838006230529597,
+        "close_change_20d_pct": -7.235142118863058,
         "last5": [
-          {
-            "date": "2026-11-30",
-            "close": 6.72
-          },
           {
             "date": "2026-12-01",
             "close": 7.03
@@ -2144,23 +2146,27 @@
           {
             "date": "2026-12-04",
             "close": 6.92
+          },
+          {
+            "date": "2026-12-07",
+            "close": 7.18
           }
         ],
         "momentum_evidence": {
-          "data_date": "2026-12-04",
-          "return_3d_pct": -1.56,
-          "return_5d_pct": 4.06,
-          "return_20d_pct": -7.61,
-          "volume_ratio_1d": 1.152
+          "data_date": "2026-12-07",
+          "return_3d_pct": 2.28,
+          "return_5d_pct": 6.85,
+          "return_20d_pct": -5.65,
+          "volume_ratio_1d": 1.451
         },
         "structure_60d": {
           "points": 60,
           "high": 8.52,
           "low": 6.16,
-          "close_change_pct": -8.100929614873841,
-          "ma20": 7.0435,
-          "ma60": 7.195833333333334,
-          "position_pct": 32.20338983050847,
+          "close_change_pct": -3.8821954484605126,
+          "ma20": 7.022,
+          "ma60": 7.19,
+          "position_pct": 43.22033898305084,
           "support_zones": [
             {
               "low": 6.7162,
@@ -2278,14 +2284,14 @@
               "high": 7.1053,
               "center": 6.9964,
               "closes": 14,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-12-04"
             },
             {
               "low": 7.4326,
               "high": 7.6581,
-              "center": 7.5518,
-              "closes": 11,
+              "center": 7.554,
+              "closes": 10,
               "relation": "above",
               "last_date": "2026-11-16"
             },
@@ -2294,7 +2300,7 @@
               "high": 6.9445,
               "center": 6.8567,
               "closes": 9,
-              "relation": "current",
+              "relation": "below",
               "last_date": "2026-12-03"
             },
             {
@@ -2310,7 +2316,7 @@
               "high": 7.3767,
               "center": 7.3083,
               "closes": 6,
-              "relation": "above",
+              "relation": "current",
               "last_date": "2026-11-17"
             }
           ],
@@ -2318,47 +2324,47 @@
           "volume_profile_unit": "shares",
           "volume_profile_zones": [
             {
-              "low": 7.3199,
-              "high": 7.5375,
-              "center": 7.4243,
-              "volume_share_pct": 17.81,
-              "days": 9,
-              "relation": "above",
-              "last_date": "2026-11-17"
+              "low": 6.9086,
+              "high": 7.1355,
+              "center": 7.0041,
+              "volume_share_pct": 19.95,
+              "days": 15,
+              "relation": "current",
+              "last_date": "2026-12-07"
             },
             {
-              "low": 7.5089,
-              "high": 7.7184,
-              "center": 7.6172,
-              "volume_share_pct": 17.58,
+              "low": 7.4492,
+              "high": 7.6849,
+              "center": 7.5725,
+              "volume_share_pct": 17.99,
               "days": 9,
+              "relation": "above",
+              "last_date": "2026-11-11"
+            },
+            {
+              "low": 7.6217,
+              "high": 7.8591,
+              "center": 7.7496,
+              "volume_share_pct": 15.96,
+              "days": 6,
               "relation": "above",
               "last_date": "2026-11-16"
             },
             {
-              "low": 6.839,
-              "high": 7.0149,
-              "center": 6.9329,
-              "volume_share_pct": 14.08,
-              "days": 14,
-              "relation": "current",
-              "last_date": "2026-12-04"
-            },
-            {
-              "low": 7.6914,
-              "high": 7.8591,
-              "center": 7.7782,
-              "volume_share_pct": 11.85,
-              "days": 4,
+              "low": 7.2934,
+              "high": 7.5107,
+              "center": 7.3869,
+              "volume_share_pct": 12.18,
+              "days": 7,
               "relation": "above",
-              "last_date": "2026-11-13"
+              "last_date": "2026-11-17"
             },
             {
               "low": 7.8937,
-              "high": 8.05,
-              "center": 7.9617,
-              "volume_share_pct": 11.81,
-              "days": 3,
+              "high": 7.973,
+              "center": 7.9333,
+              "volume_share_pct": 7.39,
+              "days": 2,
               "relation": "above",
               "last_date": "2026-11-12"
             }
