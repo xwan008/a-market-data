@@ -95,25 +95,75 @@ class FocusTests(unittest.TestCase):
                     f.baseline("2026-11-27")
 
     def test_baseline_pins_buy_blob_and_distinguishes_no_top1(self):
+        import copy
         import json
         import tempfile
         from pathlib import Path
+        from trend_buy_handoff import TOP1_POLICY
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             (root/"research").mkdir()
             day="2026-11-27"
-            handoff={"trade_date":day,"shadow":False,"source_run_id":"run","items":[]}
-            for name,value in {"trend_registry.json":{"trade_date":day},"trend_handoff.json":{"trade_date":day,"signals":[{}]},
-                               "trend_buy_handoff.json":handoff,"trend_buy_formal_result.json":{"trade_date":day}}.items():
-                (root/"research"/name).write_text(json.dumps(value))
-            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value=handoff), patch.object(f,"validate_items",return_value=[]):
+            def write(name,value):
+                path=root/"research"/name
+                path.write_text(json.dumps(value))
+                return f.history.blob_sha(path.read_bytes())
+            write("trend_registry.json",{"trade_date":day})
+            write("trend_handoff.json",{"trade_date":day,"signals":[{}]})
+            formal={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
+                    "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
+                    "selection_policy":TOP1_POLICY,"trade_date":day,"run_id":"run",
+                    "top1_decisions":[],"top1_by_industry":[],"eligible":[]}
+            handoff={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE",
+                     "selection_policy":TOP1_POLICY,"trade_date":day,"shadow":False,
+                     "source_run_id":"run","items":[]}
+            def publish(result,rows,**overrides):
+                sha=write("trend_buy_formal_result.json",result)
+                return write("trend_buy_handoff.json",{**handoff,"source_formal_blob_sha":sha,
+                                                      "items":rows,**overrides})
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]):
+                buy_sha=publish(formal,[])
                 result=f.baseline(day)
                 self.assertEqual(result["scope_status"],"NO_TOP1")
                 self.assertEqual(result["run_id"],"run")
-                self.assertEqual(result["buy_handoff_blob_sha"],f.history.blob_sha((root/"research/trend_buy_handoff.json").read_bytes()))
+                self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
                 self.assertEqual(result["formal_result_blob_sha"],f.history.blob_sha((root/"research/trend_buy_formal_result.json").read_bytes()))
-            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value={}):
-                with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
+
+                for code,industry,name in [("600809","S340501","白酒Ⅲ"),("603233","S370403",None)]:
+                    row={"code":code,"industry_code":industry,"industry_name":name}
+                    formal["top1_decisions"].append({"industry_code":industry,"top1_code":code,
+                        "monitoring_eligible":True,"selection_status":"COMPLETE",
+                        "candidate_status":"ELIGIBLE","candidate":{**row,"prediction":{"invalid":True}}})
+                    formal["top1_by_industry"].append({"industry_code":industry,"items":[row]})
+                    formal["eligible"].append(row)
+                rows=[{**x,"rank":i,"trade_date":day} for i,x in enumerate(formal["eligible"],1)]
+                # A forecast can be absent, malformed or numerically inconsistent:
+                # the official identities must remain in the intraday scope.
+                for prediction in (None,{"prediction_zone":[1.0,2.0]}, {"prediction_zone":[1.0000000000000002,2.0]}):
+                    with self.subTest(prediction=prediction):
+                        candidate_rows=copy.deepcopy(rows)
+                        if prediction is not None:
+                            candidate_rows[0]["prediction"]=prediction
+                        buy_sha=publish(formal,candidate_rows)
+                        result=f.baseline(day)
+                        self.assertEqual(result["scope_status"],"TOP1_AVAILABLE")
+                        self.assertEqual(result["symbols"],["sh600809","sh603233"])
+                        self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
+                        self.assertIsNone(result["industries"]["sh603233"])
+                for overrides in ({"source_formal_blob_sha":"wrong"},{"source_run_id":"other"},
+                                  {"trade_date":"2026-11-26"},{"shadow":True}):
+                    with self.subTest(overrides=overrides):
+                        publish(formal,rows,**overrides)
+                        with self.assertRaisesRegex(ValueError,"BASELINE_BUY"):
+                            f.baseline(day)
+                for bad_rows in ([{**rows[0],"code":"600000"},rows[1]],[rows[0]],[rows[0],rows[0]]):
+                    publish(formal,bad_rows)
+                    with self.assertRaisesRegex(ValueError,"BASELINE_TOP1"):
+                        f.baseline(day)
+                invalid=copy.deepcopy(formal)
+                invalid["top1_decisions"][0]["monitoring_eligible"]=False
+                publish(invalid,rows)
+                with self.assertRaisesRegex(ValueError,"BASELINE_TOP1"):
                     f.baseline(day)
 
     def test_no_live_quote(self):
