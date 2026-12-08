@@ -62,7 +62,7 @@ def validate_financial_source(finance, day):
         raise ValueError("ADMISSION_F10_SOURCE_DATE_NOT_VALID_FOR_CURRENT_SIGNAL")
     return stamp
 
-def prepare(root=ROOT):
+def prepare(root=ROOT, *, objective_groups=None):
     """One frozen deterministic prescreen before model research."""
     from collections import defaultdict
     from copy import deepcopy
@@ -98,6 +98,7 @@ def prepare(root=ROOT):
         industries[row["industry_code"]].append(row["code"])
     validated_overlay={}
     evidence_counts={}
+    objective_rows={}
     for industry,codes in industries.items():
         frozen=prescreen.frozen_industry_rows(root,index,industry,day)
         eligible=set(codes)
@@ -118,6 +119,8 @@ def prepare(root=ROOT):
                 validated_overlay[row["code"]]=patch
             patched.append({**row,**patch})
         evidence_counts[industry]=count
+        if objective_groups is not None:
+            objective_rows.update({row['code']: row for row in patched})
         for row,metric in zip(peer_rows,scanner.scores(patched)):
             audit=scan_by_code[row["code"]]
             audit["fundamental_score"]=metric[0]
@@ -165,6 +168,29 @@ def prepare(root=ROOT):
         })
     if set(routes)!={g["industry_code"] for g in groups}:
         raise ValueError("ADMISSION_ALL_CONFIRMED_SW3_COVERAGE_REQUIRED")
+    # Optional transport only: a view error must not change the original admission.
+    if objective_groups is not None:
+        try:
+            from price_inputs import SelectedStockStructures
+            scoped=(SelectedStockStructures(day, root/'data/shards')
+                    if any(g['selected_codes'] for g in groups) else None)
+            packets=[]
+            for group in groups:
+                industry=group['industry_code']
+                selected=results.get(industry,{}).get('selected_candidates',[])
+                if [row['code'] for row in selected]!=group['selected_codes']:
+                    raise ValueError('MODEL_VIEW_SELECTED_SCOPE_MISMATCH')
+                packets.append({'industry_code':industry,'companies':[
+                    {'code':row['code'], 'prescreen':row,
+                     'prescreen_audit':scan_by_code[row['code']],
+                     'frozen_company':objective_rows[row['code']],
+                     'price_structure':scoped.get(row['code'],objective_rows[row['code']]),
+                     'raw_history_ref':'data/history_shards/'+row['code'][:4]+'.json'}
+                    for row in selected]})
+            objective_groups.extend(packets)
+        except Exception as exc:
+            objective_groups.clear()
+            print('OPTIONAL_MODEL_VIEW_UNAVAILABLE',repr(exc),file=sys.stderr)
     return {
         "schema_version":"trend_buy_research_admission",
         "prescreen_version":"CANONICAL",
@@ -254,16 +280,29 @@ def validate_admission(root,admission):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",type=Path,required=True)
+    ap.add_argument('--objective-output',type=Path,help='Optional ephemeral model input; never a formal artifact')
     args=ap.parse_args()
     output=args.output.resolve()
     if output.name != "latest.json" or output.parent.name != "trend_buy_candidates":
         raise ValueError("ADMISSION_ADMISSION_WRITES_TO_ITS_OWN_RESEARCH_PATH_ONLY")
-    result=prepare()
+    objective=[] if args.objective_output is not None else None
+    result=prepare(objective_groups=objective)
     validate_admission(ROOT,result)
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     readback=read(output)
     assert readback==result
+    if objective is not None:
+        try:
+            import subprocess
+            if len(objective)!=len(result['industries']):
+                raise ValueError('MODEL_VIEW_OBJECTIVE_GROUPS_MISSING')
+            snapshot={'admission':result,'groups':objective,
+                      'input_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
+            args.objective_output.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(',',':'),allow_nan=False),encoding='utf-8')
+        except Exception as exc:
+            args.objective_output.unlink(missing_ok=True)
+            print('OPTIONAL_MODEL_VIEW_UNAVAILABLE',repr(exc),file=sys.stderr)
     print("CANONICAL_FROZEN_ADMISSION",json.dumps({
         "trade_date":result["trade_date"],"industries":result["industries"],
         "research_total":result["selected_company_count"],

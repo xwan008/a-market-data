@@ -1,0 +1,76 @@
+name: Trend-buy model view regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/trend_buy_token_views.py'
+      - 'scripts/prepare_trend_buy_candidates.py'
+      - '.github/workflows/prepare-trend-buy-candidates.yml'
+      - '.github/workflows/run-trend-buy-formal.yml'
+      - 'tests/test_trend_buy_token_views.py'
+      - '.github/workflows/trend-buy-token-views.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test preservation, exceptions and source binding
+        run: python -m unittest discover -s tests -p 'test_trend_buy_token_views.py' -v
+      - name: Replay frozen official data (no publication)
+        run: |
+          python scripts/trend_buy_token_views.py e0073d90b20551187585d5da0914ee542c46491b
+          python scripts/trend_buy_token_views.py 5522042839bb621255b0c5dc01764e6e8635ccd4
+          python scripts/trend_buy_token_views.py cb375ca66bce92e6189e63f41d589e1b70caded1 --mode fund
+      - name: Install existing quote dependencies
+        run: pip install -r requirements.txt
+      - name: Exercise both production view commands on an isolated frozen checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          git clone --shared --no-checkout . "$work/fixture"
+          git -C "$work/fixture" checkout --detach 5522042839bb621255b0c5dc01764e6e8635ccd4
+          cp -a scripts/. "$work/fixture/scripts/"
+          cd "$work/fixture"
+          git add scripts
+          git -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Local read-only fixture code'
+          git update-ref refs/remotes/origin/main HEAD
+          mkdir -p "$work/trend_buy_candidates"
+          python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"
+          test -s "$work/objective.json"
+          GITHUB_RUN_ID=fixture-candidate python scripts/trend_buy_token_views.py --candidate-readback "$work/objective.json" --output "$work/candidate.json"
+          historical_run=$(python -c 'import json; print(json.load(open("research/trend_buy_formal_result.json"))["fresh_mainline_provenance"]["github_actions_run_id"])')
+          GITHUB_RUN_ID="$historical_run" python scripts/trend_buy_token_views.py --report-readback --output "$work/report.json"
+          python - "$work" <<'PY'
+          import json,sys
+          from pathlib import Path
+          from scripts import trend_buy_token_views as v
+          work=Path(sys.argv[1])
+          c=json.loads((work/'candidate.json').read_bytes())
+          r=json.loads((work/'report.json').read_bytes())
+          admission=Path(v.ADMISSION).read_bytes()
+          assert v.canonical(v.restore_admission(c))==v.canonical(json.loads(admission))
+          assert c['source_admission_blob']==v.blob(admission)
+          assert c['live_readback_verified'] and r['live_readback_verified']
+          assert r['source_blobs']['formal']==v.blob(Path(v.FORMAL).read_bytes())
+          for group in c['objective_groups']:
+              for company in group['companies']:
+                  structure=company['price_structure']
+                  assert structure['data_status']=='verified', company['code']
+                  assert structure['data_date']==c['trade_date']
+                  assert structure['history_points']>=65
+                  assert Path(company['raw_history_ref']).is_file()
+          print('ISOLATED_REPLAY_VIEW_PASS',json.dumps({'candidate_count':c['admission']['selected_company_count'],'input_view_chars':len(v.compact(c)),'objective_groups_chars':len(v.compact(c['objective_groups'])),'report_view_chars':len(v.compact(r))},ensure_ascii=False))
+          PY
+          git diff --exit-code
+      - name: Ensure no source or formal data changed
+        run: git diff --exit-code
