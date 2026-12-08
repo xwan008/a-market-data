@@ -261,6 +261,30 @@ class TrendRegistryTests(unittest.TestCase):
             "schema_version": 1, "result_kind": "a_share_trend_handoff",
             "trade_date": before["trade_date"], "signals": []}), [])
 
+    def test_legacy_exit_history_is_not_required_after_cross_day_close(self):
+        before, after = fixture()
+        # An old exited direction may reappear, but only as a newly evidenced episode.
+        before["invalidated_history"] = [{"episode_id": "N#2026-10-12",
+                                           "invalidated_trade_date": "2026-10-15"}]
+        after["trends"].append(theme("N", first=DAY))
+        self.assertNotIn("invalidated_history", after)
+        self.assertEqual(gate.validate(before, after, SHA), [])
+        after["trends"][-1]["episode_id"] = "N#2026-10-12"
+        self.assertTrue(gate.validate(before, after, SHA))
+
+    def test_same_day_legacy_exit_history_cannot_be_rewritten(self):
+        before, after = self._today_revision()
+        before["invalidated_history"] = [{"episode_id": "N#2026-10-12"}]
+        after["invalidated_history"] = copy.deepcopy(before["invalidated_history"])
+        self.assertEqual(gate.validate(before, after, SHA), [])
+        after.pop("invalidated_history")
+        self.assertIn("same_day_close_history_or_queue_rewritten",
+                      gate.validate(before, after, SHA))
+        # Once a new cross-day close has dropped the field, same-day revisions
+        # need not recreate it; all other original audit checks still apply.
+        before.pop("invalidated_history")
+        self.assertEqual(gate.validate(before, after, SHA), [])
+
     def test_same_day_requires_revision_provenance(self):
         before, after = self._today_revision()
         after["scan_audit"].pop("same_day_revisions")
