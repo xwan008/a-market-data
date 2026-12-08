@@ -98,23 +98,46 @@ class FocusTests(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
+        from trend_buy_handoff import TOP1_POLICY
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             (root/"research").mkdir()
             day="2026-11-27"
-            handoff={"trade_date":day,"shadow":False,"source_run_id":"run","items":[]}
-            for name,value in {"trend_registry.json":{"trade_date":day},"trend_handoff.json":{"trade_date":day,"signals":[{}]},
-                               "trend_buy_handoff.json":handoff,"trend_buy_formal_result.json":{"trade_date":day}}.items():
-                (root/"research"/name).write_text(json.dumps(value))
-            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value=handoff), patch.object(f,"validate_items",return_value=[]):
+            def write(name,value):
+                path=root/"research"/name
+                path.write_text(json.dumps(value))
+                return f.history.blob_sha(path.read_bytes())
+            write("trend_registry.json",{"trade_date":day})
+            write("trend_handoff.json",{"trade_date":day,"signals":[{}]})
+            formal={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
+                    "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
+                    "selection_policy":TOP1_POLICY,"trade_date":day,"run_id":"run",
+                    "top1_decisions":[],"top1_by_industry":[],"eligible":[]}
+            handoff={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE",
+                     "selection_policy":TOP1_POLICY,"trade_date":day,"shadow":False,
+                     "source_run_id":"run"}
+            def publish(rows):
+                sha=write("trend_buy_formal_result.json",formal)
+                buy_sha=write("trend_buy_handoff.json",{**handoff,"source_formal_blob_sha":sha,
+                                                      "items":rows})
                 result=f.baseline(day)
-                self.assertEqual(result["scope_status"],"NO_TOP1")
                 self.assertEqual(result["run_id"],"run")
-                self.assertEqual(result["buy_handoff_blob_sha"],f.history.blob_sha((root/"research/trend_buy_handoff.json").read_bytes()))
-                self.assertEqual(result["formal_result_blob_sha"],f.history.blob_sha((root/"research/trend_buy_formal_result.json").read_bytes()))
-            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]), patch.object(f,"project",return_value={}):
-                with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
-                    f.baseline(day)
+                self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
+                self.assertEqual(result["formal_result_blob_sha"],sha)
+                return result
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]):
+                self.assertEqual(publish([])["scope_status"],"NO_TOP1")
+                for code,industry,name in [("600809","S340501","白酒Ⅲ"),("603233","S370403",None)]:
+                    row={"code":code,"industry_code":industry,"industry_name":name}
+                    formal["top1_decisions"].append({"industry_code":industry,"top1_code":code,
+                        "monitoring_eligible":True,"selection_status":"COMPLETE",
+                        "candidate_status":"ELIGIBLE","candidate":row})
+                    formal["top1_by_industry"].append({"industry_code":industry,"items":[row]})
+                    formal["eligible"].append(row)
+                rows=[{**x,"rank":i,"trade_date":day} for i,x in enumerate(formal["eligible"],1)]
+                result=publish(rows)
+                self.assertEqual(result["scope_status"],"TOP1_AVAILABLE")
+                self.assertEqual(result["symbols"],["sh600809","sh603233"])
 
     def test_no_live_quote(self):
         self.assertEqual(f.stock_gate({"components":{}},"2026-11-27"),"QUOTE_UNAVAILABLE")

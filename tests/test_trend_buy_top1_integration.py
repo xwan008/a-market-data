@@ -4,13 +4,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 import prepare_trend_buy_candidates as intake
 import build_trend_buy_manual_research as builder
-import trend_buy_engine as engine
 
 
 class CurrentTop1IntegrationTests(unittest.TestCase):
@@ -98,18 +96,14 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             admission.write_bytes(raw)
             evidence.write_text(json.dumps(ev,ensure_ascii=False))
             research=builder.build(evidence,structure_output_path=structures,
-                                   admission_path=admission,model_top1_research=True)
+                                   admission_path=admission)
             self.assertEqual(research["mode"],"MODEL_TOP1_RESEARCH")
             technical=json.loads(structures.read_text())
-            with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
-                output=formal.generate(raw,research,technical,ev,"synthetic-only")
-            evaluate.assert_not_called()
+            output=formal.generate(raw,research,technical,ev,"synthetic-only")
             self.assertEqual([p["top1_code"] for p in output["top1_decisions"]],[p["top1_code"] for p in picks])
             self.assertEqual(output["python_top5_by_industry"],a["industries"])
             self.assertEqual([x["code"] for x in handoff.project(output,"synthetic-sha")["items"]],
                              [p["top1_code"] for p in output["top1_decisions"] if p["monitoring_eligible"]])
-            with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
-                engine.generate({**research,"mode":"FORMAL"},technical)
 
 
 if __name__=="__main__":

@@ -3,7 +3,7 @@
 
 Only frozen same-day confirmed SW3 industries, hard filtering and 65-bar
 momentum. Produces <= 5 names per industry, for NEW same-day model review.
-Never selects from earlier published Top5 and never grants READY.
+Never selects from earlier published Top5 or authorizes trades.
 """
 from __future__ import annotations
 from datetime import date

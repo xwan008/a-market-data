@@ -38,9 +38,10 @@ class FormalTop1Tests(unittest.TestCase):
 
     def test_price_only_top1_and_roster_retained(self):
         self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
-        with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
+        with patch.object(formal.model,"price_only_decision",wraps=formal.model.price_only_decision) as evaluate:
             result=self.run_formal()
-        evaluate.assert_not_called()
+        evaluate.assert_called_once()
+        self.assertEqual(evaluate.call_args.args[0]["code"],"601328")
         self.assertEqual(result["python_top5_by_industry"][0]["selected_codes"],self.f.codes)
         self.assertEqual(result["selection_policy"],formal.POLICY)
         self.assertNotIn("top5_by_theme",result)
@@ -73,9 +74,7 @@ class FormalTop1Tests(unittest.TestCase):
             f.raw=json.dumps(f.admission).encode()
             f.selections["source_blob"]=formal.model.git_blob_sha(f.raw)
         bind()
-        with patch.object(formal.engine,"evaluate_candidate",wraps=formal.engine.evaluate_candidate) as evaluate:
-            result=self.run_formal()
-        evaluate.assert_not_called()
+        result=self.run_formal()
         self.assertEqual(result["top1_decisions"][1]["selection_status"],"NO_SELECTION")
         self.assertEqual(result["top1_by_industry"][1]["items"],[])
         self.assertEqual(len(handoff.project(result,"synthetic-sha")["items"]),1)
@@ -91,7 +90,7 @@ class FormalTop1Tests(unittest.TestCase):
         f.research["selected_company_count"]=0
         self.evidence["reviews"]=[]
         bind()
-        with patch.object(formal.engine,"evaluate_candidate") as evaluate:
+        with patch.object(formal.model,"price_only_decision") as evaluate:
             result=self.run_formal()
         evaluate.assert_not_called()
         self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
@@ -100,14 +99,14 @@ class FormalTop1Tests(unittest.TestCase):
         del self.f.admission["fund_flow"]
         self.f.raw=json.dumps(self.f.admission).encode()
         self.f.selections["source_blob"]=formal.model.git_blob_sha(self.f.raw)
-        with patch.object(formal.engine,"evaluate_candidate") as evaluate:
+        with patch.object(formal.model,"price_only_decision") as evaluate:
             with self.assertRaisesRegex(ValueError,"FUND_SNAPSHOT_REQUIRED"):
                 self.run_formal()
             evaluate.assert_not_called()
 
     def test_abstention_empty_handoff(self):
         self.f.pick.update(status="INCOMPLETE",top1_code=None)
-        with patch.object(formal.engine,"evaluate_candidate") as evaluate:
+        with patch.object(formal.model,"price_only_decision") as evaluate:
             result=self.run_formal()
         evaluate.assert_not_called()
         self.assertEqual(result["coverage"]["judged"],0)
@@ -141,7 +140,7 @@ class FormalTop1Tests(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.run_formal()
 
-    def test_legacy_policy_blocked_for_all_publication_dates(self):
+    def test_noncanonical_policy_blocked_for_all_publication_dates(self):
         result=self.run_formal()
         result["top5_by_theme"]=result.pop("top1_by_industry")
         result.pop("selection_policy")
@@ -150,6 +149,26 @@ class FormalTop1Tests(unittest.TestCase):
                 result["trade_date"]=day
                 with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
                     handoff.project(result,"synthetic-sha")
+
+    def test_producer_rejects_invalid_prediction_and_identity(self):
+        self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
+        result=self.run_formal()
+        published=handoff.project(result,"synthetic-sha")
+        mutations=[
+            lambda x:x.update(rank=2),
+            lambda x:x.update(market_state="候选趋势"),
+            lambda x:x.update(code="invalid"),
+            lambda x:x.update(entry_zone=[9,10]),
+            lambda x:x["prediction"].update(prediction_zone=[8,9]),
+            lambda x:x["prediction"].update(model_source_blob="bad"),
+            lambda x:x["prediction"].update(not_buy_order=False),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                tampered=copy.deepcopy(published)
+                mutate(tampered["items"][0])
+                with self.assertRaises(ValueError):
+                    handoff.validate_items(tampered)
 
     def test_ambiguous_new_top5_field_rejected(self):
         result=self.run_formal()

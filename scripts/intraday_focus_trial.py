@@ -18,7 +18,7 @@ import intraday_focus_history as history
 import intraday_suspension as suspension
 import intraday_context_quality as context_quality
 import intraday_tencent_fund as tencent_fund
-from trend_buy_handoff import validate_items, project
+from trend_buy_handoff import monitoring_items
 from validate_trend_publication_pair import validate as validate_pair
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -117,10 +117,8 @@ def baseline(expected):
     f,formal_sha=load("trend_buy_formal_result.json")
     if h.get("trade_date")!=expected or h.get("shadow") is not False:
         raise ValueError("BASELINE_BUY_DATE_OR_MODE")
-    if project(f,formal_sha,shadow=False)!=h:
-        raise ValueError("BASELINE_BUY_PAIR")
-    rows=validate_items(h)
-    # Identity-only projection: neither historical trade plans nor v3 price forecasts enter intraday decisions.
+    rows=monitoring_items(f,formal_sha,h)
+    # Formal identity and provenance only; prediction is not a monitoring input.
     return {**source,"scope_status":"TOP1_AVAILABLE" if rows else "NO_TOP1",
             "run_id":h["source_run_id"],"buy_handoff_blob_sha":h_sha,"formal_result_blob_sha":formal_sha,
             "symbols":[symbol(x["code"]) for x in rows],
