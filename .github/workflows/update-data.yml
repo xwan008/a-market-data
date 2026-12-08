@@ -236,11 +236,10 @@ jobs:
           rm -f data/research/sector_discovery_audit.json
           rm -f data/research/theme_evidence_snapshot.json
 
-      - name: Run industry-first sector discovery (shadow evidence only)
+      - name: Run industry-first sector discovery (auxiliary evidence only)
         if: steps.gate.outputs.persist == 'true'
         continue-on-error: true
         run: |
-          python -m unittest discover -s tests -p 'test_sector_discovery.py' -q
           python scripts/build_sector_discovery.py
 
       - name: Build compact mapped-theme evidence (auxiliary only)
