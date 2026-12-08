@@ -1,4 +1,4 @@
-"""Entry-first canonical admission, frozen review and model/READY separation.
+"""Entry-first canonical admission, frozen review and frozen company research separation.
 
 Prior company reviews cannot be silently reused after the admission changes.
 """
@@ -14,22 +14,6 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 import prepare_trend_buy_candidates as intake
 import build_trend_buy_manual_research as builder
-import trend_buy_engine as engine
-
-def shape(code,priority,reason,phase="INITIATING"):
-    return {
-        "code":code,"company_name":code,"trend_name":"游戏",
-        "status":"WAIT","wait_reason":"WAIT_CONFIRMATION",
-        "transmission":"SUPPORTED","market_state":"趋势确认",
-        "trend_phase":phase,"current_price":10.0,"data_date":"2026-11-05",
-        "phase_evidence":{"fresh_break":True,"return_5d_pct":3.0,"positive_days_5d":4},
-        "technical_context":{
-            "ma20":9.8,"ma60":9.4,"volume_ratio_1d_vs_20d":1.5,
-            "close_location_pct":80,"distance_to_ma20_pct":2,
-            "relative_strength_20d_vs_market_pct":3},
-        "model_priority":priority,"model_reason":reason,
-    }
-
 
 class CanonicalAdmissionTests(unittest.TestCase):
     def require_current_paired_working_set(self):
@@ -271,35 +255,6 @@ class CanonicalAdmissionTests(unittest.TestCase):
         three[-1]["date"] = str(date.fromisoformat(two[-1]["date"])+timedelta(days=1))
         self.assertIsNone(transition_quality_evidence(three,"TRANSITION"))
 
-    def test_model_rank_can_include_remote_wait_before_nearby_group(self):
-        nearby=[shape(f"{600110+i:06d}",i+2,
-                      "同日已确认公司公告和主营逻辑，仍应由风险Gate限制交易执行")
-                for i in range(5)]
-        remote=shape("600199",1,"公司核验完成，尚待远端观察位置确认，本次不存在即时买点",
-                     phase="TRANSITION")
-        remote["technical_context"].update(ma20=15.0,ma60=16.0)
-        remote["phase_evidence"]={}
-        research={"prescreen_version":"CANONICAL",
-                  "trade_date":"2026-11-05",
-                  "companies":[{"trend_name":"游戏"}]}
-        group=engine.dynamic_top5_by_theme([],nearby+[remote],research)[0]
-        codes=[item["code"] for item in group["items"]]
-        self.assertEqual(codes[0],"600199")
-        self.assertNotIn("600114",codes)
-        self.assertEqual(len(codes),5)
-        self.assertEqual(group["items"][0]["entry_opportunity"],"TREND_WATCH_ONLY")
-
-    def test_ready_always_precedes_better_ranked_wait(self):
-        ready=shape("600120",90,"已确认完整交易形态，但仍仅属于条件性计划")
-        ready["status"]="READY"
-        wait=shape("600121",1,"候选公司模型名次更靠前，但未通过独立买点风险核验")
-        research={"prescreen_version":"CANONICAL",
-                  "trade_date":"2026-11-05",
-                  "companies":[{"trend_name":"游戏"}]}
-        group=engine.dynamic_top5_by_theme([ready],[wait],research)[0]
-        self.assertEqual([item["code"] for item in group["items"]],
-                         ["600120","600121"])
-
     def test_admission_mutation_fails_closed(self):
         self.require_current_paired_working_set()
         a=intake.prepare(ROOT)
@@ -327,20 +282,6 @@ class CanonicalAdmissionTests(unittest.TestCase):
         tampered["source"]["finance_evidence_sha256"]="not_same_file"
         with self.assertRaisesRegex(ValueError,"ADMISSION"):
             intake.validate_admission(ROOT,tampered)
-
-    def test_model_rank_changes_attention_but_not_trade_ready(self):
-        first=shape("002517",2,"经营现金流持续改善，行业持续强势，但存在较高追高风险")
-        second=shape("603444",1,"盈利质量较稳，当前价格结构需要等待回踩承接确认")
-        research={"prescreen_version":"CANONICAL","trade_date":"2026-11-05",
-                  "companies":[{"trend_name":"游戏"}]}
-        group=engine.dynamic_top5_by_theme([], [first,second],research)
-        self.assertEqual([x["code"] for x in group[0]["items"]],
-                         ["603444","002517"])
-        engine.add_attention_priorities(group,[],[first,second],research)
-        self.assertTrue(group[0]["items"][0]["attention_judgement"].startswith(
-            "模型同主题相对研究次序："))
-        self.assertEqual(group[0]["items"][0]["status"],"WAIT")
-        self.assertEqual(group[0]["items"][0]["attention_rank"],1)
 
     def test_current_reviews_do_not_cover_new_canonical_companies(self):
         self.require_current_paired_working_set()

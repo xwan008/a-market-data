@@ -4,14 +4,13 @@ import argparse
 import json
 from pathlib import Path
 try:
-    from . import research_model_top1 as model, trend_buy_engine as engine, trend_buy_handoff as handoff, freeze_trend_buy_fund_flow as funds
+    from . import research_model_top1 as model, trend_buy_handoff as handoff, freeze_trend_buy_fund_flow as funds
 except ImportError:
     import research_model_top1 as model
-    import trend_buy_engine as engine
     import trend_buy_handoff as handoff
     import freeze_trend_buy_fund_flow as funds
 
-POLICY = "MODEL_TOP1_V1_6_R1"
+POLICY = handoff.TOP1_POLICY
 
 def generate(admission_raw, research, structure, evidence, run_id, *, protected_decisions=None):
     day = research["trade_date"]
@@ -24,7 +23,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
                   "FRESH_REVIEW_SCOPE_MISMATCH")
     for review in reviews:
         model.require(review.get("review_evidence_date") == day and
-                      review.get("transmission") in engine.TRANSMISSION and
+                      review.get("transmission") in model.TRANSMISSION and
                       model.nonempty(review.get("source_review")) and
                       model.nonempty(review.get("review_basis")), "INVALID_COMPANY_REVIEW")
         for s in review.get("source_materials", []):
@@ -35,7 +34,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
     admission = json.loads(admission_raw)
     funds.validate_selections(admission, selections)
     result = model.run(admission_raw, research, structure, selections,
-                       protected_decisions=protected_decisions, price_only=True)
+                       protected_decisions=protected_decisions)
     roster = {c["code"]:c for c in research["companies"]}
     groups, focus = [], []
     states = {"eligible":[], "excluded":[], "unverified":[]}

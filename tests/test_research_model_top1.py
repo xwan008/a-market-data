@@ -43,70 +43,46 @@ class ModelTop1Test(unittest.TestCase):
     def run_model(self):
         return mod.run(self.raw, self.research, self.structure, self.selections)
 
-    def test_real_engine_wait_only_selected_no_replacement(self):
-        original = mod.engine.evaluate_candidate
-        with patch.object(mod.engine, "evaluate_candidate", wraps=original) as evaluate:
-            result = self.run_model()
-        self.assertEqual(evaluate.call_count, 1)
-        self.assertEqual(evaluate.call_args.args[0]["code"], "601328")
-        item = result["items"][0]
-        self.assertEqual(item["candidate_codes"], self.codes)
-        self.assertEqual(item["top1_code"], "601328")
-        self.assertEqual(item["risk_status"], "WAIT")
-        self.assertIsNone(item["conditional_plan"])
+    def test_only_locked_top1_is_evaluated(self):
+        with patch.object(mod,"price_only_decision",wraps=mod.price_only_decision) as evaluate:
+            result=self.run_model()
+        evaluate.assert_called_once()
+        self.assertEqual(evaluate.call_args.args[0]["code"],"601328")
+        item=result["items"][0]
+        self.assertEqual(item["candidate_codes"],self.codes)
+        self.assertEqual(item["top1_code"],"601328")
+        self.assertTrue(item["monitoring_eligible"])
+        self.assertEqual(item["candidate"]["prediction"]["prediction_status"],"UNAVAILABLE")
         self.assertFalse(result["production_eligible"])
 
-    def test_no_selection_skips_engine(self):
-        self.pick.update(status="INCOMPLETE", top1_code=None)
-        with patch.object(mod.engine, "evaluate_candidate") as evaluate:
-            result = self.run_model()
+    def test_abstention_skips_candidate_evaluation(self):
+        self.pick.update(status="INCOMPLETE",top1_code=None)
+        with patch.object(mod,"price_only_decision") as evaluate:
+            result=self.run_model()
         evaluate.assert_not_called()
-        self.assertEqual(result["risk_evaluated_count"], 0)
+        self.assertEqual(result["evaluated_count"],0)
 
-    def test_ready_plan_only_for_selected(self):
-        self.structure["companies"]["601328"]["breakout_level"]=8.95
-        self.pick["entry_assessment"]={"code":"601328","as_of_date":self.day,
-            "phase":"INITIATING","mode":"BREAKOUT","confirmation":"CONFIRMED",
-            "anchor_source":"breakout_level","anchor_price":8.95,
-            "entry_basis":"synthetic","failure_basis":"synthetic",
-            "confirmation_condition":"synthetic","avoid_condition":"synthetic"}
-        row = {"code": "601328", "status": "READY", "entry_zone": [9.0, 9.1],
-               "setup_type":"BREAKOUT","setup_stop_evidence":{"anchor_price":8.95},
-               "invalidation_price": 8.9, "wait_reason": None, "upside_to_resistance_R": 2}
-        with patch.object(mod.engine, "evaluate_candidate", return_value=row) as evaluate:
-            item = self.run_model()["items"][0]
-        self.assertEqual(evaluate.call_count, 1)
-        self.assertEqual(item["conditional_plan"]["entry_zone"], [9.0, 9.1])
-        self.assertEqual(item["route"], "RESEARCH_CONDITIONAL_ONLY")
-
-    def test_locked_recovery_copies_previous_decision_without_recompute(self):
+    def test_locked_recovery_preserves_original_prediction(self):
         old=self.run_model()["items"][0]
-        old.pop("entry_protocol_version",None)
-        old.pop("entry_assessment",None)
-        old.pop("entry_assessment_verification",None)
-        old["watch_reference"]={"legacy":True}
-        old["risk_result"].pop("entry_research_scenarios",None)
-        old["risk_result"].pop("entry_assessment_verification",None)
-        with patch.object(mod.engine,"evaluate_candidate") as evaluate:
+        self.structure["companies"]["601328"]["current_price"]=10
+        with patch.object(mod,"price_only_decision") as evaluate:
             result=mod.run(self.raw,self.research,self.structure,self.selections,
                            protected_decisions={self.pick["industry_code"]:old})
         evaluate.assert_not_called()
         self.assertEqual(result["items"][0],old)
         self.assertIsNot(result["items"][0],old)
 
-    def test_drop_and_uncertain_no_plan(self):
-        for status in ("DROP", "UNCERTAIN"):
-            with self.subTest(status=status), patch.object(
-                mod.engine, "evaluate_candidate",
-                return_value={"code": "601328", "status": status, "entry_zone": [9, 10]}) as evaluate:
-                item = self.run_model()["items"][0]
-                self.assertEqual(evaluate.call_count, 1)
-                self.assertEqual(item["top1_code"], "601328")
-                self.assertIsNone(item["conditional_plan"])
-                self.assertEqual(item["route"], "NO_MONITOR")
-                self.assertNotIn("entry_zone", item["risk_result"])
+    def test_ineligible_top1_is_not_replaced(self):
+        company=self.research["companies"][1]
+        for transmission,status in (("NOT_SUPPORTED","EXCLUDED"),("UNCERTAIN","UNVERIFIED")):
+            with self.subTest(status=status):
+                company["transmission"]=transmission
+                item=self.run_model()["items"][0]
+                self.assertEqual(item["top1_code"],"601328")
+                self.assertEqual(item["candidate_status"],status)
+                self.assertFalse(item["monitoring_eligible"])
 
-    def test_fail_closed_before_engine(self):
+    def test_fail_closed_before_candidate_evaluation(self):
         mutations = [
             lambda: self.pick.update(candidate_codes=list(reversed(self.codes))),
             lambda: self.pick.update(top1_code="600000"),
@@ -123,7 +99,7 @@ class ModelTop1Test(unittest.TestCase):
         for mutate in mutations:
             self.pick, self.selections, self.research = copy.deepcopy(state)
             self.selections["items"] = [self.pick]
-            with self.subTest(mutation=mutate), patch.object(mod.engine, "evaluate_candidate") as evaluate:
+            with self.subTest(mutation=mutate), patch.object(mod,"price_only_decision") as evaluate:
                 mutate()
                 with self.assertRaises(ValueError):
                     self.run_model()
