@@ -1,0 +1,41 @@
+name: Research trend input compaction
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'research/trend_input_compaction/**'
+      - '.github/workflows/trend-input-compaction-research.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify lossless packing and null semantics
+        run: |
+          python - <<'PY'
+          from research.trend_input_compaction.prototype import pack, unpack
+          fixtures = [
+              [],
+              [{"a":None,"b":0},{"a":None,"b":False}],
+              [{"a":None},{"b":0}],
+              [{"a":1,"b":"同一"},{"a":2,"b":"同一"}],
+          ]
+          for rows in fixtures:
+              result = unpack(pack(rows))
+              assert result == rows
+              assert all(type(x[k]) is type(y[k]) for x,y in zip(rows,result) for k in x)
+          PY
+      - name: Replay three frozen close publications
+        run: |
+          python research/trend_input_compaction/prototype.py \
+            bcf1c152be12a48b99dcb64ce905bfdec2035528 \
+            3826211b8cb92f6f60b8268b03115308b2eefd27 \
+            a74b2cc2d1b80e7dbf0627fea869522bb0d45432
