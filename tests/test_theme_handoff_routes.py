@@ -184,19 +184,27 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                                                   "trend_state": "T1", "market_state": "趋势确认",
                                                   "industry_codes": ["S110101"],
                                                   "industry_names": ["种子"]}]}
+        from trend_buy_handoff import TOP1_POLICY, project
         stock = {"code": "600105", "company_name": "测试公司", "industry_code": "S110101",
                  "industry_name": "种子", "trend_name": "测试方向", "market_state": "趋势确认",
-                 "status": "WAIT", "wait_reason": "WAIT_CONFIRMATION"}
-        formal = {"schema_version": "trend_buy_result_v2", "status": "COMPLETE",
-                  "production_eligible": True, "selection_policy": "MODEL_TOP1_V1_6_R1",
-                  "trade_date": day, "run_id": "fixture-run", "ready": [], "wait": [stock],
+                 "trend_state": "T1", "current_price": 10.0, "trend_phase": "INITIATING",
+                 "transmission": "SUPPORTED", "research_falsifier": "结构失效",
+                 "selection_reason": "合成选择", "strongest_counter": "合成反证", "falsifier": "结构失效",
+                 "prediction": {"code": "600105", "as_of_date": day, "method": "AD_MID_075_ATR_V1",
+                                "not_buy_order": True, "prediction_status": "UNAVAILABLE",
+                                "prediction_zone": None, "reason": "INCOMPLETE_FEATURES"}}
+        formal = {"schema_version": "trend_buy_result_v3", "result_kind": "a_share_trend_buy_result",
+                  "status": "COMPLETE", "mode": "FORMAL", "production_eligible": True,
+                  "selection_policy": TOP1_POLICY, "trade_date": day, "run_id": "fixture-run",
+                  "eligible": [stock],
                   "top1_by_industry": [{"industry_code": "S110101", "trend_name": "测试方向",
-                                        "items": [{"code": "600105", "reference": None}]}],
+                                        "items": [stock]}],
                   "top1_decisions": [{"industry_code": "S110101", "top1_code": "600105",
-                                      "risk_status": "WAIT"}]}
+                                      "selection_status": "COMPLETE", "candidate_status": "ELIGIBLE",
+                                      "monitoring_eligible": True, "candidate": stock}]}
         raw = json.dumps(formal, ensure_ascii=False).encode("utf-8")
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
-        handoff = focus.project(formal, sha, shadow=False)
+        handoff = project(formal, sha, shadow=False)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             research = root / "research"
@@ -209,7 +217,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
             write("trend_buy_handoff.json", handoff)
             with patch.object(focus, "ROOT", root):
                 self.assertEqual(focus.baseline(day)["symbols"], ["sh600105"])
-                # Real production projector detects a changed source hash or roster.
+                # The monitoring identity contract detects a changed source hash or roster.
                 tampered = copy.deepcopy(handoff)
                 tampered["source_formal_blob_sha"] = "0" * 40
                 write("trend_buy_handoff.json", tampered)
