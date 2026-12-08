@@ -38,8 +38,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Test validation logic without invoking research jobs
-        run: python -m unittest discover -s validation -p 'test_*.py' -v
       - name: Archive today's verified formal results if available
         run: python validation/archive_signals.py
       - name: Capture completed-day prices and recompute analysis

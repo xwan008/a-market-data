@@ -1,7 +1,7 @@
 """Independent, forward-only trend lifecycle and stock-selection observations.
 
 Never changes research/, data/, or any original algorithm.  Metrics are
-signal-close -> future-close *observations*, NOT executable READY trades.
+signal-close -> future-close *observations*, not executable trades.
 Missing days and unusable quote coverage are never interpreted as failures.
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -19,6 +20,18 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "validation"
 HORIZONS = (1, 3, 5, 10, 20)
 MIN_BASKET_COVERAGE = .9
+CURRENT_BUY_SCHEMA = "trend_buy_result_v3"
+sys.path.insert(0, str(ROOT / "scripts"))
+from trend_buy_handoff import TOP1_POLICY
+BUY_STATES = ("eligible", "excluded", "unverified")
+
+
+def current_buy_result(formal):
+    return (formal.get("schema_version") == CURRENT_BUY_SCHEMA
+            and formal.get("selection_policy") == TOP1_POLICY
+            and formal.get("status") == "COMPLETE"
+            and formal.get("mode") == "FORMAL"
+            and formal.get("production_eligible") is True)
 
 
 def load(path: Path) -> dict:
@@ -60,10 +73,12 @@ def collect_prices(base=BASE, root=ROOT, asof=None) -> str:
             for theme in universe.values():
                 track.update(theme.get("constituents") or [])
             formal = load(folder / "trend_buy_formal_result.json")
+            if not current_buy_result(formal):
+                continue
             # Include non-selected Python candidates for unbiased forward comparison.
             for group in formal.get("python_top5_by_industry", []):
                 track.update(group["selected_codes"])
-            for kind in ("ready", "wait", "uncertain", "drop", "eligible", "excluded", "unverified"):
+            for kind in BUY_STATES:
                 track.update(str(item["code"]).zfill(6) for item in formal.get(kind, []))
 
     prices, daily_returns, calendar_count = {}, [], Counter()
@@ -369,7 +384,9 @@ def compile_results(base=BASE) -> dict:
     for day, folder in days:
         formal = load(folder / "trend_buy_formal_result.json")
         universe = registry_by_day[day]
-        for status in (("eligible","excluded","unverified") if formal.get("schema_version")=="trend_buy_result_v3" else ("ready", "wait", "uncertain", "drop")):
+        if not current_buy_result(formal):
+            continue
+        for status in BUY_STATES:
             for item in formal.get(status, []):
                 code = str(item.get("code", "")).zfill(6)
                 sector = item.get("trend_name")
@@ -377,9 +394,9 @@ def compile_results(base=BASE) -> dict:
                      "company_name": item.get("company_name"), "trend_name": sector,
                      "status": "TOP1" if status=="eligible" else status.upper(), "rank": item.get("rank"),
                      "source_run_id": formal.get("run_id"),
-                     "selection_policy": formal.get("selection_policy", "LEGACY_TOP5"),
+                     "selection_policy": formal["selection_policy"],
                      "observation_only": True,
-                     "ready_trigger_simulated": False, "horizons": {}}
+                     "horizons": {}}
                 for horizon in HORIZONS:
                     result = (future_result(code, day, horizon, snapshots, calendar, last_price_day)
                               if last_price_day else {"state": "pending"})

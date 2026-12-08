@@ -59,8 +59,9 @@ class ValidationTests(unittest.TestCase):
                     "market_state": state, "constituents": ["000001"],
                     "constituents_usable": True, "universe_issues": []}})
                 save(folder / "trend_buy_formal_result.json",
-                     {"trade_date": day, "run_id": "run-" + day, "ready": [],
-                      "wait": [], "uncertain": [], "drop": []})
+                     {"trade_date": day, "run_id": "run-" + day, "schema_version": "trend_buy_result_v3",
+                      "selection_policy": "MODEL_TOP1_V1_6_R1", "status": "COMPLETE", "mode": "FORMAL",
+                      "production_eligible": True, "eligible": [], "excluded": [], "unverified": []})
                 save(base / "prices" / (day + ".json"), {
                     "trade_date": day,
                     "expected_market_calendar": [start, next_day, final],
@@ -88,7 +89,9 @@ class ValidationTests(unittest.TestCase):
                     "market_state": "趋势确认", "constituents": ["000001"],
                     "constituents_usable": True, "universe_issues": []}})
                 save(folder / "trend_buy_formal_result.json",
-                     {"trade_date": day, "ready": [], "wait": [], "uncertain": [], "drop": []})
+                     {"trade_date": day, "schema_version": "trend_buy_result_v3",
+                      "selection_policy": "MODEL_TOP1_V1_6_R1", "status": "COMPLETE", "mode": "FORMAL",
+                      "production_eligible": True, "eligible": [], "excluded": [], "unverified": []})
             save(base / "prices" / (dates[-1] + ".json"), {
                 "expected_market_calendar": dates, "market_daily_return_pct": 0,
                 "stocks": {"000001": {"close": 10, "history_basis": "qfq"}}
@@ -97,6 +100,36 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(result["closed_confirmations"], 0)
             self.assertEqual(result["censored_confirmations"], 1)
             self.assertEqual(result["trend_episodes"], 2)
+
+    def test_current_stock_metrics_exclude_retired_contract_without_losing_sector_history(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            dates = ["2026-12-01", "2026-12-02"]
+            for day in dates:
+                folder = base / "archive" / day
+                save(folder / "manifest.json", {"trade_date": day})
+                save(folder / "trend_registry.json", {"trade_date": day})
+                save(folder / "universe.json", {"板块A": {
+                    "market_state": "趋势确认", "constituents": ["600001"],
+                    "constituents_usable": True, "universe_issues": []}})
+                if day == dates[0]:
+                    formal = {"schema_version": "trend_buy_result_v2",
+                              "ready": [{"code": "600002", "trend_name": "板块A"}]}
+                else:
+                    formal = {"schema_version": "trend_buy_result_v3",
+                              "selection_policy": "MODEL_TOP1_V1_6_R1",
+                              "status": "COMPLETE", "mode": "FORMAL", "production_eligible": True,
+                              "eligible": [{"code": "600001", "trend_name": "板块A"}]}
+                save(folder / "trend_buy_formal_result.json", formal)
+                save(base / "prices" / (day + ".json"), {
+                    "expected_market_calendar": dates, "market_daily_return_pct": 0,
+                    "stocks": {"600001": {"close": 10, "history_basis": "qfq"}}})
+            result = compile_results(base)
+            self.assertEqual(result["archive_days"], 2)
+            self.assertEqual(result["trend_episodes"], 1)
+            self.assertEqual(result["stock_signals"], 1)
+            rows = json.loads((base / "results" / "stocks.json").read_text())["items"]
+            self.assertEqual([(x["code"], x["status"]) for x in rows], [("600001", "TOP1")])
 
     def test_basket_requires_near_complete_coverage(self):
         days = ["2026-10-13", "2026-10-14"]

@@ -332,9 +332,9 @@ def industry_route_confirmed(row):
 def _legacy_theme_cutover_errors(current, previous, day, *, same_day=False, source_sha=None):
     """Validate the immutable inherited baseline and independent industry reviews.
 
-    The Nov 23 same-day activation transfers already published facts, not an
-    invented industry D1 / D2 / D3 verdict. Future new episodes require their
-    own real trigger and full evidence.
+    A previously published baseline may only be continued, never introduced
+    or reconstructed in current production. New independent episodes require
+    their own real trigger and full evidence.
     """
     code = current.get("industry_code", "unknown")
     life = current.get("industry_lifecycle") or {}
@@ -368,37 +368,29 @@ def _legacy_theme_cutover_errors(current, previous, day, *, same_day=False, sour
         errors.append(f"{code}:legacy_cutover_not_a_child_verdict")
     if previous is None:
         return errors + [f"{code}:legacy_cutover_missing_prior_industry"]
-    first = not isinstance(old_base, dict)
-    if first:
-        if (not same_day or day != asof or source_sha != sha
-                or previous.get("industry_lifecycle") is not None
-                or previous.get("market_state") != initial):
-            errors.append(f"{code}:legacy_cutover_initial_provenance_invalid")
-    else:
-        frozen = (
-            "basis", "phase_origin", "legacy_theme_d123", "d123_stage",
-            "d123_decision", "d123_decision_trade_date", "asof_trade_date",
-            "source_registry_blob_sha", "industry_code", "initial_market_state",
-        )
-        if any(base.get(k) != old_base.get(k) for k in frozen):
-            errors.append(f"{code}:legacy_cutover_frozen_phase_rewritten")
+    if not isinstance(old_base, dict):
+        return errors + [f"{code}:inherited_baseline_creation_forbidden"]
+    frozen = (
+        "basis", "phase_origin", "legacy_theme_d123", "d123_stage",
+        "d123_decision", "d123_decision_trade_date", "asof_trade_date",
+        "source_registry_blob_sha", "industry_code", "initial_market_state",
+    )
+    if any(base.get(k) != old_base.get(k) for k in frozen):
+        errors.append(f"{code}:legacy_cutover_frozen_phase_rewritten")
     history = base.get("state_history")
-    previous_history = (old_base or {}).get("state_history", []) if not first else []
+    previous_history = old_base.get("state_history", [])
     if not isinstance(history, list) or not isinstance(previous_history, list):
         return errors + [f"{code}:legacy_cutover_history_invalid"]
-    if first and history:
-        errors.append(f"{code}:legacy_cutover_fabricated_same_day_history")
-    if not first and history[:len(previous_history)] != previous_history:
+    if history[:len(previous_history)] != previous_history:
         errors.append(f"{code}:legacy_cutover_history_rewritten")
     tail = history[len(previous_history):]
-    if not first:
-        if same_day:
-            if len(tail) > 1 or (tail and (
-                    tail[0].get("event") != "same_day_revision"
-                    or tail[0].get("trade_date") != day)):
-                errors.append(f"{code}:legacy_cutover_same_day_event_invalid")
-        elif len(tail) != 1 or tail[0].get("trade_date") != day:
-            errors.append(f"{code}:legacy_cutover_daily_review_missing")
+    if same_day:
+        if len(tail) > 1 or (tail and (
+                tail[0].get("event") != "same_day_revision"
+                or tail[0].get("trade_date") != day)):
+            errors.append(f"{code}:legacy_cutover_same_day_event_invalid")
+    elif len(tail) != 1 or tail[0].get("trade_date") != day:
+        errors.append(f"{code}:legacy_cutover_daily_review_missing")
     last_state, last_day = initial, asof
     for event in history:
         if (not isinstance(event, dict) or not _valid_day(event.get("trade_date"))
@@ -409,17 +401,13 @@ def _legacy_theme_cutover_errors(current, previous, day, *, same_day=False, sour
             continue
         last_state, last_day = event["to"], event["trade_date"]
     if last_state != current.get("market_state") or (
-            not first and not same_day and last_day != day):
+            not same_day and last_day != day):
         errors.append(f"{code}:legacy_cutover_current_state_mismatch")
-    if first and current.get("market_state") != initial:
-        errors.append(f"{code}:legacy_cutover_market_state_changed_on_activation")
 
     episodes = life.get("episodes")
     old_episodes = old_life.get("episodes", [])
     if not isinstance(episodes, list) or not isinstance(old_episodes, list):
         return errors + [f"{code}:legacy_cutover_episode_list_invalid"]
-    if first and episodes:
-        errors.append(f"{code}:legacy_cutover_cannot_forge_old_episodes")
     # Only one genuine new D1 can be introduced per real session.
     # Existing sessions, identity and frozen verdicts must remain immutable.
     if len(episodes) not in {len(old_episodes), len(old_episodes) + 1}:
@@ -490,11 +478,11 @@ def _legacy_theme_cutover_errors(current, previous, day, *, same_day=False, sour
     elif current.get("market_state") == "趋势确认" and verdict != "INHERITED_CONFIRMED":
         if inherited_review_phase(base)[1] != "CONFIRMED":
             errors.append(f"{code}:legacy_cutover_new_confirmation_needs_independent_episode")
-    if not first and not old_episodes:
+    if not old_episodes:
         old_phase = inherited_review_phase(old_base)
         if old_phase[1] in {"CONFIRMED", "NOT_CONFIRMED"} and inherited_review_phase(base) != old_phase:
             errors.append(f"{code}:inherited_review_frozen_verdict_rewritten")
-    if not first and not old_episodes and len(episodes) == 1:
+    if not old_episodes and len(episodes) == 1:
         _, old_verdict, _ = inherited_review_phase(old_base)
         if old_verdict == "PENDING":
             _, terminal, _ = inherited_review_phase(base)
