@@ -13,6 +13,10 @@ def compact(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False)
+
+
 def pack(rows):
     """Lossless column encoding; heterogeneous key sets retain raw records."""
     if not rows:
@@ -95,7 +99,7 @@ def write_model_input(audit_path, output_path, chunk_size=25):
         restored.extend(recovered)
         observations += len(unpack(part["daily_observations"]))
         parts.append({"part": len(parts)+1, **part})
-    if compact(restored) != compact(expected["sectors"]):
+    if canonical(restored) != canonical(expected["sectors"]):
         raise ValueError("OBJECTIVE_ROUNDTRIP_MISMATCH")
     header = {
         "trade_date": audit["trade_date"],

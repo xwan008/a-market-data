@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from scripts.build_trend_model_input import (
-    compact, expected_objective, pack, restore_objective, unpack, write_model_input,
+    canonical, compact, expected_objective, pack, restore_objective, unpack, write_model_input,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +16,7 @@ class TrendModelInputTests(unittest.TestCase):
         fixtures = [[], [{"a": None, "b": 0}, {"a": None, "b": False}],
                     [{"a": None}, {"b": 0}]]
         for rows in fixtures:
-            self.assertEqual(compact(unpack(pack(rows))), compact(rows))
+            self.assertEqual(canonical(unpack(pack(rows))), canonical(rows))
 
     def test_published_audit_roundtrip_and_phase_isolation(self):
         source = ROOT / "data/research/sector_discovery_audit.json"
@@ -40,8 +40,8 @@ class TrendModelInputTests(unittest.TestCase):
                 self.assertLessEqual(len(rows), 25)
                 sectors.extend(rows)
                 observations += len(unpack(part["daily_observations"]))
-            self.assertEqual(compact(dict(header["metadata"], sectors=sectors)),
-                             compact(expected_objective(audit)))
+            self.assertEqual(canonical(dict(header["metadata"], sectors=sectors)),
+                             canonical(expected_objective(audit)))
             self.assertEqual(len(sectors), audit["industry_count"])
             self.assertEqual(observations, header["daily_observation_count"])
             self.assertNotIn("discovery_coverage_audit", header["metadata"])
