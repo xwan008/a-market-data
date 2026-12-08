@@ -1,4 +1,4 @@
-"""Read-only research: model input and post-publication report views.
+"""Read-only model input and post-publication report views.
 
 The authoritative admission, evidence, result and handoff remain unchanged.
 No scoring, model calls, network collection, publication or state decisions.
@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
@@ -210,12 +210,81 @@ def replay(ref, mode):
     return result
 
 
+def validate_objective(snapshot, admission):
+    original = {k:v for k,v in admission.items()
+                if k not in ("fund_flow", "manual_rerun_request_id")}
+    require(canonical(snapshot["admission"]) == canonical(original),
+            "OBJECTIVE_ADMISSION_MISMATCH")
+    groups = snapshot["groups"]
+    require(len(groups) == len(admission["industries"]), "OBJECTIVE_GROUP_SCOPE")
+    for group, expected in zip(groups, admission["industries"]):
+        require(group["industry_code"] == expected["industry_code"]
+                and [x["code"] for x in group["companies"]] == expected["selected_codes"],
+                "OBJECTIVE_COMPANY_SCOPE")
+        for row in group["companies"]:
+            code = row["code"]
+            require(row["prescreen"]["code"] == row["prescreen_audit"]["code"]
+                    == row["frozen_company"]["code"] == code
+                    and row["prescreen"]["asof_date"] == admission["trade_date"],
+                    "OBJECTIVE_COMPANY_IDENTITY")
+    return groups
+
+
+def checked_main_bytes(paths):
+    """Read exact local published bytes and compare with fetched main snapshot."""
+    published = subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+    observed = subprocess.check_output(["git","rev-parse","origin/main"],cwd=ROOT,text=True).strip()
+    raw = {}
+    for path in paths:
+        raw[path] = git_bytes(published,path)
+        require(raw[path] == git_bytes(observed,path), "MAIN_READBACK_MISMATCH:"+path)
+    return published, observed, raw
+
+
+def candidate_readback(snapshot, run_id):
+    published, observed, raw = checked_main_bytes([ADMISSION])
+    admission = json.loads(raw[ADMISSION])
+    groups = validate_objective(snapshot, admission)
+    # Refuse a rebased view if its underlying objective inputs changed.
+    subprocess.check_call(["git","diff","--quiet",snapshot["input_commit"],published,"--",
+                           "data/shards","data/history_shards","data/low_risk",
+                           "data/research/core_profit_refresh_latest.json",
+                           "research/trend_handoff.json","scripts"],cwd=ROOT)
+    return {**fund_view(raw[ADMISSION]), "objective_groups":groups,
+            "input_commit":snapshot["input_commit"],"published_commit":published,
+            "readback_commit":observed,"actions_run_id":str(run_id),
+            "trade_date":admission["trade_date"],"live_readback_verified":True}
+
+
+def report_readback(run_id):
+    upstream, index = "research/trend_handoff.json", "data/low_risk/index.json"
+    published, observed, raw = checked_main_bytes([FORMAL,HANDOFF,ADMISSION,EVIDENCE,upstream,index])
+    view = publication_view(raw[FORMAL],raw[HANDOFF],raw[ADMISSION],raw[EVIDENCE],
+                            upstream_raw=raw[upstream],index_raw=raw[index])
+    require(str(view["actions_run_id"]) == str(run_id), "REPORT_ACTIONS_RUN_MISMATCH")
+    view.update(published_commit=published,readback_commit=observed,live_readback_verified=True)
+    return view
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("ref")
+    parser.add_argument("ref",nargs="?")
     parser.add_argument("--mode", choices=("both", "fund"), default="both")
+    parser.add_argument("--candidate-readback",type=Path)
+    parser.add_argument("--report-readback",action="store_true")
+    parser.add_argument("--output",type=Path)
     args = parser.parse_args()
-    print(compact(replay(args.ref, args.mode)))
+    if args.candidate_readback is not None or args.report_readback:
+        import os
+        require(args.ref is None and args.output is not None
+                and not (args.candidate_readback and args.report_readback), "VIEW_CLI_SCOPE")
+        run_id=os.environ["GITHUB_RUN_ID"]
+        view=(candidate_readback(json.loads(args.candidate_readback.read_bytes()),run_id)
+              if args.candidate_readback is not None else report_readback(run_id))
+        args.output.write_text(compact(view),encoding="utf-8")
+    else:
+        require(args.ref is not None and args.output is None,"REPLAY_CLI_SCOPE")
+        print(compact(replay(args.ref, args.mode)))
 
 
 if __name__ == "__main__":

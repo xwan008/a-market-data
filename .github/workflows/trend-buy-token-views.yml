@@ -1,11 +1,14 @@
-name: Research trend-buy model transfer views
+name: Trend-buy model view regression
 on:
   pull_request:
     branches: [main]
     paths:
-      - 'research/trend_buy_token_views/**'
+      - 'scripts/trend_buy_token_views.py'
+      - 'scripts/prepare_trend_buy_candidates.py'
+      - '.github/workflows/prepare-trend-buy-candidates.yml'
+      - '.github/workflows/run-trend-buy-formal.yml'
       - 'tests/test_trend_buy_token_views.py'
-      - '.github/workflows/trend-buy-token-views-research.yml'
+      - '.github/workflows/trend-buy-token-views.yml'
 permissions:
   contents: read
 jobs:
@@ -23,8 +26,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_trend_buy_token_views.py' -v
       - name: Replay frozen official data (no publication)
         run: |
-          python research/trend_buy_token_views/prototype.py e0073d90b20551187585d5da0914ee542c46491b
-          python research/trend_buy_token_views/prototype.py 5522042839bb621255b0c5dc01764e6e8635ccd4
-          python research/trend_buy_token_views/prototype.py cb375ca66bce92e6189e63f41d589e1b70caded1 --mode fund
+          python scripts/trend_buy_token_views.py e0073d90b20551187585d5da0914ee542c46491b
+          python scripts/trend_buy_token_views.py 5522042839bb621255b0c5dc01764e6e8635ccd4
+          python scripts/trend_buy_token_views.py cb375ca66bce92e6189e63f41d589e1b70caded1 --mode fund
       - name: Ensure no source or formal data changed
         run: git diff --exit-code

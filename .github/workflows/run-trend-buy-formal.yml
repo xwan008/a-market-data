@@ -197,3 +197,18 @@ jobs:
           assert h['source_formal_blob_sha']==sha
           print('FINAL_MAIN_HANDOFF_READBACK_OK',f['trade_date'],f['run_id'],sha,len(h['items']))
           PY
+
+      - name: Generate optional verified report view after formal readback
+        id: report_view
+        if: steps.admission.outputs.should_run == 'true'
+        continue-on-error: true
+        run: |
+          python scripts/trend_buy_token_views.py --report-readback --output /tmp/trend-buy-formal-report-view.json
+      - uses: actions/upload-artifact@v4
+        if: steps.report_view.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: trend-buy-formal-report-view
+          path: /tmp/trend-buy-formal-report-view.json
+          retention-days: 35
+          if-no-files-found: error

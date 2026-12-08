@@ -93,7 +93,8 @@ jobs:
         run: |
           cp research/trend_buy_candidates/latest.json /tmp/prior-admission.json
           python scripts/prepare_trend_buy_candidates.py \
-            --output research/trend_buy_candidates/latest.json
+            --output research/trend_buy_candidates/latest.json \
+            --objective-output /tmp/trend-buy-objective.json
           python - <<'PY'
           import json,os,sys
           from pathlib import Path
@@ -200,3 +201,21 @@ jobs:
           name: program-candidate-admission
           path: research/trend_buy_candidates/latest.json
           retention-days: 35
+
+      - name: Generate optional verified model input view after admission readback
+        id: model_view
+        if: steps.admission.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git fetch origin main --quiet
+          git show origin/main:research/trend_buy_candidates/latest.json | cmp - research/trend_buy_candidates/latest.json
+          python scripts/trend_buy_token_views.py --candidate-readback /tmp/trend-buy-objective.json --output /tmp/trend-buy-model-view.json
+      - uses: actions/upload-artifact@v4
+        if: steps.model_view.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: program-candidate-model-view
+          path: /tmp/trend-buy-model-view.json
+          retention-days: 35
+          if-no-files-found: error

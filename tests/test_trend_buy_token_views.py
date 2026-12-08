@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 
-from research.trend_buy_token_views import prototype as p
+from scripts import trend_buy_token_views as p
 
 REF = "5522042839bb621255b0c5dc01764e6e8635ccd4"
 
@@ -50,6 +50,24 @@ class TestTrendBuyTokenViews(unittest.TestCase):
         a["fund_flow"]["trade_date"] = "1999-01-01"
         with self.assertRaises(ValueError):
             p.fund_view(p.compact(a).encode())
+
+    def test_objective_scope_and_admission_binding(self):
+        admission=json.loads(self.raw)
+        original={k:v for k,v in admission.items() if k not in ("fund_flow","manual_rerun_request_id")}
+        groups=[{"industry_code":g["industry_code"],"companies":[
+            {"code":code,"prescreen":{"code":code,"asof_date":admission["trade_date"]},
+             "prescreen_audit":{"code":code},"frozen_company":{"code":code}}
+            for code in g["selected_codes"]]} for g in admission["industries"]]
+        snapshot={"admission":original,"groups":groups}
+        self.assertEqual(p.validate_objective(snapshot,admission),groups)
+        bad=copy.deepcopy(snapshot)
+        bad["admission"]["trade_date"]="1999-01-01"
+        with self.assertRaises(ValueError):
+            p.validate_objective(bad,admission)
+        bad=copy.deepcopy(snapshot)
+        next(g for g in bad["groups"] if g["companies"])["companies"].pop()
+        with self.assertRaises(ValueError):
+            p.validate_objective(bad,admission)
 
     def test_report_and_tamper(self):
         r = self.report()
