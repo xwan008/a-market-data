@@ -1,10 +1,10 @@
-"""Regression tests: experimental health must never become a formal gate."""
+"""Regression tests: formal auxiliary health must never become a trend admission or trade gate."""
 import importlib.util
 from pathlib import Path
 import unittest
 
-S = Path(__file__).resolve().parents[1] / "scripts" / "experimental_trend_health.py"
-spec = importlib.util.spec_from_file_location("experimental_trend_health", S)
+S = Path(__file__).resolve().parents[1] / "scripts" / "trend_health.py"
+spec = importlib.util.spec_from_file_location("trend_health", S)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
@@ -97,6 +97,12 @@ class HealthTest(unittest.TestCase):
         original = copy.deepcopy(registry)
         first = mod.build(registry, sector)
         second = mod.build(registry, sector, first)
+        self.assertEqual(second["schema_version"], mod.SCHEMA)
+        self.assertEqual(second["status"], "FORMAL_AUXILIARY_NON_BINDING")
+        self.assertEqual(second["parameters"]["parameter_status"], "NOT_OUT_OF_SAMPLE_VALIDATED")
+        self.assertEqual(second["latest"][0]["role"], "NON_BINDING_RESEARCH")
+        self.assertFalse(second["latest"][0]["new_position_eligibility_changed"])
+        self.assertFalse(second["latest"][0]["protection_is_trade_instruction"])
         self.assertEqual(registry, original)
         self.assertEqual(len(second["sector_history"]), 1)
         self.assertEqual(len(second["daily_observations"]), 1)

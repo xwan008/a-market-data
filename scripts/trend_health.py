@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only, experimental trend-health observations for *confirmed* A-share themes.
+"""Read-only, formal auxiliary trend-health observations for *confirmed* A-share themes.
 
 This is NOT trend discovery, formal state migration or a trading signal.
-Inputs must be a published, matching-date registry + sector audit. Historical metrics use frozen as-of audits and isolated shadow snapshots.
+Inputs must be a published, matching-date registry + sector audit. Historical metrics use frozen as-of audits and isolated historical snapshots.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 from statistics import median
 
-SCHEMA = "experimental_trend_health_v1"
+SCHEMA = "trend_health_v1"
 HISTORY_DAYS = 20
 OBSERVATION_DAYS = 120
 LABELS = {0: "正常/未触发", 1: "放缓", 2: "衰减", 3: "高风险"}
@@ -37,7 +37,7 @@ def protection_decision(health_rank, curr):
         return "防御", "ORANGE", "多维衰减或结构与广度同步走弱；暂停追高并复核保护位"
     if health_rank >= 1 or (curr["r"] < 0 and curr["b1"] <= 0.25):
         return "警戒", "YELLOW", "已出现初步退潮信号；观察承接并检查原风险计划"
-    return "持有", "GREEN", "当前未触发实验保护信号；仍须遵守原持仓风险计划"
+    return "持有", "GREEN", "当前未触发保护信号；仍须遵守原持仓风险计划"
 
 
 def finite(value):
@@ -177,7 +177,7 @@ def recover_history(day):
         try:
             recovered.append(restore_snapshot(audit, commit))
         except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as exc:
-            print(f"EXPERIMENTAL_HISTORY_GAP {d}: {exc}", file=sys.stderr)
+            print(f"TREND_HEALTH_HISTORY_GAP {d}: {exc}", file=sys.stderr)
         if len(seen) >= HISTORY_DAYS - 1:
             break
     return sorted(recovered, key=lambda x: x["trade_date"])
@@ -188,7 +188,7 @@ def health_one(theme, snapshots, required_dates=None):
     name = theme.get("trend_name") or theme.get("episode_id")
     base = {"episode_id": theme.get("episode_id"), "trend_name": name,
             "formal_market_state": theme.get("market_state"),
-            "role": "NON_BINDING_SHADOW_ONLY", "market_invalidation": False,
+            "role": "NON_BINDING_RESEARCH", "market_invalidation": False,
             "new_position_eligibility_changed": False,
             "protection_status": "待评估", "protection_color": "GRAY",
             "protection_is_trade_instruction": False}
@@ -251,7 +251,7 @@ def health_one(theme, snapshots, required_dates=None):
                         "advance_ratio_today": round(curr["b1"], 4),
                         "breadth_3d": round(curr["b3"], 4),
                         "breadth_5d": round(curr["b5"], 4)},
-            "reason": "独立3维量价健康度实验；高风险仍不等于正式失效，无法替代结构支撑和产业反证判断。"}
+            "reason": "独立3维量价健康度研究；高风险仍不等于正式失效，无法替代结构支撑和产业反证判断。"}
 
 
 def build(registry, sector, previous=None, recovered=None, require_sessions=False):
@@ -266,10 +266,10 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     if not finite(sector.get("market_median_return_1d_pct")):
         raise ValueError("MARKET_REFERENCE_UNAVAILABLE")
     if previous and previous.get("schema_version") != SCHEMA:
-        raise ValueError("INCOMPATIBLE_PREVIOUS_SHADOW_FILE")
+        raise ValueError("INCOMPATIBLE_PREVIOUS_HEALTH_FILE")
     history = [x for x in previous.get("sector_history", []) if x.get("trade_date") != day]
     if any(not valid_day(x.get("trade_date")) for x in history):
-        raise ValueError("INVALID_SHADOW_HISTORY_DATE")
+        raise ValueError("INVALID_HEALTH_HISTORY_DATE")
     if any(x["trade_date"] > day for x in history):
         raise ValueError("FUTURE_HISTORY_INPUT_FORBIDDEN")
     if recovered is not None:
@@ -289,7 +289,7 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     history.append(snap)
     history.sort(key=lambda x: x["trade_date"])
     if len({x["trade_date"] for x in history}) != len(history):
-        raise ValueError("DUPLICATE_SHADOW_HISTORY_DATE")
+        raise ValueError("DUPLICATE_HEALTH_HISTORY_DATE")
     history = history[-HISTORY_DAYS:]
     if not isinstance(registry.get("trends"), list):
         raise ValueError("REGISTRY_TRENDS_UNAVAILABLE")
@@ -319,13 +319,13 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     prev_observations.sort(key=lambda x: x["trade_date"])
     return {
         "schema_version": SCHEMA, "trade_date": day,
-        "status": "EXPERIMENTAL_NON_BINDING",
-        "disclaimer": "实验指标；无趋势确认/降级/退出及个股买卖权限，不参与正式Gate与handoff。",
+        "status": "FORMAL_AUXILIARY_NON_BINDING",
+        "disclaimer": "正式辅助研究指标；无趋势确认/降级/退出及个股买卖权限，不参与正式Gate与handoff。",
         "input_sources": {"formal_registry": "research/trend_registry.json",
                           "sector_audit": "data/research/sector_discovery_audit.json"},
         "parameters": {"relative_recent_max_pp": 0.75, "relative_deterioration_min_pp": 1.5,
                        "momentum_drop_min_pp": 2.0, "breadth_gap_min": 0.25,
-                       "required_sessions": 4, "parameter_status": "EXPLORATORY_NOT_VALIDATED"},
+                       "required_sessions": 4, "parameter_status": "NOT_OUT_OF_SAMPLE_VALIDATED"},
         "latest": observations,
         "daily_observations": prev_observations[-OBSERVATION_DAYS:],
         "sector_history": history,
@@ -336,7 +336,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", default="research/trend_registry.json")
     parser.add_argument("--sector", default="data/research/sector_discovery_audit.json")
-    parser.add_argument("--output", default="research/experimental_trend_health.json")
+    parser.add_argument("--output", default="research/trend_health.json")
     parser.add_argument("--dry-run", action="store_true", help="print results, write nothing")
     args = parser.parse_args()
     destination = Path(args.output)
@@ -358,7 +358,7 @@ def main():
     finally:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
-    print("EXPERIMENTAL_TREND_HEALTH_OK", result["trade_date"], len(result["latest"]))
+    print("TREND_HEALTH_OK", result["trade_date"], len(result["latest"]))
 
 
 if __name__ == "__main__":
