@@ -55,7 +55,75 @@ def _change(row):
     return "维持" if before == after else f"{before} → {after}"
 
 
+
+def render_protection(registry, health=None, health_verified=False, unavailable_reason=None):
+    """Project verified auxiliary results only; never alter the formal report."""
+    heading = f"### 趋势保护状态｜{registry['trade_date']}"
+    confirmed = [t for t in registry["trends"] if t.get("market_state") == "趋势确认"]
+    if not confirmed:
+        return heading + "\n\n本轮无已确认主题，不适用保护状态评估。"
+
+    reason = unavailable_reason or "未取得已核验的同轮保护结果"
+    usable = (health_verified and isinstance(health, dict)
+              and health.get("trade_date") == registry["trade_date"]
+              and health.get("status") == "FORMAL_AUXILIARY_NON_BINDING"
+              and isinstance(health.get("latest"), list))
+    if health_verified and not usable:
+        reason = "保护文件日期、格式或来源状态不匹配"
+    latest = health["latest"] if usable else []
+    labels = {"持有": "🟢 持有", "警戒": "🟡 警戒", "防御": "🟠 防御",
+              "退出": "🔴 退出", "待评估": "待评估"}
+    changes = {"WORSENED": "恶化", "IMPROVED": "改善", "UNCHANGED": "不变",
+               "NOT_COMPARABLE": "不可比较"}
+    signals = {"RELATIVE_STRENGTH_DECAY": "相对强度衰减",
+               "MOMENTUM_DECAY": "动能衰减", "BREADTH_NARROWING": "广度收缩",
+               "SEVERE_SAME_DAY_CONTRACTION": "当日强分歧"}
+    rows, missing = [], False
+    for theme in confirmed:
+        core = set((theme.get("confirmation_audit") or {}).get("core_industry_codes")
+                   or theme.get("industry_codes") or [])
+        names = {a["industry_code"]: a.get("industry_name") or a["industry_code"]
+                 for a in theme.get("industry_assessments") or []
+                 if a.get("market_state") == "趋势确认" and a.get("industry_code") in core}
+        display = theme["trend_name"] + ("－" + "、".join(names[c] for c in sorted(names)) if names else "")
+        if theme.get("trend_basis", "A_SHARE") != "A_SHARE":
+            rows.append((display, "待评估", "不可比较", "商品第一锚未评估"))
+            continue
+        matches = [x for x in latest if isinstance(x, dict)
+                   and x.get("episode_id") == theme.get("episode_id")]
+        row = matches[0] if len(matches) == 1 else {}
+        status = row.get("protection_status")
+        # A same-date file can still describe a different formal revision.
+        valid = (isinstance(row.get("confirmed_core_industry_codes"), list)
+                 and sorted(row["confirmed_core_industry_codes"]) == sorted(names)
+                 and row.get("formal_market_state") == "趋势确认"
+                 and status in labels
+                 and ((row.get("status") == "ASSESSED" and status != "待评估"
+                       and bool(names) and bool(row.get("protection_reason")))
+                      or (row.get("status") in {"NO_CONFIRMED_CORE_SW3", "INSUFFICIENT_HISTORY",
+                                                "INCOMPLETE_CORE_COVERAGE"}
+                          and status == "待评估" and bool(row.get("reason")))))
+        if not valid:
+            missing = True
+            rows.append((display, "待评估", "不可比较",
+                         "保护结果缺失、重复或核心行业不匹配" if usable else reason))
+            continue
+        trigger = row.get("protection_reason") or row.get("reason")
+        flags = row.get("signals") or []
+        if isinstance(flags, list) and flags:
+            trigger = "、".join(signals.get(flag, str(flag)) for flag in flags) + "；" + trigger
+        rows.append((display, labels[status],
+                     changes.get(row.get("protection_change_vs_previous_observation"), "不可比较"),
+                     trigger))
+    parts = [heading, _table(["主题－核心三级行业", "保护状态", "较前次观察", "触发依据"], rows)]
+    if not usable or missing:
+        parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用；不影响正式趋势榜发布。")
+    parts.append("独立辅助风险提示，不改变正式趋势状态、新仓资格或个股买卖条件。")
+    return "\n\n".join(parts)
+
+
 def render(registry, handoff):
+    """Render only the formal tables; keep historical replay byte-for-byte stable."""
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))
@@ -84,6 +152,12 @@ def render(registry, handoff):
     return "\n\n".join(parts)
 
 
+def render_report(registry, handoff, health=None, health_verified=False, unavailable_reason=None):
+    """Every user-facing report includes the independent protection section."""
+    return render(registry, handoff) + "\n\n" + render_protection(
+        registry, health, health_verified, unavailable_reason)
+
+
 def research_input(registry, handoff):
     """Previous close active industry rows, after independent discovery."""
     errors = validate(registry, handoff)
@@ -109,13 +183,24 @@ def main():
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--handoff", required=True, type=Path)
     parser.add_argument("--research-input", action="store_true")
+    parser.add_argument("--health", type=Path, help="Read-only auxiliary file after formal pair publication")
+    parser.add_argument("--health-verified", action="store_true", help="Caller verified workflow success and exact input revision")
+    parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
     args = parser.parse_args()
     registry = json.loads(args.registry.read_text("utf-8"))
     handoff = json.loads(args.handoff.read_text("utf-8"))
     if args.research_input:
         print(json.dumps(research_input(registry, handoff), ensure_ascii=False, indent=2))
     else:
-        print(render(registry, handoff))
+        health = None
+        reason = args.health_unavailable_reason
+        if args.health and args.health_verified:
+            try:
+                health = json.loads(args.health.read_text("utf-8"))
+            except (OSError, ValueError) as exc:
+                reason = f"保护文件读取失败：{exc}"
+        print(render_report(registry, handoff, health,
+                     args.health_verified and health is not None, reason))
 
 
 if __name__ == "__main__":

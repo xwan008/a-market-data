@@ -113,5 +113,68 @@ class HealthTest(unittest.TestCase):
             mod.build(registry, sector, first)
 
 
+
+class ProtectionReportTest(unittest.TestCase):
+    def setUp(self):
+        from scripts.render_trend_report import render_protection
+        self.render = render_protection
+        t = theme()
+        t["industry_assessments"][0]["industry_name"] = "游戏Ⅲ"
+        candidate = dict(theme(), episode_id="候选", trend_name="候选", market_state="候选趋势")
+        self.registry = {"trade_date": "2026-11-06", "trends": [t, candidate]}
+        self.health = {"trade_date": "2026-11-06", "status": "FORMAL_AUXILIARY_NON_BINDING",
+                       "latest": [{"episode_id": t["episode_id"], "formal_market_state": "趋势确认",
+                                   "confirmed_core_industry_codes": ["S720401"], "status": "ASSESSED",
+                                   "protection_status": "警戒", "protection_reason": "检查承接",
+                                   "signals": ["RELATIVE_STRENGTH_DECAY"],
+                                   "protection_change_vs_previous_observation": "WORSENED"}]}
+
+    def test_full_report_always_appends_protection_without_changing_formal_tables(self):
+        from unittest.mock import patch
+        from scripts.render_trend_report import render_report
+        formal = "### 完整趋势池\n\n原有正式表格\n\n### 新仓优先方向"
+        with patch("scripts.render_trend_report.render", return_value=formal) as render_formal:
+            for health, verified in [(self.health, True), (None, False)]:
+                with self.subTest(verified=verified):
+                    result = render_report(self.registry, {}, health, verified)
+                    self.assertEqual(result, formal + "\n\n" + self.render(self.registry, health, verified))
+                    self.assertIn("警戒" if verified else "TREND_HEALTH_UNAVAILABLE", result)
+            self.assertEqual(render_formal.call_count, 2)
+
+    def test_verified_report(self):
+        result = self.render(self.registry, self.health, True)
+        for expected in ("趋势保护状态｜2026-11-06", "游戏－游戏Ⅲ", "警戒", "恶化", "相对强度衰减"):
+            self.assertIn(expected, result)
+        self.assertNotIn("候选", result)
+        self.assertNotIn("TREND_HEALTH_UNAVAILABLE", result)
+
+    def test_unverified_stale_and_missing_core_are_not_used(self):
+        for health, verified in [(self.health, False), (None, False),
+                                 (dict(self.health, trade_date="2026-11-05"), True),
+                                 (dict(self.health, latest=[]), True)]:
+            with self.subTest(health=health, verified=verified):
+                result = self.render(self.registry, health, verified)
+                self.assertIn("待评估", result)
+                self.assertIn("TREND_HEALTH_UNAVAILABLE", result)
+                self.assertNotIn("警戒", result)
+        self.health["latest"][0]["confirmed_core_industry_codes"] = ["OTHER"]
+        self.assertIn("TREND_HEALTH_UNAVAILABLE", self.render(self.registry, self.health, True))
+
+    def test_unassessed_is_not_hold(self):
+        row = self.health["latest"][0]
+        row.update(status="INSUFFICIENT_HISTORY", protection_status="待评估", reason="历史不足")
+        row.pop("protection_reason")
+        row.pop("signals")
+        result = self.render(self.registry, self.health, True)
+        self.assertIn("历史不足", result)
+        self.assertNotIn("持有", result)
+
+    def test_commodity_and_empty_confirmed_set(self):
+        self.registry["trends"][0]["trend_basis"] = "COMMODITY"
+        self.assertIn("商品第一锚未评估", self.render(self.registry, self.health, True))
+        self.registry["trends"][0]["market_state"] = "观察"
+        self.assertIn("无已确认主题", self.render(self.registry))
+
+
 if __name__ == "__main__":
     unittest.main()
