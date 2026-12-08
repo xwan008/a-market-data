@@ -11,6 +11,8 @@ on:
       - 'scripts/build_history.py'
       - 'scripts/build_low_risk_working_sets.py'
       - 'scripts/build_sector_discovery.py'
+      - 'scripts/build_trend_model_input.py'
+      - 'tests/test_trend_model_input.py'
       - 'scripts/build_theme_evidence.py'
       - 'scripts/discovery_coverage.py'
       - 'scripts/industry_lifecycle.py'
@@ -37,6 +39,8 @@ on:
       - 'scripts/build_history.py'
       - 'scripts/build_low_risk_working_sets.py'
       - 'scripts/build_sector_discovery.py'
+      - 'scripts/build_trend_model_input.py'
+      - 'tests/test_trend_model_input.py'
       - 'scripts/build_theme_evidence.py'
       - 'scripts/discovery_coverage.py'
       - 'scripts/industry_lifecycle.py'
@@ -68,6 +72,8 @@ jobs:
           python-version: "3.12"
       - name: Unit-test discovery and coverage gates
         run: python -m unittest discover -s tests -p 'test_sector_discovery.py' -v
+      - name: Verify lossless objective model view
+        run: python -m unittest discover -s tests -p 'test_trend_model_input.py' -v
       - name: Test compact auxiliary theme evidence
         run: python -m unittest discover -s tests -p 'test_theme_evidence.py' -v
       - name: Route validation unit tests

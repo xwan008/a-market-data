@@ -234,6 +234,7 @@ jobs:
         run: |
           rm -f data/research/sector_discovery_snapshot.json
           rm -f data/research/sector_discovery_audit.json
+          rm -f data/research/sector_discovery_model_input.jsonl
           rm -f data/research/theme_evidence_snapshot.json
 
       - name: Run industry-first sector discovery (auxiliary evidence only)
@@ -314,6 +315,14 @@ jobs:
                       print(f"::warning title=Python auxiliary evidence unavailable::{name} missing, stale, or invalid for {day}; primary market data is still persisted, do not claim Python verified the trend.")
           PY
 
+      - name: Materialize lossless objective model view
+        if: steps.gate.outputs.persist == 'true'
+        continue-on-error: true
+        run: |
+          if test -f data/research/sector_discovery_audit.json; then
+            python scripts/build_trend_model_input.py
+          fi
+
       - name: Commit updated daily data
         if: steps.gate.outputs.persist == 'true'
         shell: bash
@@ -377,6 +386,7 @@ jobs:
               shards[-1],
               Path("data/research/sector_discovery_snapshot.json"),
               Path("data/research/sector_discovery_audit.json"),
+              Path("data/research/sector_discovery_model_input.jsonl"),
               Path("data/research/theme_evidence_snapshot.json"),
           ]
           for path in paths:
