@@ -122,7 +122,8 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
     return "\n\n".join(parts)
 
 
-def render(registry, handoff, health=None, health_verified=False, unavailable_reason=None):
+def render(registry, handoff):
+    """Render only the formal tables; keep historical replay byte-for-byte stable."""
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))
@@ -148,8 +149,13 @@ def render(registry, handoff, health=None, health_verified=False, unavailable_re
                 for name in signal["industry_display_names"]]
     parts += ["### 新仓优先方向",
               _table(["排名", "主题－三级行业"], priority) if priority else "本轮无合格确认行业。"]
-    parts.append(render_protection(registry, health, health_verified, unavailable_reason))
     return "\n\n".join(parts)
+
+
+def render_report(registry, handoff, health=None, health_verified=False, unavailable_reason=None):
+    """Every user-facing report includes the independent protection section."""
+    return render(registry, handoff) + "\n\n" + render_protection(
+        registry, health, health_verified, unavailable_reason)
 
 
 def research_input(registry, handoff):
@@ -193,7 +199,7 @@ def main():
                 health = json.loads(args.health.read_text("utf-8"))
             except (OSError, ValueError) as exc:
                 reason = f"保护文件读取失败：{exc}"
-        print(render(registry, handoff, health,
+        print(render_report(registry, handoff, health,
                      args.health_verified and health is not None, reason))
 
 
