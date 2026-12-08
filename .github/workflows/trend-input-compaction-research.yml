@@ -39,3 +39,29 @@ jobs:
             bcf1c152be12a48b99dcb64ce905bfdec2035528 \
             3826211b8cb92f6f60b8268b03115308b2eefd27 \
             a74b2cc2d1b80e7dbf0627fea869522bb0d45432
+      - name: Verify phase isolation and bounded tool output
+        run: |
+          python - <<'PY'
+          from unittest.mock import patch
+          from research.trend_input_compaction import prototype as p
+          ref = "a74b2cc2d1b80e7dbf0627fea869522bb0d45432"
+          with patch.object(p, "git_read", wraps=p.git_read) as read:
+              market = p.emit_view(ref, "market")
+              assert [call.args[1] for call in read.call_args_list] == ["data/research/sector_discovery_audit.json"]
+          assert len(p.unpack(market["data"]["industries"])) == 331
+          assert len(p.unpack(market["data"]["daily_observations"])) == 1655
+          assert len(p.compact(market)) < 250000
+          with patch.object(p, "git_read", wraps=p.git_read) as read:
+              protection = p.emit_view(ref, "protection")
+              assert "TREND_HEALTH_UNAVAILABLE" in protection["report"]
+              assert "sector_history" not in p.compact(protection)
+          print(p.compact({"market_output_chars": len(p.compact(market)),
+                           "protection_output_chars": len(p.compact(protection)),
+                           "phase_isolation": "PASS"}))
+          PY
+      - name: Replay two cross-day incremental publications through original gates
+        run: |
+          python research/trend_input_compaction/prototype.py --delta-replay \
+            bcf1c152be12a48b99dcb64ce905bfdec2035528 \
+            3826211b8cb92f6f60b8268b03115308b2eefd27 \
+            a74b2cc2d1b80e7dbf0627fea869522bb0d45432
