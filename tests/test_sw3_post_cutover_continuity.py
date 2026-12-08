@@ -49,6 +49,15 @@ def start_new_episode(old):
 
 
 class PostCutoverContinuityTests(unittest.TestCase):
+    def test_cannot_create_a_historical_baseline_in_current_production(self):
+        inherited = frozen_row("S330102")
+        prior = copy.deepcopy(inherited)
+        prior.pop("industry_lifecycle")
+        source = inherited["industry_lifecycle"]["cutover_baseline"]["source_registry_blob_sha"]
+        errors = validate_industry_lifecycle(inherited, prior, "2026-11-23",
+                                             same_day=True, source_sha=source)
+        self.assertIn("S330102:inherited_baseline_creation_forbidden", errors)
+
     def test_hold_real_aircon_confirmation_without_restarting_d1(self):
         prior = frozen_row("S330102")
         hold = copy.deepcopy(prior)
