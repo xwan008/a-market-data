@@ -139,7 +139,11 @@ class FocusTests(unittest.TestCase):
                 rows=[{**x,"rank":i,"trade_date":day} for i,x in enumerate(formal["eligible"],1)]
                 # A forecast can be absent, malformed or numerically inconsistent:
                 # the official identities must remain in the intraday scope.
-                for prediction in (None,{"prediction_zone":[1.0,2.0]}, {"prediction_zone":[1.0000000000000002,2.0]}):
+                baseline_identity=None
+                for prediction in (None,{"prediction_zone":None}, "unreadable",
+                                   {"prediction_zone":[1.0,2.0]},
+                                   {"prediction_zone":[1.0000000000000002,2.0]},
+                                   {"prediction_zone":[150.0,160.0]}):
                     with self.subTest(prediction=prediction):
                         candidate_rows=copy.deepcopy(rows)
                         if prediction is not None:
@@ -150,6 +154,16 @@ class FocusTests(unittest.TestCase):
                         self.assertEqual(result["symbols"],["sh600809","sh603233"])
                         self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
                         self.assertIsNone(result["industries"]["sh603233"])
+                        # The forecast stays in the original handoff, addressable
+                        # by its pinned SHA for final display, not in the input
+                        # for intraday collection or decision-making.
+                        saved=json.loads((root/"research/trend_buy_handoff.json").read_text())
+                        self.assertEqual(saved["items"],candidate_rows)
+                        identity={k:v for k,v in result.items() if k!="buy_handoff_blob_sha"}
+                        self.assertNotIn("prediction",json.dumps(identity))
+                        if baseline_identity is None:
+                            baseline_identity=identity
+                        self.assertEqual(identity,baseline_identity)
                 for overrides in ({"source_formal_blob_sha":"wrong"},{"source_run_id":"other"},
                                   {"trade_date":"2026-11-26"},{"shadow":True}):
                     with self.subTest(overrides=overrides):
