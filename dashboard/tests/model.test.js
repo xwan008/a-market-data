@@ -28,15 +28,16 @@ test('缺失价格不产生假数值',()=>assert.equal(fixed(null),'—'));
 
 
 
-test('买点榜 READY 在 WAIT 之前，同状态内保留正式 rank，且不更改源数组',()=>{
+test('买点榜只按正式发布 rank 排列，不按预测可用性排序，也不更改源数组',()=>{
  const items=[
-  {code:'1',status:'WAIT',rank:1},{code:'2',status:'READY',rank:8},
-  {code:'3',status:'WAIT',rank:2},{code:'4',status:'READY',rank:3},
-  {code:'5',status:'OTHER',rank:0},{code:'6',status:'READY'}
+  {code:'1',rank:3,prediction:{prediction_zone:null}},
+  {code:'2',rank:1,prediction:{prediction_zone:[10,11]}},
+  {code:'3',rank:2,prediction:{prediction_zone:null}},
+  {code:'4'}
  ];
  const ranked=rankedBuyRows(items);
- assert.deepEqual(ranked.map(x=>x.code),['4','2','6','1','3','5']);
- assert.deepEqual(items.map(x=>x.code),['1','2','3','4','5','6']);
+ assert.deepEqual(ranked.map(x=>x.code),['2','3','1','4']);
+ assert.deepEqual(items.map(x=>x.code),['1','2','3','4']);
  assert.deepEqual(rankedBuyRows(null),[]);
 });
 
@@ -55,8 +56,6 @@ test('研究状态分别对应确认、候选、观察、扩散和衰弱语义',
  assert.equal(statusTone('观察'),'watch');
  assert.equal(statusTone('分歧'),'caution');
  assert.equal(statusTone('减弱'),'fall');
- assert.equal(statusTone('READY'),'ready');
- assert.equal(statusTone('WAIT'),'neutral');
 });
 
 

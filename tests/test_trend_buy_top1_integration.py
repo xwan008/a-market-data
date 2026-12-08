@@ -96,7 +96,7 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             admission.write_bytes(raw)
             evidence.write_text(json.dumps(ev,ensure_ascii=False))
             research=builder.build(evidence,structure_output_path=structures,
-                                   admission_path=admission,model_top1_research=True)
+                                   admission_path=admission)
             self.assertEqual(research["mode"],"MODEL_TOP1_RESEARCH")
             technical=json.loads(structures.read_text())
             output=formal.generate(raw,research,technical,ev,"synthetic-only")

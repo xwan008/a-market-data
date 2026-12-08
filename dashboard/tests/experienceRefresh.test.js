@@ -81,10 +81,10 @@ test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用�
  const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
  const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
  assert.match(inspector,/buy-inspector--compact/);
- assert.match(inspector,/buy-inspector-focus/);
- assert.match(inspector,/观察参考区间 · 非买点/);
- assert.match(inspector,/WAIT 不可作为入场或止损指令/);
- assert.match(inspector,/safeText\(item\.invalidation_rule\)/);
+ assert.match(inspector,/下一交易日预测买入区间 · 仅供参考/);
+ assert.match(inspector,/预测不授权交易；盘中独立判断/);
+ assert.match(inspector,/safeText\(item\.falsifier\)/);
+ assert.doesNotMatch(inspector,/\bREADY\b|\bWAIT\b|entry_zone|invalidation_price/);
  assert.doesNotMatch(inspector,/className="invalidation"|className="disclaimer"/);
  assert.match(buy,/className="panel inspector inspector-tall buy-detail-pane"/);
  assert.doesNotMatch(buy,/独立滚动/);
@@ -94,8 +94,7 @@ test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用�
 test('没有可靠区间的股票使用小字号提示，买点统计显示独立圆角卡片',()=>{
  const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
  const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
- assert.match(inspector,/const hasZone=Array\.isArray\(zone\)/);
- assert.match(inspector,/hasZone\?'buy-inspector-zone':'buy-inspector-zone is-unavailable'/);
+ assert.match(inspector,/predictionZone\(item\)\?'buy-inspector-zone':'buy-inspector-zone is-unavailable'/);
  assert.match(refreshCss,/\.buy-inspector-zone\.is-unavailable strong\{[\s\S]*?font-size:12px/);
  assert.match(buy,/className="buy-stat-card buy-stat-ready"/);
  assert.match(buy,/className="buy-stat-card buy-stat-wait"/);

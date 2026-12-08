@@ -79,7 +79,6 @@ jobs:
         if: steps.admission.outputs.should_run == 'true'
         run: |
           python scripts/build_trend_buy_manual_research.py \
-            --model-top1-research \
             --evidence research/trend_buy_company_reviews/latest.json \
             --admission research/trend_buy_candidates/latest.json \
             --structure-output /tmp/mainline-scoped-structure.json \

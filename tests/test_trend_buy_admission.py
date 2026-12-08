@@ -297,9 +297,8 @@ class CanonicalAdmissionTests(unittest.TestCase):
                               admission_path=candidate)
             self.assertEqual(old["prescreen_version"],"CANONICAL")
             self.assertEqual(old["screen_audit"]["financial_scoring_mode"],"VERIFIED_CORE")
-            self.assertEqual(old["mode"],"SHADOW")
+            self.assertEqual(old["mode"],"RESEARCH_PENDING")
             self.assertGreater(old["screen_audit"]["source_review_pending_count"],0)
-            self.assertTrue(old["screen_audit"]["model_rank_missing_codes"])
             self.assertFalse(old["publication_audit"]["fresh_company_research"])
             self.assertEqual(old["selected_company_count"],a["selected_company_count"])
 

@@ -1,7 +1,7 @@
 """Fixed-coefficient ATR price predictor.
 
-No trade admission, risk gate, stop, target, or READY/WAIT.  This is an
-experimental price reference, never an order.  Inputs must be completed-day
+No trade admission, risk gate, stop or target. This is a statistical price
+reference, never an order.  Inputs must be completed-day
 facts in the historical feature order; no next-session observations.
 """
 from __future__ import annotations

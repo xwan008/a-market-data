@@ -90,7 +90,7 @@
 
 ## 7. 唯一正式发布与交接
 
-唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py --model-top1-research` 和 `run_model_top1_formal.py`；结果须符合正式生成程序的当前机器契约，`python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择、硬资格及单一预测，`top1_by_industry` 为每SW3有效TOP1研究投影。只有硬资格通过的TOP1进入正式handoff，包括仅预测缺失的有效TOP1。保留排除或弃权的审计，禁止改选或补股。无平行榜单。
+唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py` 和 `run_model_top1_formal.py`；结果须符合正式生成程序的当前机器契约，`python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择、硬资格及单一预测，`top1_by_industry` 为每SW3有效TOP1研究投影。只有硬资格通过的TOP1进入正式handoff，包括仅预测缺失的有效TOP1。保留排除或弃权的审计，禁止改选或补股。无平行榜单。
 
 `trend_buy_handoff.py` 按当前机器契约生成正式交接；每行含研究对象身份、行业、研究事实及单一prediction（买点榜展示与前瞻验证，盘中仅在独立研判完成后按原值展示prediction_zone），不含交易状态、交易计划或止损/赔率字段。盘中入口只投影身份、行业及配对来源，不读取、复算、比较或校验预测字段；预测不影响监测资格、行情采集、研判、交易动作或研究归档。盘中展示复用同一已核验正式handoff，不新增上游字段或流程。结果与handoff按固定路径成对原子提交及READBACK。恢复时锁定组必须符合当前生成契约；不满足时停止自动恢复，等待下一完整研究日或依第4.1节执行用户明确授权的开盘前完整重跑。既有正式记录须通过身份、日期及配对SHA核验后只读使用，不回填或改写。
 

@@ -156,7 +156,7 @@ jobs:
               reviews, technical = tmp/"reviews.json", tmp/"technical.json"
               reviews.write_text(json.dumps(evidence, ensure_ascii=False))
               research = builder.build(reviews, structure_output_path=technical,
-                  admission_path=admission_path, model_top1_research=True)
+                  admission_path=admission_path)
               result = formal.generate(raw, research, json.loads(technical.read_bytes()), evidence, "isolated-replay")
               assert result["python_top5_by_industry"] == admission["industries"]
               assert [d["top1_code"] for d in result["top1_decisions"]] == list(expected)
@@ -236,7 +236,7 @@ jobs:
           from pathlib import Path
           o=json.loads(Path('/tmp/fresh-company-screen.json').read_text())
           a=o['screen_audit']
-          assert o['mode']=='SHADOW' and o['publication_audit']['company_research_coverage'] is False
+          assert o['mode']=='RESEARCH_PENDING' and o['publication_audit']['company_research_coverage'] is False
           assert o['prescreen_version']=='CANONICAL'
           assert a['research_scope']=='python_top5_before_model_review'
           assert a['source_review_pending_count']==o['selected_company_count']

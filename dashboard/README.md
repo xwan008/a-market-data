@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 趋势池 | `research/trend_registry.json` | 状态、证据、失效条件与状态历史 |
 | 优先趋势 | `research/trend_handoff.json` | 原始已发布 rank |
-| 趋势买点 | `research/trend_buy_handoff.json` | V2 正式 READY / WAIT、计划入场区间和风险条件 |
+| 趋势买点 | `research/trend_buy_handoff.json` | 正式 TOP1、预测买入区间及独立研究依据 |
 | 盘中监测 | `research/intraday_focus_snapshot.json` | 文件缺失或无效时显示“尚无有效监测记录”，**不会推断信号** |
 | 我的持仓 | 私有 Airtable「交易复盘日志 / 交易记录」 | 仅服务器使用 PAT 分页读取，不写入 GitHub |
 

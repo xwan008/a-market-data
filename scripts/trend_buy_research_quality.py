@@ -4,7 +4,7 @@ Uses only the already Python-admitted company set, verified as-of F10 fields,
 and completed as-of price-history shards. It is a *provisional proxy* for
 profitability/cash-flow and medium-term peer continuity, not an inferred
 probability, model ordinal, extra stock selector, or a substitute for issuer
-research / independent READY risk gates.
+research or the independently verified TOP1 eligibility.
 """
 from __future__ import annotations
 

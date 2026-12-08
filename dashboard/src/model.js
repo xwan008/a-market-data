@@ -162,12 +162,9 @@ export const formatSource = state => ({OK:'已连接',NOT_PUBLISHED:'尚未发�
 
 // 正式研究状态排序独立于 handoff rank，其他未知状态放最后；额外的「趋势扩散」归入确认级。
 const MARKET_STATE_ORDER=new Map([['趋势确认',0],['趋势扩散',0],['候选趋势',1],['观察',2],['新异动',3],['高潮/衰退',4],['失效',5]]);
-const BUY_STATUS_ORDER={READY:0,WAIT:1};
 const formalNumber=value=>Number.isInteger(value)&&value>0?value:Infinity;
 export function rankedBuyRows(items){
   return (Array.isArray(items)?items:[]).slice().sort((a,b)=>{
-    const state=(BUY_STATUS_ORDER[a?.status]??2)-(BUY_STATUS_ORDER[b?.status]??2);
-    if(state)return state;
     const x=formalNumber(a?.rank),y=formalNumber(b?.rank);
     return x===y?0:x-y;
   });
@@ -228,13 +225,12 @@ export function seriesDirection(rows,field='value') {
 // 研究状态与涨跌分开编码：红色仅用于趋势确认/扩散等正向描述，候选为金、观察为蓝灰。
 export function statusTone(raw) {
   const value=String(raw??'').trim();
-  if (value==='READY') return 'ready';
   if (/趋势确认|趋势扩散|扩散|增强|走强|上涨/.test(value)) return 'rise';
   if (/候选趋势|候选/.test(value)) return 'candidate';
   if (/观察|待复核/.test(value)) return 'watch';
   if (/分歧|修复|关注|等待确认/.test(value)) return 'caution';
   if (/失效|衰退|退化|破位|收缩|回落|转弱|下跌|减弱/.test(value)) return 'fall';
-  if (value==='WAIT'||value==='暂停') return 'neutral';
+  if (value==='暂停') return 'neutral';
   return 'neutral';
 }
 

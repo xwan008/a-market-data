@@ -181,9 +181,7 @@ def compact_opportunity(structure, trade_date):
 
 
 def build(evidence_path, structure_path=None, structure_output_path=None,
-          admission_path=None, audit_only=False, model_top1_research=False):
-    if model_top1_research and (audit_only or admission_path is None):
-        raise ValueError("MODEL_TOP1_REQUIRES_CANONICAL_ADMISSION")
+          admission_path=None, audit_only=False):
     if audit_only and admission_path is not None:
         raise ValueError("PRESCREEN_AUDIT_ONLY_CANNOT_BE_FORMAL")
     if not audit_only and admission_path is None:
@@ -294,7 +292,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                 valid.append(c)
                 scored.append(row)
         audit["hard_eligible"]+=len(valid)
-        # Recompute peer ranks on the surviving pool, in both modes.
+        # Recompute peer ranks on the surviving pool.
         financial_scores=scores(scored)
         audited_entries=[]
         for c,metric in zip(valid,financial_scores):
@@ -334,7 +332,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         if any(company_code not in eligible_lookup for company_code in chosen):
             raise ValueError("PROGRAM_SELECTED_NOT_HARD_ELIGIBLE:"+code)
         # Keep the entire frozen program selection, including verified negative
-        # findings. NOT_SUPPORTED is judged DROP downstream, not removed here.
+        # findings. NOT_SUPPORTED is excluded by the locked TOP1 eligibility check.
         accepted=[eligible_lookup[company_code] for company_code in chosen]
         chosen_set=set(chosen)
         for c,d in audited_entries:
@@ -361,7 +359,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     candidate=[]
     no_source=[]
     missing_review=[]
-    missing_model_rank=[]
     for c in selected:
         item=review.get(c["code"])
         if item is None:
@@ -381,13 +378,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             raise ValueError("source_outside_asof:"+c["code"])
         if status=="UNCERTAIN" and not sources:
             no_source.append(c["code"])
-        model_priority=item.get("model_rank")
-        model_reason=item.get("model_reason")
-        if admission_by_industry is not None and not model_top1_research and status in ("SUPPORTED","EARLY_EVIDENCE"):
-            if (not isinstance(model_priority,int) or isinstance(model_priority,bool)
-                or not 1<=model_priority<=100
-                or not isinstance(model_reason,str) or len(model_reason.strip())<24):
-                missing_model_rank.append(c["code"])
         signal=next((z for z in trend["signals"] if c["industry_code"] in z["industry_codes"]),None)
         trend_name=(signal or {}).get("trend_name") or ""
         if not trend_name or not signal.get("market_state") or not signal.get("trend_state"):
@@ -412,8 +402,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             "early_evidence_risk_review_passed":item.get("early_evidence_risk_review_passed") is True,
             "material_risk_unresolved":obvious_quality_risk,
             "research_falsifier":item.get("research_falsifier"),
-            "model_priority":model_priority if admission_by_industry is not None and not model_top1_research else None,
-            "model_reason":model_reason if admission_by_industry is not None else None,
             "research_quality_evidence":quality_evidence.get(c["code"]),
             "source_review":item["source_review"],
             "source_materials":sources,
@@ -424,7 +412,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     # Freeze predictor inputs from existing local source files, before publication.
     # The formal adapter computes a price only for locked TOP1.
     prediction_inputs = None
-    if model_top1_research and structure is None:
+    if not audit_only and not missing_review and structure is None:
         from trend_buy_price_prediction import frozen_source_packet
         prediction_inputs = frozen_source_packet(ROOT,day,candidate)
     audit["selected_company_count"]=len(candidate)
@@ -432,7 +420,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                                 if admission_by_industry is not None
                                 else "full_hard_eligible_audit_only")
     audit["prescreen_version"]="CANONICAL" if admission_by_industry is not None else "AUDIT_ONLY"
-    audit["model_rank_missing_codes"]=missing_model_rank
     audit["verified_program_admission"]=bool(admission_by_industry is not None)
     audit["pre_screen_coverage_complete"]=(len(audit["lightweight_scanned"])==audit["hard_eligible"])
     audit["source_review_complete_count"]=len(candidate)-len(missing_review)
@@ -447,15 +434,15 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                                "provenance":"frozen data and date-scoped company disclosures"}
     required=("fresh_company_research","working_set_frozen","pre_screen_coverage",
               "company_research_coverage","structure_same_day","no_future_evidence","json_schema_valid")
-    # structure_same_day verified by trend_buy_engine at actual Kline input;
-    # emitted gate means pre-reviewed declaration, not a forged structure result.
+    # The formal TOP1 evaluator verifies the completed same-day structure;
+    # this gate declares the research input contract.
     gate={k:True for k in required}
-    gate["fresh_company_research"]=not missing_review and not missing_model_rank
-    gate["company_research_coverage"]=not missing_review and not missing_model_rank
+    gate["fresh_company_research"]=not missing_review
+    gate["company_research_coverage"]=not missing_review
     gate["structure_same_day"]=True
     result={"schema_version":"trend_buy_research_v2",
             "prescreen_version":"CANONICAL" if admission_by_industry is not None else "AUDIT_ONLY",
-            "mode":"AUDIT_ONLY" if audit_only else ("MODEL_TOP1_RESEARCH" if model_top1_research and not missing_review and not missing_model_rank else "SHADOW"),
+            "mode":"AUDIT_ONLY" if audit_only else ("RESEARCH_PENDING" if missing_review else "MODEL_TOP1_RESEARCH"),
             "run_id":"trend-buy-research-asof-"+day,
             "trade_date":day,"coverage_complete":True,
             "selected_company_count":len(candidate),"publication_audit":gate,
@@ -490,14 +477,11 @@ def main():
     p.add_argument("--output",required=True)
     p.add_argument("--admission",required=True,
                    help="Mandatory frozen same-day program candidate selection; no alternative formal path")
-    p.add_argument("--model-top1-research",action="store_true",help="Build locked TOP1 research input for the sole formal adapter; no full model ranking or direct publication")
     a=p.parse_args()
-    if a.model_top1_research:
-        for target in (a.output,a.structure_output):
-            if target and any(Path(target).resolve().is_relative_to(ROOT / k) for k in ("research","data","automation")):
-                raise ValueError("MODEL_TOP1_RESEARCH_OUTPUT_PATH_FORBIDDEN")
-    out=build(Path(a.evidence),a.structure,a.structure_output,
-              a.admission,model_top1_research=a.model_top1_research)
+    for target in (a.output,a.structure_output):
+        if target and any(Path(target).resolve().is_relative_to(ROOT / k) for k in ("research","data","automation")):
+            raise ValueError("MODEL_TOP1_RESEARCH_OUTPUT_PATH_FORBIDDEN")
+    out=build(Path(a.evidence),a.structure,a.structure_output,a.admission)
     path=Path(a.output)
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

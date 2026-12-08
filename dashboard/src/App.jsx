@@ -222,8 +222,7 @@ function Overview({registry,trendHandoff,buy,snapshot,portfolio,status,onSection
  const selectedStock=stockOptions.find(x=>x.code===monitorUi.stock)||stockOptions[0];
  const positions=[...portfolio.positions.filter(p=>!p.verified),...portfolio.positions.filter(p=>p.verified)].slice(0,4);
  const formalItems=asArray(buy?.items);
- const v3=buy?.schema_version==='trend_buy_handoff_v3';
- const readyCount=v3?formalItems.length:formalItems.filter(i=>i.status==='READY').length;
+ const top1Count=formalItems.length;
  return <div className="decision-home new-home">
   <div className="decision-heading"><div><h1>今日决策摘要</h1><p>持仓风险优先，趋势变化其次，只有明确的机会才进入视野。</p></div>
    <div className="decision-date"><Clock3 size={14}/><span>趋势研究日 {registry?.trade_date||'—'}<br/>{current?'盘中快照 '+fmtTime(snapshot.finished_at):'当前无今日盘中扫描'}</span></div></div>
@@ -237,9 +236,9 @@ function Overview({registry,trendHandoff,buy,snapshot,portfolio,status,onSection
      <span className="overview-kpi-label">正式优先板块</span>
      <span className="overview-kpi-body"><strong>{status.trendHandoff==='OK'?official.length:'—'}</strong><span>个</span></span>
     </button>
-    <button className="overview-kpi" type="button" onClick={()=>onSection('buy')} aria-label={v3?"查看正式 TOP1":"查看正式 READY 买点"}>
-     <span className="overview-kpi-label">{v3?"正式 TOP1":"正式 READY"}</span>
-     <span className="overview-kpi-body"><strong>{status.buyHandoff==='OK'?readyCount:'—'}</strong><span>只</span></span>
+    <button className="overview-kpi" type="button" onClick={()=>onSection('buy')} aria-label="查看正式 TOP1">
+     <span className="overview-kpi-label">正式 TOP1</span>
+     <span className="overview-kpi-body"><strong>{status.buyHandoff==='OK'?top1Count:'—'}</strong><span>只</span></span>
     </button>
    </div>
    <div className="overview-brief-monitor">
@@ -345,9 +344,9 @@ function predictionZone(item){
  return p?.prediction_status==='AVAILABLE'&&Array.isArray(z)&&z.length===2&&z.every(x=>typeof x==='number'&&Number.isFinite(x)&&x>0)&&z[0]<=z[1]?z:null;
 }
 function predictionLabel(item){const z=predictionZone(item);return z?`${fixed(z[0],3)} – ${fixed(z[1],3)}`:'预测缺失';}
-function BuyInspector({item,v3=false}){
- if(!item)return <Empty title="选择一只候选股票" detail="查看已发布条件、观察参考与风险"/>;
- if(v3)return <div className="detail-content buy-inspector buy-inspector--compact">
+function BuyInspector({item}){
+ if(!item)return <Empty title="选择一只候选股票" detail="查看已发布预测、选择依据与反证"/>;
+ return <div className="detail-content buy-inspector buy-inspector--compact">
   <div className="detail-hero"><h2>{item.company_name}<span className="company-code">{item.code}</span></h2><div className="detail-badges"><Badge>TOP1</Badge><ResearchState value={item.market_state}/></div></div>
   <div className="buy-inspector-reference"><div><span>历史收盘参考价</span><strong>{fixed(item.current_price)}</strong></div><div><span>趋势阶段</span><strong>{safeText(item.trend_phase)}</strong></div></div>
   <div className={predictionZone(item)?'buy-inspector-zone':'buy-inspector-zone is-unavailable'}><span>下一交易日预测买入区间 · 仅供参考</span><strong>{predictionLabel(item)}</strong></div>
@@ -355,51 +354,26 @@ function BuyInspector({item,v3=false}){
   <div className="buy-inspector-explanation"><strong>最强反证</strong><p>{safeText(item.strongest_counter)}</p><strong>证伪条件</strong><p>{safeText(item.falsifier)}</p></div>
   <div className="buy-inspector-caution"><CircleAlert size={14}/><span>预测不授权交易；盘中独立判断。{!predictionZone(item)?' 缺失原因：'+safeText(item.prediction?.reason):''}</span></div>
  </div>;
- const waiting=item.status==='WAIT';
- const reference=waiting?item.watch_reference:null;
- const zone=waiting?reference?.reference_zone:item.entry_zone;
- const hasZone=Array.isArray(zone);
- const trigger=waiting?reference?.conditional_trigger:item.entry_trigger;
- const stop=waiting?reference?.invalidation_price:item.invalidation_price;
- return <div className="detail-content buy-inspector buy-inspector--compact">
-  <div className="detail-hero"><h2>{item.company_name}<span className="company-code">{item.code}</span></h2><div className="detail-badges"><Badge>{item.status}</Badge><ResearchState value={item.market_state}/></div></div>
-  <div className="buy-inspector-reference">
-   <div><span>历史收盘参考价</span><strong>{fixed(item.current_price)}</strong></div>
-   <div><span>{waiting?'观察形态':'形态类型'}</span><strong>{safeText(waiting?reference?.setup_mode:item.setup_type)}</strong></div>
-  </div>
-  <div className="buy-inspector-focus">
-   <div className={hasZone?'buy-inspector-zone':'buy-inspector-zone is-unavailable'}><span>{waiting?'观察参考区间 · 非买点':'计划入场区间'}</span><strong>{hasZone? `${fixed(zone[0],3)} – ${fixed(zone[1],3)}`:waiting?'尚无可靠观察参考区间':'尚未形成有效入场区间'}</strong></div>
-   <div className="buy-inspector-levels">
-    <div><span>{waiting?'观察触发参考价':'最大入场价'}</span><strong>{fixed(waiting?reference?.reference_trigger_price:item.max_entry_price,3)}</strong></div>
-    <div><span>{waiting?'观察结构参考位':'结构失效参考'}</span><strong>{fixed(stop,3)}</strong></div>
-   </div>
-  </div>
-  <div className="buy-inspector-explanation"><div className="buy-inspector-label"><Target size={14}/>{waiting?'观察条件':'入场触发'}</div><p>{safeText(trigger)}</p></div>
-  <div className="buy-inspector-explanation buy-inspector-judgement"><div className="buy-inspector-label"><CircleAlert size={14}/>当前判断</div><p>{safeText(item.decision_reason)}</p></div>
-  {waiting?<div className="buy-inspector-caution"><CircleAlert size={14}/><span>基于 {item.trade_date||'上一交易日'} 已完成收盘数据，仅供观察；WAIT 不可作为入场或止损指令，需重新核验。</span></div>
-   :<div className="buy-inspector-risk"><strong>失效规则</strong><p>{safeText(item.invalidation_rule)}</p><small>READY 为条件性计划，须核对最新行情，并非实时交易指令。</small></div>}
- </div>
 }
 function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff}){
  const items=rankedBuyRows(asArray(buy?.items));
- const v3=buy?.schema_version==='trend_buy_handoff_v3';
  const [filter,setFilter]=useState('全部'),[query,setQuery]=useState(''),[group,setGroup]=useState('全部板块');
  const markets=[...new Set(items.map(i=>i.trend_name).filter(Boolean))];
- const shown=items.filter(i=>(filter==='全部'||(v3?(predictionZone(i)?'有预测':'缺预测'):i.status)===filter)&&(group==='全部板块'||i.trend_name===group)&&`${i.company_name||''}${i.code||''}`.includes(query));
+ const shown=items.filter(i=>(filter==='全部'||(predictionZone(i)?'有预测':'缺预测')===filter)&&(group==='全部板块'||i.trend_name===group)&&`${i.company_name||''}${i.code||''}`.includes(query));
  const focus=shown.find(i=>i.code===selected?.code)||shown[0];
  return <>
-  <PageIntro title="趋势买点观察" desc={v3?"正式 TOP1 与下一交易日预测区间；不构成交易指令。":"仅展示与最新正式趋势交接同日的买点研究；WAIT 只用于观察。"} date={buy?.trade_date}/>
+  <PageIntro title="趋势买点观察" desc="正式 TOP1 与下一交易日预测区间；不构成交易指令。" date={buy?.trade_date}/>
    {!buy&&<div className="buy-inspector-caution" role="status"><CircleAlert size={14}/><span>{hasEmptyTrendHandoff?'最新趋势交接没有合格确认行业，本轮不发布股票买点榜。':'最新正式趋势交接与股票买点结果尚未匹配，不能将旧名单作为当期信号。'}{archivedBuy?.trade_date?' 最近一份历史买点榜日期：'+archivedBuy.trade_date+'（仅为历史记录）。':''}</span></div>}
   <div className="buy-summary" aria-label="趋势买点发布状态">
    <div className="buy-stat-card buy-stat-ready">
-    <div className="buy-stat-heading"><span className="buy-stat-icon"><Check size={15}/></span><Badge>{v3?"有预测":"READY"}</Badge></div>
-    <div className="buy-stat-value"><strong>{items.filter(i=>v3?!!predictionZone(i):i.status==='READY').length}</strong><small>只</small></div>
-    <p>{v3?'已生成参考区间':'条件满足候选'}</p>
+    <div className="buy-stat-heading"><span className="buy-stat-icon"><Check size={15}/></span><Badge>有预测</Badge></div>
+    <div className="buy-stat-value"><strong>{items.filter(i=>!!predictionZone(i)).length}</strong><small>只</small></div>
+    <p>已生成参考区间</p>
    </div>
    <div className="buy-stat-card buy-stat-wait">
-    <div className="buy-stat-heading"><span className="buy-stat-icon"><Clock3 size={15}/></span><Badge>{v3?"缺预测":"WAIT"}</Badge></div>
-    <div className="buy-stat-value"><strong>{items.filter(i=>v3?!predictionZone(i):i.status==='WAIT').length}</strong><small>只</small></div>
-    <p>{v3?'保留有效研究对象':'等待结构确认'}</p>
+    <div className="buy-stat-heading"><span className="buy-stat-icon"><Clock3 size={15}/></span><Badge>缺预测</Badge></div>
+    <div className="buy-stat-value"><strong>{items.filter(i=>!predictionZone(i)).length}</strong><small>只</small></div>
+    <p>保留有效研究对象</p>
    </div>
    <div className="buy-stat-card buy-stat-covered">
     <div className="buy-stat-heading"><span className="buy-stat-icon"><Layers size={15}/></span><span className="buy-stat-title">正式覆盖</span></div>
@@ -412,26 +386,26 @@ function Buy({buy,selected,setSelected,status,archivedBuy,hasEmptyTrendHandoff})
     <PanelHead title="正式候选列表" aside={<span className="count-chip">{shown.length} 只</span>}/>
     <div className="table-controls">
      <div className="search"><Search size={16}/><input placeholder="名称或股票代码" value={query} onChange={e=>setQuery(e.target.value)}/></div>
-     <SelectMenu value={filter} onChange={setFilter} label="按买点信号筛选" options={v3?['全部','有预测','缺预测']:['全部','READY','WAIT']} className="ui-select--compact"/>
+     <SelectMenu value={filter} onChange={setFilter} label="按预测可用性筛选" options={['全部','有预测','缺预测']} className="ui-select--compact"/>
     </div>
     <div className="buy-trend-filter">
      <div className="buy-trend-filter-title"><SlidersHorizontal size={16}/><strong>切换板块</strong><span>{group==='全部板块'?'查看全部趋势买点':'已按板块筛选'} · {shown.length} 只</span></div>
      <SelectMenu value={group} onChange={setGroup} label="选择趋势板块" options={['全部板块',...markets]} className="ui-select--group" leadingIcon={Layers}/>
     </div>
     {items.length?<div className="table-wrap">
-     <table className="data-table"><thead><tr><th>股票 / 代码</th><th>来源板块</th><th>关注序号 / 判断</th><th>参考价</th><th>{v3?'预测区间':'信号'}</th><th/></tr></thead>
+     <table className="data-table"><thead><tr><th>股票 / 代码</th><th>来源板块</th><th>研究对象 / 选择依据</th><th>参考价</th><th>预测区间</th><th/></tr></thead>
       <tbody>{shown.map(item=><tr key={item.code} className={focus?.code===item.code?'row-selected':''} onClick={()=>setSelected(item)}>
        <td><strong>{item.company_name}</strong><small className="mono">{item.code}</small></td>
        <td className="soft-text">{item.trend_name}</td>
-       <td className="buy-attention-cell"><strong>{v3?'TOP1':Number.isInteger(item.attention_rank)?`#${item.attention_rank}`:'—'}</strong><small>{safeText(v3?item.selection_reason:item.attention_judgement)}</small></td>
-       <td className="mono">{fixed(item.current_price)}</td><td>{v3?predictionLabel(item):<Badge>{item.status}</Badge>}</td><td><ChevronRight size={16}/></td>
+       <td className="buy-attention-cell"><strong>TOP1</strong><small>{safeText(item.selection_reason)}</small></td>
+       <td className="mono">{fixed(item.current_price)}</td><td>{predictionLabel(item)}</td><td><ChevronRight size={16}/></td>
       </tr>)}</tbody>
      </table>
-     {!shown.length&&<Empty title="筛选后无候选" detail="尝试切换信号或板块" icon={Search}/>}
+     {!shown.length&&<Empty title="筛选后无候选" detail="尝试切换预测状态或板块" icon={Search}/>}
     </div>:<Empty title="买点榜尚未发布" detail={`数据状态：${formatSource(status.buyHandoff)}`}/>}
-    <div className="table-footer">原正式名次不变；关注序号按板块独立评估，仅用于安排研究与观察 <span>交易日 {buy?.trade_date||'—'}</span></div>
+    <div className="table-footer">保留正式发布顺序；每个行业的 TOP1 独立研究，预测仅供参考 <span>交易日 {buy?.trade_date||'—'}</span></div>
    </section>
-   <section className="panel inspector inspector-tall buy-detail-pane" aria-label="趋势买点详情"><BuyInspector item={focus} v3={v3}/></section>
+   <section className="panel inspector inspector-tall buy-detail-pane" aria-label="趋势买点详情"><BuyInspector item={focus}/></section>
   </div>
  </>;
 }
@@ -626,7 +600,7 @@ export default function App(){
  const activeHandoff=Boolean(registryDay&&trendHandoff?.trade_date===registryDay&&
    Array.isArray(handoffSignals)&&handoffSignals.length>0&&
    handoffSignals.every(x=>x.market_state==='趋势确认'));
- const activeBuy=activeHandoff&&datasets.buyHandoff?.trade_date===registryDay?
+ const activeBuy=activeHandoff&&datasets.buyHandoff?.schema_version==='trend_buy_handoff_v3'&&datasets.buyHandoff?.trade_date===registryDay?
    datasets.buyHandoff:null;
  const ledger=useMemo(()=>summarizeTrades(datasets.airtable),[datasets.airtable]);
  const portfolio=useMemo(()=>attachRiskPlans(ledger,datasets.riskPlans,status.riskPlans),[ledger,datasets.riskPlans,status.riskPlans]);
