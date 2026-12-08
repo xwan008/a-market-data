@@ -65,3 +65,23 @@ jobs:
             bcf1c152be12a48b99dcb64ce905bfdec2035528 \
             3826211b8cb92f6f60b8268b03115308b2eefd27 \
             a74b2cc2d1b80e7dbf0627fea869522bb0d45432
+      - name: Audit all live code references to the retired exit list
+        run: |
+          python - <<'PY'
+          import subprocess
+          result = subprocess.run(
+              ["git", "grep", "-l", "-w", "invalidated_history", "--",
+               "*.py", "*.md", "*.js", "*.jsx", "*.ts", "*.tsx", "*.yml", "*.yaml", "*.sh"],
+              text=True, capture_output=True)
+          assert result.returncode in (0, 1), result.stderr
+          paths = set(result.stdout.splitlines())
+          print("References:", sorted(paths))
+          live = {p for p in paths if not p.startswith(("validation/archive/", "research/archive/"))}
+          allowed = {"scripts/trend_registry.py", "skill/TREND_REGISTRY_PROTOCOL.md",
+                     "tests/test_trend_registry.py", "research/trend_input_compaction/prototype.py",
+                     "research/trend_input_compaction/README.md",
+                     ".github/workflows/trend-input-compaction-research.yml"}
+          assert not (live - allowed), sorted(live - allowed)
+          PY
+      - name: Verify next-cycle and same-day history protections
+        run: python -m unittest discover -s tests -p 'test_trend_registry.py' -v
