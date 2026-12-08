@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/update-intraday-snapshot.yml'
       - '.github/workflows/validate-intraday-continuity.yml'
-      - 'cloudflare/intraday-trigger/**'
+      - 'cloudflare/a-share-scheduler.js'
       - 'requirements.txt'
       - 'research/intraday_suspension_evidence.json'
       - 'scripts/intraday_context_quality.py'
@@ -36,10 +36,53 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check current Cloudflare trigger entry (no dispatch)
+      - name: Verify unified Cloudflare scheduler (mocked dispatch only)
         run: |
-          node --check cloudflare/intraday-trigger/src/index.mjs
-          node --input-type=module -e 'import fs from "node:fs"; const text=fs.readFileSync("cloudflare/intraday-trigger/wrangler.toml","utf8"); for (const cron of ["37 1,2 * * MON-FRI","17 5 * * MON-FRI","27 6 * * MON-FRI"]) if (!text.includes(JSON.stringify(cron))) throw Error("missing current cron: "+cron); if(text.includes("37 1,2,5,6")) throw Error("legacy cron");'
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const code = readFileSync('cloudflare/a-share-scheduler.js', 'utf8');
+          const worker = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
+          const env = { GH_TOKEN: 'mock-token' };
+          const slots = [
+            ['01:37', '37 1,2 * * MON-FRI'],
+            ['02:37', '37 1,2 * * MON-FRI'],
+            ['05:17', '17 5 * * MON-FRI'],
+            ['06:27', '27 6 * * MON-FRI'],
+          ];
+          const realNow = Date.now, realFetch = globalThis.fetch;
+          try {
+            for (const [time, cron] of slots) {
+              const scheduledTime = Date.parse('2026-12-08T' + time + ':00Z');
+              let requests = [], existing = false;
+              Date.now = () => scheduledTime + 1000;
+              globalThis.fetch = async (url, options = {}) => {
+                requests.push({url, method: options.method || 'GET'});
+                if (url.endsWith('/runs?per_page=15')) {
+                  return {ok: true, json: async () => ({workflow_runs: existing ? [{id: 1, created_at: new Date(scheduledTime).toISOString()}] : []})};
+                }
+                assert.ok(url.endsWith('/update-intraday-snapshot.yml/dispatches'));
+                assert.equal(options.method, 'POST');
+                assert.equal(JSON.parse(options.body).ref, 'main');
+                return {status: 200, json: async () => ({workflow_run_id: 2})};
+              };
+              await worker.scheduled({scheduledTime, cron}, env);
+              assert.equal(requests.length, 2);
+              assert.ok(requests[0].url.endsWith('/update-intraday-snapshot.yml/runs?per_page=15'));
+              assert.equal(requests[1].method, 'POST');
+              requests = []; existing = true;
+              await worker.scheduled({scheduledTime, cron}, env);
+              assert.equal(requests.length, 1);
+              requests = []; existing = false;
+              Date.now = () => scheduledTime + 91000;
+              await worker.scheduled({scheduledTime, cron}, env);
+              assert.equal(requests.length, 0);
+            }
+            assert.deepEqual((await (await worker.fetch()).json()).scope, ['intraday', 'daily', 'weekly', 'global-digest']);
+          } finally {
+            Date.now = realNow; globalThis.fetch = realFetch;
+          }
+          JS
       - name: Verify live fund provider selection (public samples, no writes)
         if: github.event_name == 'workflow_dispatch'
         env:
