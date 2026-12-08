@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -332,6 +333,12 @@ def replay_delta(previous_ref, current_ref):
     assert proposed["invalidated_history"][:len(previous["invalidated_history"])] == previous["invalidated_history"]
     from scripts.render_trend_report import render
     assert render(proposed, handoff) == render(original, original_handoff)
+    with tempfile.TemporaryDirectory(prefix="trend-delta-replay-") as root:
+        receipt = materialize_delta(previous_ref, current_ref, delta, Path(root) / "proposed")
+        assert receipt["status"] == "PASS" and receipt["readback"] == "PASS"
+        assert receipt["production_write"] is False
+        assert json.loads((Path(receipt["output_dir"]) / "trend_registry.json").read_text("utf-8")) == original
+        assert json.loads((Path(receipt["output_dir"]) / "trend_handoff.json").read_text("utf-8")) == original_handoff
     try:
         assemble_delta(previous, dict(delta, previous_registry_blob_sha="0" * 40), previous_sha)
     except ValueError as exc:
@@ -357,7 +364,7 @@ def replay_delta(previous_ref, current_ref):
             "new_themes": len(delta["new_themes"]), "appended_exit_history": len(delta["invalidated_history_append"]),
             "historical_exit_records_preserved": len(previous["invalidated_history"]),
             "state_migration_pass": True, "publication_pair_pass": True,
-            "exact_objects_and_formal_report_pass": True}
+            "exact_objects_and_formal_report_pass": True, "scratch_readback_pass": True}
 
 
 def benchmark(ref):
