@@ -143,7 +143,17 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         snapshot = (root / ".github/workflows/update-intraday-snapshot.yml").read_text()
         self.assertIn("check_theme_routes(handoff,index,registry)", formal)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", formal)
-        self.assertEqual(formal.count("if: steps.admission.outputs.should_run == 'true'"), 4)
+        # The original four production steps stay gated. The optional report
+        # view is separately gated and may only run after successful readback.
+        production, report = formal.split("      - name: Generate optional verified report view after formal readback", 1)
+        self.assertEqual(production.count("if: steps.admission.outputs.should_run == 'true'"), 4)
+        self.assertIn("FINAL_MAIN_HANDOFF_READBACK_OK", production)
+        self.assertIn("if: steps.admission.outputs.should_run == 'true'", report)
+        self.assertIn("continue-on-error: true", report)
+        self.assertIn("--report-readback", report)
+        self.assertIn("if: steps.report_view.outcome == 'success'", report)
+        self.assertNotIn("git push", report)
+        self.assertNotIn("git add", report)
         # All post-admission steps remain gated; result + handoff are now
         # produced and committed as a single validated pair, not two pushes.
         self.assertIn("run_model_top1_formal.py", formal)

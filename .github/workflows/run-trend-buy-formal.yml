@@ -203,7 +203,7 @@ jobs:
         if: steps.admission.outputs.should_run == 'true'
         continue-on-error: true
         run: |
-          python scripts/trend_buy_token_views.py --report-readback --output /tmp/trend-buy-formal-report-view.json
+          python scripts/trend_buy_token_views.py --report-readback --output /tmp/trend-buy-formal-report-view.json --emit-log
       - uses: actions/upload-artifact@v4
         if: steps.report_view.outcome == 'success'
         continue-on-error: true

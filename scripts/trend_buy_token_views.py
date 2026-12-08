@@ -266,6 +266,17 @@ def report_readback(run_id):
     return view
 
 
+def emit_view_log(view):
+    """Chunk the exact compact JSON for read-only clients unable to open ZIPs."""
+    payload=compact(view)
+    chunks=[payload[i:i+3000] for i in range(0,len(payload),3000)]
+    digest=hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    print("TREND_BUY_VIEW_BEGIN "+compact({"chunks":len(chunks),"sha256":digest}))
+    for i,chunk in enumerate(chunks):
+        print("TREND_BUY_VIEW_CHUNK "+compact({"i":i,"text":chunk}))
+    print("TREND_BUY_VIEW_END "+digest)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("ref",nargs="?")
@@ -273,6 +284,7 @@ def main():
     parser.add_argument("--candidate-readback",type=Path)
     parser.add_argument("--report-readback",action="store_true")
     parser.add_argument("--output",type=Path)
+    parser.add_argument("--emit-log",action="store_true")
     args = parser.parse_args()
     if args.candidate_readback is not None or args.report_readback:
         import os
@@ -282,8 +294,10 @@ def main():
         view=(candidate_readback(json.loads(args.candidate_readback.read_bytes()),run_id)
               if args.candidate_readback is not None else report_readback(run_id))
         args.output.write_text(compact(view),encoding="utf-8")
+        if args.emit_log:
+            emit_view_log(view)
     else:
-        require(args.ref is not None and args.output is None,"REPLAY_CLI_SCOPE")
+        require(args.ref is not None and args.output is None and not args.emit_log,"REPLAY_CLI_SCOPE")
         print(compact(replay(args.ref, args.mode)))
 
 

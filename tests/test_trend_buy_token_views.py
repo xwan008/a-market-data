@@ -69,6 +69,37 @@ class TestTrendBuyTokenViews(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.validate_objective(bad,admission)
 
+    def test_log_transport_exact(self):
+        import contextlib
+        import hashlib
+        import io
+        view=self.report()
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            p.emit_view_log(view)
+        lines=out.getvalue().splitlines()
+        manifest=json.loads(lines[0].split(" ",1)[1])
+        chunks=[json.loads(x.split(" ",1)[1]) for x in lines[1:-1]]
+        self.assertEqual([x["i"] for x in chunks],list(range(manifest["chunks"])))
+        raw="".join(x["text"] for x in chunks)
+        self.assertEqual(hashlib.sha256(raw.encode()).hexdigest(),manifest["sha256"])
+        self.assertEqual(lines[-1],"TREND_BUY_VIEW_END "+manifest["sha256"])
+        self.assertEqual(raw,p.compact(view))
+
+    def test_report_run_id_and_readback_guards(self):
+        from unittest.mock import patch
+        raw={p.FORMAL:self.f,p.HANDOFF:self.h,p.ADMISSION:self.raw,p.EVIDENCE:self.e,
+             "research/trend_handoff.json":self.up,"data/low_risk/index.json":self.idx}
+        run_id=json.loads(self.f)["fresh_mainline_provenance"]["github_actions_run_id"]
+        with patch.object(p,"checked_main_bytes",return_value=("local","remote",raw)):
+            self.assertTrue(p.report_readback(run_id)["live_readback_verified"])
+            with self.assertRaisesRegex(ValueError,"REPORT_ACTIONS_RUN_MISMATCH"):
+                p.report_readback("wrong")
+        with patch.object(p,"git_bytes",side_effect=[b"a",b"b"]), \
+             patch.object(p.subprocess,"check_output",side_effect=["local","remote"]):
+            with self.assertRaisesRegex(ValueError,"MAIN_READBACK_MISMATCH"):
+                p.checked_main_bytes([p.FORMAL])
+
     def test_report_and_tamper(self):
         r = self.report()
         self.assertFalse(r["live_readback_verified"])
