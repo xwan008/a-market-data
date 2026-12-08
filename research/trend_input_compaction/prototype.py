@@ -122,6 +122,38 @@ def git_read(ref, path):
     return json.loads(raw), len(raw), sha
 
 
+def emit_view(ref, view, *, verified=False, industry_id=None):
+    """Only read the source(s) needed for this phase; never print the full source."""
+    if view in {"market", "industry"}:
+        audit, _, sha = git_read(ref, "data/research/sector_discovery_audit.json")
+        if view == "market":
+            return {"source_blob": sha, "data": market_view(audit)}
+        matches = [row for row in audit["sectors"] if row["id"] == industry_id]
+        if len(matches) != 1:
+            raise ValueError("INDUSTRY_NOT_FOUND_OR_AMBIGUOUS")
+        return {"trade_date": audit["trade_date"], "source_blob": sha,
+                "data": {k: v for k, v in matches[0].items() if k not in HOLDOUT_ROW}}
+    if view == "auxiliary":
+        audit, _, sha = git_read(ref, "data/research/sector_discovery_audit.json")
+        aux, _, aux_sha = git_read(ref, "data/research/theme_evidence_snapshot.json")
+        return {"source_blobs": {"audit": sha, "aux": aux_sha},
+                "data": auxiliary_view(audit, aux)}
+    registry, _, sha = git_read(ref, "research/trend_registry.json")
+    handoff, _, handoff_sha = git_read(ref, "research/trend_handoff.json")
+    if view == "continuity":
+        return {"source_blobs": {"registry": sha, "handoff": handoff_sha},
+                "data": continuity_view(registry, handoff)}
+    if view == "protection":
+        research_input(registry, handoff)
+        try:
+            health, _, health_sha = git_read(ref, "research/trend_health.json")
+        except subprocess.CalledProcessError:
+            health, health_sha = None, None
+        return {"source_blobs": {"registry": sha, "handoff": handoff_sha, "health": health_sha},
+                "report": protection_view(registry, health, verified)}
+    raise ValueError("UNKNOWN_VIEW")
+
+
 def benchmark(ref):
     sources = {
         "audit": "data/research/sector_discovery_audit.json",
@@ -176,6 +208,18 @@ def benchmark(ref):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("refs", nargs="+", help="Frozen Git commit SHAs; read only")
+    parser.add_argument("--view", choices=["market", "industry", "auxiliary", "continuity", "protection"])
+    parser.add_argument("--industry-id", help="Exact industry:S... identifier for objective detail")
+    parser.add_argument("--health-verified", action="store_true",
+                        help="Caller has verified the exact source revision and workflow per protocol")
     args = parser.parse_args()
-    for ref in args.refs:
-        print(compact(benchmark(ref)))
+    if args.view:
+        if len(args.refs) != 1:
+            parser.error("a phase view requires one frozen Git ref")
+        if args.view == "industry" and not args.industry_id:
+            parser.error("--industry-id is required for industry detail")
+        print(compact(emit_view(args.refs[0], args.view, verified=args.health_verified,
+                                industry_id=args.industry_id)))
+    else:
+        for ref in args.refs:
+            print(compact(benchmark(ref)))
