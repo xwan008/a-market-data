@@ -1,13 +1,13 @@
 # 全球日报混合采集：现行研究交接说明
 
-本文件是研究实现说明，不是正式业务协议。每轮正式执行以 main 的 skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md 为准。历史实验见本文件 Git 历史和 PR #152 评论，旧报价、旧时间窗及旧依赖方案不再作为执行依据。
+本文件是研究实现说明，不是正式业务协议。每轮正式执行以 main 的 skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md 为准。
 
 ## 当前流程
 
 Cloudflare 每天07:40/19:40定时触发 → GitHub Actions 从 main 通过 workflow_dispatch 采集 → Python 采集及规范化 → 独立市场会话、报价、时序及内部哈希检查 → 写入 main 固定统一 JSON（research/global_digest_latest.json）并回读 → GPT 直接读取本期 JSON → 模型独立核验及针对性补查 → 按正式协议检查五栏目 → 通过才发布。
 - 北京时间07:45/19:45为启动时刻，不是信息截止时刻；记录实际采集及核验时点。允许正常延迟和有限重试。重跑不冒充历史快照。
 - 正式采集仅由 Cloudflare 触发 main，PR 用于回归；不配置 GitHub cron，不提交请求文件，不依赖模型空等；运行未完成时先独立研究，再检查一次产物。
-- 每期请求以北京时间日期与早/晚报识别，计划时间归一化至分钟，实际请求及采集时间如实记录，允许正常延迟。内部文件配对与哈希由程序检查，消费者读取固定 JSON，核验期次、正式来源、数据结构和真实时序；不依赖 Actions API 或 Artifact。旧轮次或错配不得使用。
+- 每期请求以北京时间日期与早/晚报识别，计划时间归一化至分钟，实际请求及采集时间如实记录，允许正常延迟。内部文件配对与哈希由程序检查，消费者读取固定 JSON，核验期次、正式来源、数据结构和真实时序；不依赖 Actions API 或 Artifact。每轮完整覆盖同一 JSON，不读取或评估旧交接文件，不归档，不上传 Artifact。仅在当轮运行器中生成必要中间文件，结束后丢弃。
 
 ## 模块与产物（仅研究）
 
@@ -18,7 +18,7 @@ Cloudflare 每天07:40/19:40定时触发 → GitHub Actions 从 main 通过 work
 | global_digest_session_review.py | snapshot → global_digest_session_review.json（交易日、口径、阻塞、快照哈希） |
 | global_digest_model_handoff.py | snapshot + review → global_digest_model_handoff.json（通过机械检查的行情及缺口附候选、资讯日程线索） |
 | global_digest_slot_research.py | 同一轮四份 JSON + 请求 → global_digest_slot_review.json（实际时序、哈希一致性） |
-| workflow | 校验内部交接，写入并回读 research/global_digest_latest.json（唯一正式模型输入）；Artifact 仅供调试 |
+| workflow | 校验内部交接，覆盖并回读 research/global_digest_latest.json（唯一持久化模型输入） |
 
 15项为11个指数、XAU/USD与XAG/USD、LME三个月期铜、WTI（协议允许Brent）。A股腾讯/新浪，海外Yahoo，原油读取供应商选定具体月份合约同系列日K。金银采用新浪伦敦金银现货关联CFD作为候选/参考（原始报价时间、美元/金衡盎司及供应商前参考价），不是交易所期货或官方现货定盘；正式 main 已统一为优先使用明确标注的新浪现货关联CFD参考报价，失败时才补查同品种纯现货，不把CFD冒称纯现货，不混算涨跌幅。铜采用Westmetall明确LME三个月期列、美元/公吨、同列前一交易日比较，区分参考报价与收盘价。恒生科技候选仍需独立收盘确认。禁止COMEX金银铜替代。StatMuse和Dukascopy路径已删除，金十/正式现货历史页仅作需要时的模型补查。未核验候选不计入正式行情有效数。
 

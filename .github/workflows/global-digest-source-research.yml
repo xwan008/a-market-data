@@ -213,20 +213,18 @@ jobs:
           test -s "$source"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Reapply only the generated file after a push race; never force-push.
+          # Production runs are serialized. A current-edition capture replaces
+          # the previous file wholesale, without reading or validating it.
           for attempt in 1 2 3; do
             git fetch origin main
             git reset --hard FETCH_HEAD
-            if [ -f "$target" ]; then
-              python - "$source" "$target" <<'PY'
+            python - "$source" <<'PY'
           import datetime as dt, json, sys
-          def order(path):
-              with open(path, encoding='utf-8') as f: d=json.load(f)
-              return tuple(dt.datetime.fromisoformat(d[k]) for k in ('scheduled_at','cutoff_at'))
-          if order(sys.argv[1]) < order(sys.argv[2]):
-              sys.exit('STALE_SNAPSHOT_NOT_PUBLISHED')
+          with open(sys.argv[1], encoding='utf-8') as f:
+              slot = dt.datetime.fromisoformat(json.load(f)['scheduled_at'])
+          if not slot <= dt.datetime.now(dt.timezone.utc) < slot + dt.timedelta(hours=12):
+              sys.exit('EDITION_NO_LONGER_CURRENT')
           PY
-            fi
             mkdir -p research
             cp "$source" "$target"
             git add "$target"
@@ -245,17 +243,3 @@ jobs:
           done
           echo 'SNAPSHOT_PUBLICATION_FAILED'
           exit 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        continue-on-error: true
-        with:
-          name: global-digest-source-probe
-          path: |
-            global_digest_probe.json
-            global_digest_snapshot_research.json
-            global_digest_session_review.json
-            global_digest_model_handoff.json
-            global_digest_slot_review.json
-            ${{ runner.temp }}/global_digest_latest.json
-          if-no-files-found: warn
-          retention-days: 7
