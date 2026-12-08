@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -20,13 +21,14 @@ BASE = ROOT / "validation"
 HORIZONS = (1, 3, 5, 10, 20)
 MIN_BASKET_COVERAGE = .9
 CURRENT_BUY_SCHEMA = "trend_buy_result_v3"
-CURRENT_BUY_POLICY = "MODEL_TOP1_V1_6_R1"
+sys.path.insert(0, str(ROOT / "scripts"))
+from trend_buy_handoff import TOP1_POLICY
 BUY_STATES = ("eligible", "excluded", "unverified")
 
 
 def current_buy_result(formal):
     return (formal.get("schema_version") == CURRENT_BUY_SCHEMA
-            and formal.get("selection_policy") == CURRENT_BUY_POLICY
+            and formal.get("selection_policy") == TOP1_POLICY
             and formal.get("status") == "COMPLETE"
             and formal.get("mode") == "FORMAL"
             and formal.get("production_eligible") is True)
