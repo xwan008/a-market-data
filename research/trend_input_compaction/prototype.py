@@ -48,7 +48,7 @@ def market_view(audit):
     if any("daily_structure" not in r for r in sectors):
         raise ValueError("DAILY_STRUCTURE_UNAVAILABLE")
     base, observations = [], []
-    for row in sectors:
+    for row in sorted(sectors, key=lambda r: r["id"]):
         ds = row["daily_structure"]
         b = {k: v for k, v in row.items() if k not in HOLDOUT_ROW | {"daily_structure"}}
         b["daily_structure_metadata"] = {k: v for k, v in ds.items() if k != "series"}
@@ -77,7 +77,7 @@ def restore_objective(view):
 def expected_objective(audit):
     return dict({k: v for k, v in audit.items() if k not in HOLDOUT_META | {"sectors"}},
                 sectors=[{k: v for k, v in row.items() if k not in HOLDOUT_ROW}
-                         for row in audit["sectors"]])
+                         for row in sorted(audit["sectors"], key=lambda r: r["id"])])
 
 
 def auxiliary_view(audit, snapshot):
@@ -103,9 +103,7 @@ def continuity_view(registry, handoff):
         if not codes:
             continue
         # Keep all existing theme-level evidence, not just the latest headline.
-        t = dict(theme)
-        t["industry_assessments"] = [row for row in theme["industry_assessments"]
-                                    if row["industry_code"] in codes]
+        t = {k: v for k, v in theme.items() if k != "industry_assessments"}
         themes.append(t)
     # This is research context, NOT a registry. Historical references in retained
     # theme evidence are not an instruction to re-review an exited industry.
@@ -137,6 +135,7 @@ def benchmark(ref):
         raise ValueError("FROZEN_INPUT_DATE_MISMATCH")
     view = market_view(audit)
     assert restore_objective(view) == expected_objective(audit)
+    assert not (HOLDOUT_ROW & set(view["industries"].get("columns", [])))
     av = auxiliary_view(audit, aux)
     # Reassemble the original full audit, including deferred auxiliary fields.
     restored = restore_objective(view)
@@ -144,13 +143,12 @@ def benchmark(ref):
     by_code = {r["id"]: r for r in unpack(av["program_industry_hints"])}
     for row in restored["sectors"]:
         row.update(by_code[row["id"]])
-    assert restored == audit
+    assert restored == dict(audit, sectors=sorted(audit["sectors"], key=lambda r: r["id"]))
     assert av["snapshot"] == aux
     cv = continuity_view(registry, handoff)
     assert cv["active_industries"] == research_input(registry, handoff)["active_industries"]
-    assert all(row["assessment"] in theme["industry_assessments"]
-               for row in cv["active_industries"]
-               for theme in cv["active_theme_context"] if theme["episode_id"] == row["theme_episode_id"])
+    assert {t["episode_id"] for t in cv["active_theme_context"]} == {r["theme_episode_id"] for r in cv["active_industries"]}
+    assert all("industry_assessments" not in t for t in cv["active_theme_context"])
     raw_chars = sum(x[1] for x in loaded.values())
     view_chars = len(compact(view)) + len(compact(av)) + len(compact(cv))
     result = {"ref": ref, "date": audit["trade_date"],
