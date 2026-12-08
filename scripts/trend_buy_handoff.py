@@ -84,6 +84,48 @@ def _validate_v3(h):
             raise ValueError("invalid_prediction_status")
     return h["items"]
 
+def _top1_identity(row):
+    if not isinstance(row,dict):
+        raise ValueError("invalid_v3_identity_or_fields")
+    code,industry=row.get("code"),row.get("industry_code")
+    if (not isinstance(code,str) or len(code)!=6 or not code.isascii() or not code.isdigit()
+            or not isinstance(industry,str) or not industry):
+        raise ValueError("invalid_v3_identity_or_fields")
+    return {"code":code,"industry_code":industry}
+
+def _top1_rows(result, *, identity_only=False):
+    """One formal selection/eligibility contract; only the projection differs."""
+    decisions,groups,eligible=(result.get(k) for k in
+                              ("top1_decisions","top1_by_industry","eligible"))
+    if not all(isinstance(x,list) for x in (decisions,groups,eligible)) or len(groups)!=len(decisions):
+        raise ValueError("top1_handoff_scope_mismatch")
+    key=_top1_identity if identity_only else lambda row: row
+    rows,industries=[],set()
+    for d,g in zip(decisions,groups):
+        if not isinstance(d,dict) or not isinstance(g,dict):
+            raise ValueError("top1_handoff_scope_mismatch")
+        industry=d.get("industry_code")
+        if (not isinstance(industry,str) or not industry or industry!=g.get("industry_code")
+                or type(d.get("monitoring_eligible")) is not bool):
+            raise ValueError("top1_handoff_industry_mismatch")
+        if industry in industries:
+            raise ValueError("duplicate_top1_industry")
+        industries.add(industry)
+        candidate,items=d.get("candidate"),g.get("items")
+        if d["monitoring_eligible"]:
+            if (d.get("selection_status")!="COMPLETE" or d.get("candidate_status")!="ELIGIBLE"
+                    or not isinstance(candidate,dict) or d.get("top1_code")!=candidate.get("code")
+                    or candidate.get("industry_code")!=industry or not isinstance(items,list)
+                    or len(items)!=1 or key(items[0])!=key(candidate)
+                    or (not identity_only and candidate.get("trend_name")!=g.get("trend_name"))):
+                raise ValueError("top1_handoff_scope_mismatch")
+            rows.append(candidate)
+        elif items!=[] or d.get("candidate_status")=="ELIGIBLE":
+            raise ValueError("top1_handoff_scope_mismatch")
+    if [key(x) for x in rows]!=[key(x) for x in eligible]:
+        raise ValueError("top1_handoff_scope_mismatch")
+    return rows
+
 def _project_v3(result, formal_sha, shadow):
     if result.get("status")!="COMPLETE" or (result.get("production_eligible") is not True and not shadow):
         raise ValueError("not_completed_trend_result")
@@ -93,29 +135,8 @@ def _project_v3(result, formal_sha, shadow):
         raise ValueError("AMBIGUOUS_LEGACY_TOP5_FIELD")
     if not isinstance(formal_sha,str) or not formal_sha:
         raise ValueError("source_blob_sha_required")
-    decisions=result.get("top1_decisions")
-    groups=result.get("top1_by_industry")
-    if not isinstance(decisions,list) or not isinstance(groups,list) or len(groups)!=len(decisions):
-        raise ValueError("top1_handoff_scope_mismatch")
-    rows=[]
-    for d,g in zip(decisions,groups):
-        industry=d.get("industry_code")
-        candidate=d.get("candidate")
-        if industry!=g.get("industry_code") or type(d.get("monitoring_eligible")) is not bool:
-            raise ValueError("top1_handoff_industry_mismatch")
-        if d["monitoring_eligible"]:
-            if (d.get("selection_status")!="COMPLETE" or d.get("candidate_status")!="ELIGIBLE"
-                or not isinstance(candidate,dict) or d.get("top1_code")!=candidate.get("code")
-                or candidate.get("industry_code")!=industry or candidate.get("trend_name")!=g.get("trend_name")
-                or g.get("items")!=[candidate]):
-                raise ValueError("top1_handoff_scope_mismatch")
-            rows.append({**candidate,"rank":len(rows)+1,"trade_date":result["trade_date"]})
-        elif g.get("items")!=[] or d.get("candidate_status")=="ELIGIBLE":
-            raise ValueError("top1_handoff_scope_mismatch")
-    if [d["candidate"] for d in decisions if d["monitoring_eligible"]]!=result.get("eligible"):
-        raise ValueError("top1_handoff_scope_mismatch")
-    if len({d["industry_code"] for d in decisions})!=len(decisions):
-        raise ValueError("duplicate_top1_industry")
+    rows=[{**candidate,"rank":rank,"trade_date":result["trade_date"]}
+          for rank,candidate in enumerate(_top1_rows(result),1)]
     payload={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE","trade_date":result["trade_date"],
              "source_run_id":result.get("run_id"),"source_formal_blob_sha":formal_sha,
              "shadow":shadow,"selection_policy":TOP1_POLICY,"items":rows}
@@ -123,72 +144,32 @@ def _project_v3(result, formal_sha, shadow):
     return payload
 
 def monitoring_items(result, formal_sha, handoff):
-    """Verify only the official TOP1 identity projection for intraday use.
-
-    The producer's full price-prediction validation is unchanged. Monitoring
-    never reads prediction fields, recomputes a price, or compares them.
-    """
-    if (result.get("schema_version") != "trend_buy_result_v3"
-            or result.get("result_kind") != "a_share_trend_buy_result"
-            or result.get("status") != "COMPLETE" or result.get("mode") != "FORMAL"
-            or result.get("production_eligible") is not True
-            or result.get("selection_policy") != TOP1_POLICY
-            or handoff.get("schema_version") != "trend_buy_handoff_v3"
-            or handoff.get("status") != "COMPLETE" or handoff.get("shadow") is not False
-            or handoff.get("selection_policy") != TOP1_POLICY
-            or not isinstance(formal_sha, str) or not formal_sha
-            or handoff.get("source_formal_blob_sha") != formal_sha
-            or not result.get("run_id") or handoff.get("source_run_id") != result["run_id"]
-            or not result.get("trade_date") or handoff.get("trade_date") != result["trade_date"]):
+    """Verify the formal TOP1 roster without inspecting its forecasts."""
+    if (result.get("schema_version")!="trend_buy_result_v3"
+            or result.get("result_kind")!="a_share_trend_buy_result"
+            or result.get("status")!="COMPLETE" or result.get("mode")!="FORMAL"
+            or result.get("production_eligible") is not True or result.get("selection_policy")!=TOP1_POLICY
+            or "top5_by_theme" in result
+            or handoff.get("schema_version")!="trend_buy_handoff_v3" or handoff.get("status")!="COMPLETE"
+            or handoff.get("shadow") is not False or handoff.get("selection_policy")!=TOP1_POLICY
+            or not isinstance(formal_sha,str) or not formal_sha or handoff.get("source_formal_blob_sha")!=formal_sha
+            or not result.get("run_id") or handoff.get("source_run_id")!=result["run_id"]
+            or not result.get("trade_date") or handoff.get("trade_date")!=result["trade_date"]):
         raise ValueError("BASELINE_BUY_PAIR")
-
-    def identity(row):
-        if not isinstance(row, dict):
-            raise ValueError("BASELINE_TOP1_IDENTITY")
-        code = row.get("code")
-        industry = row.get("industry_code")
-        if (not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit()
-                or not isinstance(industry, str) or not industry):
-            raise ValueError("BASELINE_TOP1_IDENTITY")
-        return {"code": code, "industry_code": industry}
-
-    decisions = result.get("top1_decisions")
-    groups = result.get("top1_by_industry")
-    eligible = result.get("eligible")
-    items = handoff.get("items")
-    if (not all(isinstance(x, list) for x in (decisions, groups, eligible, items))
-            or len(decisions) != len(groups)):
-        raise ValueError("BASELINE_TOP1_SCOPE")
-    rows, industries, codes = [], set(), set()
-    for d, g in zip(decisions, groups):
-        if not isinstance(d, dict) or not isinstance(g, dict):
-            raise ValueError("BASELINE_TOP1_SCOPE")
-        industry = d.get("industry_code")
-        if (not isinstance(industry, str) or not industry or industry in industries
-                or g.get("industry_code") != industry or type(d.get("monitoring_eligible")) is not bool):
-            raise ValueError("BASELINE_TOP1_SCOPE")
-        industries.add(industry)
-        group_items = g.get("items")
-        if d["monitoring_eligible"]:
-            row = identity(d.get("candidate"))
-            if (d.get("selection_status") != "COMPLETE" or d.get("candidate_status") != "ELIGIBLE"
-                    or d.get("top1_code") != row["code"] or row["industry_code"] != industry
-                    or row["code"] in codes or not isinstance(group_items, list)
-                    or len(group_items) != 1 or identity(group_items[0]) != row):
-                raise ValueError("BASELINE_TOP1_SCOPE")
-            name = d["candidate"].get("industry_name")
-            rows.append({**row, "industry_name": name if isinstance(name, str) and name else None})
-            codes.add(row["code"])
-        elif group_items != [] or d.get("candidate_status") == "ELIGIBLE":
-            raise ValueError("BASELINE_TOP1_SCOPE")
-    identities = [identity(x) for x in rows]
-    if [identity(x) for x in eligible] != identities or [identity(x) for x in items] != identities:
-        raise ValueError("BASELINE_TOP1_SCOPE")
-    if any(x.get("rank") != i or x.get("trade_date") != result["trade_date"]
-           for i, x in enumerate(items, 1)):
-        raise ValueError("BASELINE_TOP1_SCOPE")
-    return rows
-
+    try:
+        rows=_top1_rows(result,identity_only=True)
+        identities=[_top1_identity(row) for row in rows]
+        items=handoff.get("items")
+        if (not isinstance(items,list) or len({row["code"] for row in identities})!=len(rows)
+                or [_top1_identity(row) for row in items]!=identities
+                or any(row.get("rank")!=rank or row.get("trade_date")!=result["trade_date"]
+                       for rank,row in enumerate(items,1))):
+            raise ValueError("top1_handoff_scope_mismatch")
+    except ValueError as exc:
+        raise ValueError("BASELINE_TOP1_SCOPE") from exc
+    return [{**identity,"industry_name":row.get("industry_name") if
+             isinstance(row.get("industry_name"),str) and row["industry_name"] else None}
+            for identity,row in zip(identities,rows)]
 
 def validate_items(handoff):
     if handoff.get("schema_version")=="trend_buy_handoff_v3":
