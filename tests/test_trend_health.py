@@ -129,6 +129,18 @@ class ProtectionReportTest(unittest.TestCase):
                                    "signals": ["RELATIVE_STRENGTH_DECAY"],
                                    "protection_change_vs_previous_observation": "WORSENED"}]}
 
+    def test_full_report_always_appends_protection_without_changing_formal_tables(self):
+        from unittest.mock import patch
+        from scripts.render_trend_report import render_report
+        formal = "### 完整趋势池\n\n原有正式表格\n\n### 新仓优先方向"
+        with patch("scripts.render_trend_report.render", return_value=formal) as render_formal:
+            for health, verified in [(self.health, True), (None, False)]:
+                with self.subTest(verified=verified):
+                    result = render_report(self.registry, {}, health, verified)
+                    self.assertEqual(result, formal + "\n\n" + self.render(self.registry, health, verified))
+                    self.assertIn("警戒" if verified else "TREND_HEALTH_UNAVAILABLE", result)
+            self.assertEqual(render_formal.call_count, 2)
+
     def test_verified_report(self):
         result = self.render(self.registry, self.health, True)
         for expected in ("趋势保护状态｜2026-11-06", "游戏－游戏Ⅲ", "警戒", "恶化", "相对强度衰减"):
