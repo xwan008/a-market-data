@@ -292,6 +292,32 @@ def validate_delta(previous, previous_handoff, delta, previous_sha, audit, snaps
     return proposed, handoff
 
 
+def materialize_delta(previous_ref, current_input_ref, delta, output_dir):
+    """Research-only proposal materialization. No production path or Git write."""
+    previous, _, sha = git_read(previous_ref, "research/trend_registry.json")
+    previous_handoff, _, handoff_sha = git_read(previous_ref, "research/trend_handoff.json")
+    audit, _, audit_sha = git_read(current_input_ref, "data/research/sector_discovery_audit.json")
+    snapshot, _, snapshot_sha = git_read(current_input_ref, "data/research/theme_evidence_snapshot.json")
+    if delta.get("scan_audit", {}).get("source_latest_blob_sha") != audit_sha:
+        raise ValueError("CURRENT_AUDIT_BLOB_MISMATCH")
+    proposed, handoff = validate_delta(previous, previous_handoff, delta, sha, audit, snapshot)
+    destination = Path(output_dir).resolve()
+    if destination == ROOT or ROOT in destination.parents:
+        raise ValueError("RESEARCH_OUTPUT_MUST_BE_OUTSIDE_REPOSITORY")
+    destination.mkdir(exist_ok=False, parents=False)
+    registry_path, handoff_path = destination / "trend_registry.json", destination / "trend_handoff.json"
+    for path, value in ((registry_path, proposed), (handoff_path, handoff)):
+        path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    assert json.loads(registry_path.read_text(encoding="utf-8")) == proposed
+    assert json.loads(handoff_path.read_text(encoding="utf-8")) == handoff
+    return {"status": "PASS", "trade_date": proposed["trade_date"],
+            "source_blobs": {"previous_registry": sha, "previous_handoff": handoff_sha,
+                             "audit": audit_sha, "snapshot": snapshot_sha},
+            "proposed_registry_chars": len(registry_path.read_text(encoding="utf-8")),
+            "proposed_handoff_chars": len(handoff_path.read_text(encoding="utf-8")),
+            "output_dir": str(destination), "readback": "PASS", "production_write": False}
+
+
 def replay_delta(previous_ref, current_ref):
     previous, _, previous_sha = git_read(previous_ref, "research/trend_registry.json")
     previous_handoff, _, _ = git_read(previous_ref, "research/trend_handoff.json")
@@ -391,10 +417,17 @@ if __name__ == "__main__":
     parser.add_argument("--view", choices=["market", "industry", "auxiliary", "continuity", "protection"])
     parser.add_argument("--industry-id", help="Exact industry:S... identifier for objective detail")
     parser.add_argument("--delta-replay", action="store_true", help="Replay consecutive frozen closes")
+    parser.add_argument("--delta-file", type=Path, help="Apply a research decision delta to frozen source files")
+    parser.add_argument("--output-dir", type=Path, help="New scratch directory outside the repository")
     parser.add_argument("--health-verified", action="store_true",
                         help="Caller has verified the exact source revision and workflow per protocol")
     args = parser.parse_args()
-    if args.delta_replay:
+    if args.delta_file:
+        if args.delta_replay or args.view or len(args.refs) != 2 or args.output_dir is None:
+            parser.error("delta materialization requires previous/current input refs and --output-dir")
+        delta = json.loads(args.delta_file.read_text(encoding="utf-8"))
+        print(compact(materialize_delta(args.refs[0], args.refs[1], delta, args.output_dir)))
+    elif args.delta_replay:
         if args.view or len(args.refs) < 2:
             parser.error("delta replay requires consecutive close refs and no phase view")
         for previous, current in zip(args.refs, args.refs[1:]):
