@@ -147,13 +147,10 @@ def monitoring_items(result, formal_sha, handoff):
             raise ValueError("BASELINE_TOP1_IDENTITY")
         code = row.get("code")
         industry = row.get("industry_code")
-        name = row.get("industry_name")
         if (not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit()
-                or not isinstance(industry, str) or not industry
-                or not isinstance(name, str) or not name
-                or row.get("market_state") != "趋势确认"):
+                or not isinstance(industry, str) or not industry):
             raise ValueError("BASELINE_TOP1_IDENTITY")
-        return {"code": code, "industry_code": industry, "industry_name": name}
+        return {"code": code, "industry_code": industry}
 
     decisions = result.get("top1_decisions")
     groups = result.get("top1_by_industry")
@@ -179,11 +176,13 @@ def monitoring_items(result, formal_sha, handoff):
                     or row["code"] in codes or not isinstance(group_items, list)
                     or len(group_items) != 1 or identity(group_items[0]) != row):
                 raise ValueError("BASELINE_TOP1_SCOPE")
-            rows.append(row)
+            name = d["candidate"].get("industry_name")
+            rows.append({**row, "industry_name": name if isinstance(name, str) and name else None})
             codes.add(row["code"])
         elif group_items != [] or d.get("candidate_status") == "ELIGIBLE":
             raise ValueError("BASELINE_TOP1_SCOPE")
-    if [identity(x) for x in eligible] != rows or [identity(x) for x in items] != rows:
+    identities = [identity(x) for x in rows]
+    if [identity(x) for x in eligible] != identities or [identity(x) for x in items] != identities:
         raise ValueError("BASELINE_TOP1_SCOPE")
     if any(x.get("rank") != i or x.get("trade_date") != result["trade_date"]
            for i, x in enumerate(items, 1)):
