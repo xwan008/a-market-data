@@ -25,7 +25,10 @@ on:
       - 'skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md'
       - '.github/workflows/global-digest-source-research.yml'
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: global-digest-${{ github.event_name == 'workflow_dispatch' && 'production' || github.ref }}
+  cancel-in-progress: false
 jobs:
   probe:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
@@ -34,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: ${{ github.event_name == 'workflow_dispatch' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -54,8 +57,11 @@ jobs:
               requested = dt.datetime.fromisoformat(requested_at)
               assert slot.utcoffset() == dt.timedelta(0)
               assert requested.utcoffset() == dt.timedelta(0)
-              assert slot.hour in (11, 23) and slot.minute == 40 and slot.second == slot.microsecond == 0
-              assert slot <= requested <= now and requested - slot < dt.timedelta(minutes=3)
+              assert slot.hour in (11, 23) and slot.minute == 40
+              # Normalize the edition; retain the actual dispatch timestamp.
+              slot = slot.replace(second=0, microsecond=0)
+              scheduled_at = slot.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+              assert slot <= requested <= now and requested < slot + dt.timedelta(hours=12)
               request_id = 'digest-run-' + slot.strftime('%Y%m%dT%H%MZ')
           else:
               scheduled_at = None
@@ -92,7 +98,7 @@ jobs:
             if (expected) assert.ok(posts[0].url.includes(expected + '/dispatches'));
             if (expected === 'global-digest-source-research.yml') {
               assert.equal(posts[0].body.ref, 'main');
-              assert.equal(posts[0].body.inputs.scheduled_at, new RealDate(planned).toISOString());
+              assert.equal(posts[0].body.inputs.scheduled_at, new RealDate(Math.floor(planned / 60000) * 60000).toISOString());
               assert.equal(posts[0].body.inputs.requested_at, new RealDate(planned + delay).toISOString());
             }
           }
@@ -104,9 +110,17 @@ jobs:
             await check('2026-12-12T11:40:00Z', cron, digest);
             await check('2027-01-01T11:40:00Z', cron, digest);
             await check('2026-10-01T11:40:00Z', cron, digest);
-            await check('2026-12-07T11:40:00Z', cron, null, [], 180000);
+            await check('2026-12-07T11:40:26Z', cron, digest, [], 2000);
+            await check('2026-12-07T11:40:00Z', cron, digest, [], 180000);
+            await check('2026-12-07T11:40:00Z', cron, digest, [], 600000);
+            await check('2026-12-07T11:40:00Z', cron, null, [], 43200000);
             await check('2026-12-07T11:40:00Z', cron, null, [{
-              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:00.000Z'
+              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:26.000Z',
+              status:'completed', conclusion:'success'
+            }]);
+            await check('2026-12-07T11:40:00Z', cron, digest, [{
+              event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:26.000Z',
+              status:'completed', conclusion:'failure'
             }]);
             await check('2026-12-07T01:37:00Z', '37 1,2 * * MON-FRI', 'update-intraday-snapshot.yml');
             await check('2026-12-07T09:00:00Z', '0,5,10 9 * * *', 'update-data.yml');
@@ -150,29 +164,82 @@ jobs:
       - name: Check actual capture chronology (research only)
         run: |
           python scripts/global_digest_slot_research.py --request global_digest_request.json
-      - name: Bind result to request and exact commit
+      - name: Build one validated model snapshot
         run: |
           python - <<'PY'
-          import hashlib, json, os
+          import datetime as dt, json, os
           from pathlib import Path
           r = json.loads(Path('global_digest_request.json').read_text())
-          p = Path('global_digest_model_handoff.json')
-          h = json.loads(p.read_text())
+          h = json.loads(Path('global_digest_model_handoff.json').read_text())
+          c = json.loads(Path('global_digest_slot_review.json').read_text())
+          def stamp(value): return dt.datetime.fromisoformat(value)
           assert h['mode'] == 'RESEARCH_ONLY' and h['publication_gate'] == 'BLOCKED_RESEARCH_ONLY'
-          out = dict(request_id=r['request_id'], trigger_commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], requested_at=r['requested_at'], scheduled_at=r['scheduled_at'], event=os.environ['GITHUB_EVENT_NAME'], actual_cutoff=h['cutoff_at'], handoff_sha256=hashlib.sha256(p.read_bytes()).hexdigest(), mode='RESEARCH_ONLY', publication_gate='BLOCKED_RESEARCH_ONLY')
-          Path('global_digest_trigger_receipt.json').write_text(json.dumps(out, indent=2))
-          print('REQUEST_COMPLETED', json.dumps(out))
+          assert c['chronology_pass'] is True and c['request_id'] == r['request_id']
+          assert stamp(c['requested_at']) == stamp(r['requested_at'])
+          assert h['run_id'] == c['handoff_run_id'] == os.environ['GITHUB_RUN_ID']
+          assert stamp(h['cutoff_at']) == stamp(c['actual_capture_cutoff_at'])
+          market_gaps = {g['key'] for g in h['gaps'] if g['module'] == 'markets'}
+          assert not set(h['markets']) & market_gaps
+          assert h['required_markets'] == len(set(h['markets']) | market_gaps) == 15
+          assert h['market_mechanical_count'] == len(h['markets'])
+          assert len(h['discovery_coverage']) == 6
+          edition = None
+          event = os.environ['GITHUB_EVENT_NAME']
+          if event == 'workflow_dispatch':
+              assert os.environ['GITHUB_REF'] == 'refs/heads/main'
+              slot = stamp(r['scheduled_at'])
+              bj = slot.astimezone(dt.timezone(dt.timedelta(hours=8)))
+              edition = {'date': bj.date().isoformat(), 'session': 'morning' if bj.hour == 7 else 'evening'}
+              assert slot <= stamp(r['requested_at']) <= stamp(c['capture_started_at']) <= stamp(h['cutoff_at']) < slot + dt.timedelta(hours=12)
+          # Internal byte hashes and chronology were checked by the prior steps.
+          h.pop('model_tasks', None)
+          out = dict(h, result_kind='global_digest_research', edition=edition,
+                     event=event, source_commit=os.environ['GITHUB_SHA'],
+                     request_id=r['request_id'], scheduled_at=r['scheduled_at'],
+                     requested_at=r['requested_at'], started_at=c['capture_started_at'],
+                     chronology_pass=True, prepared_at=dt.datetime.now(dt.timezone.utc).isoformat())
+          p = Path(os.environ['RUNNER_TEMP']) / 'global_digest_latest.json'
+          p.write_text(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
+          assert json.loads(p.read_bytes()) == out
+          print('SNAPSHOT_READY', out['edition'], out['run_id'], p.stat().st_size)
           PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: global-digest-source-probe
-          path: |
-            global_digest_probe.json
-            global_digest_snapshot_research.json
-            global_digest_session_review.json
-            global_digest_model_handoff.json
-            global_digest_slot_review.json
-            global_digest_trigger_receipt.json
-          if-no-files-found: warn
-          retention-days: 7
+      - name: Publish latest formal JSON to main and verify readback
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/global_digest_latest.json"
+          target="research/global_digest_latest.json"
+          test -s "$source"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Production runs are serialized. A current-edition capture replaces
+          # the previous file wholesale, without reading or validating it.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            python - "$source" <<'PY'
+          import datetime as dt, json, sys
+          with open(sys.argv[1], encoding='utf-8') as f:
+              slot = dt.datetime.fromisoformat(json.load(f)['scheduled_at'])
+          if not slot <= dt.datetime.now(dt.timezone.utc) < slot + dt.timedelta(hours=12):
+              sys.exit('EDITION_NO_LONGER_CURRENT')
+          PY
+            mkdir -p research
+            cp "$source" "$target"
+            git add "$target"
+            if git diff --cached --quiet; then
+              git fetch origin main
+              git show FETCH_HEAD:"$target" | cmp - "$source"
+              exit 0
+            fi
+            git commit -m "data: publish global digest research $GITHUB_RUN_ID"
+            if git push origin HEAD:main; then
+              git fetch origin main
+              git show FETCH_HEAD:"$target" | cmp - "$source"
+              echo "SNAPSHOT_PUBLISHED $target $GITHUB_RUN_ID"
+              exit 0
+            fi
+          done
+          echo 'SNAPSHOT_PUBLICATION_FAILED'
+          exit 1

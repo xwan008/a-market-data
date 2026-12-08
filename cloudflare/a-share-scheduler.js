@@ -121,24 +121,28 @@ async function runIntraday(env, planned) {
 }
 
 async function runDigest(env, planned) {
-  const delay = Date.now() - planned.getTime();
-  if (delay < 0 || delay >= 180_000) {
-    console.warn("Skip late global digest Cron", planned.toISOString());
+  // A Cron event identifies an edition by its planned minute, not by its seconds.
+  const slot = new Date(planned.getTime());
+  slot.setUTCSeconds(0, 0);
+  const scheduled_at = slot.toISOString();
+  const nextSlot = slot.getTime() + 12 * 60 * 60 * 1000;
+  if (Date.now() < slot.getTime() || Date.now() >= nextSlot) {
+    console.warn("Skip global digest outside its edition", scheduled_at);
     return;
   }
   const workflow = WORKFLOWS.digest;
-  const scheduled_at = planned.toISOString();
-  const title = "Global digest " + scheduled_at;
   const runs = await recentWorkflowRuns(env, workflow, 20);
   if (runs.some(run =>
     run.event === "workflow_dispatch" && run.head_branch === "main" &&
-    run.display_title === title
+    Math.floor(Date.parse((run.display_title || "").replace(/^Global digest /, "")) / 60000) === slot.getTime() / 60000 &&
+    run.display_title?.startsWith("Global digest ") &&
+    (run.conclusion === "success" || run.status !== "completed")
   )) {
     console.log(JSON.stringify({ event: "SKIP_EXISTING", workflow, scheduled_at }));
     return;
   }
   const requested_at = new Date().toISOString();
-  if (Date.parse(requested_at) - planned.getTime() >= 180_000) return;
+  if (Date.parse(requested_at) >= nextSlot) return;
   await dispatch(env, workflow, { scheduled_at, requested_at });
 }
 
