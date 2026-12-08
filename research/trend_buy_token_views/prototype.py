@@ -1,0 +1,222 @@
+"""Read-only research: model input and post-publication report views.
+
+The authoritative admission, evidence, result and handoff remain unchanged.
+No scoring, model calls, network collection, publication or state decisions.
+"""
+import argparse
+from copy import deepcopy
+import hashlib
+from itertools import groupby
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts import freeze_trend_buy_fund_flow as funds
+from scripts import trend_buy_handoff as handoff
+
+ADMISSION = "research/trend_buy_candidates/latest.json"
+EVIDENCE = "research/trend_buy_company_reviews/latest.json"
+FORMAL = "research/trend_buy_formal_result.json"
+HANDOFF = "research/trend_buy_handoff.json"
+
+
+def compact(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False)
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def blob(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+
+
+def pack(rows):
+    """Contiguous same-schema blocks preserve row order and missing vs null."""
+    return [{"columns": list(keys), "rows": [[r[k] for k in keys] for r in group]}
+            for keys, group in groupby(rows, key=lambda r: tuple(sorted(r)))]
+
+
+def unpack(blocks):
+    rows = []
+    for block in blocks:
+        cols = block["columns"]
+        require(len(cols) == len(set(cols)), "DUPLICATE_COLUMNS")
+        for values in block["rows"]:
+            require(len(values) == len(cols), "COLUMN_COUNT_MISMATCH")
+            rows.append(dict(zip(cols, values)))
+    return rows
+
+
+def restore_admission(view):
+    admission = deepcopy(view["admission"])
+    for group in admission["fund_flow"]["groups"]:
+        for stock in group["stocks"].values():
+            stock["daily"] = unpack(stock["daily"])
+            windows = stock["windows"]
+            values = unpack(windows["blocks"])
+            require(len(values) == len(windows["keys"]) == len(set(windows["keys"])),
+                    "WINDOW_KEYS_MISMATCH")
+            stock["windows"] = dict(zip(windows["keys"], values))
+    return admission
+
+
+def fund_view(raw):
+    """Encode the entire admission, not an opinionated selection of facts."""
+    admission = json.loads(raw)
+    funds.validate(admission, admission["fund_flow"])
+    reduced = deepcopy(admission)
+    for group in reduced["fund_flow"]["groups"]:
+        for stock in group["stocks"].values():
+            stock["daily"] = pack(stock["daily"])
+            windows = stock["windows"]
+            stock["windows"] = {"keys": list(windows), "blocks": pack(windows.values())}
+    view = {"format": "trend_buy_admission_columnar_v1",
+            "source_admission_blob": blob(raw), "admission": reduced}
+    recovered = restore_admission(view)
+    require(canonical(recovered) == canonical(admission), "ADMISSION_ROUNDTRIP_MISMATCH")
+    funds.validate(recovered, recovered["fund_flow"])
+    return view
+
+
+def git_bytes(ref, path):
+    return subprocess.check_output(["git", "show", f"{ref}:{path}"], cwd=ROOT)
+
+
+def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, upstream_raw, index_raw):
+    """Verify exact published source binding, then project report-only fields.
+
+    This checks a frozen snapshot; it does not assert Actions success,
+    live main READBACK, or independently verify external research facts.
+    Production would call it only after existing successful byte-wise readback.
+    """
+    f, h, a, e = map(json.loads, (formal_raw, handoff_raw, admission_raw, evidence_raw))
+    sha = blob(formal_raw)
+    require(canonical(handoff.project(f, sha)) == canonical(h), "HANDOFF_PROJECTION_MISMATCH")
+    provenance = f["fresh_mainline_provenance"]
+    sources = {"company_research_admission_sha": blob(admission_raw),
+               "company_review_sha": blob(evidence_raw),
+               "industry_handoff_sha": blob(upstream_raw),
+               "frozen_company_index_sha": blob(index_raw)}
+    require(all(provenance.get(k) == v for k, v in sources.items()), "PUBLICATION_SOURCE_BLOB_MISMATCH")
+    day = f["trade_date"]
+    require(day == a["trade_date"] == e["as_of_date"] == f["structure_trade_date"]
+            == provenance["source_trade_date"] == json.loads(upstream_raw)["trade_date"]
+            == json.loads(index_raw)["trade_date"], "PUBLICATION_DATE_MISMATCH")
+    s = f["model_top1_selection"]
+    require(s["source_blob"] == sources["company_research_admission_sha"]
+            and canonical(s) == canonical(e["top1_selection"])
+            and canonical(f["company_reviews"]) == canonical(e["reviews"])
+            and canonical(f["python_top5_by_industry"]) == canonical(a["industries"]),
+            "PUBLICATION_EVIDENCE_MISMATCH")
+    require(e.get("explicit_no_prior_formal_or_archive_input") is True
+            and provenance.get("old_formal_or_replay_used_as_input") is False,
+            "FRESH_RESEARCH_REQUIRED")
+    funds.validate_selections(a, s)
+    groups = a["industries"]
+    items, decisions = s["items"], f["top1_decisions"]
+    require(len(groups) == len(items) == len(decisions), "GROUP_SCOPE_MISMATCH")
+    selected = [code for group in groups for code in group["selected_codes"]]
+    require(len(selected) == len(set(selected)) == a["selected_company_count"]
+            == f["coverage"]["selected"], "COMPANY_SCOPE_MISMATCH")
+    reviews = {r["code"]: r for r in f["company_reviews"]}
+    require(len(reviews) == len(f["company_reviews"]) == len(selected)
+            and set(reviews) == set(selected), "REVIEW_SCOPE_MISMATCH")
+    reports = []
+    routes = {code: signal for signal in json.loads(upstream_raw)["signals"]
+              for code in signal["industry_codes"]}
+    for group, selection, decision in zip(groups, items, decisions):
+        industry, codes = group["industry_code"], group["selected_codes"]
+        require(industry == selection["industry_code"] == decision["industry_code"]
+                and codes == selection["candidate_codes"] == decision["candidate_codes"]
+                and selection["top1_code"] == decision["top1_code"]
+                and selection["status"] == decision["selection_status"], "DECISION_SCOPE_MISMATCH")
+        require(industry in routes, "REPORT_ROUTE_MISSING")
+        matrix = selection.get("research_matrix", {})
+        # Keep complete dynamic comparisons, non-selection reasons and counterevidence;
+        # use exact compact status plus complete exceptional cells. Raw evidence stays
+        # in the source record, addressable by code/category.
+        status = {code: {cat: cell.get("status") for cat, cell in row.items()}
+                  for code, row in matrix.items()}
+        gaps = {code: {cat: cell for cat, cell in row.items()
+                       if cell.get("status") not in ("VERIFIED_FACT", "NO_NEW_VERIFIED_EVENT")}
+                for code, row in matrix.items()}
+        gaps = {code: cells for code, cells in gaps.items() if cells}
+        candidate = decision.get("candidate")
+        reports.append({
+            "industry_code": industry, "trend_name": routes[industry]["trend_name"],
+            "python_top5": group, "selection_status": selection["status"],
+            "top1_code": selection["top1_code"], "selection_reason": selection["reason"],
+            "candidate_status": decision.get("candidate_status"),
+            "candidate_reason": decision.get("candidate_reason"),
+            "monitoring_eligible": decision["monitoring_eligible"],
+            "candidate": candidate,
+            "comparison_reasons": selection.get("comparison_reasons"),
+            "dynamic_comparison": selection.get("dynamic_comparison"),
+            "strongest_counter": selection.get("strongest_counter"),
+            "falsifier": selection.get("falsifier"),
+            "material_conflicts": selection.get("material_conflicts"),
+            "completion_gate": selection.get("completion_gate"),
+            "research_status": status, "exceptional_research_cells": gaps,
+            "company_evidence": {code: {
+                "transmission": reviews[code].get("transmission"),
+                "evidence_gap": reviews[code].get("evidence_gap"),
+                "source_materials": reviews[code].get("source_materials", []),
+            } for code in codes},
+        })
+    require(f["publication_audit"] and all(v is True for v in f["publication_audit"].values()),
+            "PUBLICATION_AUDIT_NOT_PASSED")
+    return {"format": "trend_buy_report_view_v1",
+            "trade_date": day, "run_id": f["run_id"], "selection_policy": f["selection_policy"],
+            "actions_run_id": provenance["github_actions_run_id"],
+            "source_blobs": {"formal": sha, "handoff": blob(handoff_raw), **sources},
+            "snapshot_validation": "PASS", "live_readback_verified": False,
+            "coverage": f["coverage"], "summary": f["summary"],
+            "publication_audit": f["publication_audit"],
+            "groups": reports, "monitoring_codes": [x["code"] for x in h["items"]],
+            "revision": {k: f[k] for k in ("manual_full_rerun", "preopen_recovery") if k in f}}
+
+
+def replay(ref, mode):
+    raw = git_bytes(ref, ADMISSION)
+    view = fund_view(raw)
+    decoded = json.loads(raw)
+    result = {"ref": ref, "trade_date": decoded["trade_date"],
+              "candidate_count": decoded["selected_company_count"],
+              "fund_daily_count": sum(len(s["daily"]) for g in decoded["fund_flow"]["groups"]
+                                      for s in g["stocks"].values()),
+              "admission_raw_chars": len(raw.decode("utf-8")),
+              "admission_minified_chars": len(compact(decoded)),
+              "fund_view_chars": len(compact(view)), "fund_roundtrip": "PASS"}
+    if mode == "both":
+        f, h, e = (git_bytes(ref, path) for path in (FORMAL, HANDOFF, EVIDENCE))
+        report = publication_view(f, h, raw, e,
+            upstream_raw=git_bytes(ref, "research/trend_handoff.json"),
+            index_raw=git_bytes(ref, "data/low_risk/index.json"))
+        result.update(formal_raw_chars=len(f.decode("utf-8")),
+                      handoff_raw_chars=len(h.decode("utf-8")),
+                      evidence_raw_chars=len(e.decode("utf-8")),
+                      report_view_chars=len(compact(report)), publication_projection="PASS",
+                      monitoring_codes=report["monitoring_codes"])
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("ref")
+    parser.add_argument("--mode", choices=("both", "fund"), default="both")
+    args = parser.parse_args()
+    print(compact(replay(args.ref, args.mode)))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,30 @@
+name: Research trend-buy model transfer views
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'research/trend_buy_token_views/**'
+      - 'tests/test_trend_buy_token_views.py'
+      - '.github/workflows/trend-buy-token-views-research.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test preservation, exceptions and source binding
+        run: python -m unittest discover -s tests -p 'test_trend_buy_token_views.py' -v
+      - name: Replay frozen official data (no publication)
+        run: |
+          python research/trend_buy_token_views/prototype.py e0073d90b20551187585d5da0914ee542c46491b
+          python research/trend_buy_token_views/prototype.py 5522042839bb621255b0c5dc01764e6e8635ccd4
+          python research/trend_buy_token_views/prototype.py cb375ca66bce92e6189e63f41d589e1b70caded1 --mode fund
+      - name: Ensure no source or formal data changed
+        run: git diff --exit-code
