@@ -227,9 +227,6 @@ def build_delta(previous, proposed, handoff, previous_sha):
     if proposed["trade_date"] <= previous["trade_date"]:
         raise ValueError("ONLY_CROSS_DAY_CLOSE_SUPPORTED")
     old, new = by_episode(previous), by_episode(proposed)
-    previous_history, current_history = previous["invalidated_history"], proposed["invalidated_history"]
-    if current_history[:len(previous_history)] != previous_history:
-        raise ValueError("EXIT_HISTORY_REWRITE_UNSUPPORTED")
     omitted = {"trends", "invalidated_history", "scan_audit"}
     old_header = {k: v for k, v in previous.items() if k not in omitted}
     new_header = {k: v for k, v in proposed.items() if k not in omitted}
@@ -241,7 +238,6 @@ def build_delta(previous, proposed, handoff, previous_sha):
         "existing_theme_patches": {k: d for k in new if k in old
                                    for d in [diff_value(old[k], new[k])] if d is not None},
         "new_themes": {k: v for k, v in new.items() if k not in old},
-        "invalidated_history_append": current_history[len(previous_history):],
         # These are CURRENT-round research decisions, never inferred or carried forward.
         "scan_audit": proposed["scan_audit"],
         "handoff": handoff,
@@ -251,7 +247,7 @@ def build_delta(previous, proposed, handoff, previous_sha):
 def assemble_delta(previous, delta, previous_sha):
     """Materialize the full proposed pair in memory, without writing formal files."""
     required = {"previous_registry_blob_sha", "trade_date", "header_patch", "theme_order",
-                "existing_theme_patches", "new_themes", "invalidated_history_append",
+                "existing_theme_patches", "new_themes",
                 "scan_audit", "handoff"}
     if not isinstance(delta, dict) or set(delta) != required:
         raise ValueError("DELTA_FIELDS_INVALID")
@@ -266,8 +262,6 @@ def assemble_delta(previous, delta, previous_sha):
             or set(added) != set(order) - set(old)
             or not set(changes) <= set(order) & set(old)):
         raise ValueError("THEME_DELTA_MEMBERSHIP_CONFLICT")
-    if not isinstance(delta["invalidated_history_append"], list):
-        raise ValueError("INVALID_EXIT_HISTORY_APPEND")
     omitted = {"trends", "invalidated_history", "scan_audit"}
     header = apply_value({k: v for k, v in previous.items() if k not in omitted}, delta["header_patch"])
     if not isinstance(header, dict) or set(header) & omitted or header.get("trade_date") != delta["trade_date"]:
@@ -276,7 +270,6 @@ def assemble_delta(previous, delta, previous_sha):
     if [t["episode_id"] for t in themes] != order:
         raise ValueError("THEME_IDENTITY_CHANGED")
     result = dict(header, trends=themes,
-                  invalidated_history=deepcopy(previous["invalidated_history"] + delta["invalidated_history_append"]),
                   scan_audit=deepcopy(delta["scan_audit"]))
     return result, deepcopy(delta["handoff"])
 
@@ -328,16 +321,20 @@ def replay_delta(previous_ref, current_ref):
     snapshot, _, _ = git_read(current_ref, "data/research/theme_evidence_snapshot.json")
     delta = build_delta(previous, original, original_handoff, previous_sha)
     proposed, handoff = validate_delta(previous, previous_handoff, delta, previous_sha, audit, snapshot)
-    # Comparison is object equality, not byte equality: JSON key order/indentation can differ.
-    assert proposed == original and handoff == original_handoff
-    assert proposed["invalidated_history"][:len(previous["invalidated_history"])] == previous["invalidated_history"]
+    # The sole intentional difference is removal of the obsolete cumulative exit list.
+    expected = {k: v for k, v in original.items() if k != "invalidated_history"}
+    assert proposed == expected and handoff == original_handoff
+    assert "invalidated_history" not in proposed
+    assert proposed["scan_audit"]["state_migration_gate"]["exits"] == original["scan_audit"]["state_migration_gate"]["exits"]
+    assert research_input(proposed, handoff) == research_input(original, original_handoff)
+    assert protection_view(proposed, None) == protection_view(original, None)
     from scripts.render_trend_report import render
     assert render(proposed, handoff) == render(original, original_handoff)
     with tempfile.TemporaryDirectory(prefix="trend-delta-replay-") as root:
         receipt = materialize_delta(previous_ref, current_ref, delta, Path(root) / "proposed")
         assert receipt["status"] == "PASS" and receipt["readback"] == "PASS"
         assert receipt["production_write"] is False
-        assert json.loads((Path(receipt["output_dir"]) / "trend_registry.json").read_text("utf-8")) == original
+        assert json.loads((Path(receipt["output_dir"]) / "trend_registry.json").read_text("utf-8")) == expected
         assert json.loads((Path(receipt["output_dir"]) / "trend_handoff.json").read_text("utf-8")) == original_handoff
     try:
         assemble_delta(previous, dict(delta, previous_registry_blob_sha="0" * 40), previous_sha)
@@ -361,10 +358,12 @@ def replay_delta(previous_ref, current_ref):
             "original_registry_and_handoff_chars": raw_chars + handoff_chars,
             "compact_original_pair_chars": len(compact(original)) + len(compact(original_handoff)),
             "delta_chars": len(compact(delta)), "existing_theme_patches": len(delta["existing_theme_patches"]),
-            "new_themes": len(delta["new_themes"]), "appended_exit_history": len(delta["invalidated_history_append"]),
-            "historical_exit_records_preserved": len(previous["invalidated_history"]),
+            "new_themes": len(delta["new_themes"]),
+            "legacy_exit_records_removed": len(original.get("invalidated_history", [])),
+            "legacy_exit_history_chars_removed": len(compact(original.get("invalidated_history", []))),
+            "current_exit_audits_preserved": len(proposed["scan_audit"]["state_migration_gate"]["exits"]),
             "state_migration_pass": True, "publication_pair_pass": True,
-            "exact_objects_and_formal_report_pass": True, "scratch_readback_pass": True}
+            "objects_equal_except_legacy_exit_history": True, "formal_report_pass": True, "scratch_readback_pass": True}
 
 
 def benchmark(ref):
