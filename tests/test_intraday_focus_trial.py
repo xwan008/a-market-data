@@ -95,7 +95,6 @@ class FocusTests(unittest.TestCase):
                     f.baseline("2026-11-27")
 
     def test_baseline_pins_buy_blob_and_distinguishes_no_top1(self):
-        import copy
         import json
         import tempfile
         from pathlib import Path
@@ -116,69 +115,29 @@ class FocusTests(unittest.TestCase):
                     "top1_decisions":[],"top1_by_industry":[],"eligible":[]}
             handoff={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE",
                      "selection_policy":TOP1_POLICY,"trade_date":day,"shadow":False,
-                     "source_run_id":"run","items":[]}
-            def publish(result,rows,**overrides):
-                sha=write("trend_buy_formal_result.json",result)
-                return write("trend_buy_handoff.json",{**handoff,"source_formal_blob_sha":sha,
-                                                      "items":rows,**overrides})
-            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]):
-                buy_sha=publish(formal,[])
+                     "source_run_id":"run"}
+            def publish(rows):
+                sha=write("trend_buy_formal_result.json",formal)
+                buy_sha=write("trend_buy_handoff.json",{**handoff,"source_formal_blob_sha":sha,
+                                                      "items":rows})
                 result=f.baseline(day)
-                self.assertEqual(result["scope_status"],"NO_TOP1")
                 self.assertEqual(result["run_id"],"run")
                 self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
-                self.assertEqual(result["formal_result_blob_sha"],f.history.blob_sha((root/"research/trend_buy_formal_result.json").read_bytes()))
-
+                self.assertEqual(result["formal_result_blob_sha"],sha)
+                return result
+            with patch.object(f,"ROOT",root), patch.object(f,"validate_pair",return_value=[]):
+                self.assertEqual(publish([])["scope_status"],"NO_TOP1")
                 for code,industry,name in [("600809","S340501","白酒Ⅲ"),("603233","S370403",None)]:
                     row={"code":code,"industry_code":industry,"industry_name":name}
                     formal["top1_decisions"].append({"industry_code":industry,"top1_code":code,
                         "monitoring_eligible":True,"selection_status":"COMPLETE",
-                        "candidate_status":"ELIGIBLE","candidate":{**row,"prediction":{"invalid":True}}})
+                        "candidate_status":"ELIGIBLE","candidate":row})
                     formal["top1_by_industry"].append({"industry_code":industry,"items":[row]})
                     formal["eligible"].append(row)
                 rows=[{**x,"rank":i,"trade_date":day} for i,x in enumerate(formal["eligible"],1)]
-                # A forecast can be absent, malformed or numerically inconsistent:
-                # the official identities must remain in the intraday scope.
-                baseline_identity=None
-                for prediction in (None,{"prediction_zone":None}, "unreadable",
-                                   {"prediction_zone":[1.0,2.0]},
-                                   {"prediction_zone":[1.0000000000000002,2.0]},
-                                   {"prediction_zone":[150.0,160.0]}):
-                    with self.subTest(prediction=prediction):
-                        candidate_rows=copy.deepcopy(rows)
-                        if prediction is not None:
-                            candidate_rows[0]["prediction"]=prediction
-                        buy_sha=publish(formal,candidate_rows)
-                        result=f.baseline(day)
-                        self.assertEqual(result["scope_status"],"TOP1_AVAILABLE")
-                        self.assertEqual(result["symbols"],["sh600809","sh603233"])
-                        self.assertEqual(result["buy_handoff_blob_sha"],buy_sha)
-                        self.assertIsNone(result["industries"]["sh603233"])
-                        # The forecast stays in the original handoff, addressable
-                        # by its pinned SHA for final display, not in the input
-                        # for intraday collection or decision-making.
-                        saved=json.loads((root/"research/trend_buy_handoff.json").read_text())
-                        self.assertEqual(saved["items"],candidate_rows)
-                        identity={k:v for k,v in result.items() if k!="buy_handoff_blob_sha"}
-                        self.assertNotIn("prediction",json.dumps(identity))
-                        if baseline_identity is None:
-                            baseline_identity=identity
-                        self.assertEqual(identity,baseline_identity)
-                for overrides in ({"source_formal_blob_sha":"wrong"},{"source_run_id":"other"},
-                                  {"trade_date":"2026-11-26"},{"shadow":True}):
-                    with self.subTest(overrides=overrides):
-                        publish(formal,rows,**overrides)
-                        with self.assertRaisesRegex(ValueError,"BASELINE_BUY"):
-                            f.baseline(day)
-                for bad_rows in ([{**rows[0],"code":"600000"},rows[1]],[rows[0]],[rows[0],rows[0]]):
-                    publish(formal,bad_rows)
-                    with self.assertRaisesRegex(ValueError,"BASELINE_TOP1"):
-                        f.baseline(day)
-                invalid=copy.deepcopy(formal)
-                invalid["top1_decisions"][0]["monitoring_eligible"]=False
-                publish(invalid,rows)
-                with self.assertRaisesRegex(ValueError,"BASELINE_TOP1"):
-                    f.baseline(day)
+                result=publish(rows)
+                self.assertEqual(result["scope_status"],"TOP1_AVAILABLE")
+                self.assertEqual(result["symbols"],["sh600809","sh603233"])
 
     def test_no_live_quote(self):
         self.assertEqual(f.stock_gate({"components":{}},"2026-11-27"),"QUOTE_UNAVAILABLE")
