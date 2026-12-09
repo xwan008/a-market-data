@@ -1,16 +1,12 @@
 """Package the current collection for the daily digest; missing rows are local."""
 from __future__ import annotations
 import argparse
-import datetime as dt
 import json
-import os
 from pathlib import Path
 from global_digest_source_probe import YAHOO
 from global_digest_snapshot_research import stamp
-from global_digest_session_review import session_reference
 
 def build(snapshot):
-    cutoff=stamp(snapshot["cutoff_at"])
     markets={}; gaps=[]
     attempts={x["name"]:x for x in snapshot.get("source_attempts",[])}
     for key in YAHOO:
@@ -29,7 +25,9 @@ def build(snapshot):
         change=q.get("change_pct")
         if key not in ("gold","silver","copper"):
             try:
-                session=session_reference(key,cutoff)
+                session=snapshot.get("market_sessions",{}).get(key)
+                if not session:
+                    raise ValueError("SESSION_UNAVAILABLE")
                 if q["trade_date"]!=session["expected_trade_date"]:
                     raise ValueError("SESSION_DATE_MISMATCH")
                 if q.get("quote_at") and stamp(q["quote_at"])<stamp(session["session_close_at"]):
@@ -42,6 +40,8 @@ def build(snapshot):
                 continue
         markets[key]={k:q.get(k) for k in ("market_id","price","unit","trade_date","quote_at","provider_symbol","provider_name","contract_month","quote_type","observed_at")}
         markets[key].update(source_url=q["source"],change_pct=change)
+        if key not in ("gold","silver","copper"):
+            markets[key]["quote_type"]="dated_post_close_index_quote" if q.get("quote_at") else "supplier_named_contract_daily_close_not_official_settlement" if key=="wti" else "supplier_daily_bar_close"
         if key in ("gold","silver"):
             markets[key]["prior_reference_type"]=q.get("prior_reference_type")
         if key=="copper":
