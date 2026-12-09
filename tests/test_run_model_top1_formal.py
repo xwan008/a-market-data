@@ -91,6 +91,50 @@ class FormalTop1Tests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 formal.model.expand_evidence_sources(self.evidence)
 
+    def test_missing_fund_refs_are_normalized_without_research_changes(self):
+        f = self.f
+        for code in f.codes:
+            f.pick["research_matrix"][code]["A"]["sources"] = ["https://example.com/synthetic"]
+        expected = self.run_formal()
+        for code in f.codes:
+            del f.pick["research_matrix"][code]["A"]["frozen_fund_ref"]
+        raw_evidence = copy.deepcopy(self.evidence)
+        self.assertEqual(self.run_formal(), expected)
+        self.assertEqual(self.evidence, raw_evidence)
+
+    def test_omitted_reference_does_not_bypass_evidence_gates(self):
+        f = self.f
+        code = f.codes[0]
+        cell = f.pick["research_matrix"][code]["A"]
+        cell["sources"] = ["https://example.com/synthetic"]
+        del cell["frozen_fund_ref"]
+        base = copy.deepcopy(self.evidence)
+        def rejected(evidence, pattern):
+            with patch.object(formal.model, "price_only_decision") as evaluate:
+                with self.assertRaisesRegex(ValueError, pattern):
+                    formal.generate(f.raw,f.research,f.structure,evidence,"synthetic-run")
+                evaluate.assert_not_called()
+        for change, pattern in (
+            ({"status":"UNKNOWN"}, "RESEARCH_CATEGORY_NOT_VERIFIED"),
+            ({"sources":[]}, "RESEARCH_CATEGORY_NOT_VERIFIED"),
+            ({"sources":["https://example.com/unrelated"]}, "MODEL_FROZEN_FUND_SOURCE_REQUIRED"),
+            ({"frozen_fund_ref":"fund_flow.groups/wrong/stocks/"+code}, "MODEL_FROZEN_FUND_REFERENCE_REQUIRED"),
+            ({"frozen_fund_ref":None}, "MODEL_FROZEN_FUND_REFERENCE_REQUIRED"),
+        ):
+            bad = copy.deepcopy(base)
+            bad["top1_selection"]["items"][0]["research_matrix"][code]["A"].update(change)
+            rejected(bad, pattern)
+        bad = copy.deepcopy(base)
+        bad["top1_selection"]["source_blob"] = "0"*40
+        rejected(bad, "ADMISSION_BLOB_MISMATCH")
+        bad = copy.deepcopy(base)
+        bad["top1_selection"]["items"][0]["candidate_codes"].reverse()
+        rejected(bad, "FROZEN_ROSTER_OR_ORDER_MISMATCH")
+        del f.admission["fund_flow"]
+        f.raw = json.dumps(f.admission).encode()
+        base["top1_selection"]["source_blob"] = formal.model.git_blob_sha(f.raw)
+        rejected(base, "FUND_SNAPSHOT_REQUIRED")
+
     def test_price_only_top1_and_roster_retained(self):
         self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
         with patch.object(formal.model,"price_only_decision",wraps=formal.model.price_only_decision) as evaluate:
