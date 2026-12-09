@@ -5,6 +5,8 @@ This is a read-only projection. It cannot discover, confirm, rank or route
 industries. The research model may append context outside these tables.
 """
 import argparse
+import hashlib
+import shutil
 import json
 from pathlib import Path
 
@@ -170,15 +172,48 @@ def research_input(registry, handoff):
     return research_view(registry)
 
 
+def export_research_bundle(registry_path, handoff_path, destination):
+    """Transport the validated view and exact machine-only runtime together."""
+    registry_raw = registry_path.read_bytes()
+    handoff_raw = handoff_path.read_bytes()
+    view = research_input(json.loads(registry_raw), json.loads(handoff_raw))
+
+    def blob_sha(raw):
+        return hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
+
+    destination.mkdir(parents=True, exist_ok=False)
+    runtime = destination / "runtime"
+    scripts = runtime / "scripts"
+    scripts.mkdir(parents=True)
+    (runtime / "trend_registry.json").write_bytes(registry_raw)
+    (runtime / "trend_handoff.json").write_bytes(handoff_raw)
+    for name in ("render_trend_report.py", "industry_lifecycle.py",
+                 "trend_research_boundary.py", "trend_registry.py",
+                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
+        shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
+    (destination / "active_industry_input.json").write_text(
+        json.dumps(view, ensure_ascii=False, indent=2), encoding="utf-8")
+    (destination / "source.json").write_text(json.dumps({
+        "trade_date": view["trade_date"],
+        "registry_blob_sha": blob_sha(registry_raw),
+        "handoff_blob_sha": blob_sha(handoff_raw),
+        "active_industry_count": len(view["active_industries"]),
+    }, ensure_ascii=False), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--handoff", required=True, type=Path)
     parser.add_argument("--research-input", action="store_true")
+    parser.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
     parser.add_argument("--health", type=Path, help="Read-only auxiliary file after formal pair publication")
     parser.add_argument("--health-verified", action="store_true", help="Caller verified workflow success and exact input revision")
     parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
     args = parser.parse_args()
+    if args.research_bundle:
+        export_research_bundle(args.registry, args.handoff, args.research_bundle)
+        return
     registry = json.loads(args.registry.read_text("utf-8"))
     handoff = json.loads(args.handoff.read_text("utf-8"))
     if args.research_input:
