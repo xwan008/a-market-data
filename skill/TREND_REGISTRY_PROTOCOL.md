@@ -182,7 +182,7 @@
 
 ## 4. 正式发布、校验与报告
 
-**有效研究输入**：06:30直接、18:30独立发现冻结后，下载上一正式收盘触发的`.github/workflows/trend-health.yml`独立`research-input`作业产物`active-trend-research-readback`至执行环境。用同一正式提交的Registry/Handoff blob SHA及交易日核对`source.json`；只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
+**有效研究输入**：06:30直接、18:30独立发现冻结后，下载`.github/workflows/trend-health.yml`独立`research-input`作业的最新匹配产物`active-trend-research-readback`至执行环境（正式配对或发布脚本更新均触发刷新）。用上一正式配对的Registry/Handoff blob SHA及交易日核对`source.json`；程序使用产物所对应的现行main脚本版本，旧脚本不得执行新入口，必要时使用现行main文件或第4节暂存发布作业。只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
 
 ~~~bash
 python scripts/render_trend_report.py \
