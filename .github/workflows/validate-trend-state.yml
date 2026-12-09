@@ -23,7 +23,6 @@ on:
     branches: [main, 'trend-publish/**']
     paths:
       - 'research/.trend-publish/draft_registry.json'
-      - 'research/.trend-publish/draft_handoff.json'
       - 'research/.trend-publish/source.json'
       - '.github/workflows/validate-trend-state.yml'
       - 'scripts/industry_lifecycle.py'
@@ -171,8 +170,7 @@ jobs:
           parent = git("rev-parse", "HEAD^")
           assert source["source_commit"] == parent
           assert set(git("diff", "--name-only", parent, "HEAD").splitlines()) == {
-              str(d / "source.json"), str(d / "draft_registry.json"),
-              str(d / "draft_handoff.json")}
+              str(d / "source.json"), str(d / "draft_registry.json")}
           for name in ("registry", "handoff"):
               path = f"research/trend_{name}.json"
               assert source[f"{name}_blob_sha"] == git("rev-parse", f"{parent}:{path}")
@@ -183,10 +181,10 @@ jobs:
             --previous-handoff research/trend_handoff.json \
             --previous-blob-sha "$(git hash-object research/trend_registry.json)" \
             --draft research/.trend-publish/draft_registry.json \
-            --proposed-handoff research/.trend-publish/draft_handoff.json \
-            --output /tmp/proposed-registry.json
+            --output /tmp/proposed-registry.json \
+            --handoff-output /tmp/proposed-handoff.json
           cp /tmp/proposed-registry.json research/trend_registry.json
-          cp research/.trend-publish/draft_handoff.json research/trend_handoff.json
+          cp /tmp/proposed-handoff.json research/trend_handoff.json
           python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
           python - <<'PY'
           import json, subprocess
