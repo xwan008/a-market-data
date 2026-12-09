@@ -15,7 +15,7 @@
 7. 按第3.1节保留原个股阶段、结构及重大风险事实；不新增交易形态、失效位或交易准入判定。
 8. **唯一正式TOP1决策**由 [模型研究协议](TREND_BUY_MODEL_TOP1_RESEARCH.md) 定义。完成全部冻结候选研究并锁定选择，允许有效弃权或证据不足；程序按第3.1节核验资格，不因预测价格或是否确认突破回踩改选，不递补。
 9. 只对已核验有效的锁定TOP1按第3.2节计算**唯一T+1预测买入区间**，不计算主备选交易情景、止损、赔率或READY/WAIT。预测缺失不影响选择及监测资格；自动恢复保留已锁定组的选择、证据及原预测，按第3.2、4节执行。
-10. 提交唯一当日 `research/trend_buy_company_reviews/latest.json`：原公司reviews字段、真实来源及日期完整覆盖程序候选，`as_of_date` 为参考交易日，`explicit_no_prior_formal_or_archive_input=true`；同文件 `top1_selection` 完整符合模型研究协议机器交接格式与当前 main 的 `scripts/research_model_top1.py` 契约，绑定实际冻结admission Git blob SHA。程序重放admission、核验研究范围及证据、锁定选择并按第3节核验硬资格、计算唯一区间。
+10. 提交唯一当日 `research/trend_buy_company_reviews/latest.json`：原公司reviews字段、真实来源及日期完整覆盖程序候选，`as_of_date` 为参考交易日，`explicit_no_prior_formal_or_archive_input=true`；同文件 `top1_selection` 完整符合模型研究协议机器交接格式与当前 main 的 `scripts/research_model_top1.py` 契约，绑定实际冻结admission Git blob SHA。程序在正式技术计算前规范化机器引用并核验交接结构、资金及名单；仅补齐可确定性生成且证据已核验的缺失资金引用，错误引用或研究证据缺失仍拒绝。程序重放admission、核验研究范围及证据、锁定选择并按第3节核验硬资格、计算唯一区间。
 11. 执行第7节唯一正式发布并核验真实成功；按第8节报告和前瞻验证。盘中不重新选股。
 
 ## 3. 统一价格预测与研究资格
