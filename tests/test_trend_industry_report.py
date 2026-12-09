@@ -271,6 +271,98 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(prior["state_history"], history)
         self.assertNotIn("state_history_append", proposed["trends"][0])
 
+    def test_actual_close_assembly_cli_replay(self):
+        """Replay actual Dec 7 -> Dec 8 decisions through the new CLI, no writes."""
+        import hashlib
+        import subprocess
+        import sys
+        import tempfile
+
+        root = Path(__file__).resolve().parents[1]
+        archive = root / "validation" / "archive"
+        previous_path = archive / "2026-12-07" / "trend_registry.json"
+        previous_handoff = previous_path.with_name("trend_handoff.json")
+        published_path = archive / "2026-12-08" / "trend_registry.json"
+        published_handoff = published_path.with_name("trend_handoff.json")
+        raw = previous_path.read_bytes()
+        sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+        previous = json.loads(raw)
+        original = json.loads(published_path.read_text("utf-8"))
+        handoff = json.loads(published_handoff.read_text("utf-8"))
+        self.assertEqual(sha, original["scan_audit"]["state_migration_gate"]["previous_registry_blob_sha"])
+        base, receipt = active_baseline(previous)
+        prior = {t["episode_id"]: t for t in base["trends"]}
+        retired = set(receipt["themes"])
+        draft = copy.deepcopy(original)
+        draft["trends"] = [t for t in draft["trends"] if t["episode_id"] not in retired]
+        gate = draft["scan_audit"]["state_migration_gate"]
+        gate["reviews"] = [r for r in gate["reviews"] if r["episode_id"] not in retired]
+        expected_histories = {}
+        for theme in draft["trends"]:
+            old = prior.get(theme["episode_id"])
+            if old is None:
+                continue
+            expected_histories[theme["episode_id"]] = copy.deepcopy(theme["state_history"])
+            n = len(old["state_history"])
+            self.assertEqual(theme["state_history"][:n], old["state_history"])
+            theme["state_history_append"] = theme.pop("state_history")[n:]
+            removed = {r["industry_code"] for r in receipt["industries"]
+                       if r["theme_episode_id"] == theme["episode_id"]}
+            theme["industry_assessments"] = [a for a in theme["industry_assessments"]
+                                             if a["industry_code"] not in removed]
+            identities = [(c, n) for c, n in zip(theme["industry_codes"], theme["industry_names"])
+                          if c not in removed]
+            theme["industry_codes"] = [c for c, _ in identities]
+            theme["industry_names"] = [n for _, n in identities]
+            audit = theme["confirmation_audit"]
+            audit["core_industry_codes"] = [c for c in audit["core_industry_codes"] if c not in removed]
+            surge = old.get("surge_followup")
+            if surge:
+                if surge["decision"] == "PENDING":
+                    theme["surge_followup"]["sessions_append"] = theme["surge_followup"].pop("sessions")[len(surge["sessions"]):]
+                else:
+                    theme.pop("surge_followup", None)
+        for exit_review in gate["exits"]:
+            old = prior[exit_review["episode_id"]]
+            surge = old.get("surge_followup")
+            if surge and surge["decision"] == "PENDING":
+                final = exit_review["d123_final_audit"]["surge_followup"]
+                final["sessions_append"] = final.pop("sessions")[len(surge["sessions"]):]
+        with tempfile.TemporaryDirectory() as temp:
+            draft_path = Path(temp) / "draft.json"
+            output = Path(temp) / "assembled.json"
+            draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
+            command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
+                       "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),
+                       "--previous-blob-sha", sha, "--draft", str(draft_path),
+                       "--proposed-handoff", str(published_handoff), "--output", str(output)]
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"status": "PASS"})
+            assembled = json.loads(output.read_text("utf-8"))
+            self.assertEqual(pair_gate(assembled, handoff), [])
+            expected = [(t["episode_id"], a) for t in original["trends"]
+                        for a in t["industry_assessments"] if industry_tracking_active(a)]
+            actual = [(t["episode_id"], a) for t in assembled["trends"]
+                      for a in t["industry_assessments"] if industry_tracking_active(a)]
+            self.assertEqual(actual, expected)
+            for theme in assembled["trends"]:
+                if theme["episode_id"] in expected_histories:
+                    self.assertEqual(theme["state_history"], expected_histories[theme["episode_id"]])
+            self.assertEqual(assembled["scan_audit"]["state_migration_gate"]["exits"],
+                             original["scan_audit"]["state_migration_gate"]["exits"])
+            # The pre-cutover replay keeps the prior valid scope; the real
+            # December 8 research projection applies the authorized cleanup.
+            self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
+            self.assertTrue(render(assembled, handoff))
+            output.unlink()
+            command[command.index("--previous-blob-sha") + 1] = "0" * 40
+            blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertFalse(output.exists())
+        print("ACTIVE_ASSEMBLY_CLI_REPLAY_OK: 2026-12-07 -> 2026-12-08")
+
+
 
 
 if __name__ == "__main__":
