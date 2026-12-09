@@ -61,7 +61,7 @@ def build(snapshot):
     eligible=[x for x in feeds if x.get("within_window_candidate")]
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
-    return {"schema_version":2,"result_kind":"global_digest_research","cutoff_at":snapshot["cutoff_at"],
+    return {"schema_version":2,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
             "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
             "current_window_feed_candidates":eligible,"unverified_feed_clues":clues,
