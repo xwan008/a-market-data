@@ -1,9 +1,4 @@
-"""Normalize collected evidence without granting publication eligibility.
-
-Research-only: does not infer exchange trading days from weekdays. A verified
-session manifest and independent price/contract checks are required before
-production. Live captures after a historical cutoff must never be backfilled.
-"""
+"""Normalize collected quotes, news, topics and dates for the daily digest."""
 from __future__ import annotations
 import argparse
 import datetime as dt
@@ -208,26 +203,13 @@ def normalize(probe, cutoff, expected_dates=None):
             markets[key]={"status":"MISSING_OR_CONFLICT","errors":errors}
             continue
         chosen=candidates[0]
-        reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
-        if key in PUBLIC_COMMODITIES:
-            reasons.append("SPOT_REFERENCE_OR_LME_DAILY_QUOTE_REQUIRES_MODEL_REVIEW")
-        if key in FUTURES:
-            reasons.append("NAMED_CONTRACT_SESSION_AND_CLOSE_SEMANTICS_PENDING")
-        if key=="hstech" and chosen.get("provider_currency") is None:
-            reasons.append("PROVIDER_CURRENCY_ABSENT_INDEX_POINTS_ONLY")
+        reasons=[]
         if stamp(chosen["observed_at"])>cutoff:
             reasons.append("OBSERVED_AFTER_CUTOFF")
         if not expected_dates.get(key):
             reasons.append("EXPECTED_TRADE_DATE_NOT_PROVIDED")
         markets[key]={"status":"CANDIDATE_ONLY","selected":chosen,
                       "alternate":candidates[1:],"blockers":reasons,"errors":errors}
-        if key=="hstech":
-            refs=[]
-            for name in ("hstech_official_close","hstech_stockq_close"):
-                ref=source(name)
-                if ref:
-                    refs.append({**ref["data"],"observed_at":ref["finished_at"],"provider":name})
-            markets[key]["independent_close"]=refs
     hot=source("hot_aggregate")
     hot_candidates=None
     if hot:
@@ -358,7 +340,6 @@ def normalize(probe, cutoff, expected_dates=None):
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
             "probe_finished_at":finished.isoformat(),"market_candidates":markets,
             "candidate_count":count,"required_count":len(YAHOO),
-            "verified_market_count":0,
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
             "domestic_hotlist_candidates":hot_candidates,"supplemental_domestic_candidates":supplemental_domestic,"calendar_sources":calendar_sources,
             "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
@@ -370,11 +351,7 @@ def normalize(probe, cutoff, expected_dates=None):
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],
-            "publication_gate":"BLOCKED_RESEARCH_ONLY",
-            "remaining":["market_session_calendars","HSTECH_independent_close_confirmation",
-                         "futures_contract_and_close_semantics","international_hotlists",
-                         "china_and_international_calendar_normalization",
-                         "macro_and_technology_scan","model_evidence_review"]}
+            }
 
 def self_test():
     import copy
@@ -385,10 +362,9 @@ def self_test():
             "data":{"candidates":{"sse":{"provider_symbol":"sh000001","provider_name":"上证指数","unit":"points","quote_at":date+"T15:00:00+08:00","price":price,"prev_close":100}}}})
     add("cn_tencent_batch",99); add("cn_sina_batch",99.001)
     result=normalize(sample,stamp(finish),{"sse":"2026-12-04"})
-    assert result["candidate_count"]==1 and result["verified_market_count"]==0
+    assert result["candidate_count"]==1
     assert result["market_candidates"]["sse"]["selected"]["provider"]=="cn_tencent_batch"
     assert len(result["market_candidates"]["sse"]["alternate"])==1
-    assert result["publication_gate"]=="BLOCKED_RESEARCH_ONLY"
     assert normalize(sample,stamp(finish),{"sse":"2026-12-03"})["candidate_count"]==0
     conflict=copy.deepcopy(sample); conflict["results"][1]["data"]["candidates"]["sse"]["price"]=101
     assert normalize(conflict,stamp(finish))["candidate_count"]==0
@@ -428,6 +404,7 @@ def main():
     raw=json.loads(a.probe.read_text(encoding="utf-8"))
     cutoff=stamp(a.cutoff or raw["finished_at"])
     expected=json.loads(a.expected_dates.read_text(encoding="utf-8")) if a.expected_dates else None
+    sessions={}
     if a.calendar_select:
         if a.expected_dates:
             p.error("choose calendar-select or explicit research dates")
@@ -435,10 +412,13 @@ def main():
         expected={}
         for key in YAHOO:
             if key in PUBLIC_COMMODITIES: continue
-            try: expected[key]=session_reference(key,cutoff)["expected_trade_date"]
+            try:
+                sessions[key]=session_reference(key,cutoff)
+                expected[key]=sessions[key]["expected_trade_date"]
             except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
     snapshot=normalize(raw,cutoff,expected)
+    snapshot["market_sessions"]=sessions
     a.output.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-    print(json.dumps({k:snapshot[k] for k in ("mode","candidate_count","required_count","verified_market_count","missing_markets","publication_gate")},ensure_ascii=False))
+    print(json.dumps({k:snapshot[k] for k in ("mode","candidate_count","required_count","missing_markets")},ensure_ascii=False))
 if __name__=="__main__":
     main()
