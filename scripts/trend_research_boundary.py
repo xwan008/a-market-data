@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Separate active research input from the immutable publication baseline.
 
-Only previously terminal industry rows are removed, never a live D1/D2/D3
-review or an independently valid commodity anchor. Git retains the old ledger.
+Previously terminal rows and a one-time inherited-observation cleanup are
+removed; live independent reviews and commodity anchors are retained.
 This module does not make market judgments or fabricate review evidence.
 """
 import argparse
@@ -21,6 +21,20 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
+def retire_legacy_observation(registry, row):
+    """One-time cutover cleanup, not a market-state or expiry rule."""
+    life = row.get("industry_lifecycle") or {}
+    base = life.get("cutover_baseline") or {}
+    return (
+        registry["trade_date"] >= "2026-12-08"
+        and (registry.get("scan_audit") or {}).get(CONTRACT_FIELD) != CONTRACT
+        and not life.get("episodes")
+        and base.get("phase_origin") == "LEGACY_THEME_D123"
+        and industry_review_phase(row)[1] == "INHERITED_CONFIRMED"
+        and row.get("market_state") == "观察"
+    )
+
+
 def active_baseline(registry):
     """Return a deterministic effective baseline and a machine-only audit receipt."""
     result = copy.deepcopy(registry)
@@ -31,20 +45,24 @@ def active_baseline(registry):
         rows = theme.get("industry_assessments") or []
         active, retired = [], []
         for row in rows:
-            if industry_tracking_active(row):
+            legacy_cleanup = retire_legacy_observation(registry, row)
+            if industry_tracking_active(row) and not legacy_cleanup:
                 active.append(row)
                 continue
             stage, decision, verdict_date = industry_review_phase(row)
-            # Do not treat malformed or ambiguous rows as expired.
-            if not (stage == "D3" and decision == "NOT_CONFIRMED"
+            if not legacy_cleanup and not (
+                    stage == "D3" and decision == "NOT_CONFIRMED"
                     and isinstance(verdict_date, str) and verdict_date <= date):
                 raise ValueError("inactive industry has no auditable terminal verdict")
             retired.append(row)
-            receipt["industries"].append({
+            record = {
                 "theme_episode_id": theme["episode_id"],
                 "industry_code": row["industry_code"],
                 "decision_trade_date": verdict_date,
-            })
+            }
+            if legacy_cleanup:
+                record["reason"] = "LEGACY_OBSERVATION_RETIREMENT"
+            receipt["industries"].append(record)
         # A pending theme or an independent commodity anchor is itself a live
         # research object; an unmapped first observation is not an expired row.
         theme_pending = (theme.get("d123_decision") == "PENDING"
@@ -67,46 +85,26 @@ def active_baseline(registry):
     return result, receipt
 
 
-def _mentions(value, excluded):
-    if isinstance(value, str):
-        return any(term in value for term in excluded)
-    if isinstance(value, dict):
-        return any(_mentions(v, excluded) for v in value.values())
-    if isinstance(value, list):
-        return any(_mentions(v, excluded) for v in value)
-    return False
+def _theme_context(theme, retired_codes):
+    """Filter by structured industry identity, not names in evidence prose.
 
-
-def _theme_context(theme, excluded):
-    """Keep active theme evidence; discard mixed records tied to retired peers.
-
-    Immutable publication history is restored by the assembler, not by the
-    research model. The independently assessed active industry rows remain intact.
+    Keep shared theme facts and the complete original evidence for active
+    industries (including mixed facts). Do not load retired assessment rows.
     """
     context = copy.deepcopy(theme)
     context.pop("industry_assessments", None)
-    if excluded:
-        # Remove retired names/codes in evidence and narrative records, without
-        # altering the immutable history in the program's baseline.
-        for key, value in list(context.items()):
-            if key in {"trend_name", "episode_id", "industry_codes", "industry_names"}:
-                continue
-            if isinstance(value, list):
-                context[key] = [v for v in value if not _mentions(v, excluded)]
-            elif isinstance(value, dict):
-                clean = {k: v for k, v in value.items() if not _mentions(v, excluded)}
-                if key == "confirmation_audit":
-                    clean["core_industry_codes"] = [
-                        c for c in value.get("core_industry_codes", []) if c not in excluded
-                    ]
-                if key == "surge_followup":
-                    clean["sessions"] = [v for v in value.get("sessions", [])
-                                         if not _mentions(v, excluded)]
-                context[key] = clean
-            elif _mentions(value, excluded):
-                context.pop(key, None)
+    for field in ("supporting_evidence", "contrary_evidence"):
+        if isinstance(context.get(field), list):
+            context[field] = [
+                e for e in context[field] if not isinstance(e, dict)
+                or e.get("industry_code") not in retired_codes
+            ]
+    audit = context.get("confirmation_audit")
+    if isinstance(audit, dict) and isinstance(audit.get("core_industry_codes"), list):
+        audit["core_industry_codes"] = [
+            c for c in audit["core_industry_codes"] if c not in retired_codes
+        ]
     return context
-
 
 def research_view(registry):
     """Model-facing projection; never return the raw ledger or archive receipt."""
@@ -115,11 +113,10 @@ def research_view(registry):
     active_themes, active_industries = [], []
     for theme in baseline["trends"]:
         old = raw[theme["episode_id"]]
-        excluded = {v for row in old.get("industry_assessments") or []
-                    if not industry_tracking_active(row)
-                    for v in (row.get("industry_code"), row.get("industry_name"))
-                    if isinstance(v, str) and v}
-        active_themes.append(_theme_context(theme, excluded))
+        retired_codes = {r["industry_code"] for r in old.get("industry_assessments") or []} - {
+            r["industry_code"] for r in theme.get("industry_assessments") or []
+        }
+        active_themes.append(_theme_context(theme, retired_codes))
         for row in theme.get("industry_assessments") or []:
             stage, decision, day = industry_review_phase(row)
             active_industries.append({
