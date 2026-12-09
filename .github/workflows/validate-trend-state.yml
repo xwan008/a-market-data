@@ -116,6 +116,33 @@ jobs:
           assert set(view) == {"trade_date", "active_themes", "active_industries"}
           print("ACTIVE_WORKSET_PARITY_OK:", len(actual))
           PY
+      - name: Package validated active research view for connector readback
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p /tmp/trend-active-readback
+          cp /tmp/active-industry-input.json /tmp/trend-active-readback/active_industry_input.json
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+          p = Path("/tmp/trend-active-readback")
+          view = json.loads((p / "active_industry_input.json").read_text())
+          def blob(path):
+              return subprocess.check_output(["git", "hash-object", path], text=True).strip()
+          (p / "source.json").write_text(json.dumps({
+              "trade_date": view["trade_date"],
+              "registry_blob_sha": blob("research/trend_registry.json"),
+              "handoff_blob_sha": blob("research/trend_handoff.json"),
+              "active_industry_count": len(view["active_industries"])
+          }, ensure_ascii=False), encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: active-trend-research-readback
+          path: /tmp/trend-active-readback/
+          retention-days: 2
+          if-no-files-found: error
       - name: Compare real archived trend publication replay before and after cleanup
         if: github.event_name == 'pull_request'
         env:
