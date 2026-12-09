@@ -11,11 +11,11 @@ from pathlib import Path
 try:
     from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
     from scripts.validate_trend_publication_pair import validate
-    from scripts.trend_research_boundary import research_view
+    from scripts.trend_research_boundary import research_view, retire_legacy_observation
 except ModuleNotFoundError:
     from industry_lifecycle import industry_review_phase, industry_tracking_active
     from validate_trend_publication_pair import validate
-    from trend_research_boundary import research_view
+    from trend_research_boundary import research_view, retire_legacy_observation
 
 
 def _cell(value):
@@ -133,6 +133,8 @@ def render(registry, handoff):
     for theme in registry["trends"]:
         name = theme["trend_name"]
         for row in theme.get("industry_assessments") or []:
+            if retire_legacy_observation(registry, row):
+                continue
             display = name + "－" + row["industry_name"]
             phase = _phase_label(row)
             evidence = row.get("market_reason") or row.get("benefit_reason")
