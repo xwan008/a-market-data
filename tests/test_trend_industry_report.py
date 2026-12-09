@@ -9,7 +9,7 @@ from scripts.industry_lifecycle import (
     validate_industry_lifecycle,
 )
 from scripts.render_trend_report import render, research_input
-from scripts.trend_research_boundary import active_baseline, assemble, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
+from scripts.trend_research_boundary import active_baseline, assemble, retire_legacy_observation, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
 from scripts.industry_lifecycle import industry_review_records
 from scripts.trend_registry import validate as migration_gate
 from scripts.validate_trend_publication_pair import validate as pair_gate
@@ -134,6 +134,63 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
                                 for x in view["active_industries"]), phase)
         self.assertTrue(any(x["assessment"]["industry_code"] == "S330102"
                             for x in view["active_industries"]))
+
+    def test_one_time_legacy_observation_retirement_only(self):
+        previous = copy.deepcopy(DATA["registry"])
+        previous["trade_date"] = "2026-12-08"
+        # This fixture contains the real cutover observation and valid pending
+        # industries. The cutover date is simulated, not a new research result.
+        source = next(t for t in previous["trends"] if t["trend_name"] == "白色家电")
+        row = next(a for a in source["industry_assessments"] if a["industry_code"] == "S330102")
+        self.assertTrue(retire_legacy_observation(previous, row))
+        baseline, receipt = active_baseline(previous)
+        expected = [(t["episode_id"], a) for t in previous["trends"]
+                    for a in t["industry_assessments"]
+                    if industry_tracking_active(a) and not retire_legacy_observation(previous, a)]
+        actual = [(t["episode_id"], a) for t in baseline["trends"]
+                  for a in t["industry_assessments"]]
+        self.assertEqual(actual, expected)
+        self.assertNotIn(source["episode_id"], [t["episode_id"] for t in baseline["trends"]])
+        self.assertTrue(any(a.get("reason") == "LEGACY_OBSERVATION_RETIREMENT"
+                            and a["industry_code"] == "S330102" for a in receipt["industries"]))
+        self.assertTrue(all(not retire_legacy_observation(previous, a)
+                            for t in baseline["trends"] for a in t["industry_assessments"]))
+        confirmed = copy.deepcopy(row)
+        confirmed["market_state"] = "趋势确认"
+        self.assertFalse(retire_legacy_observation(previous, confirmed))
+        previous["scan_audit"][CONTRACT_FIELD] = CONTRACT
+        self.assertFalse(retire_legacy_observation(previous, row))
+
+    def test_mixed_evidence_for_active_industry_is_not_deleted_by_name(self):
+        previous = copy.deepcopy(DATA["registry"])
+        source = next(t for t in previous["trends"] if t["trend_name"] == "白色家电")
+        mixed = {"industry_code": "S330102", "finding": "空调需求改善；冰洗需求承压",
+                 "source": "https://example.org/report"}
+        retired = {"industry_code": "S330106", "finding": "冰洗需求承压"}
+        source["supporting_evidence"] = [mixed, retired]
+        view = research_input(previous, DATA["handoff"])
+        theme = next(t for t in view["active_themes"] if t["trend_name"] == "白色家电")
+        self.assertEqual(theme["supporting_evidence"], [mixed])
+
+    def test_live_child_in_continued_theme_cannot_silently_disappear(self):
+        previous = copy.deepcopy(DATA["registry"])
+        baseline, _ = active_baseline(previous)
+        source = next(t for t in baseline["trends"] if any(
+            a["market_state"] in {"观察", "候选趋势"} for a in t["industry_assessments"]))
+        # The report fixture omits parent history; supply only the unit fixture.
+        prior = next(t for t in previous["trends"] if t["episode_id"] == source["episode_id"])
+        prior["state_history"] = []
+        code = next(a["industry_code"] for a in source["industry_assessments"]
+                    if a["market_state"] in {"观察", "候选趋势"})
+        current = copy.deepcopy(source)
+        current["industry_assessments"] = [a for a in current["industry_assessments"]
+                                           if a["industry_code"] != code]
+        current["state_history_append"] = []
+        draft = self.draft(previous)
+        draft["trends"] = [current]
+        proposed = assemble(previous, draft, "a" * 40)
+        errors = migration_gate(previous, proposed, "a" * 40)
+        self.assertIn(f"{source['episode_id']}:{code}:active_industry_silently_removed", errors)
 
     def test_only_retired_baseline_can_be_cleaned_without_fake_review(self):
         previous = copy.deepcopy(DATA["registry"])
