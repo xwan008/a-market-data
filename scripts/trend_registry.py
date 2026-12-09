@@ -1345,9 +1345,22 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
             # An individually confirmed SW3 can be downgraded only on evidence
             # for THAT SW3, not on the weakness of an unrelated theme segment.
             for code, row in old_assess.items():
+                now_ind = current_assess.get(code)
+                if (active_contract == ACTIVE_RESEARCH_CONTRACT
+                        and industry_tracking_active(row) and now_ind is None
+                        and row.get("market_state") != "趋势确认"):
+                    # A live observation/candidate must not disappear without
+                    # a real industry decision. A D3 verdict is carried in its
+                    # current-day row; an earlier market exit uses the existing
+                    # migration evidence contract for the same industry.
+                    facts = (by_id.get(episode) or {}).get("evidence") or []
+                    counters = [e for e in facts if isinstance(e, dict)
+                                and e.get("industry_code") == code
+                                and _valid_evidence(e, day)]
+                    if not _market_state_evidence(counters, "COUNTER", before):
+                        errors.append(f"{episode}:{code}:active_industry_silently_removed")
                 if row.get("market_state") != "趋势确认":
                     continue
-                now_ind = current_assess.get(code)
                 if now_ind is None:
                     errors.append(f"{episode}:{code}:confirmed_core_disappeared")
                 elif now_ind.get("market_state") != "趋势确认":
