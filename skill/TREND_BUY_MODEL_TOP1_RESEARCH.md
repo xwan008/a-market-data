@@ -95,6 +95,8 @@ COMPLETE 还须 completion_gate（input_verified、five_categories_searched、co
 
 非 COMPLETE 须 top1_code=null 且有原因。
 
+**证据只记录一次**：公司 `reviews[].source_materials` 保留真实来源的类别、原文URL、标题、日期等完整元数据。同股同类 `research_matrix` 单元格 `sources` 中已记录的URL只写其在该股 source_materials 中的零起始索引（例如 `[0]`）；不同的独立来源仍写真实URL，不为压缩而省略。程序通过 `scripts/research_model_top1.py` 的确定性转换还原完整URL，再执行原研究、恢复、发布及报告校验；原始提交blob照常绑定，正式证据、报告和下游字段保持完整。模型只判断证据、比较与选择，不重复转写同一来源。
+
 COMPLETE项锁定后仅由主协议计算唯一预测；模型交接只包含研究与选择证据，不包含价格预测或交易计划。不得改写已锁定选择。
 
 第0–4.1节完整研究与证据规范必须执行；程序校验结构、日期、名单和声明，不能替代真实工具调用及来源事实审计。源SHA绑定冻结名单；开盘前自动故障恢复、人工全量重跑、有效决策保护及授权ID按主协议第4节执行。未验收结果不得改标签冒充有效选择。
