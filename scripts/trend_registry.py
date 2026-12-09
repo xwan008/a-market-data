@@ -5,8 +5,10 @@ from datetime import datetime, timezone, timedelta
 
 try:
     from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 except ModuleNotFoundError:
     from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
           "候选趋势": 3, "趋势确认": 4}
@@ -1138,7 +1140,15 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     """Fail closed on unsupported updates or unreviewed exits."""
     errors = []
     before, day = previous.get("trade_date"), proposed.get("trade_date")
+    prior_contract = (previous.get("scan_audit") or {}).get(CONTRACT_FIELD)
+    active_contract = (proposed.get("scan_audit") or {}).get(CONTRACT_FIELD)
+    if active_contract not in (None, ACTIVE_RESEARCH_CONTRACT):
+        return ["active_research_contract_unknown"]
+    if prior_contract == ACTIVE_RESEARCH_CONTRACT and active_contract != prior_contract:
+        return ["active_research_contract_cannot_be_disabled"]
     if isinstance(before, str) and before == day:
+        if active_contract != prior_contract:
+            return ["active_research_contract_requires_cross_day_close"]
         return _same_day_revision_errors(previous, proposed, source_sha,
                                          snapshot=snapshot, sector_audit=sector_audit)
     if previous.get("schema_version") != 2 or proposed.get("schema_version") != 2:
@@ -1174,6 +1184,15 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         return errors + ["trends_not_list"]
     if not all(isinstance(t, dict) for t in previous["trends"] + proposed["trends"]):
         return errors + ["invalid_trend_entry"]
+    if active_contract == ACTIVE_RESEARCH_CONTRACT:
+        if not sw3_enabled or not _sw3_enabled(previous):
+            return errors + ["active_research_requires_sw3_contract"]
+        try:
+            previous, expected_archive = active_baseline(previous)
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            return errors + ["active_baseline_invalid:" + str(exc)]
+        if gate.get(ARCHIVE_FIELD) != expected_archive:
+            errors.append("active_baseline_archive_mismatch")
     names = [t.get("trend_name") for t in proposed["trends"]]
     ids = [t.get("episode_id") for t in proposed["trends"]]
     if not all(isinstance(n, str) and n for n in names) or len(set(names)) != len(names):
@@ -1326,9 +1345,22 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
             # An individually confirmed SW3 can be downgraded only on evidence
             # for THAT SW3, not on the weakness of an unrelated theme segment.
             for code, row in old_assess.items():
+                now_ind = current_assess.get(code)
+                if (active_contract == ACTIVE_RESEARCH_CONTRACT
+                        and industry_tracking_active(row) and now_ind is None
+                        and row.get("market_state") != "趋势确认"):
+                    # A live observation/candidate must not disappear without
+                    # a real industry decision. A D3 verdict is carried in its
+                    # current-day row; an earlier market exit uses the existing
+                    # migration evidence contract for the same industry.
+                    facts = (by_id.get(episode) or {}).get("evidence") or []
+                    counters = [e for e in facts if isinstance(e, dict)
+                                and e.get("industry_code") == code
+                                and _valid_evidence(e, day)]
+                    if not _market_state_evidence(counters, "COUNTER", before):
+                        errors.append(f"{episode}:{code}:active_industry_silently_removed")
                 if row.get("market_state") != "趋势确认":
                     continue
-                now_ind = current_assess.get(code)
                 if now_ind is None:
                     errors.append(f"{episode}:{code}:confirmed_core_disappeared")
                 elif now_ind.get("market_state") != "趋势确认":
@@ -1461,6 +1493,8 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                     and independently_found and item.get("d123_stage") == "D1"):
                 errors.append(f"{episode}:active_cycle_restarted")
         name = item.get("trend_name")
+        if active_contract == ACTIVE_RESEARCH_CONTRACT and item.get("d123_stage") != "D1":
+            errors.append(f"{episode}:new_cycle_must_start_d1")
         if (item.get("first_seen_trade_date") != day or
                 episode != episode_key(name, day) or
                 not isinstance(item.get("state_history"), list) or

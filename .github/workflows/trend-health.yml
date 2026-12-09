@@ -45,6 +45,25 @@ jobs:
           assert saved['parameters']['parameter_status']=='NOT_OUT_OF_SAMPLE_VALIDATED'
           assert all(not row['protection_is_trade_instruction'] and not row['market_invalidation'] and not row['new_position_eligibility_changed'] for row in saved['latest'])
           PY
+  research-input:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Export validated research input (independent of health)
+        run: python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-bundle /tmp/trend-active-readback
+      - uses: actions/upload-artifact@v4
+        with:
+          name: active-trend-research-readback
+          path: /tmp/trend-active-readback/
+          retention-days: 14
+          if-no-files-found: error
   refresh:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:

@@ -11,6 +11,7 @@ on:
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
+      - 'scripts/trend_research_boundary.py'
       - 'scripts/validate_trend_discovery_checkpoint.py'
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
@@ -27,14 +28,18 @@ on:
       - 'tests/test_trend_registry.py'
       - 'validation/replay_trend_registry.py'
   push:
-    branches: [main]
+    branches: [main, 'trend-publish/**']
     paths:
+      - 'research/.trend-publish/draft_registry.json'
+      - 'research/.trend-publish/draft_handoff.json'
+      - 'research/.trend-publish/source.json'
       - '.github/workflows/validate-trend-state.yml'
       - 'scripts/audit_trend_lifecycle_semantics.py'
       - 'scripts/build_trend_outcome_cohort.py'
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
+      - 'scripts/trend_research_boundary.py'
       - 'scripts/validate_trend_discovery_checkpoint.py'
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
@@ -57,6 +62,7 @@ permissions:
 
 jobs:
   migration-gate-tests:
+    if: ${{ !startsWith(github.ref, 'refs/heads/trend-publish/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -78,7 +84,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_sw3_post_cutover_continuity.py' -v
           python -m unittest discover -s tests -p 'test_sw3_archive_replay.py' -v
       - name: Validate source compiles
-        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/audit_trend_lifecycle_semantics.py scripts/validate_trend_discovery_checkpoint.py scripts/build_trend_outcome_cohort.py
+        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/audit_trend_lifecycle_semantics.py scripts/validate_trend_discovery_checkpoint.py scripts/build_trend_outcome_cohort.py
       - name: Validate actual changed formal pair and render report
         if: github.event_name == 'pull_request'
         env:
@@ -95,6 +101,35 @@ jobs:
           fi
       - name: Verify current active registry and handoff using the formal pair validator
         run: python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
+      - name: Verify active research projection against the current formal pair
+        run: |
+          python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input > /tmp/active-industry-input.json
+          python - <<'PY'
+          import json
+          from scripts.industry_lifecycle import industry_tracking_active
+          from scripts.trend_research_boundary import retire_legacy_observation
+          r = json.load(open("research/trend_registry.json"))
+          view = json.load(open("/tmp/active-industry-input.json"))
+          original = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
+          retired = [(t, a) for t, a in original if retire_legacy_observation(r, a)]
+          expected = [(t, a) for t, a in original if (t, a) not in retired]
+          actual = [(a["theme_episode_id"], a["assessment"]) for a in view["active_industries"]]
+          assert actual == expected
+          assert all(a["market_state"] == "观察" and not a["industry_lifecycle"]["episodes"] for _, a in retired)
+          print("LEGACY_OBSERVATION_RETIREMENT:", [a["industry_code"] for _, a in retired])
+          assert set(view) == {"trade_date", "active_themes", "active_industries"}
+          print("ACTIVE_WORKSET_PARITY_OK:", len(actual))
+          PY
+      - name: Package validated active research view for connector readback
+        if: github.event_name == 'pull_request'
+        run: python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-bundle /tmp/trend-active-readback
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: active-trend-research-readback
+          path: /tmp/trend-active-readback/
+          retention-days: 2
+          if-no-files-found: error
       - name: Compare real archived trend publication replay before and after cleanup
         if: github.event_name == 'pull_request'
         env:
@@ -105,6 +140,9 @@ jobs:
           for file in trend_registry.py industry_lifecycle.py validate_trend_publication_pair.py render_trend_report.py; do
             git show "$BASE_SHA:scripts/$file" > "/tmp/trend-before/scripts/$file"
           done
+          if git cat-file -e "$BASE_SHA:scripts/trend_research_boundary.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/trend_research_boundary.py" > /tmp/trend-before/scripts/trend_research_boundary.py
+          fi
           git show e707406cdb4d0ffad42d24f146f5b7a411a63f98:research/trend_registry.json > /tmp/trend-replay/23-registry.json
           git show e707406cdb4d0ffad42d24f146f5b7a411a63f98:research/trend_handoff.json > /tmp/trend-replay/23-handoff.json
           git show 9831654e10e7331e3e29a8c9ca95f2b53bad4b2c:research/trend_registry.json > /tmp/trend-replay/24-first-registry.json
@@ -114,6 +152,93 @@ jobs:
             if [ "$version" = before ]; then root=/tmp/trend-before; fi
             python validation/replay_trend_registry.py --code-root "$root" --archive validation/archive --cutover-registry /tmp/trend-replay/23-registry.json --cutover-handoff /tmp/trend-replay/23-handoff.json --first-24-registry /tmp/trend-replay/24-first-registry.json --first-24-handoff /tmp/trend-replay/24-first-handoff.json > "/tmp/trend-replay/$version.json"
           done
-          diff -u /tmp/trend-replay/before.json /tmp/trend-replay/after.json
+          python - <<'PY'
+          import json
+          before = json.load(open("/tmp/trend-replay/before.json"))
+          after = json.load(open("/tmp/trend-replay/after.json"))
+          # Permit only the explicitly approved cutover cleanup in the
+          # December 8 live-view snapshot, not a change in historical verdicts,
+          # migration results, evidence, handoff or other rendered rows.
+          if before != after:
+              old = next(r for r in before["snapshots"] if r["snapshot"] == "2026-12-08")
+              new = next(r for r in after["snapshots"] if r["snapshot"] == "2026-12-08")
+              retired = ["白色家电#2026-10-30", "S330102"]
+              assert retired in old["active_codes"] and retired not in new["active_codes"]
+              old["active_codes"].remove(retired)
+              lines = old["rendered_report"].splitlines(keepends=True)
+              removed = [l for l in lines if l.startswith("| 白色家电－空调 |")]
+              assert len(removed) == 1
+              old["rendered_report"] = "".join(l for l in lines if l not in removed)
+          assert before == after, "Unexpected historical replay change"
+          PY
           python -c 'import json; print(json.dumps(json.load(open("/tmp/trend-replay/after.json"))["summary"], ensure_ascii=False, indent=2))'
           echo "ARCHIVED_TREND_REPLAY_PARITY_OK"
+
+  stage-publication:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/trend-publish/')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify draft source and assemble formal pair
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          d = Path("research/.trend-publish")
+          source = json.loads((d / "source.json").read_text())
+          parent = git("rev-parse", "HEAD^")
+          assert source["source_commit"] == parent
+          assert set(git("diff", "--name-only", parent, "HEAD").splitlines()) == {
+              str(d / "source.json"), str(d / "draft_registry.json"),
+              str(d / "draft_handoff.json")}
+          for name in ("registry", "handoff"):
+              path = f"research/trend_{name}.json"
+              assert source[f"{name}_blob_sha"] == git("rev-parse", f"{parent}:{path}")
+              assert source[f"{name}_blob_sha"] == git("hash-object", path)
+          PY
+          python scripts/trend_research_boundary.py \
+            --previous research/trend_registry.json \
+            --previous-handoff research/trend_handoff.json \
+            --previous-blob-sha "$(git hash-object research/trend_registry.json)" \
+            --draft research/.trend-publish/draft_registry.json \
+            --proposed-handoff research/.trend-publish/draft_handoff.json \
+            --output /tmp/proposed-registry.json
+          cp /tmp/proposed-registry.json research/trend_registry.json
+          cp research/.trend-publish/draft_handoff.json research/trend_handoff.json
+          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          d = Path("research/.trend-publish")
+          source = json.loads((d / "source.json").read_text())
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          result = dict(source, status="PASS", draft_commit=git("rev-parse", "HEAD"),
+                        trade_date=json.loads(Path("research/trend_registry.json").read_text())["trade_date"],
+                        proposed_registry_blob_sha=git("hash-object", "research/trend_registry.json"),
+                        proposed_handoff_blob_sha=git("hash-object", "research/trend_handoff.json"))
+          (d / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Stage verified pair atomically and read back
+        run: |
+          case "$GITHUB_REF" in refs/heads/trend-publish/*) ;; *) exit 1 ;; esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/trend_registry.json research/trend_handoff.json research/.trend-publish/result.json
+          git commit -m "data: stage validated trend publication"
+          git push origin "HEAD:$GITHUB_REF"
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          git diff --quiet HEAD FETCH_HEAD -- research/trend_registry.json research/trend_handoff.json research/.trend-publish/result.json
+          echo "STAGED_PAIR_READBACK_PASS $(git rev-parse HEAD)"
