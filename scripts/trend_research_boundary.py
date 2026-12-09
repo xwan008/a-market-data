@@ -85,10 +85,6 @@ def _theme_context(theme, excluded):
     """
     context = copy.deepcopy(theme)
     context.pop("industry_assessments", None)
-    for field in ("d123_trigger_evidence", "d123_backfill_audit"):
-        context.pop(field, None)
-    if (context.get("surge_followup") or {}).get("decision") in {"CONFIRMED", "NOT_CONFIRMED"}:
-        context.pop("surge_followup", None)
     if excluded:
         # Remove retired names/codes in evidence and narrative records, without
         # altering the immutable history in the program's baseline.
@@ -103,6 +99,9 @@ def _theme_context(theme, excluded):
                     clean["core_industry_codes"] = [
                         c for c in value.get("core_industry_codes", []) if c not in excluded
                     ]
+                if key == "surge_followup":
+                    clean["sessions"] = [v for v in value.get("sessions", [])
+                                         if not _mentions(v, excluded)]
                 context[key] = clean
             elif _mentions(value, excluded):
                 context.pop(key, None)
@@ -130,6 +129,17 @@ def research_view(registry):
             })
     return {"trade_date": registry["trade_date"], "active_themes": active_themes,
             "active_industries": active_industries}
+
+
+def _append_surge(prior, current, day):
+    if not isinstance(current, dict) or "sessions" in current:
+        raise ValueError("pending surge must use sessions_append")
+    tail = current.pop("sessions_append", None)
+    if (not isinstance(tail, list) or len(tail) != 1
+            or not isinstance(tail[0], dict) or tail[0].get("trade_date") != day):
+        raise ValueError("pending surge requires one current-day session")
+    current["sessions"] = copy.deepcopy(prior["sessions"]) + tail
+    current["trigger_trade_date"] = prior["trigger_trade_date"]
 
 
 def assemble(previous, draft, source_sha):
@@ -179,14 +189,14 @@ def assemble(previous, draft, source_sha):
                     raise ValueError("final surge decision cannot be rewritten")
                 theme["surge_followup"] = copy.deepcopy(prior_surge)
             else:
-                current = theme.get("surge_followup")
-                if not isinstance(current, dict) or "sessions" in current:
-                    raise ValueError("pending surge must use sessions_append")
-                tail = current.pop("sessions_append", None)
-                if not isinstance(tail, list) or len(tail) != 1 or tail[0].get("trade_date") != day:
-                    raise ValueError("pending surge requires one current-day session")
-                current["sessions"] = copy.deepcopy(prior_surge["sessions"]) + tail
-                current["trigger_trade_date"] = prior_surge["trigger_trade_date"]
+                _append_surge(prior_surge, theme.get("surge_followup"), day)
+    for review in gate.get("exits", []):
+        prior = old.get(review.get("episode_id")) or {}
+        surge = prior.get("surge_followup") or {}
+        final = review.get("d123_final_audit")
+        if (review.get("exit_reason_code") == "D3_NOT_CONFIRMED"
+                and surge.get("decision") == "PENDING" and isinstance(final, dict)):
+            _append_surge(surge, final.get("surge_followup"), day)
     return proposed
 
 
