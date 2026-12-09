@@ -182,7 +182,7 @@
 
 ## 4. 正式发布、校验与报告
 
-**有效研究输入**：执行环境直接将上一有效收盘Registry/Handoff存入临时文件，程序严格校验配对并生成研究输入。模型仅接收以下命令的投影输出；原始文件留在程序执行环境，不回显：
+**有效研究输入**：06:30按第1.1节、18:30在独立发现冻结后，从上一正式收盘已触发的 `.github/workflows/trend-health.yml` 的独立 `research-input` 作业下载 `active-trend-research-readback` 产物至程序执行环境。以同一正式提交的Registry/Handoff blob SHA和交易日核对 `source.json`；只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。执行环境若可直接取得同版本文件，也可调用以下等价程序生成视图：
 
 ~~~bash
 python scripts/render_trend_report.py \
@@ -190,7 +190,7 @@ python scripts/render_trend_report.py \
   --handoff /tmp/previous_handoff.json --research-input
 ~~~
 
-06:30按第1.1节、18:30在独立发现冻结后读取此输出。`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对校验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
+`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或版本核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
 **收盘发布**：依据有效工作集与本轮独立发现生成当轮Registry草案及Handoff；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装正式Registry、完成迁移与配对校验。**两项校验均须PASS**，不得以旧文件校验结果替代。使用真实临时文件执行：
 
