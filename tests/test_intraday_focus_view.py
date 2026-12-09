@@ -61,6 +61,7 @@ class IntradayViewTest(unittest.TestCase):
         row["metrics"]["volume_units_crosschecked"] = False
         self.assertIsNone(v.vwap_points(row))
 
+    @unittest.skipUnless(os.environ.get("INTRADAY_VIEW_FIXTURE"), "requires pinned snapshot fixture supplied by continuity CI")
     def test_exact_published_snapshot_and_cli(self):
         fixture = Path(os.environ["INTRADAY_VIEW_FIXTURE"])
         raw = fixture.read_bytes()
