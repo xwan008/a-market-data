@@ -1138,8 +1138,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                 len(row["market_reason"].strip()) < 12):
                 errors.append(f"{episode}:{code}:sw3_independent_evidence_missing")
             errors.extend(validate_industry_lifecycle(
-                row, previous_industry_by_code.get(code), day,
-                source_sha=source_sha
+                row, previous_industry_by_code.get(code), day
             ))
             if row.get("market_state") == "趋势确认":
                 if row.get("benefit_level") not in {"CORE", "DIRECT"}:

@@ -40,7 +40,7 @@ def _valid_evidence(value, trade_date):
     )
 
 
-def _history_errors(episode, code, day, *, require_current=True):
+def _history_errors(episode, code, day):
     errors = []
     history = episode.get("state_history")
     prefix = f"{code}:{episode.get('episode_id', 'unknown')}"
@@ -77,13 +77,13 @@ def _history_errors(episode, code, day, *, require_current=True):
         previous_state = event.get("to")
         previous_date = date
         state_by_date[date] = event.get("to")
-    if require_current and history and isinstance(history[-1], dict):
+    if history and isinstance(history[-1], dict):
         if history[-1].get("trade_date") != day:
             errors.append(f"{prefix}:industry_history_not_current")
     return errors, sessions, state_by_date
 
 
-def _episode_errors(episode, code, day, *, require_current=True):
+def _episode_errors(episode, code, day):
     errors = []
     if not isinstance(episode, dict):
         return [f"{code}:industry_episode_invalid"]
@@ -100,7 +100,7 @@ def _episode_errors(episode, code, day, *, require_current=True):
         errors.append(f"{prefix}:industry_trigger_evidence_invalid")
 
     history_errors, sessions, state_by_date = _history_errors(
-        episode, code, day, require_current=require_current
+        episode, code, day
     )
     errors.extend(history_errors)
     stage = episode.get("d123_stage")
@@ -177,23 +177,6 @@ def industry_tracking_active(row):
             and industry_review_phase(row)[1] in {"PENDING", "CONFIRMED"})
 
 
-def industry_review_records(registry):
-    """Canonical effective industry decisions, derived from the existing ledger."""
-    records = []
-    for theme in registry.get("trends") or []:
-        for row in theme.get("industry_assessments") or []:
-            stage, decision, date = industry_review_phase(row)
-            records.append({
-                "theme_episode_id": theme["episode_id"],
-                "industry_code": row["industry_code"],
-                "d123_stage": stage,
-                "d123_decision": decision,
-                "d123_decision_trade_date": date,
-                "tracking_active": industry_tracking_active(row),
-            })
-    return records
-
-
 def industry_route_lifecycle(row):
     """Return route provenance; validation of evidence and history is separate."""
     if not isinstance(row, dict):
@@ -223,7 +206,7 @@ def industry_route_confirmed(row):
     )
 
 
-def validate_industry_lifecycle(current, previous, day, *, same_day=False, source_sha=None):
+def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     """Validate an assessment's independent lifecycle against its prior record."""
     code = current.get("industry_code", "unknown")
     errors = []

@@ -16,7 +16,6 @@ on:
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
       - 'skill/TREND_REGISTRY_PROTOCOL.md'
-      - 'tests/fixtures/trend_industry_report_20261124.json'
       - 'tests/test_industry_lifecycle.py'
       - 'tests/test_trend_discovery_checkpoint.py'
       - 'tests/test_trend_industry_report.py'
@@ -41,7 +40,6 @@ on:
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
       - 'skill/TREND_REGISTRY_PROTOCOL.md'
-      - 'tests/fixtures/trend_industry_report_20261124.json'
       - 'tests/test_industry_lifecycle.py'
       - 'tests/test_trend_discovery_checkpoint.py'
       - 'tests/test_trend_industry_report.py'
@@ -86,30 +84,7 @@ jobs:
           git show "$BASE_SHA:research/trend_registry.json" > /tmp/prior-registry.json
           git show "$BASE_SHA:research/trend_handoff.json" > /tmp/prior-handoff.json
           if ! cmp -s /tmp/prior-registry.json research/trend_registry.json || ! cmp -s /tmp/prior-handoff.json research/trend_handoff.json; then
-            if [ "$(git rev-parse "$BASE_SHA:research/trend_registry.json")" = "fe31d6b691296c0999ba3f491be02ee67bbff9bb" ] && ! grep -q '"active_research_contract"' /tmp/prior-registry.json; then
-              python - <<'PY'
-          import copy, json
-          from pathlib import Path
-          before = json.loads(Path("/tmp/prior-registry.json").read_text())
-          after = json.loads(Path("research/trend_registry.json").read_text())
-          expected = copy.deepcopy(before)
-          retired = {"白色家电#2026-10-30", "核电运营#2026-11-16", "航空运输/机场#2026-11-03"}
-          rows = [a for t in before["trends"] if t["episode_id"] in retired for a in t["industry_assessments"]]
-          assert {a["industry_code"] for a in rows} == {"S330102","S330106","S410108","S421001","S421002"}
-          assert all(not a["industry_lifecycle"]["episodes"] for a in rows)
-          expected["trends"] = [t for t in expected["trends"] if t["episode_id"] not in retired]
-          expected["scan_audit"]["state_migration_gate"]["reviews"] = [r for r in expected["scan_audit"]["state_migration_gate"]["reviews"] if r["episode_id"] not in retired]
-          expected["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
-          expected["scan_audit"].pop("sw3_same_day_cutover")
-          expected.pop("invalidated_history")
-          expected["recheck_queue"] = [x.replace("；空调继续观察", "") for x in expected["recheck_queue"]]
-          assert expected == after, "administrative projection changed independent decisions or frozen evidence"
-          assert Path("/tmp/prior-handoff.json").read_bytes() == Path("research/trend_handoff.json").read_bytes()
-          print("ADMINISTRATIVE_BASELINE_PROJECTION_PASS")
-          PY
-            else
-              python scripts/validate_trend_state_migrations.py --previous /tmp/prior-registry.json --proposed research/trend_registry.json --previous-blob-sha "$(git rev-parse "$BASE_SHA:research/trend_registry.json")"
-            fi
+            python scripts/validate_trend_state_migrations.py --previous /tmp/prior-registry.json --proposed research/trend_registry.json --previous-blob-sha "$(git rev-parse "$BASE_SHA:research/trend_registry.json")"
             python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input > /tmp/active-industry-input.json
