@@ -172,9 +172,9 @@
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`且已有独立确认审计的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备入选资格，不自动给优先名次；通常选0—3个优先研究方向，合格未选以`priority_exclusion_reason`说明。无合格行业则`in_new_position_priority=false`且无该主题信号。候选与观察的三级行业不得进入股票handoff。handoff保留`schema_version=1`、主题名、原顺序`industry_codes/names`，`industry_display_names`为「主题 - 三级行业」，`industry_lifecycles`传递真实行业D阶段、判定、episode身份；`market_state`为已路由子行业确认，`theme_market_state`为父主题状态。主题D3未确认但有已审计确认子行业，可仅作研究容器存续；最后一个确认子行业不再有效时按D3退出规则处理。
+**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`且已有独立确认审计的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备入选资格，不自动给优先名次；通常选0—3个优先研究方向，合格未选以`priority_exclusion_reason`说明。无合格行业则`in_new_position_priority=false`且无该主题信号。候选与观察的三级行业不得进入股票handoff。程序按模型在Registry中明确的优先选择及原有主题顺序生成handoff，不重新研究或排序；保留`schema_version=1`、主题名、原顺序`industry_codes/names`，`industry_display_names`为「主题 - 三级行业」，`industry_lifecycles`传递真实行业D阶段、判定、episode身份；`market_state`为已路由子行业确认，`theme_market_state`为父主题状态。主题D3未确认但有已审计确认子行业，可仅作研究容器存续；最后一个确认子行业不再有效时按D3退出规则处理。
 
-`research/trend_handoff.json` 是独立的下游交接文件，不是趋势条目字段；其方向、排序和行业范围必须来自同轮已校验的正式账本，不得在交接时重新判断市场状态或调整研究选择。
+`research/trend_handoff.json` 是独立的下游交接文件，不是趋势条目字段；由现有组装程序从同轮Registry生成，模型不再提供第二份草案；方向、排序、行业范围均来自模型已确定的研究结果，不得重新判断或调整研究选择。
 
 ### 3.4 数据校验与事实判断的责任边界
 
@@ -192,7 +192,7 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或版本核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：依据有效工作集与本轮独立发现生成当轮Registry草案及Handoff；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装正式Registry、完成迁移与配对校验。**两项校验均须PASS**，不得以旧文件校验结果替代。使用真实临时文件执行：
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装Registry、迁移校验、生成Handoff并配对校验。**两项校验均须PASS**，不得以旧文件校验结果替代。使用真实临时文件执行：
 
 ~~~bash
 python scripts/trend_research_boundary.py \
@@ -200,11 +200,11 @@ python scripts/trend_research_boundary.py \
   --previous-handoff /tmp/previous_handoff.json \
   --previous-blob-sha <真实上一版blob SHA> \
   --draft /tmp/draft_registry.json \
-  --proposed-handoff /tmp/proposed_handoff.json \
-  --output /tmp/proposed_registry.json
+  --output /tmp/proposed_registry.json \
+  --handoff-output /tmp/proposed_handoff.json
 ~~~
 
-**文件传递与正式提交**：无法直接将程序生成文件提交GitHub时，复用 `.github/workflows/validate-trend-state.yml` 的 `stage-publication` 作业。以本轮核验过的main源提交创建独立 `trend-publish/<本轮唯一标识>` 分支；一次性原子提交 `research/.trend-publish/` 下的 `draft_registry.json`、`draft_handoff.json` 及 `source.json`（`source_commit`、`registry_blob_sha`、`handoff_blob_sha`）。作业执行同一组装及配对校验，仅在隔离分支提交正式配对文件和 `result.json`，回读后报告PASS，不写main。
+**文件传递与正式提交**：无法直接将程序生成文件提交GitHub时，复用 `.github/workflows/validate-trend-state.yml` 的 `stage-publication` 作业。以本轮核验过的main源提交创建独立 `trend-publish/<本轮唯一标识>` 分支；一次性原子提交 `research/.trend-publish/` 下的 `draft_registry.json` 及 `source.json`（`source_commit`、`registry_blob_sha`、`handoff_blob_sha`）。作业执行同一组装及配对校验，仅在隔离分支提交正式配对文件和 `result.json`，回读后报告PASS，不写main。
 
 核验草案提交实际工作流、`stage-publication`作业成功，回读与`result.json`源提交/草案提交/交易日/两输出blob SHA一致。正式提交用GitHub tree/commit/ref：main最新父提交须仍为本轮源配对且组装/校验代码一致；仅替换`research/trend_registry.json`和`research/trend_handoff.json`为已校验blob，单提交、非强制且预期父SHA更新main。回读提交与两blob一致才算成功；配对/程序变化须重新核验，不覆盖新版本。不合并暂存分支、不提交草案/回执到main、不回显原始账本。直接提交亦遵守成对原子提交和回读。
 仅完整覆盖方可填`scan_audit.full_market_scan_completed=true`并说明范围。结构退出缺反证、期限退出缺终局审计、漏审、数据不足或任一Gate失败均不得发布；正式配对须交易日、资格、排名、映射一致，失败如实报告。
@@ -225,7 +225,7 @@ python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --h
 
 ### 4.1 同一交易日正式修订与纠错
 
-**同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；必须同步重算及成对校验`research/trend_handoff.json`，不得另存影子文件冒充唯一正式源，也不强制等待第二天。
+**同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；同样只提供按本节修订契约生成的完整Registry草案，由第4节现有程序同步生成并校验`research/trend_handoff.json`，不得另存影子文件冒充唯一正式源，也不强制等待第二天。
 
 此模式在发布Gate中使用`scan_audit.same_day_revisions[]`保留每次修订的源Registry blob SHA、原生成时刻、真实修订时刻、具体修订原因及有来源的当日证据；沿用当日首次发布的`state_migration_gate`、独立发现冻结时点、episode身份及此前state_history，不擦除或伪造18:30首次发布历史。当天纠正已有状态时增加同日修订事件，但**不把它冒称为另一个交易日的D2/D3复核**。
 
