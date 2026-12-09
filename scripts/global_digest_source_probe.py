@@ -71,12 +71,10 @@ YAHOO = {
     "copper": ("LME_CU_3M","LME_3M","Europe/London","USD","USD/metric tonne"),
     "wti": ("CL=F","FUTURE","America/New_York","USD","USD/bbl"),
 }
-# Yahoo is a new candidate, not a production dependency; a failed source
-# remains failed, including HTTP restrictions, without attempts to bypass them.
+# Failed sources remain missing; respect provider access restrictions.
 YBASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 HOT_AGG = "https://top.goodssoft.com/"
 BLS_MIRROR = "https://blsmon1.bls.gov"
-BLS_MAIN = "https://www.bls.gov"
 
 def error_label(exc):
     if isinstance(exc, HTTPError):
@@ -271,7 +269,7 @@ def parse_aggregate(raw,base=HOT_AGG):
             seen.add(u.geturl())
     if not any(results.values()):
         raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
-    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"items":results,"discussion_verified":False}
+    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"items":results}
 
 def hot_aggregate():
     raw,_=get(HOT_AGG)
@@ -648,7 +646,7 @@ def self_test():
     else: raise AssertionError("ETF substitution")
     assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
-    print("6 additional offline checks passed; no live-source claim")
+    print("6 source parser checks passed")
     h={"chart":{"error":None,"result":[{"meta":{"symbol":"HSTECH.HK","instrumentType":"INDEX","currency":None,"exchangeTimezoneName":"Asia/Hong_Kong","exchangeName":"HKG","longName":"Hang Seng TECH Index"},"timestamp":[1796371714],"indicators":{"quote":[{"close":[3469.14]}]}}]}}
     hobs=dt.datetime.fromtimestamp(1796482000,UTC)
     assert parse_yahoo(json.dumps(h).encode(),"hstech",hobs)["provider_currency"] is None
