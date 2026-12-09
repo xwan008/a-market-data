@@ -118,24 +118,7 @@ jobs:
           PY
       - name: Package validated active research view for connector readback
         if: github.event_name == 'pull_request'
-        run: |
-          mkdir -p /tmp/trend-active-readback
-          cp /tmp/active-industry-input.json /tmp/trend-active-readback/active_industry_input.json
-          python - <<'PY'
-          import json
-          import subprocess
-          from pathlib import Path
-          p = Path("/tmp/trend-active-readback")
-          view = json.loads((p / "active_industry_input.json").read_text())
-          def blob(path):
-              return subprocess.check_output(["git", "hash-object", path], text=True).strip()
-          (p / "source.json").write_text(json.dumps({
-              "trade_date": view["trade_date"],
-              "registry_blob_sha": blob("research/trend_registry.json"),
-              "handoff_blob_sha": blob("research/trend_handoff.json"),
-              "active_industry_count": len(view["active_industries"])
-          }, ensure_ascii=False), encoding="utf-8")
-          PY
+        run: python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-bundle /tmp/trend-active-readback
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
