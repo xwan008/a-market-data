@@ -18,7 +18,7 @@ def row(code="002815", dates=DATES, provider="tencent"):
 
 
 class FocusHistoryTests(unittest.TestCase):
-    def test_formal_snapshot_and_historical_only_legacy_transition(self):
+    def test_formal_snapshot_rejects_legacy_envelopes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "research").mkdir()
@@ -41,7 +41,10 @@ class FocusHistoryTests(unittest.TestCase):
             write(legacy)
             self.assertEqual(h.previous_snapshot(root, "2026-12-01"), {})
             self.assertEqual(h.previous_snapshot(root), {})
-            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), legacy)
+            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), {})
+            write(row)
+            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), row)
+            write(legacy)
             self.assertIsNone(h.cached_history(legacy, "sz002815", DATES, "2026-12-02"))
             write({**legacy, "production_eligible": True})
             self.assertEqual(h.previous_snapshot(root, "2026-12-02"), {})

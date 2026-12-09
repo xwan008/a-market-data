@@ -158,7 +158,7 @@ def fetch_completed_history(sym, dates):
 
 
 def previous_snapshot(root, today=None):
-    """Read prior published context; legacy envelopes are historical-only before the current day."""
+    """Read prior formally published context; reject non-formal envelopes."""
     try:
         row = load(root / "research/intraday_focus_snapshot.json")
         day = dt.date.fromisoformat(row["trade_date"])
@@ -166,14 +166,7 @@ def previous_snapshot(root, today=None):
                   and row.get("result_kind") == FOCUS_RESULT_KIND
                   and row.get("mode") == FOCUS_MODE
                   and row.get("research_only") is True)
-        # Read-only transition: retain the last verified pre-cutover observation,
-        # never use an old envelope as a current-day cache or live snapshot.
-        historical = (today is not None and day.isoformat() < today
-                      and row.get("schema_version") == 2
-                      and row.get("result_kind") == "a_share_intraday_focus_shadow"
-                      and row.get("mode") == "SHADOW"
-                      and row.get("production_eligible") is False)
-        if (not (formal or historical) or (today is not None and day.isoformat() > today)
+        if (not formal or (today is not None and day.isoformat() > today)
                 or not row.get("run_id") or not isinstance(row.get("stocks"), dict)):
             return {}
         slot = dt.datetime.fromisoformat(row["slot"])
