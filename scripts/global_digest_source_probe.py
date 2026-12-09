@@ -1,9 +1,8 @@
-"""Research-only source probe. No production writes, no model calls, no schedule."""
+"""Collect the current global digest data from configured sources."""
 from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
-import importlib.metadata
 import json
 import math
 import re
@@ -11,15 +10,11 @@ from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
-import subprocess
-import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-NEWSNOW = "https://newsnow.busiyi.world/api/s?id="
-BLS = "https://www.bls.gov/schedule/news_release/bls.ics"
 NBS = "https://www.stats.gov.cn/sj/fbrc/bnxxfb/"
 LIMIT = 4 * 1024 * 1024
 UTC = dt.timezone.utc
@@ -28,7 +23,7 @@ def now():
     return dt.datetime.now(UTC).isoformat()
 
 def get(url, referer=None):
-    headers = {"User-Agent": "global-digest-research/0.2", "Accept": "*/*"}
+    headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
@@ -37,113 +32,6 @@ def get(url, referer=None):
         if len(raw) > LIMIT:
             raise ValueError("RESPONSE_TOO_LARGE")
         return raw, response.headers.get_content_type()
-
-def parse_hotlist(raw, expected):
-    payload = json.loads(raw)
-    if not isinstance(payload, dict) or payload.get("id") != expected:
-        raise ValueError("HOTLIST_ID_MISMATCH")
-    if payload.get("status") not in ("success", "cache"):
-        raise ValueError("HOTLIST_STATUS_INVALID")
-    rows = payload.get("items")
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("HOTLIST_EMPTY_OR_INVALID")
-    good = []
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        title, url = row.get("title"), row.get("url")
-        if isinstance(title, str) and title.strip() and isinstance(url, str):
-            u = urlsplit(url)
-            if u.scheme in ("http", "https") and u.netloc:
-                good.append({"title": title[:250], "url": url, "provider_id": row.get("id")})
-    if not good:
-        raise ValueError("HOTLIST_NO_VALID_ITEMS")
-    # Cache update is not article publication time. Historical replay needs an
-    # archived snapshot, not a fresh request made after the requested cutoff.
-    return {"valid_items": len(good), "total_items": len(rows),
-            "provider_updated_at_raw": payload.get("updatedTime"),
-            "provider_status": payload.get("status"), "sample": good[:3],
-            "temporal_eligibility": "UNVERIFIED"}
-
-def parse_ics(raw):
-    lines = raw.decode("utf-8-sig").splitlines()
-    if not lines or lines[0].strip() != "BEGIN:VCALENDAR" or "END:VCALENDAR" not in lines:
-        raise ValueError("INVALID_ICAL")
-    unfolded = []
-    for line in lines:
-        if line.startswith((" ", "\t")) and unfolded:
-            unfolded[-1] += line[1:]
-        else:
-            unfolded.append(line)
-    events, current = [], None
-    for line in unfolded:
-        if line == "BEGIN:VEVENT":
-            if current is not None:
-                raise ValueError("NESTED_EVENT")
-            current = {}
-        elif line == "END:VEVENT":
-            if current is None or not current.get("DTSTART") or not current.get("SUMMARY"):
-                raise ValueError("INVALID_EVENT")
-            events.append(current)
-            current = None
-        elif current is not None and ":" in line:
-            key, value = line.split(":", 1)
-            name = key.split(";", 1)[0]
-            if name in ("DTSTART", "SUMMARY", "UID", "STATUS", "RRULE"):
-                current[name] = value
-                if name == "DTSTART":
-                    current["DTSTART_PARAMS"] = key
-    if not events or current is not None:
-        raise ValueError("NO_COMPLETE_EVENTS")
-    # Discovery only: recurrence, cancellations, timezone normalization,
-    # calendar vintage and next-seven-day coverage are not yet certified.
-    return {"events": len(events), "sample": events[:3],
-            "temporal_eligibility": "UNVERIFIED"}
-
-def hot(source):
-    raw, kind = get(NEWSNOW + source)
-    if kind != "application/json":
-        raise ValueError("EXPECTED_JSON")
-    return parse_hotlist(raw, source)
-
-def bls():
-    raw, _ = get(BLS)
-    return parse_ics(raw)
-
-def nbs():
-    raw, kind = get(NBS)
-    if kind != "text/html" or "发布日程" not in raw.decode("utf-8", errors="replace"):
-        raise ValueError("NBS_EXPECTED_PAGE_NOT_FOUND")
-    return {"bytes": len(raw), "page_marker": "发布日程", "scope": "DISCOVERY_ONLY"}
-
-def ak_worker(name):
-    import akshare as ak
-    from zoneinfo import ZoneInfo
-    start = (dt.datetime.now(ZoneInfo("Asia/Shanghai")).date() - dt.timedelta(days=14)).strftime("%Y%m%d")
-    if name.startswith("cn_"):
-        df = ak.index_zh_hist_em(symbol=name[3:], period="daily", start_date=start)
-    elif name == "global_index_catalog":
-        df = ak.index_global_spot_em()
-    elif name == "global_futures_catalog":
-        df = ak.futures_global_spot_em()
-    elif name == "global_copper_history":
-        df = ak.futures_global_hist_em(symbol="HG00Y")
-    else:
-        raise ValueError("UNKNOWN_PROBE")
-    if df is None or df.empty:
-        raise ValueError("EMPTY_TABLE")
-    print(json.dumps({"akshare_version": importlib.metadata.version("akshare"),
-        "rows": len(df), "columns": [str(x) for x in df.columns],
-        "sample": json.loads((df.tail(3) if "catalog" not in name else df.head(100)).to_json(orient="records", force_ascii=False, date_format="iso")),
-        "scope": "DISCOVERY_ONLY", "temporal_eligibility": "UNVERIFIED"}, ensure_ascii=False, allow_nan=False))
-
-def ak_probe(name):
-    # Separate process gives a hard timeout even when an SDK lacks timeout args.
-    proc = subprocess.run([sys.executable, __file__, "--ak-worker", name],
-                          capture_output=True, text=True, timeout=35)
-    if proc.returncode:
-        raise ValueError("AKSHARE_CALL_FAILED:" + (proc.stderr.strip().splitlines()[-1][:180] if proc.stderr.strip() else "NO_STDERR"))
-    return json.loads(proc.stdout.strip().splitlines()[-1])
 
 def run_one(name, fn, source):
     started = now()
@@ -164,29 +52,7 @@ def run_one(name, fn, source):
             "errors": errors, "started_at": started, "finished_at": now(),
             "elapsed_s": round(time.monotonic()-t, 3)}
 
-def self_test():
-    def must_reject(fn):
-        try:
-            fn()
-        except (ValueError, TypeError):
-            return
-        raise AssertionError("expected rejection")
-    hot_ok = {"id": "zhihu", "status": "success", "updatedTime": 1,
-              "items": [{"title": "fixture", "url": "https://example.org/a", "id": 1}]}
-    assert parse_hotlist(json.dumps(hot_ok).encode(), "zhihu")["valid_items"] == 1
-    must_reject(lambda: parse_hotlist(b"<html>blocked</html>", "zhihu"))
-    must_reject(lambda: parse_hotlist(json.dumps(hot_ok).encode(), "weibo"))
-    must_reject(lambda: parse_hotlist(json.dumps({**hot_ok, "items": []}).encode(), "zhihu"))
-    must_reject(lambda: parse_hotlist(json.dumps({**hot_ok, "status": "error"}).encode(), "zhihu"))
-    must_reject(lambda: parse_hotlist(json.dumps({**hot_ok, "items": [{"title": "x", "url": "javascript:x"}]}).encode(), "zhihu"))
-    ics = b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20261210T083000\r\nSUMMARY:Example\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-    assert parse_ics(ics)["sample"][0]["DTSTART_PARAMS"] == "DTSTART;TZID=America/New_York"
-    must_reject(lambda: parse_ics(b"<html>denied</html>"))
-    must_reject(lambda: parse_ics(b"BEGIN:VCALENDAR\nEND:VCALENDAR"))
-    must_reject(lambda: parse_ics(ics.replace(b"SUMMARY:Example\r\n", b"")))
-    print("10 offline assertions passed; no live-source or production claim")
-
-# Explicit research universe. A symbol candidate is not proof of identity.
+# Configured market instruments.
 CN = {"sse":"sh000001", "szse":"sz399001", "chinext":"sz399006", "star50":"sh000688"}
 YAHOO = {
     "sse": ("000001.SS","INDEX","Asia/Shanghai","CNY","points"),
@@ -205,20 +71,16 @@ YAHOO = {
     "copper": ("LME_CU_3M","LME_3M","Europe/London","USD","USD/metric tonne"),
     "wti": ("CL=F","FUTURE","America/New_York","USD","USD/bbl"),
 }
-# Yahoo is a new candidate, not a production dependency; a failed source
-# remains failed, including HTTP restrictions, without attempts to bypass them.
+# Failed sources remain missing; respect provider access restrictions.
 YBASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 HOT_AGG = "https://top.goodssoft.com/"
 BLS_MIRROR = "https://blsmon1.bls.gov"
-BLS_MAIN = "https://www.bls.gov"
 
 def error_label(exc):
     if isinstance(exc, HTTPError):
         return "HTTP_" + str(exc.code)
     if isinstance(exc, URLError):
         return "URL_ERROR:" + type(exc.reason).__name__
-    if isinstance(exc, subprocess.TimeoutExpired):
-        return "SDK_TIMEOUT"
     return type(exc).__name__ + (":" + str(exc)[:200] if isinstance(exc, ValueError) else "")
 
 def positive(value):
@@ -282,12 +144,10 @@ def parse_yahoo(raw, key, observed, expected_symbol=None, expected_name=None):
     if expected_name is not None and name!=expected_name:
         raise ValueError("NAMED_CONTRACT_NAME_MISMATCH")
     return {"market_id":key,"provider_symbol":sym,"provider_name":name,
-            "provider_market_time_raw":meta.get("regularMarketTime"),"provider_market_price_raw":meta.get("regularMarketPrice"),"provider_exchange":meta.get("exchangeName"),
+            "provider_exchange":meta.get("exchangeName"),
             "provider_currency":raw_currency,"reference_currency":currency,"provider_timezone":actual_tz,
             "expected_unit":unit,"instrument_type":kind,"bars":valid[-3:],
-            "quote_type":"supplier_daily_bar_close_candidate",
-            "session_validation":"UNVERIFIED","contract_roll":"UNVERIFIED" if kind=="FUTURE" else None,
-            "temporal_eligibility":"UNVERIFIED"}
+            "quote_type":"supplier_daily_bar_close_candidate"}
 
 FUTURE_PRODUCTS={"wti":("CL","Crude Oil","NYM")}
 MONTH_CODES=dict(zip(("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"),"FGHJKMNQUVXZ"))
@@ -328,9 +188,7 @@ def yahoo(key):
     return {**exact,"source_url":exact_url,"continuous_alias":sym,"contract_month":month,
             "contract_selection":"supplier_displayed_named_contract",
             "quote_type":"supplier_named_contract_daily_bar_close_candidate",
-            "contract_roll":"NAMED_CONTRACT_SERIES",
-            "alias_history_close_diagnostic":data["bars"][-1]["close"],
-            "alias_market_price_diagnostic":data.get("provider_market_price_raw")}
+            "contract_roll":"NAMED_CONTRACT_SERIES"}
 
 
 def parse_cn_quote(text, provider, symbol):
@@ -362,8 +220,7 @@ def parse_cn_quote(text, provider, symbol):
     p,prev=positive(p),positive(prev)
     return {"provider_symbol":symbol,"provider_name":name,"quote_at":stamp.isoformat(),
             "price":p,"prev_close":prev,"change_pct":(p/prev-1)*100,
-            "unit":"points","quote_type":"supplier_latest_quote_candidate",
-            "session_validation":"UNVERIFIED","temporal_eligibility":"UNVERIFIED"}
+            "unit":"points","quote_type":"supplier_latest_quote_candidate"}
 
 def cn_batch(provider):
     base="https://qt.gtimg.cn/q=" if provider=="tencent" else "https://hq.sinajs.cn/list="
@@ -378,8 +235,7 @@ def cn_batch(provider):
             errors[key]=error_label(exc)
     if not valid:
         raise ValueError("NO_VALID_INDEX_QUOTES:"+json.dumps(errors,ensure_ascii=False))
-    return {"candidates":valid,"missing":errors,"valid_items":len(valid),
-            "temporal_eligibility":"UNVERIFIED"}
+    return {"candidates":valid,"missing":errors,"valid_items":len(valid)}
 
 class Links(HTMLParser):
     def __init__(self):
@@ -413,8 +269,7 @@ def parse_aggregate(raw,base=HOT_AGG):
             seen.add(u.geturl())
     if not any(results.values()):
         raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
-    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"sample":{k:v[:5] for k,v in results.items()},"items":results,
-            "temporal_eligibility":"UNVERIFIED","discussion_verified":False}
+    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"items":results}
 
 def hot_aggregate():
     raw,_=get(HOT_AGG)
@@ -439,42 +294,7 @@ def bls_month(base,year,month):
         raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
     return {"source_url":url,"month":f"{year}-{month:02d}","dated_rows":len(matches),
             "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches)],
-            "timezone":"America/New_York","temporal_eligibility":"UNVERIFIED"}
-
-
-def hstech_metadata():
-    raw,kind=get(YBASE+quote("HSTECH.HK",safe="")+"?range=1mo&interval=1d")
-    payload=json.loads(raw)
-    chart=payload.get("chart",{})
-    if chart.get("error") or not isinstance(chart.get("result"),list) or len(chart["result"])!=1:
-        raise ValueError("CHART_ERROR_OR_EMPTY")
-    row=chart["result"][0]
-    meta=row["meta"]
-    keys=("symbol","instrumentType","currency","exchangeTimezoneName","exchangeName","shortName","longName","regularMarketTime","regularMarketPrice")
-    return {"metadata":{k:meta.get(k) for k in keys},
-            "timestamps_tail":row.get("timestamp",[])[-3:],
-            "closes_tail":row["indicators"]["quote"][0]["close"][-3:],
-            "scope":"DIAGNOSTIC_ONLY","temporal_eligibility":"UNVERIFIED"}
-
-def hstech_investing():
-    url="https://hk.investing.com/indices/hang-seng-tech-historical-data"
-    raw,kind=get(url)
-    if kind!="text/html":
-        raise ValueError("EXPECTED_HTML")
-    import pandas as pd
-    from io import StringIO
-    text=raw.decode("utf-8",errors="replace")
-    if "恒生科技" not in text and "恆生科技" not in text and "Hang Seng Tech" not in text:
-        raise ValueError("INDEX_IDENTITY_NOT_FOUND")
-    tables=pd.read_html(StringIO(text))
-    candidates=[]
-    for table in tables:
-        columns=[str(x) for x in table.columns]
-        if len(table)>=2 and any("日期" in x or "Date" in x for x in columns):
-            candidates.append({"columns":columns,"sample":json.loads(table.head(5).to_json(orient="records",force_ascii=False,date_format="iso"))})
-    if not candidates:
-        raise ValueError("HISTORY_TABLE_NOT_FOUND")
-    return {"source_url":url,"tables":candidates,"scope":"DIAGNOSTIC_ONLY","temporal_eligibility":"UNVERIFIED"}
+            "timezone":"America/New_York"}
 
 
 def parse_nbs_calendar(raw,year):
@@ -543,7 +363,7 @@ def parse_nbs_calendar(raw,year):
     if len(events)!=len({(x["title"],x["beijing_at"]) for x in events}):
         raise ValueError("NBS_DUPLICATE_EVENT")
     return {"year":year,"events":events,"count":len(events),"schedule_kind":"published_preliminary_plan",
-            "adjustments_verified":False,"source_url":NBS,"temporal_eligibility":"UNVERIFIED"}
+            "adjustments_verified":False,"source_url":NBS}
 
 def nbs_annual():
     raw,kind=get(NBS)
@@ -575,8 +395,7 @@ def parse_rss_candidates(raw,url):
                       "provider_date_raw":pub,"discussion_url":item.findtext("comments")})
     if not items:
         raise ValueError("NO_RSS_ITEMS")
-    return {"source_url":url,"count":len(items),"items":items[:100],
-            "scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+    return {"source_url":url,"count":len(items),"items":items[:100]}
 
 def rss_probe(url):
     raw,_=get(url)
@@ -604,7 +423,7 @@ def parse_fed_press_page(raw):
         # URL date is discovery evidence, not a verified publication timestamp.
         items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
     if not items: raise ValueError("FED_PRESS_ARTICLE_LINKS_MISSING")
-    return {"source_url":FED_PRESS_PAGE,"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+    return {"source_url":FED_PRESS_PAGE,"count":len(items),"items":items[:100]}
 def fed_press():
     try:
         return rss_probe(FED_PRESS_FEED)
@@ -666,7 +485,7 @@ def customs_calendar():
         raise ValueError("CUSTOMS_TABLE_MISSING_OR_AMBIGUOUS")
     return {"year":year,"events":matching[0],"count":len(matching[0]),"source_url":CUSTOMS_2026,
             "official_announcement_url":"https://www.mofcom.gov.cn/zcfb/zgdwjjmywg/art/2026/art_f1be0183462142a28dbd9fd727220e3e.html",
-            "schedule_kind":"reprinted_annual_calendar","adjustments_verified":False,"temporal_eligibility":"UNVERIFIED"}
+            "schedule_kind":"reprinted_annual_calendar","adjustments_verified":False}
 
 def fed_calendar():
     import html,calendar
@@ -688,7 +507,7 @@ def fed_calendar():
         events.append({"title":"FOMC meeting","local_start_date":start.isoformat(),"local_end_date":end.isoformat(),
                        "timezone":"America/New_York","projection":bool(projection),"time_precision":"local_date_range"})
     if len(events)!=8: raise ValueError("FED_REGULAR_MEETING_COUNT:"+str(len(events)))
-    return {"year":year,"events":events,"count":len(events),"source_url":FED_CAL,"schedule_kind":"official_meeting_calendar","temporal_eligibility":"UNVERIFIED"}
+    return {"year":year,"events":events,"count":len(events),"source_url":FED_CAL,"schedule_kind":"official_meeting_calendar"}
 
 def nbs_release_candidates():
     url="https://www.stats.gov.cn/sj/zxfb/"
@@ -701,7 +520,7 @@ def nbs_release_candidates():
         if u.hostname!="www.stats.gov.cn" or not re.search(r"/t\d{8}_\d+\.html$",u.path) or len(title)<8 or u.geturl() in seen: continue
         seen.add(u.geturl());items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
     if not items: raise ValueError("NO_RELEASE_LINKS")
-    return {"source_url":url,"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+    return {"source_url":url,"count":len(items),"items":items[:100]}
 
 
 WEIBO_HOT="https://s.weibo.com/top/summary"
@@ -724,7 +543,7 @@ def baidu_fallback():
             continue
         seen.add(u.geturl());items.append({"title_raw":title[:250],"url":u.geturl()})
     if not items: raise ValueError("NO_BAIDU_TOPIC_LINKS")
-    return {"count":len(items),"items":items[:100],"scope":"DISCOVERY_ONLY","temporal_eligibility":"UNVERIFIED"}
+    return {"count":len(items),"items":items[:100]}
 
 
 
@@ -772,7 +591,7 @@ def parse_lme_copper(raw,observed):
             "provider_timezone":"Europe/London","source_url":url,
             "quote_type":"westmetall_lme_three_month_daily_reference",
             "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
-            "time_precision":"date","session_validation":"MODEL_REVIEW_REQUIRED"}
+            "time_precision":"date"}
 
 # Direct, fixed quote endpoint. Keep spot-linked CFD quotes distinct from
 # completed daily bars until the supplier session/trading-date is checked.
@@ -797,8 +616,7 @@ def parse_sina_spot_quotes(text,observed):
                          "prior_reference":prior,"change_pct":(price/prior-1)*100,
                          "provider_date_raw":quote_date.isoformat(),"provider_time_raw":quote_time.isoformat(),
                          "unit":"USD/troy oz","source_url":SINA_SPOT_URL,
-                         "quote_type":"sina_london_spot_cfd_latest_quote",
-                         "session_validation":"MODEL_REVIEW_REQUIRED"}
+                         "quote_type":"sina_london_spot_cfd_latest_quote"}
         except (ValueError,TypeError,IndexError) as exc:
             errors[key]=str(exc)[:180]
     if not result: raise ValueError("SINA_SPOT_NO_VALID_QUOTE:"+json.dumps(errors,ensure_ascii=False))
@@ -813,7 +631,7 @@ def public_commodity(key):
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
     return parse_lme_copper(raw,dt.datetime.now(UTC))
 
-def extra_test():
+def self_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
     obs=dt.datetime.fromtimestamp(1796482000,UTC)
     assert parse_yahoo(json.dumps(fixture).encode(),"nasdaq_composite",obs)["bars"][-1]["close"]==102
@@ -828,7 +646,7 @@ def extra_test():
     else: raise AssertionError("ETF substitution")
     assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
-    print("6 additional offline checks passed; no live-source claim")
+    print("6 source parser checks passed")
     h={"chart":{"error":None,"result":[{"meta":{"symbol":"HSTECH.HK","instrumentType":"INDEX","currency":None,"exchangeTimezoneName":"Asia/Hong_Kong","exchangeName":"HKG","longName":"Hang Seng TECH Index"},"timestamp":[1796371714],"indicators":{"quote":[{"close":[3469.14]}]}}]}}
     hobs=dt.datetime.fromtimestamp(1796482000,UTC)
     assert parse_yahoo(json.dumps(h).encode(),"hstech",hobs)["provider_currency"] is None
@@ -872,21 +690,13 @@ def extra_test():
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test", action="store_true")
-    p.add_argument("--ak-worker")
     p.add_argument("--output", type=Path, default=Path("global_digest_probe.json"))
     a = p.parse_args()
     if a.self_test:
         self_test()
-        extra_test()
-        return
-    if a.ak_worker:
-        ak_worker(a.ak_worker)
         return
     started = now()
-    # Round 3: retire consistently failed/undated discovery routes from the
-    # default probe; preserve original CI artifacts for comparison.
-    jobs = [("nbs_calendar_page", nbs, NBS),
-            ("nbs_annual_schedule",nbs_annual,NBS),
+    jobs = [("nbs_annual_schedule",nbs_annual,NBS),
             ("customs_annual_schedule",customs_calendar,CUSTOMS_2026),
             ("fed_meeting_calendar",fed_calendar,FED_CAL),
             ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
@@ -922,8 +732,7 @@ def main():
             counts={**counts,"weibo":backup["data"]["counts"]["weibo"]}
     if not counts.get("weibo") or not counts.get("zhihu"):
         results.append(run_one("baidu_hot_fallback",baidu_fallback,BAIDU_HOT))
-    report = {"schema_version": 3, "mode": "RESEARCH_ONLY",
-              "production_ready": False, "started_at": started, "finished_at": now(),
+    report = {"schema_version": 3, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
               "probe_total": len(results)}
     a.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")

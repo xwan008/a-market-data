@@ -1,4 +1,4 @@
-name: Global digest source research
+name: Global digest collection
 run-name: Global digest ${{ inputs.scheduled_at || 'PR regression' }}
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate and bind research request
+      - name: Identify current edition
         env:
           SCHEDULED_AT: ${{ inputs.scheduled_at }}
           REQUESTED_AT: ${{ inputs.requested_at }}
@@ -61,12 +61,10 @@ jobs:
               slot = slot.replace(second=0, microsecond=0)
               scheduled_at = slot.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
               assert slot <= requested <= now and requested < slot + dt.timedelta(hours=12)
-              request_id = 'digest-run-' + slot.strftime('%Y%m%dT%H%MZ')
           else:
               scheduled_at = None
               requested_at = now.isoformat()
-              request_id = 'digest-run-pr-' + os.environ['GITHUB_RUN_ID']
-          r = dict(request_id=request_id, mode='RESEARCH_ONLY', requested_at=requested_at, scheduled_at=scheduled_at)
+          r = dict(scheduled_at=scheduled_at)
           Path('global_digest_request.json').write_text(json.dumps(r))
           print('REQUEST_ACCEPTED', r, os.environ['GITHUB_SHA'])
           PY
@@ -149,10 +147,10 @@ jobs:
           python scripts/global_digest_model_handoff.py --self-test
       - name: Install existing repository requirements
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
-      - name: Real network research probe
+      - name: Collect live source data
         run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
-      - name: Normalize research snapshot (never publish)
-        run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json --calendar-select
+      - name: Normalize collected data
+        run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json
       - name: Prepare digest data
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json
       - name: Attach current edition
@@ -203,7 +201,7 @@ jobs:
               git show FETCH_HEAD:"$target" | cmp - "$source"
               exit 0
             fi
-            git commit -m "data: publish global digest research $GITHUB_RUN_ID"
+            git commit -m "data: publish global digest $GITHUB_RUN_ID"
             if git push origin HEAD:main; then
               git fetch origin main
               git show FETCH_HEAD:"$target" | cmp - "$source"

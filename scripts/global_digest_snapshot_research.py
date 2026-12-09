@@ -19,7 +19,7 @@ def stamp(x):
     return v
 
 def normalize(probe, cutoff, expected_dates=None):
-    if probe.get("mode")!="RESEARCH_ONLY" or probe.get("schema_version")!=3:
+    if probe.get("schema_version")!=3:
         raise ValueError("PROBE_IDENTITY")
     started,finished=stamp(probe["started_at"]),stamp(probe["finished_at"])
     if started>finished:
@@ -114,16 +114,13 @@ def normalize(probe, cutoff, expected_dates=None):
                 "unit":unit,"trade_date":last["provider_local_date"],
                 "bar_start_at":last["bar_start_at"],"observed_at":r["finished_at"],
                 "source":q.get("source_url",r["source"]),"quote_type":q.get("quote_type","supplier_daily_bar_close_candidate"),
-                "contract_roll":q.get("contract_roll"),"contract_month":q.get("contract_month"),
+                "contract_month":q.get("contract_month"),
                 "continuous_alias":q.get("continuous_alias"),"contract_selection":q.get("contract_selection"),
-                "alias_history_close_diagnostic":q.get("alias_history_close_diagnostic"),
-                "alias_market_price_diagnostic":q.get("alias_market_price_diagnostic"),
                 "prior_bar":bars[index-1] if index>0 else None,
                 "later_bar_dates":[b["provider_local_date"] for b in bars[index+1:]],
                 "provider_latest_bar_date":bars[-1]["provider_local_date"],
                 "provider_timezone":q["provider_timezone"],
-                "provider_exchange":q.get("provider_exchange"),"provider_market_time_raw":q.get("provider_market_time_raw"),
-                "provider_market_price_raw":q.get("provider_market_price_raw")}
+                "provider_exchange":q.get("provider_exchange")}
 
 
     def public_candidate(key):
@@ -216,17 +213,13 @@ def normalize(probe, cutoff, expected_dates=None):
         data=hot["data"]
         hot_candidates={"observed_at":hot["finished_at"],"source":hot["source"],
                         "counts":data["counts"],"items":data["items"],
-                        "full_capture":"items" in data,
-                        "status":"DISCOVERY_ONLY","publisher_update_verified":False,
-                        "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff,
-                        "discussion_verified":False}
+                        "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff}
     supplemental_domestic=[]
     for name in ("weibo_direct","baidu_hot_fallback"):
         rr=source(name)
         if rr:
             supplemental_domestic.append({"name":name,"data":rr["data"],"source":rr["source"],
-                                         "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff,
-                                         "discussion_verified":False})
+                                         "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(("bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
@@ -336,7 +329,7 @@ def normalize(probe, cutoff, expected_dates=None):
                           "within_window_candidate":eligible,"content_verified":False})
 
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
-    return {"schema_version":1,"mode":"RESEARCH_ONLY","production_ready":False,
+    return {"schema_version":1,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
             "probe_finished_at":finished.isoformat(),"market_candidates":markets,
             "candidate_count":count,"required_count":len(YAHOO),
@@ -356,7 +349,7 @@ def normalize(probe, cutoff, expected_dates=None):
 def self_test():
     import copy
     start="2026-12-06T00:00:00+00:00"; finish="2026-12-06T00:01:00+00:00"
-    sample={"schema_version":3,"mode":"RESEARCH_ONLY","started_at":start,"finished_at":finish,"results":[]}
+    sample={"schema_version":3,"started_at":start,"finished_at":finish,"results":[]}
     def add(name,price,date="2026-12-04"):
         sample["results"].append({"name":name,"source":name,"status":"PROBE_OK","started_at":start,"finished_at":finish,
             "data":{"candidates":{"sse":{"provider_symbol":"sh000001","provider_name":"上证指数","unit":"points","quote_at":date+"T15:00:00+08:00","price":price,"prev_close":100}}}})
@@ -373,11 +366,11 @@ def self_test():
     early=normalize(sample,stamp("2026-12-05T00:00:00+00:00"))
     assert "OBSERVED_AFTER_CUTOFF" in early["market_candidates"]["sse"]["blockers"]
     assert normalize(sample,stamp("2026-12-04T00:00:00+00:00"))["candidate_count"]==0
-    print("9 snapshot research assertions passed")
+    print("9 snapshot normalization assertions passed")
 
     # Historical selection: use the independently supplied completed
     # date even when a later bar exists, never substitute a stale date.
-    barsample={"schema_version":3,"mode":"RESEARCH_ONLY","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_wti","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Crude Oil Jan 27","provider_symbol":"CLF27.NYM","provider_exchange":"NYM","continuous_alias":"CL=F","contract_month":"2027-01","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["wti"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
+    barsample={"schema_version":3,"started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_wti","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Crude Oil Jan 27","provider_symbol":"CLF27.NYM","provider_exchange":"NYM","continuous_alias":"CL=F","contract_month":"2027-01","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["wti"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
     bar_cut=stamp("2026-12-07T19:45:00+08:00")
     item=normalize(barsample,bar_cut,{"wti":"2026-12-04"})["market_candidates"]["wti"]["selected"]
     assert item["price"]==100 and item["prior_bar"]["close"]==99
@@ -390,9 +383,6 @@ def self_test():
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--probe",type=Path)
-    p.add_argument("--cutoff")
-    p.add_argument("--expected-dates",type=Path)
-    p.add_argument("--calendar-select",action="store_true")
     p.add_argument("--output",type=Path,default=Path("global_digest_snapshot_research.json"))
     p.add_argument("--self-test",action="store_true")
     a=p.parse_args()
@@ -402,23 +392,19 @@ def main():
     if not a.probe:
         p.error("--probe required")
     raw=json.loads(a.probe.read_text(encoding="utf-8"))
-    cutoff=stamp(a.cutoff or raw["finished_at"])
-    expected=json.loads(a.expected_dates.read_text(encoding="utf-8")) if a.expected_dates else None
+    cutoff=stamp(raw["finished_at"])
     sessions={}
-    if a.calendar_select:
-        if a.expected_dates:
-            p.error("choose calendar-select or explicit research dates")
-        from global_digest_session_review import session_reference
-        expected={}
-        for key in YAHOO:
-            if key in PUBLIC_COMMODITIES: continue
-            try:
-                sessions[key]=session_reference(key,cutoff)
-                expected[key]=sessions[key]["expected_trade_date"]
-            except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
+    expected={}
+    from global_digest_session_review import session_reference
+    for key in YAHOO:
+        if key in PUBLIC_COMMODITIES: continue
+        try:
+            sessions[key]=session_reference(key,cutoff)
+            expected[key]=sessions[key]["expected_trade_date"]
+        except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
     snapshot=normalize(raw,cutoff,expected)
     snapshot["market_sessions"]=sessions
     a.output.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-    print(json.dumps({k:snapshot[k] for k in ("mode","candidate_count","required_count","missing_markets")},ensure_ascii=False))
+    print(json.dumps({k:snapshot[k] for k in ("candidate_count","required_count","missing_markets")},ensure_ascii=False))
 if __name__=="__main__":
     main()
