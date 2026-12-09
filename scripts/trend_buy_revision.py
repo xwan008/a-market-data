@@ -127,6 +127,11 @@ def validate_revision(previous, admission, evidence, now=None, manual_request=No
         return
     allowed=retryable_groups(previous,day,now)
     require(allowed,"NO_RETRYABLE_INCOMPLETE_GROUP")
+    try:
+        from .research_model_top1 import expand_evidence_sources
+    except ImportError:
+        from research_model_top1 import expand_evidence_sources
+    evidence=expand_evidence_sources(evidence)
     old=previous["model_top1_selection"]["items"]
     new=evidence["top1_selection"]["items"]
     require([(p["industry_code"],p["candidate_codes"]) for p in old]
