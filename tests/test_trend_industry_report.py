@@ -285,7 +285,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         published_path = archive / "2026-12-08" / "trend_registry.json"
         published_handoff = published_path.with_name("trend_handoff.json")
         raw = previous_path.read_bytes()
-        sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+        sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
         previous = json.loads(raw)
         original = json.loads(published_path.read_text("utf-8"))
         handoff = json.loads(published_handoff.read_text("utf-8"))
