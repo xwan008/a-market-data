@@ -38,10 +38,10 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           git clone --shared --no-checkout . "$work/fixture"
-          # Current independent-SW3 registry contract, with the real 2026-12-08
-          # admission and published pair preserved. Older immutable snapshots
-          # remain covered by the read-only replays above.
-          git -C "$work/fixture" checkout --detach 5b66fb50bed3dd24030db9514464edf83fb05e14
+          # Pin the actual 2026-12-08 published pair, current SW3 lifecycle
+          # registry, and the original financial source bound to admission.
+          # The subsequent 2026-12-09 financial refresh is not a replay input.
+          git -C "$work/fixture" checkout --detach 9ff5efc25caf8b1200ad0d25990734a9466714f6
           cp -a scripts/. "$work/fixture/scripts/"
           cd "$work/fixture"
           git add scripts
