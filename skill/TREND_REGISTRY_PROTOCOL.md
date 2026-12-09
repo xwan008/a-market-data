@@ -204,7 +204,9 @@ python scripts/trend_research_boundary.py \
   --output /tmp/proposed_registry.json
 ~~~
 
-由执行环境直接提交通过校验的正式配对文件并回读核验，不回显原始账本或组装中间数据。
+**文件传递与正式提交**：无法直接将程序生成文件提交GitHub时，复用 `.github/workflows/validate-trend-state.yml` 的 `stage-publication` 作业。以本轮核验过的main源提交创建独立 `trend-publish/<本轮唯一标识>` 分支；一次性原子提交 `research/.trend-publish/` 下的 `draft_registry.json`、`draft_handoff.json` 及 `source.json`（`source_commit`、`registry_blob_sha`、`handoff_blob_sha`）。作业执行同一组装及配对校验，仅在隔离分支提交正式配对文件和 `result.json`，回读后报告PASS，不写main。
+
+核验该草案提交的实际工作流及 `stage-publication` 作业成功、回读结果与 `result.json` 的源提交/草案提交/交易日/两个输出blob SHA一致。正式提交使用GitHub tree/commit/ref操作：核对main最新父提交仍为本轮源配对、现行组装及校验代码一致；以该父提交的tree仅替换 `research/trend_registry.json` 和 `research/trend_handoff.json` 为上述两个已核验blob SHA；创建一个提交并以非强制、预期父SHA更新main。回读main提交和两个blob SHA均一致才报告正式发布成功；源配对或程序变化则重新核验，不覆盖更新版本。禁止合并暂存分支、提交草案/回执到main或回显原始账本。直接提交时遵守同样的成对原子提交及回读要求。
 仅在既定沪深主板股票池及其行业映射扫描确实完整时填写`scan_audit.full_market_scan_completed=true`（范围见开头），并记录本轮范围说明。市场结构性退出缺少反证、D3期限退出缺少终局审计、漏审、数据不足或任一Gate失败都禁止正式发布。两份正式文件必须交易日、资格、排名和映射一致，提交后READBACK；如实报告失败环节。
 
 **空交接与下游零信号**：若本轮有效`trend_handoff.json#signals=[]`，按成功完成的“无合格确认行业”处理：当天**不启动正式个股Top5深度研究，不写新的`trend_buy_formal_result.json`或`trend_buy_handoff.json`，不以旧名单或观察/候选凑榜**；应直接报告“NO_ELIGIBLE_CONFIRMED_TREND”，说明趋势榜本身仍按正常流程完成。不要把这类正常空信号误报为市场数据损坏；有合格信号但公司数据质量失效则按真实数据错误阻断，不混为同一情况。
