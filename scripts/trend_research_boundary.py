@@ -32,6 +32,8 @@ def retire_legacy_observation(registry, row):
         and base.get("phase_origin") == "LEGACY_THEME_D123"
         and industry_review_phase(row)[1] == "INHERITED_CONFIRMED"
         and row.get("market_state") == "观察"
+        and not any(event.get("to") == "趋势确认"
+                    for event in base.get("state_history") or [])
     )
 
 
@@ -148,8 +150,9 @@ def assemble(previous, draft, source_sha):
     if day <= previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
     scan = proposed["scan_audit"]
-    if scan.get("sw3_lifecycle_contract") != "SW3_V1":
-        raise ValueError("SW3_V1 is required")
+    if (previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1":
+        raise ValueError("previous registry lacks the active industry contract")
+    scan["sw3_lifecycle_contract"] = "SW3_V1"
     scan[CONTRACT_FIELD] = CONTRACT
     gate = scan["state_migration_gate"]
     for key, value in (("mode", "full_close"),
