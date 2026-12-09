@@ -168,7 +168,7 @@
 
 **`industry_assessments`是唯一行业级身份与受益门槛**：每条候选或确认主题必须覆盖本主题每个`industry_code/name`，包含`benefit_level`（`CORE`/`DIRECT`/`RELATED`/`UNVERIFIED`）、独立`market_state`、有效行业当轮`evidence_trade_date`、可追溯`benefit_reason`与`market_reason`；只有`CORE/DIRECT`能被评为已确认受益行业，`RELATED/UNVERIFIED`可保留观察或候选但不得混入股票handoff。第一次发现的观察可只保留未核实行业映射，不强行填直接受益。
 
-**三级行业独立D1–D3（主题识别规则不变）**：`industry_assessments[]`记录`industry_lifecycle.episodes[]`，以真实`industry_code#trigger_trade_date`作为独立episode身份；**同一SW3在不同主题映射中市场状态和历史记录必须一致**，但受益级别可以因主题而不同。每个新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、结论日`d123_decision_trade_date`。执行第2.2节统一验证期限，冻结行业确认结果与结论日，实时市场状态独立复核。新首次确认需`confirmation_evidence`按同一行业代码分别提供`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`和`RELATIVE_STRENGTH`等当日可得SUPPORT证据；程序验证结构、来源和日期，研究模型负责核实事实。行业内小样本仍按原有相同证据标准审查，不能因样本少降低阈值，不要求不同三级行业同步上涨。
+**三级行业独立D1–D3（主题识别规则不变）**：`industry_assessments[]`的`industry_lifecycle.episodes[]`仅保留本轮独立episode，以真实`industry_code#trigger_trade_date`作为独立episode身份；**同一SW3在不同主题映射中市场状态和历史记录必须一致**，但受益级别可以因主题而不同。每个新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、结论日`d123_decision_trade_date`。执行第2.2节统一验证期限，冻结行业确认结果与结论日，实时市场状态独立复核。新首次确认需`confirmation_evidence`按同一行业代码分别提供`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`和`RELATIVE_STRENGTH`等当日可得SUPPORT证据；程序验证结构、来源和日期，研究模型负责核实事实。行业内小样本仍按原有相同证据标准审查，不能因样本少降低阈值，不要求不同三级行业同步上涨。
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 

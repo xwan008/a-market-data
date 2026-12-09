@@ -98,6 +98,7 @@ jobs:
           assert {a["industry_code"] for a in rows} == {"S330102","S330106","S410108","S421001","S421002"}
           assert all(not a["industry_lifecycle"]["episodes"] for a in rows)
           expected["trends"] = [t for t in expected["trends"] if t["episode_id"] not in retired]
+          expected["scan_audit"]["state_migration_gate"]["reviews"] = [r for r in expected["scan_audit"]["state_migration_gate"]["reviews"] if r["episode_id"] not in retired]
           expected["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
           expected["scan_audit"].pop("sw3_same_day_cutover")
           expected.pop("invalidated_history")

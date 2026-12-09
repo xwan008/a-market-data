@@ -63,7 +63,8 @@ def validate(registry, handoff):
             life = row.get("industry_lifecycle") or {}
             episodes = life.get("episodes")
             if (set(life) != {"episodes"} or not isinstance(episodes, list)
-                    or not episodes
+                    or len(episodes) != 1 or not isinstance(episodes[0], dict)
+                    or episodes[0].get("backfill_audit") is not None
                     or industry_review_phase(row)[1] not in {"PENDING", "CONFIRMED", "NOT_CONFIRMED"}):
                 errors.append(f"{row.get('industry_code')}:independent_industry_episode_required")
     ids = [t.get("episode_id") for t in trends]

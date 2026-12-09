@@ -200,8 +200,8 @@ def industry_route_lifecycle(row):
         return None
     life = row.get("industry_lifecycle") or {}
     episodes = life.get("episodes") or []
-    if episodes:
-        latest = episodes[-1]
+    if len(episodes) == 1:
+        latest = episodes[0]
         return {
             "industry_code": row.get("industry_code"),
             "episode_id": latest.get("episode_id"),
@@ -229,27 +229,13 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
     errors = []
     life = current.get("industry_lifecycle")
     if (not isinstance(life, dict) or set(life) != {"episodes"}
-            or not isinstance(life.get("episodes"), list) or not life["episodes"]):
+            or not isinstance(life.get("episodes"), list) or len(life["episodes"]) != 1):
         return [f"{code}:independent_industry_episode_required"]
     episodes = life["episodes"]
     if not all(isinstance(x, dict) for x in episodes):
         return [f"{code}:industry_episodes_invalid"]
 
-    trigger_dates = [x.get("trigger_trade_date") for x in episodes]
-    if (
-        any(not _valid_day(x) or x > day for x in trigger_dates)
-        or trigger_dates != sorted(trigger_dates)
-        or len(set(trigger_dates)) != len(trigger_dates)
-    ):
-        errors.append(f"{code}:industry_episode_order_invalid")
-    if any(x.get("d123_decision") == "PENDING" for x in episodes[:-1]):
-        errors.append(f"{code}:industry_nonterminal_episode_pending")
-    for index, episode in enumerate(episodes):
-        errors.extend(_episode_errors(
-            episode, code, day,
-            require_current=(index == len(episodes) - 1)
-        ))
-
+    errors.extend(_episode_errors(episodes[0], code, day))
     latest = episodes[-1]
     history = latest.get("state_history") or []
     if not history or history[-1].get("to") != current.get("market_state"):
@@ -267,7 +253,7 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
             errors.append(f"{code}:new_industry_must_start_d1")
         return errors
     if (set(old_life) != {"episodes"} or not isinstance(old_episodes, list)
-            or not old_episodes):
+            or len(old_episodes) != 1):
         return errors + [f"{code}:previous_independent_episode_required"]
 
     if same_day:
@@ -305,27 +291,9 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
             errors.append(f"{code}:same_day_industry_revision_event_missing")
         return errors
 
-    if len(episodes) not in {len(old_episodes), len(old_episodes) + 1}:
-        errors.append(f"{code}:industry_episode_count_changed")
-        return errors
-    if episodes[:len(old_episodes) - 1] != old_episodes[:len(old_episodes) - 1]:
-        errors.append(f"{code}:industry_closed_episode_rewritten")
-    old_last = old_episodes[-1]
-    if len(episodes) == len(old_episodes) + 1:
-        if old_last.get("d123_decision") == "PENDING":
-            errors.append(f"{code}:industry_new_episode_before_prior_verdict")
-        if episodes[:len(old_episodes)] != old_episodes:
-            errors.append(f"{code}:industry_prior_episode_rewritten")
-        new = episodes[-1]
-        if (
-            new.get("trigger_trade_date") != day
-            or new.get("d123_stage") != "D1"
-            or len(new.get("state_history") or []) != 1
-            or new.get("d123_decision") not in {"PENDING", "CONFIRMED"}
-        ):
-            errors.append(f"{code}:industry_new_episode_invalid")
-        return errors
-
+    if not industry_tracking_active(previous):
+        return errors + [f"{code}:expired_industry_must_not_be_in_previous_active_baseline"]
+    old_last = old_episodes[0]
     new_last = episodes[-1]
     immutable = (
         "episode_id", "trigger_trade_date", "initial_discovery_basis",

@@ -151,6 +151,14 @@ jobs:
           assert not any(t["in_new_position_priority"] for t in old)
           registry["trends"] = [t for t in registry["trends"] if t not in old]
           assert all(a["industry_lifecycle"]["episodes"] for t in registry["trends"] for a in t["industry_assessments"])
+          for t in registry["trends"]:
+              for a in t["industry_assessments"]:
+                  episodes = a["industry_lifecycle"]["episodes"]
+                  if len(episodes) != 1:
+                      assert a["industry_code"] == "S730204" and len(episodes) == 2
+                      assert episodes[0]["d123_decision"] == "NOT_CONFIRMED"
+                      assert episodes[1]["episode_id"] == "S730204#2026-12-02"
+                      a["industry_lifecycle"]["episodes"] = episodes[-1:]
           registry["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
           registry["scan_audit"].pop("sw3_same_day_cutover", None)
           registry.pop("invalidated_history", None)

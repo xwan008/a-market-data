@@ -82,7 +82,7 @@ class IndustryLifecycleTests(unittest.TestCase):
             validate_industry_lifecycle(row, None, DAY3),
         )
 
-    def test_new_episode_requires_prior_final_verdict(self):
+    def test_active_episode_cannot_restart(self):
         old = assessment()
         old["industry_lifecycle"]["episodes"][0]["d123_decision"] = "PENDING"
         new = copy.deepcopy(old)
@@ -96,7 +96,7 @@ class IndustryLifecycleTests(unittest.TestCase):
         new["industry_lifecycle"]["episodes"].append(second)
         new["market_state"] = "候选趋势"
         self.assertIn(
-            "S330102:industry_new_episode_before_prior_verdict",
+            "S330102:independent_industry_episode_required",
             validate_industry_lifecycle(new, old, DAY2),
         )
 
@@ -120,7 +120,29 @@ class IndustryLifecycleTests(unittest.TestCase):
         ]
         new["industry_lifecycle"]["episodes"].append(second)
         new["market_state"] = "候选趋势"
-        self.assertEqual(validate_industry_lifecycle(new, old, DAY4), [])
+        self.assertIn("S330102:independent_industry_episode_required",
+                      validate_industry_lifecycle(new, old, DAY4))
+        # The previous terminal episode is outside the active work set.
+        fresh = assessment(state="候选趋势", life=second)
+        self.assertEqual(validate_industry_lifecycle(fresh, None, DAY4), [])
+        self.assertTrue(validate_industry_lifecycle(fresh, old, DAY4))
+
+    def test_confirmed_episode_cannot_be_reset_to_d1(self):
+        old = assessment(state="趋势确认")
+        e = old["industry_lifecycle"]["episodes"][0]
+        e.update(d123_decision="CONFIRMED", d123_decision_trade_date=DAY1,
+                 confirmation_evidence=[{**fact(), "industry_code": "S330102", "dimension": d,
+                                         "impact": "STRUCTURAL" if d == "MARKET_STRUCTURE" else "NORMAL"}
+                                        for d in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")])
+        new = copy.deepcopy(old)
+        fresh = episode()
+        fresh.update(episode_id="S330102#" + DAY2, trigger_trade_date=DAY2,
+                     trigger_evidence=fact(DAY2), state_history=[{"trade_date": DAY2, "from": None, "to": "观察"}])
+        new["market_state"] = "观察"
+        new["industry_lifecycle"]["episodes"].append(fresh)
+        self.assertIn("S330102:independent_industry_episode_required", validate_industry_lifecycle(new, old, DAY2))
+        new["industry_lifecycle"]["episodes"] = [fresh]
+        self.assertTrue(validate_industry_lifecycle(new, old, DAY2))
 
     def test_same_day_revision_is_explicit(self):
         old = assessment()
