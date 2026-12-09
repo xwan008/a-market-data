@@ -112,6 +112,60 @@ def validate_pick(pick, roster):
     require(not any(k in pick for k in PLAN_FIELDS), "MODEL_MUST_NOT_SUPPLY_TRADE_PLAN")
 
 
+
+def normalize_evidence(admission_raw, evidence):
+    """Expand sources and derive omitted mechanical fund references only.
+
+    Never change a supplied reference, status, source, research claim or pick.
+    Require an exact admission binding, existing verified fund evidence and
+    a complete model comparison before deriving a missing reference.
+    """
+    result = expand_evidence_sources(evidence)
+    selections = result["top1_selection"]
+    missing = [(p, code, p["research_matrix"][code]["A"])
+               for p in selections["items"] if p["status"] == "COMPLETE"
+               for code in p["candidate_codes"]
+               if "frozen_fund_ref" not in p["research_matrix"][code]["A"]]
+    if not missing:
+        return result
+    try:
+        from . import freeze_trend_buy_fund_flow as funds
+    except ImportError:
+        import freeze_trend_buy_fund_flow as funds
+    admission = json.loads(admission_raw)
+    day = admission["trade_date"]
+    require(selections.get("source_blob") == git_blob_sha(admission_raw),
+            "ADMISSION_BLOB_MISMATCH")
+    require(day == selections.get("trade_date") == result.get("as_of_date"),
+            "ASOF_DATE_MISMATCH")
+    require(result.get("explicit_no_prior_formal_or_archive_input") is True
+            and selections.get("prompt_version") == VERSION
+            and admission.get("prescreen_version") == "CANONICAL",
+            "FRESH_EVIDENCE_REQUIRED")
+    require("fund_flow" in admission, "FUND_SNAPSHOT_REQUIRED")
+    statuses = funds.validate(admission, admission["fund_flow"])
+    groups = {g["industry_code"]: g for g in admission["fund_flow"]["groups"]}
+    rosters = {g["industry_code"]: g["selected_codes"] for g in admission["industries"]}
+    picks = {p["industry_code"]: p for p in selections["items"]}
+    require(len(picks) == len(selections["items"]) == len(rosters)
+            and set(picks) == set(rosters), "SELECTION_GROUP_MISMATCH")
+    for industry, pick in picks.items():
+        validate_pick(pick, rosters[industry])
+    admission_url = ("https://github.com/xwan008/a-market-data/blob/main/"
+                     "research/trend_buy_candidates/latest.json")
+    for pick, code, cell in missing:
+        industry = pick["industry_code"]
+        require(statuses.get(industry) == "VERIFIED", "FUND_GROUP_NOT_VERIFIED:" + industry)
+        stock = groups[industry]["stocks"][code]
+        sources = cell["sources"]
+        allowed = set(stock["sources"]) | {admission_url}
+        require(isinstance(sources, list) and any(
+            isinstance(url, str) and url in allowed for url in sources),
+            "MODEL_FROZEN_FUND_SOURCE_REQUIRED:" + code)
+        cell["frozen_fund_ref"] = "fund_flow.groups/" + industry + "/stocks/" + code
+    funds.validate_selections(admission, selections)
+    return result
+
 def price_only_decision(c, s, day, packet, pick):
     """Retain only research eligibility/data gates; never assess trade admission."""
     try:
