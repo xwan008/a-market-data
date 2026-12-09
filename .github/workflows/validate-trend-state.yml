@@ -138,6 +138,24 @@ jobs:
             if [ "$version" = before ]; then root=/tmp/trend-before; fi
             python validation/replay_trend_registry.py --code-root "$root" --archive validation/archive --cutover-registry /tmp/trend-replay/23-registry.json --cutover-handoff /tmp/trend-replay/23-handoff.json --first-24-registry /tmp/trend-replay/24-first-registry.json --first-24-handoff /tmp/trend-replay/24-first-handoff.json > "/tmp/trend-replay/$version.json"
           done
-          diff -u /tmp/trend-replay/before.json /tmp/trend-replay/after.json
+          python - <<'PY'
+          import json
+          before = json.load(open("/tmp/trend-replay/before.json"))
+          after = json.load(open("/tmp/trend-replay/after.json"))
+          # Permit only the explicitly approved cutover cleanup in the
+          # December 8 live-view snapshot, not a change in historical verdicts,
+          # migration results, evidence, handoff or other rendered rows.
+          if before != after:
+              old = next(r for r in before["snapshots"] if r["snapshot"] == "2026-12-08")
+              new = next(r for r in after["snapshots"] if r["snapshot"] == "2026-12-08")
+              retired = ["白色家电#2026-10-30", "S330102"]
+              assert retired in old["active_codes"] and retired not in new["active_codes"]
+              old["active_codes"].remove(retired)
+              lines = old["rendered_report"].splitlines(keepends=True)
+              removed = [l for l in lines if l.startswith("| 白色家电－空调 |")]
+              assert len(removed) == 1
+              old["rendered_report"] = "".join(l for l in lines if l not in removed)
+          assert before == after, "Unexpected historical replay change"
+          PY
           python -c 'import json; print(json.dumps(json.load(open("/tmp/trend-replay/after.json"))["summary"], ensure_ascii=False, indent=2))'
           echo "ARCHIVED_TREND_REPLAY_PARITY_OK"
