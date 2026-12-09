@@ -22,6 +22,36 @@ class TestTrendBuyTokenViews(unittest.TestCase):
                     evidence_raw=self.e, upstream_raw=self.up, index_raw=self.idx)
         return p.publication_view(**(data | kwargs))
 
+    def test_dec09_actual_failed_handoff_normalizes_to_repaired_result(self):
+        failed = "4dc03d35f451c573216a66a389eb6b637cf9e168"
+        repaired = "7a48415bd8a30c392fa2ebc40fc9d4213d9d09a2"
+        published = "ba7ecf1a17345d69a03908473e93d9c2f5ff1376"
+        raw = p.git_bytes(failed, p.ADMISSION)
+        evidence_raw = p.git_bytes(failed, p.EVIDENCE)
+        evidence = json.loads(evidence_raw)
+        self.assertEqual(p.blob(raw), evidence["top1_selection"]["source_blob"])
+        missing = [code for item in evidence["top1_selection"]["items"]
+                   for code in item["candidate_codes"]
+                   if "frozen_fund_ref" not in item["research_matrix"][code]["A"]]
+        self.assertEqual(len(missing), 4)
+        expected = p.normalize_evidence(raw, json.loads(p.git_bytes(repaired, p.EVIDENCE)))
+        normalized = p.normalize_evidence(raw, evidence)
+        self.assertEqual(normalized, expected)
+        self.assertEqual(evidence, json.loads(evidence_raw))
+        p.funds.validate_selections(json.loads(raw), normalized["top1_selection"])
+        # Recreate a publication whose provenance binds the original model
+        # submission, without altering the selection, decisions or prediction.
+        f = json.loads(p.git_bytes(published, p.FORMAL))
+        original = copy.deepcopy(f)
+        f["fresh_mainline_provenance"]["company_review_sha"] = p.blob(evidence_raw)
+        f_raw = json.dumps(f,ensure_ascii=False).encode()
+        h_raw = json.dumps(p.handoff.project(f,p.blob(f_raw)),ensure_ascii=False).encode()
+        report = p.publication_view(f_raw,h_raw,raw,evidence_raw,
+            upstream_raw=p.git_bytes(published,"research/trend_handoff.json"),
+            index_raw=p.git_bytes(published,"data/low_risk/index.json"))
+        self.assertEqual(report["monitoring_codes"], ["603233"])
+        self.assertEqual(f["top1_decisions"], original["top1_decisions"])
+
     def test_columnar_semantics(self):
         rows = [{"d": "a", "v": None}, {"d": "b", "v": 0},
                 {"d": "c", "v": False}, {"d": "d"}, {"d": "e", "v": 1.0}, {}]
