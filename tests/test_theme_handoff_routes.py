@@ -259,6 +259,9 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                   "top1_decisions": [{"industry_code": "S110101", "top1_code": "600105",
                                       "selection_status": "COMPLETE", "candidate_status": "ELIGIBLE",
                                       "monitoring_eligible": True, "candidate": stock}]}
+        sector_raw = json.dumps(sector, ensure_ascii=False).encode("utf-8")
+        formal["fresh_mainline_provenance"] = {"industry_handoff_sha": hashlib.sha1(
+            b"blob " + str(len(sector_raw)).encode() + b"\0" + sector_raw).hexdigest()}
         raw = json.dumps(formal, ensure_ascii=False).encode("utf-8")
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
         handoff = project(formal, sha, shadow=False)
