@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
-from scripts.render_trend_report import render, research_input
+from scripts.render_trend_report import render, render_report, research_input
 from scripts.trend_research_boundary import active_baseline, assemble, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
 from scripts.trend_registry import validate as migration_gate
 from scripts.validate_trend_publication_pair import validate as pair_gate
@@ -150,16 +150,21 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             previous_path.write_bytes(raw)
             draft_path = Path(temp) / "draft.json"
             output = Path(temp) / "assembled.json"
+            handoff_output = Path(temp) / "handoff.json"
             draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
             command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
                        "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),
                        "--previous-blob-sha", sha, "--draft", str(draft_path),
-                       "--proposed-handoff", str(published_handoff), "--output", str(output)]
+                       "--output", str(output), "--handoff-output", str(handoff_output)]
             result = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout), {"status": "PASS"})
             assembled = json.loads(output.read_text("utf-8"))
-            self.assertEqual(pair_gate(assembled, handoff), [])
+            generated_handoff = json.loads(handoff_output.read_text("utf-8"))
+            self.assertEqual(generated_handoff, handoff)
+            self.assertEqual(pair_gate(assembled, generated_handoff), [])
+            self.assertEqual(render_report(assembled, generated_handoff),
+                             render_report(original, handoff))
             expected = [(t["episode_id"], a) for t in original["trends"]
                         for a in t["industry_assessments"] if industry_tracking_active(a)]
             actual = [(t["episode_id"], a) for t in assembled["trends"]
@@ -192,10 +197,12 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             self.assertIn("independent_active_contract_required", migration_gate(previous, wrong, sha))
             self.assertIn("active_research_contract_required", pair_gate(wrong, handoff))
             output.unlink()
+            handoff_output.unlink()
             command[command.index("--previous-blob-sha") + 1] = "0" * 40
             blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertFalse(output.exists())
+            self.assertFalse(handoff_output.exists())
         print("ACTIVE_ASSEMBLY_CLI_REPLAY_OK: 2026-12-07 -> 2026-12-08")
 
 

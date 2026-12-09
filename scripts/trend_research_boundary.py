@@ -187,17 +187,17 @@ def main():
     parser.add_argument("--previous-handoff", required=True, type=Path)
     parser.add_argument("--previous-blob-sha", required=True)
     parser.add_argument("--draft", required=True, type=Path)
-    parser.add_argument("--proposed-handoff", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--handoff-output", required=True, type=Path)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--sector-audit", type=Path)
     args = parser.parse_args()
     try:
         from scripts.trend_registry import validate as validate_migrations
-        from scripts.validate_trend_publication_pair import validate as validate_pair
+        from scripts.validate_trend_publication_pair import build_handoff, validate as validate_pair
     except ModuleNotFoundError:
         from trend_registry import validate as validate_migrations
-        from validate_trend_publication_pair import validate as validate_pair
+        from validate_trend_publication_pair import build_handoff, validate as validate_pair
 
     def load(path):
         return json.loads(path.read_text(encoding="utf-8"))
@@ -211,19 +211,30 @@ def main():
         errors = validate_pair(previous, load(args.previous_handoff))
         if errors:
             raise ValueError("REGISTRY_BASELINE_UNAVAILABLE: " + "; ".join(errors))
-        proposed = assemble(previous, load(args.draft), sha)
+        draft = load(args.draft)
+        # Same-day corrections use the existing full-ledger revision contract;
+        # cross-day drafts retain the existing incremental assembly contract.
+        proposed = draft if draft.get("trade_date") == previous["trade_date"] else assemble(previous, draft, sha)
         errors = validate_migrations(previous, proposed, sha,
                     snapshot=load(args.snapshot) if args.snapshot else None,
                     sector_audit=load(args.sector_audit) if args.sector_audit else None)
-        errors += validate_pair(proposed, load(args.proposed_handoff))
+        if errors:
+            print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
+            return 1
+        handoff = build_handoff(proposed)
+        errors = validate_pair(proposed, handoff)
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
         # Write only after both gates pass. Do not print the assembled ledger.
-        if args.output.resolve() in {p.resolve() for p in
-                (args.previous, args.previous_handoff, args.draft, args.proposed_handoff)}:
-            raise ValueError("output must not overwrite input")
+        inputs = {p.resolve() for p in
+                  (args.previous, args.previous_handoff, args.draft, args.snapshot, args.sector_audit)
+                  if p is not None}
+        outputs = {args.output.resolve(), args.handoff_output.resolve()}
+        if len(outputs) != 2 or outputs & inputs:
+            raise ValueError("outputs must be distinct and must not overwrite inputs")
         args.output.write_text(json.dumps(proposed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.handoff_output.write_text(json.dumps(handoff, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"status": "PASS"}))
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
