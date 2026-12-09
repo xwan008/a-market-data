@@ -33,6 +33,17 @@ class RevisionTest(unittest.TestCase):
         now=t("2026-11-25T20:00:00")
         self.assertEqual(r.retryable_groups(self.previous,DAY,now),{"S1"})
         r.validate_revision(self.previous,self.admission,self.new,now)
+    def test_shared_source_reference_preserves_locked_group(self):
+        now=t("2026-11-25T20:00:00")
+        material={"category":"B","url":"https://example.com/locked"}
+        self.previous["company_reviews"][0]["source_materials"]=[material]
+        self.new["reviews"][0]["source_materials"]=[copy.deepcopy(material)]
+        self.old[1]["research_matrix"]={"S201":{"B":{"sources":[material["url"]]}}}
+        self.new["top1_selection"]["items"][1]["research_matrix"]={"S201":{"B":{"sources":[0]}}}
+        r.validate_revision(self.previous,self.admission,self.new,now)
+        self.new["top1_selection"]["items"][1]["research_matrix"]["S201"]["B"]["sources"]=["https://example.com/changed"]
+        with self.assertRaisesRegex(ValueError,"COMPLETED_GROUP_SELECTION"):
+            r.validate_revision(self.previous,self.admission,self.new,now)
     def test_completed_group_immutable(self):
         self.new["top1_selection"]["items"][1]["top1_code"]="wrong"
         with self.assertRaisesRegex(ValueError,"COMPLETED_GROUP_SELECTION"):
