@@ -119,6 +119,10 @@ def baseline(expected):
     if h.get("trade_date")!=expected or h.get("shadow") is not False:
         raise ValueError("BASELINE_BUY_DATE_OR_MODE")
     rows=monitoring_items(f,formal_sha,h)
+    # A same-day upstream revision must not silently revive a locked old buy roster.
+    provenance=f.get("fresh_mainline_provenance")
+    if not isinstance(provenance,dict) or provenance.get("industry_handoff_sha")!=sector_sha:
+        raise ValueError("BASELINE_BUY_UPSTREAM_VERSION_MISMATCH")
     # Formal identity and provenance only; prediction is not a monitoring input.
     return {**source,"scope_status":"TOP1_AVAILABLE" if rows else "NO_TOP1",
             "run_id":h["source_run_id"],"buy_handoff_blob_sha":h_sha,"formal_result_blob_sha":formal_sha,

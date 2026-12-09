@@ -40,7 +40,7 @@ class CurrentBridgeTests(unittest.TestCase):
         self.root=Path(self.tmp.name)
         (self.root/"research").mkdir()
         self.put("trend_registry.json",{"trade_date":DAY})
-        self.put("trend_handoff.json",{"trade_date":DAY,"signals":[{}]})
+        self.sector_sha=self.put("trend_handoff.json",{"trade_date":DAY,"signals":[{"industry_codes":["S630702"]}]})
         self.formal=formal_result()
         self.publish(self.formal)
         self.enter=patch.object(focus,"ROOT",self.root)
@@ -57,6 +57,7 @@ class CurrentBridgeTests(unittest.TestCase):
         return hashlib.sha1(b"blob "+str(len(payload)).encode()+b"\0"+payload).hexdigest()
 
     def publish(self,formal):
+        formal["fresh_mainline_provenance"]={"industry_handoff_sha":self.sector_sha}
         sha=self.put("trend_buy_formal_result.json",formal)
         self.handoff=handoff.project(formal,sha,shadow=False)
         self.put("trend_buy_handoff.json",self.handoff)
@@ -92,6 +93,29 @@ class CurrentBridgeTests(unittest.TestCase):
                     # Consumer isolation must not loosen the producer's full validation.
                     with self.assertRaises(ValueError):
                         handoff.validate_items(changed)
+
+    def test_upstream_revision_rejects_locked_old_buy_pair(self):
+        # A registry-only edit must not invalidate the unchanged handoff.
+        self.put("trend_registry.json",{"trade_date":DAY,"corrected":True})
+        self.assertEqual(focus.baseline(DAY)["symbols"],["sh600001"])
+        self.sector_sha=self.put("trend_handoff.json",{"trade_date":DAY,"signals":[{"industry_codes":["S999999"]}]})
+        with self.assertRaisesRegex(ValueError,"BASELINE_BUY_UPSTREAM_VERSION_MISMATCH"):
+            focus.baseline(DAY)
+        self.assertEqual(focus.wrapped(lambda:focus.baseline(DAY))["status"],"failed")
+        # A freshly paired result for the revised source restores the baseline.
+        revised=formal_result()
+        revised["eligible"][0]["industry_code"]="S999999"
+        revised["top1_by_industry"][0]["industry_code"]="S999999"
+        revised["top1_decisions"][0]["industry_code"]="S999999"
+        self.publish(revised)
+        self.assertEqual(focus.baseline(DAY)["scope_status"],"TOP1_AVAILABLE")
+
+    def test_missing_upstream_provenance_rejected(self):
+        self.formal.pop("fresh_mainline_provenance")
+        sha=self.put("trend_buy_formal_result.json",self.formal)
+        self.put("trend_buy_handoff.json",{**self.handoff,"source_formal_blob_sha":sha})
+        with self.assertRaisesRegex(ValueError,"BASELINE_BUY_UPSTREAM_VERSION_MISMATCH"):
+            focus.baseline(DAY)
 
     def test_changed_formal_blob_rejected(self):
         self.put("trend_buy_formal_result.json",{**self.formal,"unpublished_note":"changed"})
