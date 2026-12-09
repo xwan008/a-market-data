@@ -188,7 +188,13 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertTrue(all(not t["industry_assessments"] for t in baseline["trends"]))
 
     def test_program_reattaches_theme_history_without_model_copy(self):
-        previous = DATA["registry"]
+        # The report fixture intentionally omits theme-level publication history.
+        # Supply a synthetic, immutable history only for this assembly unit test.
+        previous = copy.deepcopy(DATA["registry"])
+        source = next(t for t in previous["trends"] if t["trend_name"] == "白色家电")
+        source["state_history"] = [
+            {"trade_date": "2026-11-24", "from": "候选趋势", "to": "观察"}
+        ]
         baseline, _ = active_baseline(previous)
         prior = next(t for t in baseline["trends"] if t["trend_name"] == "白色家电")
         current = copy.deepcopy(prior)
