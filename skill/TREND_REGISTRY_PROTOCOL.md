@@ -12,11 +12,11 @@
 
 **产业阶段**：T0拐点观察：领先变量已有可核验变化，需求/利润传导未完整；T1准景气确认：多类证据支持未来1–2季度产业或盈利改善，已审查关键传导和潜在反证，尚未充分兑现；T2正式景气：订单、供需、价格/价差、盈利或利润率等兑现证据互证，产业链条较充分。T仅表示产业证据成熟度；产业有效性由`lifecycle_status`独立记录。缺证待核验，股价不能代替产业事实，T标签不能替代真实驱动或决定市场状态、强度、可信度、排名、交易价值及资格；迁移见第2节。
 
-**产业证据检索顺序（非Gate）**：明确商业模式与未来1–2季度盈利路径，先查适用的经营事实（订单/交付、价格/价差、库存供需、产能利用、政策落地、收入、成本、毛利利润、商业化收入）；尚无兑现证据，继续查用户规模/活跃、留存、付费转化、广告/订阅、单位经济效益等适用领先指标。即使已有兑现，也查可能改变结论的领先信号与真实反证。区分事实和预期；不机械要求全部指标或利润兑现，不将用户增长等同盈利改善。此顺序不是通用证据强弱排序或自动升级规则。
+**产业证据检索优先级（研究顺序，不是新Gate）**：明确商业模式与未来1–2季度盈利路径，先查适用的直接经营事实（订单/交付、价格/价差、库存供需、产能利用、政策落地、收入、成本、毛利利润、商业化收入）；尚无可靠兑现证据时，不得在“没有订单/利润”处停止研究，继续查适用的领先指标（用户规模/活跃度、留存、付费转化、广告或订阅变现、单位经济效益等）。即使已有兑现，也查可能改变结论的领先信号与真实反证。区分事实与预期，不机械要求全部指标或利润兑现，不将用户增长等同盈利改善。这不是各行业通用的证据强弱排序，也不是产业T阶段、市场状态、买点资格的自动升级规则。
 
 **驱动与受益传导**：逐行业核实“领先变化→真实主营受益主体→收入/成本/利润改善预期”，区分核心、直接、次级跟随及题材关联。复合主题不以宽泛分类、同涨或他公司计划冒充受益，不要求不同业务共享盈利逻辑或预设确认难度。上级内部价格、供需或结构分化时定位真实申万三级行业独立研究；无独立三级分类的产品核实所属行业及主营企业，不虚构代码或外推局部证据，不因上级缺统一产业锚否定子行业。既有未证伪事实可沿用原可得日期，不冒称重验；无新新闻不等于失效。市场走强但驱动/传导未核实，按第2.2节观察/待核验，UNVERIFIED不支撑候选或确认；驱动证伪按第2.1节分别复核产业和市场。T阶段及利润兑现本身不是市场确认门槛。
 
-**正反证据同标**：SUPPORT/COUNTER均须有截止时点前可核验事实、来源、可得时间；核对统计口径、样本、基期及产业受益主体、传导范围。优先公告、官方统计、平台披露；新闻打开原文核对标题、内容、发生/发布/可得时间和相关性，同源转载非独立佐证。区分事实、条件性预期和假设；匿名传闻、无源数据、主观预测、营销、股价倒推利好或牵强概念不算证据。只有实际需求、价格、订单、结构等恶化事实可作COUNTER，注明受影响行业；缺订单/交付/利润等是缺口，搜索无可靠证据标UNVERIFIED，未研究完另记。每个有效方向记录具体正证据并主动核查至少一项推翻路径及可证伪条件；无真实反证明示，不编造证据，纠正误标不自动迁移。
+**证据真实性与相关性（正反同等约束）**：SUPPORT/COUNTER均须有截止时点前可核验事实、来源、可得时间；核对统计口径、样本、基期及产业受益主体、传导范围。优先公告、官方统计、平台披露；新闻打开原文核对标题、内容、发生/发布/可得时间和相关性，同源转载不构成独立交叉验证。区分事实、条件性预期和假设；匿名“小作文”、未经核实传闻、无源数据、主观预测、营销、股价倒推利好或牵强概念不算证据。只有实际需求、价格、订单、结构等恶化事实可作COUNTER，注明受影响行业；缺订单/交付/利润等是缺口，已搜索未找到可靠证据标UNVERIFIED，研究未完成另记。每个有效方向记录具体正证据并主动核查至少一项推翻路径及可证伪条件；无真实反证明示，不得为凑证据编造SUPPORT或COUNTER；纠正误标不自动迁移。
 
 ### 0.1 市场趋势的唯一判断标准
 
@@ -27,7 +27,7 @@
 
 **3/5日累计收益及累计广度仅作背景、佐证和过热/回撤参考**；重叠窗口非独立证据，区分历史残留与当前结构。累计正负或未转正不能单独阻止观察/确认/再确认、维持确认或掩盖破坏，可与真实结构及跨维反证合用。无固定涨幅、广度、放量、连涨或回调天数Gate，不等待普涨；普跌中核心持续相对强且结构完好可确认。少数领涨、单次抗跌/涨停、同涨或短反弹不自动确认；检查长期压力、透支和产业风险。
 
-**客观数据输入**：优先从同一提交读取 `data/research/sector_discovery_model_input.jsonl`（第1行为元数据，随后逐行读取全部 `part_count` 个分片；GitHub工具使用行范围逐次读取，避免整文件截断）。`constants`为各记录共有字段、`columns`与`rows`按位置对应，`raw`为不规则记录原样保留，逐日观测以`industry_id`连接行业`id`。确认日期、来源原始audit blob SHA、全量行业数和逐日记录数；该视图仅无损整理原有客观字段，冻结前不含程序排名及线索。压缩视图不可用、过期或读取不完整时仍按原流程完整读取原始行情，不得据此缩小扫描范围。原始audit继续作为全部程序校验和冻结后辅助核验的权威输入。逐日研究采用当轮 `data/research/sector_discovery_audit.json#sectors[].daily_structure` 中带日期的逐日序列、覆盖/分母、行业中位收益、相对强度、上涨广度、量比及收盘越过前一交易日高/低的计数；后者只作结构线索，不等同核心股突破或确认支撑。核心股从现有 `data/history_shards/*.json#stocks.history` 或可核验行情独立复核关键位置与承接。历史序列采用当轮映射股票池及截至当轮的历史价格，不冒充此前正式研究结论；回放使用当日冻结映射及输入，不用未来数据。数据缺失、低覆盖或历史未验证时披露并以当时可得来源补证，不能将空值视作零或编造连续性；新增辅助字段不构成发布Gate或程序排名规则。
+**客观数据输入**：同一提交优先读取`data/research/sector_discovery_model_input.jsonl`，首行为元数据，按行范围读取全部`part_count`分片（避免截断）。`constants`为公共字段，`columns`与`rows`位置对应，`raw`原样保留，逐日记录以`industry_id`连接行业`id`。核对日期、原始audit blob SHA、全量行业数和逐日记录数；视图无损且冻结前无排名/线索，失效、过期或不完整则完整读取原始行情，不缩小范围。原始`data/research/sector_discovery_audit.json#sectors[].daily_structure`为程序校验及冻结后核验权威输入：带日期、覆盖/分母、中位收益、相对强度、上涨广度、量比及越过前一交易日高/低计数（仅线索，不等同核心突破/支撑）。核心股从`data/history_shards/*.json#stocks.history`或可核验行情核查关键位置、承接。历史采用当轮映射及截至当轮价格，不冒充旧研究结论；回放用当日冻结映射和输入。缺数据、低覆盖或历史未验证须披露并补证，不将空值作零、不编造连续性；辅助字段不新增Gate/排名。
 
 **市场状态**：新异动＝线索；观察＝值得跟踪但证据不足；候选＝可信驱动、真实受益、量价扩散初步共振，持续性待验；确认＝核心结构、广度、相对强度与独立证据互证且承接已核验；高潮/衰退＝过热或扩散明显衰减、需评估风险；失效＝真实结构反证。非机械逐级迁移（第2节），审计见第3.2/3.3节。过热或距失效位远不自动否定趋势，不为提前买入降低确认标准。
 
@@ -79,9 +79,9 @@
 确认交易日期、既定沪深主板股票池收盘行情完成度与申万三级行业覆盖。客观扫描输入只使用当期申万三级行业及其已映射股票，**不读取概念板块成员名单**、不统计概念成员覆盖、不以概念数据缺失阻断正式发布；跨行业主题仍依真实产业链研究。辅助扫描`COMPLETE`仅表示既定数据范围在Gate内处理完成。扫描及发布质量按第4节。
 
 1. **独立发现**：先覆盖全量申万三级行业客观数据，再按第0节统一研究标准及第0.1—0.3节独立研究；不能因旧池或热门板块限制扫描范围。对重点方向按其真实商业模式主动检索领先/经营事实及反证。在首次冻结前只可阅读本协议及当期客观证据，不读取上一轮registry/handoff/历史名单、旧候选转述或程序候选排名；冻结方向、当前证据与反证后才进入下一步。独立发现允许为空。
-2. **辅助交叉验证与连续复核**：独立发现冻结后读取同日有效的 `data/research/theme_evidence_snapshot.json#crosscheck_shortlist`。程序按申万二级分类和已核验产业主题聚合、去重，以当日相对强度30%、上涨广度20%、跨三级细分共振25%、成交参与强度15%、近期价格结构10%综合评分，输出0—10个主题的单一综合复核榜（通常5个综合评分位置、最多5个多三级持续结构共振补漏位置；不足按综合排序补齐；同主题只占一位，保留所有三级代码与证据）。这是辅助优先级，不是状态Gate。程序辅助推荐中的主题及二级产业聚合仅用于发现与去重。聚合去重后，必须下探至所有触发有效研究信号的三级产业，按统一研究标准逐一研究、独立判断。不得以上级产业结论替代三级产业判断，未完成研究不得标记为已研究否决。不排除模型已发现的方向，不为补漏预留名额；重合核对、未覆盖补查、冲突解释；同源行情不冒充独立证据，不把程序补漏伪称模型首次发现。名单缺失/无效标记辅助缺口，不阻断模型独立研究。
+2. **辅助交叉验证与连续复核**：冻结后读取同日`data/research/theme_evidence_snapshot.json#crosscheck_shortlist`。程序按申万二级及已核验主题聚合去重，评分：相对强度30%、上涨广度20%、跨三级共振25%、成交参与15%、近期结构10%；0—10个主题（通常5个综合位、最多5个多三级持续结构补漏位，不足按综合补齐），同主题一位并保留三级代码/证据。仅是辅助优先级，非Gate；下探所有触发有效信号的三级行业，按第0节独立研究，不以聚合替代判断。重合核对、遗漏补查、冲突解释，不排除模型方向、不为补漏预留名额，不把未完成说成否决、同源行情说成独立证据、程序补漏说成首次发现；名单无效/缺失标辅助缺口，不阻断独立研究。
    
-   **三级行业独立分化复核**：额外读取同日`data/research/theme_evidence_snapshot.json#sw3_independent_review_hints`（已触发STRONG/EMERGING且强于所属二级聚合的三级行业），不参与综合排名、不占新增名额。辅助线索与独立发现采用同一研究标准（第0节，尤其第0.1节的逐日动态结构），不得因其来自辅助发现、种子容量延期或上级分类弱而降低深度或直接否定，也不得机械纳入观察。已有行业合并当日复核，符合观察条件按第2.2节进入唯一正式池，其余按第1.3节解释。
+   **三级行业独立分化复核**：读取同日`data/research/theme_evidence_snapshot.json#sw3_independent_review_hints`（触发STRONG/EMERGING且强于所属二级聚合），不参与综合排名/新增名额。按第0节同等深度研究逐日结构，不因辅助来源、容量延期或上级弱而降低深度/直接否定，也不机械纳入观察。已有行业合并复核，符合第2.2节进唯一池，否则按第1.3节解释。
 
    **辅助覆盖补充**：冻结后还可读取`discovery_coverage_audit`等辅助结果，主动检查真实可得二级指数、三级结构分歧、抗跌但广度不足、逐日量价和独立商品/运价及供需线索。三级聚合只是二级代理，不能冒充指数；外部价格无可靠来源/截止时点则标未覆盖，不填造。提示不受原3个种子名额截断，但不是每项都已深度研究，不能自动改变状态或资格；区分资料缺口、研究否决与容量延期。
    
@@ -94,7 +94,7 @@
 
 落选按第0节说明可溯源正向量价及产业证据、实际反证或缺口、不入池的决定性事实及下轮可验证触发。区分新异动未确认、产业/结构证据不足、过热衰退、资料不足或未完成研究；不得以涨幅、排名、未入选或等待3/5日转正代替判断。缺证须写具体缺项及其为何影响当前阶段，区分反证、已查无可靠证据、尚未核验。
 
-**领先证据遗漏审计**：入榜用`supporting_evidence`、`confirmation_audit`；落选用`supporting_evidence`、`industry_assessment`、`missing_evidence`，记录领先事实、原始来源、发布时间、传导缺口及第0节规定的证据核验状态。不增字段、评分或迁移Gate，不改D1–D3及handoff。
+**领先证据遗漏审计（沿用现有字段）**：入榜用`supporting_evidence`、`confirmation_audit`；落选用`supporting_evidence`、`industry_assessment`、`missing_evidence`，记录领先事实、原始来源、发布时间、传导缺口；区分有来源且已核验、已搜索但未找到可靠证据、资料未覆盖/研究尚未完成，后两者非COUNTER。不新增数据字段、评分、迁移Gate，不改变D1—D3与handoff资格。
 
 落选解释快照保存在`scan_audit.candidate_disposition_audit`（建议字段：`candidate_name`、`covered_industries`、`origin`、`decision`、`supporting_evidence`、`market_assessment`、`industry_assessment`、`decisive_reason`、`missing_evidence`、`recheck_trigger`），报告按重要性摘要。落选审计不另建观察池，不改变第4节连续复核工作集。
 
@@ -145,9 +145,9 @@
 - `asof_trade_date`＝当轮收盘日；
 - `market_environment`＝`NORMAL` / `EVENT_LIQUIDITY_SHOCK` / `RISK_OFF` / `MIXED` / `UNCERTAIN`，必须同时记录 `market_environment_reason`（可复核的市场环境归因）与 `market_environment_source`（实际核实的来源URL或仓库证据路径）；市场级集中资金流入不能作为产业确认的独立正证据；
 - `driver_type`＝`INDUSTRIAL_GROWTH` / `CONTENT_COMMERCIALIZATION` / `COMMODITY` / `DEFENSIVE` / `OTHER`，仅用于同一榜内的驱动区别，不是新市场状态；`COMMODITY`必须与`trend_basis=COMMODITY`一致；
-- 顶层`initial_discovery_basis`与审计内`discovery_basis`采用`ONE_DAY_SURGE` / `CONTINUING_STRUCTURE` / `SUSTAINED_FUNDAMENTAL` / `COMMODITY_STRUCTURE`；前者是冻结的首次发现依据（旧episode可保持历史缺省），后者是本轮判断的证据基础，可随新证据更新；单日爆发资格按第2.2节；
+- 顶层`initial_discovery_basis`（冻结首次发现依据）与审计内`discovery_basis`（本轮证据基础）均采用`ONE_DAY_SURGE` / `CONTINUING_STRUCTURE` / `SUSTAINED_FUNDAMENTAL` / `COMMODITY_STRUCTURE`；新episode必填，存量冻结字段由组装程序原样承接，不另补历史。单日爆发资格见第2.2节。
 - `catalyst_kind`＝`EVENT` / `SUSTAINED_DRIVER` / `COMMODITY_SUPPLY` / `UNVERIFIED`；`catalyst_fact`（经核对的事实、并指出尚属预期的部分）、`catalyst_source`（URL或有效research/data路径）、`catalyst_available_at`（包含真实时区偏移的ISO 8601时间，不得晚于当日北京时间18:30）；`UNVERIFIED`不能支撑候选或确认；
-- **商品跨时区审计**：`trend_basis=COMMODITY` 的 `confirmation_audit.commodity_price_review` 必须说明 `reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成海外交易时段的`instrument/trade_date/price_basis/source/available_at`；不可得则为null并说明缺失）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（可得盘中报价时的`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及用于结构判定的`completed_sessions`，已确认至少两条不同完成交易日的可核验报价记录）和`independent_supply_driver`（`status/finding/source`）。商品市场确认要求已完成时段多日结构和独立供需证据都得到支持；下游订单利润待兑现的影响只写入`transmission_gap`，不作为确认硬门槛。D3判`NOT_CONFIRMED`还需`market_blockers`逐项注明**与当轮结构/供需状态一致**的真实市场缺证类别（如缺多日价格、报价不可核验、供应独立证据不足、价格结构已反向证伪）；不得以当日尚未结算或利润未兑现作为`market_blockers`。校验器检查来源、真实时点及审计结构，不代替研究模型对事实真伪的判断。历史冻结结果只读。
+- **商品跨时区审计**：`trend_basis=COMMODITY`时，`confirmation_audit.commodity_price_review`记录`reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成时段的`instrument/trade_date/price_basis/source/available_at`，缺失为null并说明）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及`completed_sessions`，确认至少两条不同完成交易日可核验报价）、`independent_supply_driver`（`status/finding/source`）。确认需已完成时段多日结构及独立供需证据均支持；下游兑现缺口只记`transmission_gap`，不作硬门槛。D3判`NOT_CONFIRMED`须在`market_blockers`列与结构/供需状态一致的实际缺证类别（缺多日价格、报价不可核验、独立供需缺证、结构证伪等），不以尚未结算或利润未兑现判否。程序校验来源、时点和结构，事实由模型核实；历史冻结结果只读。
 - `core_industry_codes`为原行业代码集合中的真实核心受益行业；`strongest_counter`记录最有力的不利事实或明确标明尚待核实的缺口（不得将缺口伪装为COUNTER）；`decision_reason`说明本轮维持/升级/降级理由，`decision_state`与实际`market_state`一致；
 - 第0.1节确认时点和反事实审计记录于`confirmation_audit.decision_reason`、未确认时的`confirmation_audit.specific_blocker`、`change_reason`、对应行业`market_reason`及实际迁移的`state_history.reason`/迁移审计；确认方向另填`first_sufficient_evidence_trade_date`。未确认必须写具体事实/缺证；过热、迟到与交易时机的边界按第0.1节说明。
 
@@ -155,7 +155,7 @@
 
 - **阶段展示与已完成结果**：主题级记录`d123_stage`、`d123_trigger_trade_date`、`d123_decision`、作出结论后的`d123_decision_trade_date`，与实时`market_state`并列保存；按第2.2节冻结阶段与结论，展示为`D1｜确认通过`、`D2｜确认通过`或`D3｜确认通过`，不得事后改写。D3未确认使用第2.1节独立期限退出Gate并保存终局审计；主题容器存续例外见第3.3节。
 
-- **正式账本中的验证结构**：新单日爆发方向在原`trends[]`内记录`surge_followup`：`trigger_trade_date`、依序且不可改写的`sessions[]`、`decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`decision_trade_date`。每个`sessions[]`包含真实`trade_date`及八维`dimensions`，每项给`status`、可检验的`finding`和`source`；`funding_strength`须另注明`measurement_basis`（`PRICE_VOLUME_PROXY`成交价量代理／`VERIFIED_NET_FLOW`已验证净流向／`UNVERIFIED`）及`observation_window`，**成交量代理绝不证明资金实际净流入或买方身份**；当`breadth.status=SUPPORTED`时须提供真实`sample_size`和`advancing_count`，不得用无分母百分比冒充行业广度；若`market_environment=EVENT_LIQUIDITY_SHOCK`仍在D2/D3确认，须有`event_independent_evidence`记录资金冲击之外的独立行业事实、来源与审查状态。未核实如实为UNVERIFIED/INSUFFICIENT，正常市场不应被虚报为明确净流入。**D3结束不得再PENDING**；D3当天退出时在`exits[].d123_final_audit.surge_followup`保留最终第三次八维会话及不可改写的先前会话；`d123_final_audit`还必须包含`d123_stage=D3`、`d123_decision=NOT_CONFIRMED`、原始触发日、冻结结论日、退出前观察/候选状态、当轮`confirmation_audit`和独立八维`dimensions`（每项`status`/`finding`/`source`）；已经完成的初判不可事后改写。
+- **单日爆发验证**：`trends[]`内`surge_followup`记录`trigger_trade_date`、不可改写且有序的`sessions[]`、`decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`decision_trade_date`。每个`sessions[]`含真实`trade_date`、八维`dimensions`，每维`status`/`finding`/`source`；`funding_strength`另含`measurement_basis`（`PRICE_VOLUME_PROXY`价量代理／`VERIFIED_NET_FLOW`已验证净流向／`UNVERIFIED`）及`observation_window`，代理不证明净流入或买方身份；`breadth.status=SUPPORTED`须真实`sample_size`和`advancing_count`。`market_environment=EVENT_LIQUIDITY_SHOCK`时D2/D3确认须`event_independent_evidence`记录冲击外独立行业事实、来源、审查状态。未核实标UNVERIFIED/INSUFFICIENT，不虚报净流入。D3不得PENDING；退出时`exits[].d123_final_audit.surge_followup`保留最终第三次及此前冻结八维记录；`d123_final_audit`含`d123_stage=D3`、`d123_decision=NOT_CONFIRMED`、原始触发日、冻结结论日、退出前观察/候选状态、当轮`confirmation_audit`、独立八维`dimensions`（每维`status`/`finding`/`source`）。
 
 ### 3.3 产业状态、三级行业身份与handoff资格
 
@@ -168,11 +168,11 @@
 
 **`industry_assessments`是唯一行业级身份与受益门槛**：每条候选或确认主题必须覆盖本主题每个`industry_code/name`，包含`benefit_level`（`CORE`/`DIRECT`/`RELATED`/`UNVERIFIED`）、独立`market_state`、有效行业当轮`evidence_trade_date`、可追溯`benefit_reason`与`market_reason`；只有`CORE/DIRECT`能被评为已确认受益行业，`RELATED/UNVERIFIED`可保留观察或候选但不得混入股票handoff。第一次发现的观察可只保留未核实行业映射，不强行填直接受益。
 
-**三级行业独立D1–D3（主题识别规则不变）**：`industry_assessments[]`的`industry_lifecycle.episodes[]`仅保留本轮独立episode，以真实`industry_code#trigger_trade_date`作为独立episode身份；**同一SW3在不同主题映射中市场状态和历史记录必须一致**，但受益级别可以因主题而不同。每个新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、结论日`d123_decision_trade_date`。执行第2.2节统一验证期限，冻结行业确认结果与结论日，实时市场状态独立复核。新首次确认需`confirmation_evidence`按同一行业代码分别提供`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`和`RELATIVE_STRENGTH`等当日可得SUPPORT证据；程序验证结构、来源和日期，研究模型负责核实事实。行业内小样本仍按原有相同证据标准审查，不能因样本少降低阈值，不要求不同三级行业同步上涨。
+**三级行业独立D1–D3（主题规则不变）**：`industry_assessments[]`的`industry_lifecycle.episodes[]`仅保留本轮独立episode，身份为`industry_code#trigger_trade_date`；同一SW3跨主题市场状态及历史一致，受益级别可不同。新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`d123_decision_trade_date`。按第2.2节冻结确认结果和结论日，独立复核实时市场状态。首次确认的`confirmation_evidence`须同一行业代码、当日可得SUPPORT，含`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`、`RELATIVE_STRENGTH`等；程序校验结构、来源、日期，模型核实事实。小样本同标准，不要求各三级同步上涨。
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`，且存在已审计的独立确认结论的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备**入选资格**，但不会自动获得优先名次；保留原本通常0—3个优先研究方向的选择机制，存在合格行业却未入选时用 `priority_exclusion_reason` 记录本轮理由。无合格行业时`in_new_position_priority=false`，不得产生该主题信号。handoff保留 `schema_version=1`、主题名及按原顺序排列的 `industry_codes/names`；另以 `industry_display_names` 呈现「主题 - 三级行业」，以 `industry_lifecycles` 如实传递行业D阶段、判定、真实episode身份。交接信号的 `market_state` 表示**已路由子行业确认**，`theme_market_state` 保留父主题状态；候选与观察的三级行业不得进入股票handoff，外围受益或未经核验行业也不得送入下游。主题D3未确认而确有已审计的确认子行业时，可仅作为该行业研究容器存续；最后一个确认子行业不再有效时，仍按原D3退出规则处理。
+**handoff资格**：仅路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`且已有独立确认审计的三级行业。父主题观察/候选不阻碍子行业资格，不自动给优先名次；通常选0—3个优先研究方向，合格未选以`priority_exclusion_reason`说明。无合格行业则`in_new_position_priority=false`且无该主题信号。handoff保留`schema_version=1`、主题名、原顺序`industry_codes/names`，`industry_display_names`为「主题 - 三级行业」，`industry_lifecycles`传递真实行业D阶段、判定、episode身份；`market_state`为已路由子行业确认，`theme_market_state`为父主题状态。主题D3未确认但有已审计确认子行业，可仅作研究容器存续；最后一个确认子行业失效后按D3退出规则处理。
 
 `research/trend_handoff.json` 是独立的下游交接文件，不是趋势条目字段；其方向、排序和行业范围必须来自同轮已校验的正式账本，不得在交接时重新判断市场状态或调整研究选择。
 
@@ -182,7 +182,7 @@
 
 ## 4. 正式发布、校验与报告
 
-**有效研究输入**：06:30按第1.1节、18:30在独立发现冻结后，从上一正式收盘已触发的 `.github/workflows/trend-health.yml` 的独立 `research-input` 作业下载 `active-trend-research-readback` 产物至程序执行环境。以同一正式提交的Registry/Handoff blob SHA和交易日核对 `source.json`；只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。执行环境若可直接取得同版本文件，也可调用以下等价程序生成视图：
+**有效研究输入**：06:30直接、18:30独立发现冻结后，下载上一正式收盘触发的`.github/workflows/trend-health.yml`独立`research-input`作业产物`active-trend-research-readback`至执行环境。用同一正式提交的Registry/Handoff blob SHA及交易日核对`source.json`；模型只读`active_industry_input.json`，`runtime/`原始文件和脚本供程序使用、不回显。产物独立于健康度。可直接取得同版文件时，等价执行：
 
 ~~~bash
 python scripts/render_trend_report.py \
@@ -206,7 +206,7 @@ python scripts/trend_research_boundary.py \
 
 **文件传递与正式提交**：无法直接将程序生成文件提交GitHub时，复用 `.github/workflows/validate-trend-state.yml` 的 `stage-publication` 作业。以本轮核验过的main源提交创建独立 `trend-publish/<本轮唯一标识>` 分支；一次性原子提交 `research/.trend-publish/` 下的 `draft_registry.json`、`draft_handoff.json` 及 `source.json`（`source_commit`、`registry_blob_sha`、`handoff_blob_sha`）。作业执行同一组装及配对校验，仅在隔离分支提交正式配对文件和 `result.json`，回读后报告PASS，不写main。
 
-核验该草案提交的实际工作流及 `stage-publication` 作业成功、回读结果与 `result.json` 的源提交/草案提交/交易日/两个输出blob SHA一致。正式提交使用GitHub tree/commit/ref操作：核对main最新父提交仍为本轮源配对、现行组装及校验代码一致；以该父提交的tree仅替换 `research/trend_registry.json` 和 `research/trend_handoff.json` 为上述两个已核验blob SHA；创建一个提交并以非强制、预期父SHA更新main。回读main提交和两个blob SHA均一致才报告正式发布成功；源配对或程序变化则重新核验，不覆盖更新版本。禁止合并暂存分支、提交草案/回执到main或回显原始账本。直接提交时遵守同样的成对原子提交及回读要求。
+核验草案提交实际工作流、`stage-publication`作业成功，回读与`result.json`源提交/草案提交/交易日/两输出blob SHA一致。正式提交用GitHub tree/commit/ref：main最新父提交须仍为本轮源配对且组装/校验代码一致；仅替换`research/trend_registry.json`和`research/trend_handoff.json`为已校验blob，单提交、非强制且预期父SHA更新main。回读提交与两blob一致才算成功；配对/程序变化须重新核验，不覆盖新版本。不合并暂存分支、不提交草案/回执到main、不回显原始账本。直接提交亦遵守成对原子提交和回读。
 仅完整覆盖方可填`scan_audit.full_market_scan_completed=true`并说明范围。结构退出缺反证、期限退出缺终局审计、漏审、数据不足或任一Gate失败均不得发布；正式配对须交易日、资格、排名、映射一致，失败如实报告。
 
 **空交接**：有效`trend_handoff.json#signals=[]`是成功的无合格确认行业，报告`NO_ELIGIBLE_CONFIRMED_TREND`；当天不启动正式Top5研究，不写新`trend_buy_formal_result.json`或`trend_buy_handoff.json`，不以旧名单/观察/候选凑榜。与有合格信号但公司数据质量错误的阻断区别处理。
@@ -217,7 +217,7 @@ python scripts/trend_research_boundary.py \
 python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --handoff /tmp/proposed_handoff.json --health /tmp/trend_health.json --health-verified
 ~~~
 
-`--health-verified` 仅在第6节规定的工作流成功、输入版本及回读文件均已实际核验后使用；日期相同不能替代版本核验。若保护结果不可用，省略 `--health` 和 `--health-verified`，通过 `--health-unavailable-reason` 传入实际原因，仍生成完整正式表格及待评估保护栏目。必须直接采用程序生成的全部栏目，包括独立保护表，不得由模型重新归并、删减行业或改写D阶段、状态、交接排序和保护结果，也不得将保护栏目并入ETF或参与建议。当轮期限退出按程序报告展示；确认阶段与当前市场状态分开。模型在表格之外补充新发现、存量变化、产业事实、重大反证、商品第一锚、数据缺口和参与风险。展示不得改变正式状态或下游资格。
+仅在第6节工作流、输入版本及回读实际核验通过时使用`--health-verified`，同日期不足为证。不可用则省略`--health`和`--health-verified`，传`--health-unavailable-reason`，照常生成正式表格及待评估保护栏。直接采用程序全部栏目（含期限退出及独立保护表），不重组、删行业或改D阶段、状态、交接排序、保护结果，不混入ETF/参与建议；确认阶段与当前状态分列。模型在表外补充新发现、存量变化、产业事实、反证、商品第一锚、缺口和参与风险。
 
 重大事件只融入实质相关板块结论和参与风险，说明名称、预计时间、影响、建议；无相关事件则省略，不另建榜单。
 
@@ -260,8 +260,8 @@ python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --h
 1. **时序**：06:30仅引用上一有效收盘已完成观察并标日期，不以隔夜消息推算当日量价健康度；18:30正式配对校验、提交及READBACK成功后才计算。
 2. **唯一来源**：`.github/workflows/trend-health.yml`执行`scripts/trend_health.py`，只读已发布`research/trend_registry.json`和同日`data/research/sector_discovery_audit.json`，唯一辅助输出`research/trend_health.json`。不修改、复制或另建正式配对文件；同日幂等，不倒灌未来行情或改写冻结历史。
 3. **对象与质量**：仅评估当前确认、A股第一锚主题的已独立确认核心三级行业；关键日期/指标缺失标待积累／未评估，不默认健康。商品第一锚标“商品第一锚未评估”，不以A股扩散替代商品自身结构和供需；观察/候选不评估。
-4. **原有指标、四档保护状态（都不是新正式Gate）**：继续用最近/此前各2日相对市场强弱、3日动能变化、3/5日广度收缩及当日强分歧识别风险，保留原始`health`/`health_rank`供审计与回测，但报告不再单独展示“健康度”列。辅助脚本输出独立`protection_status`、`protection_color`、`protection_reason`，按实际可得指标输出：🟢**持有**（无保护触发，保持原风险计划）、🟡**警戒**（单维衰减或相对弱势伴广度收缩，核验承接）、🟠**防御**（多维衰减或结构弱化，停止追高并复核保护位）、🔴**退出**（仅在核心三级行业3/5日中位收益均负、当日相对市场为负、当日广度≤25%且3日广度≤35%时，提示优先核查持仓既定退出条件）。**“高风险”不直接映射为“退出”**；因缺少完整价格支撑位及个人持仓计划，上述退出只是独立的保护风险级别，不能被当作已确认个股卖出指令、正式趋势失效或自动交易。状态只作早期风险应对提示，绝不反写`market_state`、`in_new_position_priority`、正式handoff或19:00/盘中执行Gate。脚本现有的1.5、2百分点、25个百分点和35%等阈值均为未通过样本外验证的研究假设，应谨慎解释误报、普通回调和市场共振。
-5. **正式辅助执行与唯一写入职责（仅正式发布成功之后）**：正式Registry/Handoff提交到main后，优先使用现有自动触发的 `.github/workflows/trend-health.yml`；工作流先验证正式配对文件，再执行脚本、只提交健康度文件并回读。模型负责核验与报告，不另行运行脚本写入或提交该文件，不与自动工作流并行生成第二份结果。同日正式修订后同样使用该工作流核验更新，不把修订前的同日健康度结果冒充最新观察。若自动触发未发生或明确失败，且确认没有同一输入的工作流正在执行，可在具备权限和条件时通过该工作流现有的 `workflow_dispatch` 恢复；不新增执行路径或定时任务。核验实际工作流成功、所用正式配对及同行情日期、main回读的健康度文件与当轮输入对应后，方可引用本轮保护状态；仅日期相同不足以证明同日修订后的结果已更新。
+4. **指标及四档状态**：由`scripts/trend_health.py`计算最近/此前各2日相对强弱、3日动能变化、3/5日广度收缩和当日强分歧。保留`health`/`health_rank`供审计回测，不单列健康度；输出`protection_status`、`protection_color`、`protection_reason`。持有：无触发，保持原风险计划；警戒：单维衰减或相对弱势伴广度收缩，核验承接；防御：多维衰减或结构弱化，停止追高、复核保护位；退出：仅核心三级3/5日中位收益均负、当日相对市场负且当日广度≤25%、3日≤35%，优先核查既定退出条件。高风险不直接映射退出；缺完整支撑位及个人计划，不作个股卖出指令。脚本1.5、2百分点、25个百分点、35%等阈值未样本外验证，谨慎解释误报、普通回调和共振。
+5. **唯一执行/写入**：正式配对提交main后，使用自动触发的`.github/workflows/trend-health.yml`（先校验配对、执行、仅提交健康度文件并回读），模型仅核验/报告，不并行写入。自动触发缺失或明确失败且无同输入运行时，权限允许可用同一工作流`workflow_dispatch`恢复，不增路径/定时任务。同日正式修订同样执行；核验工作流成功、正式配对及同行情日期、main健康度回读与当轮输入对应后才引用，不以日期相同替代版本核验。
 
    工作流未完成/失败、执行环境缺失、行情不同日、提交失败或输入对应关系无法核实等，标`TREND_HEALTH_UNAVAILABLE`；不阻断、补造或回滚正式榜。
 6. **报告及验证**：按第4节程序生成独立保护栏目，列实际确认主题/核心行业、状态、触发依据、较前次变化；不可省略、混入ETF或用原health字段替代，缺失不默认持有。正式退出仅见当轮退出审计。后续验证利润回吐、最大回撤、误报和重新入场成本，不用未来结果回填历史。
