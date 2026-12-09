@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 import on_demand_market_probe as p
 import intraday_focus_history as history
+from intraday_focus_view import same_time_samples
 import intraday_suspension as suspension
 import intraday_context_quality as context_quality
 import intraday_tencent_fund as tencent_fund
@@ -209,7 +210,7 @@ def turnover_alignment(c):
         return {**out,"reason":"TURNOVER_SCHEMA_INVALID"}
 
 def metrics(c):
-    m=data(c,"minute"); h=data(c,"same_time_history")
+    m=data(c,"minute")
     points=m.get("points") or []
     alignment=turnover_alignment(c)
     units=alignment["status"]=="VERIFIED"
@@ -234,17 +235,7 @@ def metrics(c):
         if all(label in by_time and label not in (m.get("missing_minutes") or []) for label in labels):
             result["window_volume_lots"][str(n)]=last["cumulative_volume_raw"]-by_time[labels[0]]["cumulative_volume_raw"]
     # Historical cumulative lots are checked against the same provider's last-day daily volume.
-    daily={x["date"]:x["volume_raw"] for x in data(c,"daily").get("bars",[])}
-    samples=[]
-    for session in h.get("sessions",[]):
-        ps=session["points"]
-        end=ps[-1]
-        hist=daily.get(session["date"])
-        if len(ps)<240 or end["time"]!="1500" or not hist or abs(end["volume_raw"]-hist)/hist>.02:
-            continue
-        row=next((x for x in ps if x["time"]==last["time"]),None)
-        if row and row["volume_raw"]>0:
-            samples.append(row["volume_raw"])
+    _,samples=same_time_samples(c)
     result["same_time_sample_count"]=len(samples)
     if len(samples)>=3:
         result["same_time_volume_ratio"]=last["cumulative_volume_raw"]/statistics.median(samples)

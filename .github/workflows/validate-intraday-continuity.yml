@@ -11,6 +11,7 @@ on:
       - 'scripts/intraday_context_quality.py'
       - 'scripts/intraday_focus_history.py'
       - 'scripts/intraday_focus_trial.py'
+      - 'scripts/intraday_focus_view.py'
       - 'scripts/intraday_suspension.py'
       - 'scripts/intraday_tencent_fund.py'
       - 'scripts/on_demand_market_probe.py'
@@ -20,6 +21,7 @@ on:
       - 'skill/INTRADAY_FOCUS_UPGRADE_DRAFT.md'
       - 'tests/test_intraday_focus_history.py'
       - 'tests/test_intraday_focus_trial.py'
+      - 'tests/test_intraday_focus_view.py'
       - 'tests/test_intraday_tencent_fund.py'
       - 'tests/test_trend_buy_snapshot_bridge.py'
   workflow_dispatch:
@@ -124,3 +126,10 @@ jobs:
           python -m unittest discover -s tests -p 'test_intraday_focus_trial.py' -v
           python -m unittest discover -s tests -p 'test_intraday_tencent_fund.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_snapshot_bridge.py' -v
+      - name: Replay exact published intraday snapshot without collection or writes
+        run: |
+          git fetch --depth=1 origin d9192e1c8361f19f71918ce4716547396c0e335a
+          git show FETCH_HEAD:research/intraday_focus_snapshot.json > "$RUNNER_TEMP/intraday-view-fixture.json"
+          test "$(git hash-object "$RUNNER_TEMP/intraday-view-fixture.json")" = 3084d70061584a04b35efe3a6aa0ec8a9c14e41b
+          INTRADAY_VIEW_FIXTURE="$RUNNER_TEMP/intraday-view-fixture.json" python -m unittest discover -s tests -p 'test_intraday_focus_view.py' -v
+          git diff --exit-code
