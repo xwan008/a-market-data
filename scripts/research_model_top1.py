@@ -47,6 +47,39 @@ def valid_code(value):
     return isinstance(value, str) and len(value) == 6 and value.isascii() and value.isdigit()
 
 
+def expand_evidence_sources(evidence):
+    """Resolve shared source URLs once, without changing any research verdict.
+
+    Matrix sources may reference the zero-based source_materials index in
+    the same company's review. Literal distinct sources and historical URL
+    lists retain their meaning. The formal result always contains full URLs.
+    """
+    result = copy.deepcopy(evidence)
+    reviews = {row["code"]: row.get("source_materials", [])
+               for row in result.get("reviews", [])}
+    for pick in result.get("top1_selection", {}).get("items", []):
+        for code, cells in pick.get("research_matrix", {}).items():
+            for category, cell in cells.items():
+                sources = cell.get("sources")
+                if not isinstance(sources, list):
+                    continue
+                expanded = []
+                for value in sources:
+                    if isinstance(value, str):
+                        expanded.append(value)
+                        continue
+                    materials = reviews.get(code, [])
+                    require(type(value) is int and 0 <= value < len(materials),
+                            "INVALID_RESEARCH_SOURCE_REFERENCE:" + code + ":" + category)
+                    source = materials[value]
+                    require(source.get("category") == category and nonempty(source.get("url"))
+                            and source["url"].startswith("https://"),
+                            "RESEARCH_SOURCE_REFERENCE_CATEGORY_OR_URL:" + code + ":" + category)
+                    expanded.append(source["url"])
+                cell["sources"] = expanded
+    return result
+
+
 def validate_pick(pick, roster):
     require(pick.get("candidate_codes") == roster, "FROZEN_ROSTER_OR_ORDER_MISMATCH")
     status, code = pick.get("status"), pick.get("top1_code")
