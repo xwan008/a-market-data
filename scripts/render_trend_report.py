@@ -13,11 +13,11 @@ from pathlib import Path
 try:
     from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
     from scripts.validate_trend_publication_pair import validate
-    from scripts.trend_research_boundary import research_view
+    from scripts.trend_research_boundary import research_view, retire_legacy_observation
 except ModuleNotFoundError:
     from industry_lifecycle import industry_review_phase, industry_tracking_active
     from validate_trend_publication_pair import validate
-    from trend_research_boundary import research_view
+    from trend_research_boundary import research_view, retire_legacy_observation
 
 
 def _cell(value):
@@ -33,8 +33,13 @@ def _table(headers, rows):
 
 def _phase_label(row):
     stage, decision, day = industry_review_phase(row)
+    life = row.get("industry_lifecycle") or {}
+    base = life.get("cutover_baseline") or {}
+    inherited = not life.get("episodes") and bool(base)
+    if decision == "INHERITED_CONFIRMED":
+        return f"{stage or '—'}历史确认（沿用原主题阶段）"
     if decision == "PENDING":
-        return f"{stage}验证中"
+        return f"{stage}验证中" + ("（承接历史阶段）" if inherited else "")
     if decision in {"CONFIRMED", "NOT_CONFIRMED"}:
         label = "确认" if decision == "CONFIRMED" else "未确认"
         return f"{stage}{label}（{day}）"
@@ -43,7 +48,7 @@ def _phase_label(row):
 
 def _change(row):
     life = row.get("industry_lifecycle") or {}
-    latest = (life.get("episodes") or [{}])[-1]
+    latest = (life.get("episodes") or [life.get("cutover_baseline") or {}])[-1]
     history = latest.get("state_history") or []
     if not history:
         return "延续原有状态"
@@ -130,6 +135,8 @@ def render(registry, handoff):
     for theme in registry["trends"]:
         name = theme["trend_name"]
         for row in theme.get("industry_assessments") or []:
+            if retire_legacy_observation(registry, row):
+                continue
             display = name + "－" + row["industry_name"]
             phase = _phase_label(row)
             evidence = row.get("market_reason") or row.get("benefit_reason")

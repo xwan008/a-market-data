@@ -83,7 +83,7 @@ def _history_errors(episode, code, day, *, require_current=True):
     return errors, sessions, state_by_date
 
 
-def _episode_errors(episode, code, day, *, require_current=True):
+def _episode_errors(episode, code, day, *, require_backfill=False, require_current=True):
     errors = []
     if not isinstance(episode, dict):
         return [f"{code}:industry_episode_invalid"]
@@ -141,8 +141,11 @@ def _episode_errors(episode, code, day, *, require_current=True):
                 errors.append(f"{prefix}:industry_d3_verdict_state_mismatch")
         if stage == "D3" and len(sessions) < 3:
             errors.append(f"{prefix}:industry_d3_sessions_insufficient")
-        # Confirmation requires independent industry evidence.
-        if decision == "CONFIRMED":
+        # Forward-only D1/D2/D3 confirmation must be supported by independent
+        # CURRENT SW3 structure + breadth + relative-strength evidence.
+        # Imported historical closes are checked against archived provenance
+        # rather than retroactively fabricated session-level evidence.
+        if decision == "CONFIRMED" and episode.get("backfill_audit") is None:
             facts = episode.get("confirmation_evidence")
             supported = {
                 x.get("dimension") for x in facts
@@ -154,12 +157,87 @@ def _episode_errors(episode, code, day, *, require_current=True):
                 errors.append(f"{prefix}:industry_confirmation_evidence_incomplete")
 
 
-    if episode.get("backfill_audit") is not None:
-        errors.append(f"{prefix}:historical_backfill_not_allowed")
-    if trigger == day and (len(sessions) != 1 or sessions[0] != day):
-        errors.append(f"{prefix}:new_industry_episode_history_invalid")
+    backfill = episode.get("backfill_audit")
+    if require_backfill or (trigger and trigger < day and backfill is not None):
+        if not isinstance(backfill, dict):
+            errors.append(f"{prefix}:industry_backfill_audit_missing")
+        else:
+            paths = backfill.get("source_paths")
+            shas = backfill.get("source_blob_shas")
+            if (
+                not _valid_day(backfill.get("asof_trade_date"))
+                or backfill.get("asof_trade_date") > day
+                or (require_backfill and backfill.get("asof_trade_date") != day)
+                or backfill.get("basis") != "ARCHIVED_FORMAL_SW3_ASSESSMENTS"
+                or backfill.get("first_formal_trade_date") != trigger
+                or not isinstance(paths, list) or not paths
+                or not isinstance(shas, list) or len(shas) != len(paths)
+                or not all(
+                    isinstance(path, str)
+                    and re.fullmatch(r"validation/archive/\d{4}-\d{2}-\d{2}/trend_registry\.json", path)
+                    for path in paths
+                )
+                or not all(isinstance(sha, str) and SHA.fullmatch(sha) for sha in shas)
+                or not isinstance(backfill.get("review_gap"), str)
+                or len(backfill["review_gap"].strip()) < 12
+            ):
+                errors.append(f"{prefix}:industry_backfill_audit_invalid")
+            if decision != "PENDING":
+                decision_sha = backfill.get("decision_registry_blob_sha")
+                decision_is_historical = (
+                    _valid_day(decision_date)
+                    and _valid_day(backfill.get("asof_trade_date"))
+                    and decision_date < backfill["asof_trade_date"]
+                )
+                if (
+                    backfill.get("decision_market_state") != state_by_date.get(decision_date)
+                    or (decision == "CONFIRMED") != (
+                        backfill.get("decision_market_state") == "趋势确认"
+                    )
+                    or (decision_is_historical and (
+                        not isinstance(decision_sha, str)
+                        or SHA.fullmatch(decision_sha) is None
+                        or decision_sha not in (shas or [])
+                    ))
+                ):
+                    errors.append(f"{prefix}:industry_backfill_decision_provenance_invalid")
+    elif trigger == day:
+        if backfill is not None:
+            errors.append(f"{prefix}:new_industry_episode_must_not_backfill")
+        if len(sessions) != 1 or sessions[0] != day:
+            errors.append(f"{prefix}:new_industry_episode_history_invalid")
     return errors
 
+
+
+CUTOVER_BASELINE_DATE = "2026-11-23"
+CUTOVER_BASELINE_BASIS = "FORMAL_ASOF_SW3_CUTOVER"
+
+
+def inherited_review_phase(base):
+    """Continue the inherited review clock using actual post-baseline sessions.
+
+    Original theme phase is immutable provenance, never a fabricated historical
+    industry confirmation. The first real verdict is frozen.
+    """
+    stage = base.get("d123_stage")
+    verdict = base.get("d123_decision")
+    if verdict != "INHERITED_UNCONFIRMED":
+        return stage, verdict, base.get("d123_decision_trade_date")
+    if stage not in {"D1", "D2", "D3"}:
+        return stage, verdict, None
+    number = int(stage[1])
+    by_date = {}
+    for event in base.get("state_history") or []:
+        if isinstance(event, dict) and _valid_day(event.get("trade_date")):
+            by_date[event["trade_date"]] = event.get("to")
+    for date, state in sorted(by_date.items()):
+        number = min(3, number + 1)
+        if state == "趋势确认":
+            return f"D{number}", "CONFIRMED", date
+        if number == 3:
+            return "D3", "NOT_CONFIRMED", date
+    return f"D{number}", "PENDING", None
 
 
 def industry_review_phase(row):
@@ -169,12 +247,15 @@ def industry_review_phase(row):
     if episodes:
         ep = episodes[-1]
         return ep.get("d123_stage"), ep.get("d123_decision"), ep.get("d123_decision_trade_date")
+    base = life.get("cutover_baseline")
+    if isinstance(base, dict):
+        return inherited_review_phase(base)
     return None, None, None
 
 
 def industry_tracking_active(row):
     return (row.get("market_state") in TRACK
-            and industry_review_phase(row)[1] in {"PENDING", "CONFIRMED"})
+            and industry_review_phase(row)[1] != "NOT_CONFIRMED")
 
 
 def industry_review_records(registry):
@@ -194,7 +275,7 @@ def industry_review_records(registry):
     return records
 
 
-def industry_route_lifecycle(row):
+def cutover_route_lifecycle(row):
     """Return route provenance; validation of evidence and history is separate."""
     if not isinstance(row, dict):
         return None
@@ -209,28 +290,246 @@ def industry_route_lifecycle(row):
             "d123_decision": latest.get("d123_decision"),
             "d123_decision_trade_date": latest.get("d123_decision_trade_date"),
         }
-    return None
+    base = life.get("cutover_baseline")
+    if not isinstance(base, dict):
+        return None
+    if (base.get("basis") != CUTOVER_BASELINE_BASIS
+            or base.get("asof_trade_date") != CUTOVER_BASELINE_DATE
+            or base.get("industry_code") != row.get("industry_code")
+            or not isinstance(base.get("source_registry_blob_sha"), str)
+            or SHA.fullmatch(base["source_registry_blob_sha"]) is None):
+        return None
+    route = {
+        "industry_code": row.get("industry_code"),
+        "episode_id": None,  # Never forge the industry's historical D1 identity.
+        "d123_stage": base.get("d123_stage"),
+        "d123_decision": base.get("d123_decision"),
+        "d123_decision_trade_date": base.get("d123_decision_trade_date"),
+        "baseline_asof_trade_date": CUTOVER_BASELINE_DATE,
+        "baseline_source_registry_blob_sha": base["source_registry_blob_sha"],
+    }
+    if base.get("phase_origin") == "LEGACY_THEME_D123":
+        stage, decision, decision_day = inherited_review_phase(base)
+        if decision == "CONFIRMED":
+            route.update(d123_stage=stage, d123_decision=decision,
+                         d123_decision_trade_date=decision_day)
+        route["phase_origin"] = "LEGACY_THEME_D123"
+        route["legacy_theme_d123"] = base.get("legacy_theme_d123")
+    return route
 
 
 def industry_route_confirmed(row):
-    route = industry_route_lifecycle(row)
+    route = cutover_route_lifecycle(row)
     return bool(
         isinstance(row, dict)
         and row.get("market_state") == "趋势确认"
         and row.get("benefit_level") in {"CORE", "DIRECT"}
         and route is not None
-        and route.get("d123_decision") == "CONFIRMED"
+        and route.get("d123_decision") in {"CONFIRMED", "INHERITED_CONFIRMED"}
     )
+
+
+def _legacy_theme_cutover_errors(current, previous, day, *, same_day=False, source_sha=None):
+    """Validate the immutable inherited baseline and independent industry reviews.
+
+    A previously published baseline may only be continued, never introduced
+    or reconstructed in current production. New independent episodes require
+    their own real trigger and full evidence.
+    """
+    code = current.get("industry_code", "unknown")
+    life = current.get("industry_lifecycle") or {}
+    base = life.get("cutover_baseline") or {}
+    old_life = (previous or {}).get("industry_lifecycle") or {}
+    old_base = old_life.get("cutover_baseline")
+    errors = []
+    asof = base.get("asof_trade_date")
+    sha = base.get("source_registry_blob_sha")
+    initial = base.get("initial_market_state")
+    legacy = base.get("legacy_theme_d123")
+    stage = base.get("d123_stage")
+    verdict = base.get("d123_decision")
+    if (base.get("basis") != CUTOVER_BASELINE_BASIS
+            or base.get("phase_origin") != "LEGACY_THEME_D123"
+            or asof != CUTOVER_BASELINE_DATE or not isinstance(sha, str)
+            or SHA.fullmatch(sha) is None
+            or base.get("industry_code") != code or initial not in TRACK
+            or not isinstance(legacy, dict) or stage not in {"D1", "D2", "D3"}
+            or legacy.get("d123_stage") != stage
+            or not isinstance(legacy.get("source_theme_episode_id"), str)
+            or not legacy["source_theme_episode_id"]
+            or legacy.get("d123_decision") not in {"PENDING", "CONFIRMED", "NOT_CONFIRMED"}
+            or not _valid_day(legacy.get("d123_trigger_trade_date"))
+            or legacy["d123_trigger_trade_date"] > asof
+            or base.get("d123_decision_trade_date") is not None):
+        errors.append(f"{code}:legacy_cutover_identity_invalid")
+    expected = ("INHERITED_CONFIRMED" if initial == "趋势确认"
+                else "INHERITED_UNCONFIRMED")
+    if verdict != expected:
+        errors.append(f"{code}:legacy_cutover_not_a_child_verdict")
+    if previous is None:
+        return errors + [f"{code}:legacy_cutover_missing_prior_industry"]
+    if not isinstance(old_base, dict):
+        return errors + [f"{code}:inherited_baseline_creation_forbidden"]
+    frozen = (
+        "basis", "phase_origin", "legacy_theme_d123", "d123_stage",
+        "d123_decision", "d123_decision_trade_date", "asof_trade_date",
+        "source_registry_blob_sha", "industry_code", "initial_market_state",
+    )
+    if any(base.get(k) != old_base.get(k) for k in frozen):
+        errors.append(f"{code}:legacy_cutover_frozen_phase_rewritten")
+    history = base.get("state_history")
+    previous_history = old_base.get("state_history", [])
+    if not isinstance(history, list) or not isinstance(previous_history, list):
+        return errors + [f"{code}:legacy_cutover_history_invalid"]
+    if history[:len(previous_history)] != previous_history:
+        errors.append(f"{code}:legacy_cutover_history_rewritten")
+    tail = history[len(previous_history):]
+    if same_day:
+        if len(tail) > 1 or (tail and (
+                tail[0].get("event") != "same_day_revision"
+                or tail[0].get("trade_date") != day)):
+            errors.append(f"{code}:legacy_cutover_same_day_event_invalid")
+    elif len(tail) != 1 or tail[0].get("trade_date") != day:
+        errors.append(f"{code}:legacy_cutover_daily_review_missing")
+    last_state, last_day = initial, asof
+    for event in history:
+        if (not isinstance(event, dict) or not _valid_day(event.get("trade_date"))
+                or event["trade_date"] <= asof or event["trade_date"] > day
+                or event["trade_date"] < last_day
+                or event.get("from") != last_state or event.get("to") not in TRACK):
+            errors.append(f"{code}:legacy_cutover_history_chain_invalid")
+            continue
+        last_state, last_day = event["to"], event["trade_date"]
+    if last_state != current.get("market_state") or (
+            not same_day and last_day != day):
+        errors.append(f"{code}:legacy_cutover_current_state_mismatch")
+
+    episodes = life.get("episodes")
+    old_episodes = old_life.get("episodes", [])
+    if not isinstance(episodes, list) or not isinstance(old_episodes, list):
+        return errors + [f"{code}:legacy_cutover_episode_list_invalid"]
+    # Only one genuine new D1 can be introduced per real session.
+    # Existing sessions, identity and frozen verdicts must remain immutable.
+    if len(episodes) not in {len(old_episodes), len(old_episodes) + 1}:
+        errors.append(f"{code}:legacy_cutover_episode_count_changed")
+    elif len(episodes) == len(old_episodes) + 1:
+        if episodes[:len(old_episodes)] != old_episodes:
+            errors.append(f"{code}:legacy_cutover_previous_episodes_rewritten")
+        if old_episodes and old_episodes[-1].get("d123_decision") == "PENDING":
+            errors.append(f"{code}:legacy_cutover_new_d1_before_prior_verdict")
+    elif old_episodes:
+        if episodes[:-1] != old_episodes[:-1]:
+            errors.append(f"{code}:legacy_cutover_closed_episodes_rewritten")
+        old_latest, latest_now = old_episodes[-1], episodes[-1]
+        immutable_keys = (
+            "episode_id", "trigger_trade_date", "initial_discovery_basis",
+            "trigger_evidence", "backfill_audit",
+        )
+        if any(old_latest.get(k) != latest_now.get(k) for k in immutable_keys):
+            errors.append(f"{code}:legacy_cutover_episode_identity_rewritten")
+        old_events = old_latest.get("state_history")
+        new_events = latest_now.get("state_history")
+        if not isinstance(old_events, list) or not isinstance(new_events, list):
+            errors.append(f"{code}:legacy_cutover_episode_events_invalid")
+        elif new_events[:len(old_events)] != old_events:
+            errors.append(f"{code}:legacy_cutover_episode_events_rewritten")
+        elif same_day:
+            tail_events = new_events[len(old_events):]
+            if len(tail_events) > 1 or (tail_events and (
+                    tail_events[0].get("trade_date") != day
+                    or tail_events[0].get("event") != "same_day_revision")):
+                errors.append(f"{code}:legacy_cutover_episode_same_day_event_invalid")
+        elif (len(new_events) != len(old_events) + 1
+              or new_events[-1].get("trade_date") != day
+              or new_events[-1].get("from") != previous.get("market_state")
+              or new_events[-1].get("to") != current.get("market_state")):
+            errors.append(f"{code}:legacy_cutover_episode_daily_event_missing")
+        old_verdict = old_latest.get("d123_decision")
+        if old_verdict != "PENDING":
+            if any(old_latest.get(k) != latest_now.get(k)
+                   for k in ("d123_stage", "d123_decision",
+                             "d123_decision_trade_date")):
+                errors.append(f"{code}:legacy_cutover_episode_frozen_verdict_rewritten")
+        elif same_day:
+            if any(old_latest.get(k) != latest_now.get(k)
+                   for k in ("d123_stage", "d123_decision",
+                             "d123_decision_trade_date")):
+                errors.append(f"{code}:legacy_cutover_episode_same_day_d123_changed")
+        else:
+            expected = {"D1": "D2", "D2": "D3"}.get(old_latest.get("d123_stage"))
+            if latest_now.get("d123_stage") != expected:
+                errors.append(f"{code}:legacy_cutover_episode_d123_progression_invalid")
+            if latest_now.get("d123_decision") in {"CONFIRMED", "NOT_CONFIRMED"} and (
+                    latest_now.get("d123_decision_trade_date") != day):
+                errors.append(f"{code}:legacy_cutover_episode_verdict_date_invalid")
+    for i, episode in enumerate(episodes):
+        if episode.get("trigger_trade_date", "") <= asof:
+            errors.append(f"{code}:legacy_cutover_backdated_new_episode")
+        errors.extend(_episode_errors(episode, code, day,
+                                      require_current=(i == len(episodes)-1)))
+    if episodes:
+        latest = episodes[-1]
+        if (latest.get("state_history") or [{}])[-1].get("to") != current.get("market_state"):
+            errors.append(f"{code}:legacy_cutover_episode_market_state_mismatch")
+        if len(episodes) > len(old_episodes):
+            if (latest.get("trigger_trade_date") != day
+                    or latest.get("d123_stage") != "D1"):
+                errors.append(f"{code}:legacy_cutover_new_episode_not_real_d1")
+    elif current.get("market_state") == "趋势确认" and verdict != "INHERITED_CONFIRMED":
+        if inherited_review_phase(base)[1] != "CONFIRMED":
+            errors.append(f"{code}:legacy_cutover_new_confirmation_needs_independent_episode")
+    if not old_episodes:
+        old_phase = inherited_review_phase(old_base)
+        if old_phase[1] in {"CONFIRMED", "NOT_CONFIRMED"} and inherited_review_phase(base) != old_phase:
+            errors.append(f"{code}:inherited_review_frozen_verdict_rewritten")
+    if not old_episodes and len(episodes) == 1:
+        _, old_verdict, _ = inherited_review_phase(old_base)
+        if old_verdict == "PENDING":
+            _, terminal, _ = inherited_review_phase(base)
+            if terminal != "NOT_CONFIRMED":
+                errors.append(f"{code}:inherited_review_pending_cannot_restart")
+
+    if (current.get("market_state") == "趋势确认"
+            and previous.get("market_state") != "趋势确认"):
+        evidence = base.get("confirmation_evidence")
+        support = {e.get("dimension") for e in evidence
+                   if isinstance(e, dict) and _valid_evidence(e, day)
+                   and e.get("industry_code") == code
+                   and (e.get("dimension") != "MARKET_STRUCTURE"
+                        or e.get("impact") in {"STRUCTURAL", "CRITICAL"})
+                   } if isinstance(evidence, list) else set()
+        if not {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}.issubset(support):
+            errors.append(f"{code}:legacy_cutover_confirmation_evidence_incomplete")
+    if current.get("benefit_level") not in {"CORE", "DIRECT"} and current.get("market_state") == "趋势确认":
+        errors.append(f"{code}:industry_confirmed_without_direct_benefit")
+    return errors
 
 
 def validate_industry_lifecycle(current, previous, day, *, same_day=False, source_sha=None):
     """Validate an assessment's independent lifecycle against its prior record."""
+    if previous is not None and not industry_tracking_active(previous):
+        if current == previous:
+            # Frozen audit row: do not pretend to review an expired direction.
+            return []
+        old_eps = (previous.get("industry_lifecycle") or {}).get("episodes") or []
+        new_eps = (current.get("industry_lifecycle") or {}).get("episodes") or []
+        if len(new_eps) != len(old_eps) + 1:
+            return [f"{current.get('industry_code')}:expired_industry_requires_new_episode"]
+
+    if (isinstance(current.get("industry_lifecycle"), dict)
+            and "cutover_baseline" in current["industry_lifecycle"]
+            and (current["industry_lifecycle"].get("cutover_baseline") or {}).get(
+                "phase_origin") == "LEGACY_THEME_D123"):
+        return _legacy_theme_cutover_errors(
+            current, previous, day, same_day=same_day, source_sha=source_sha)
+    if (isinstance(current.get("industry_lifecycle"), dict)
+            and "cutover_baseline" in current["industry_lifecycle"]):
+        return [f"{current.get('industry_code')}:obsolete_forward_baseline_not_allowed"]
     code = current.get("industry_code", "unknown")
     errors = []
     life = current.get("industry_lifecycle")
-    if (not isinstance(life, dict) or set(life) != {"episodes"}
-            or not isinstance(life.get("episodes"), list) or len(life["episodes"]) != 1):
-        return [f"{code}:independent_industry_episode_required"]
+    if not isinstance(life, dict) or not isinstance(life.get("episodes"), list) or not life["episodes"]:
+        return [f"{code}:industry_lifecycle_missing"]
     episodes = life["episodes"]
     if not all(isinstance(x, dict) for x in episodes):
         return [f"{code}:industry_episodes_invalid"]
@@ -247,6 +546,8 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
     for index, episode in enumerate(episodes):
         errors.extend(_episode_errors(
             episode, code, day,
+            require_backfill=(previous is not None and
+                              not (previous.get("industry_lifecycle") or {}).get("episodes")),
             require_current=(index == len(episodes) - 1)
         ))
 
@@ -261,16 +562,23 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
 
     old_life = (previous or {}).get("industry_lifecycle") or {}
     old_episodes = old_life.get("episodes")
-    if previous is None:
-        if latest.get("trigger_trade_date") != day or latest.get("d123_stage") != "D1":
-            errors.append(f"{code}:new_industry_must_start_d1")
+    if not isinstance(old_episodes, list) or not old_episodes:
+        if previous is None:
+            if (
+                len(episodes) != 1
+                or latest.get("trigger_trade_date") != day
+                or latest.get("d123_stage") != "D1"
+            ):
+                errors.append(f"{code}:new_industry_must_start_d1")
+        else:
+            # One-time migration from historical per-theme assessments. The
+            # archive audit is the only accepted basis for reconstructing D1-D3.
+            if any(
+                not isinstance(x.get("backfill_audit"), dict)
+                for x in episodes
+            ):
+                errors.append(f"{code}:industry_lifecycle_migration_audit_missing")
         return errors
-    if (set(old_life) != {"episodes"} or not isinstance(old_episodes, list)
-            or len(old_episodes) != 1 or not industry_tracking_active(previous)):
-        # A terminal row can be read back on its actual decision day only.
-        if same_day and current == previous and industry_review_phase(previous)[1] == "NOT_CONFIRMED":
-            return errors
-        return errors + [f"{code}:previous_independent_episode_required"]
 
     if same_day:
         if len(episodes) != len(old_episodes):
@@ -307,7 +615,27 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False, sourc
             errors.append(f"{code}:same_day_industry_revision_event_missing")
         return errors
 
+    if len(episodes) not in {len(old_episodes), len(old_episodes) + 1}:
+        errors.append(f"{code}:industry_episode_count_changed")
+        return errors
+    if episodes[:len(old_episodes) - 1] != old_episodes[:len(old_episodes) - 1]:
+        errors.append(f"{code}:industry_closed_episode_rewritten")
     old_last = old_episodes[-1]
+    if len(episodes) == len(old_episodes) + 1:
+        if old_last.get("d123_decision") == "PENDING":
+            errors.append(f"{code}:industry_new_episode_before_prior_verdict")
+        if episodes[:len(old_episodes)] != old_episodes:
+            errors.append(f"{code}:industry_prior_episode_rewritten")
+        new = episodes[-1]
+        if (
+            new.get("trigger_trade_date") != day
+            or new.get("d123_stage") != "D1"
+            or len(new.get("state_history") or []) != 1
+            or new.get("d123_decision") not in {"PENDING", "CONFIRMED"}
+        ):
+            errors.append(f"{code}:industry_new_episode_invalid")
+        return errors
+
     new_last = episodes[-1]
     immutable = (
         "episode_id", "trigger_trade_date", "initial_discovery_basis",
