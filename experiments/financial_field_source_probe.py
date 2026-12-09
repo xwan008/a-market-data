@@ -22,13 +22,19 @@ def query(report, period, code=None, filter_expr=None):
         if code:filt+=f"(SECURITY_CODE='{code}')"
     if filter_expr is not None:
         filt=filter_expr
-    r=requests.get(URL,params={
+    params={
         "sortColumns":("REPORT_DATE" if report=="RPT_F10_FINANCE_MAINFINADATA" else "REPORTDATE,SECURITY_CODE"),
         "sortTypes":("-1" if report=="RPT_F10_FINANCE_MAINFINADATA" else "-1,1"),
         "pageSize":100,"pageNumber":1,
         "reportName":report,"columns":"ALL","filter":filt,
-        "source":"WEB","client":"WEB"},
-        headers=HEADERS,timeout=25)
+        "source":"WEB","client":"WEB"}
+    url=URL
+    if report=="RPT_F10_FINANCE_MAINFINADATA":
+        url="https://datacenter.eastmoney.com/securities/api/data/get"
+        params={"type":report,"sty":"APP_F10_MAINFINADATA","filter":filt,
+                "st":"REPORT_DATE","sr":-1,"ps":100,"p":1,
+                "source":"HSF10","client":"PC"}
+    r=requests.get(url,params=params,headers=HEADERS,timeout=25)
     r.raise_for_status()
     payload=r.json()
     result=payload.get("result") or {}

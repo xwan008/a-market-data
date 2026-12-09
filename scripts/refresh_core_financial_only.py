@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 ROOT=Path(__file__).resolve().parents[1]
-URL="https://datacenter-web.eastmoney.com/api/data/v1/get"
+URL="https://datacenter.eastmoney.com/securities/api/data/get"
 SOURCE="eastmoney_RPT_F10_FINANCE_MAINFINADATA"
 HEADERS={"User-Agent":"Mozilla/5.0","Referer":"https://emweb.securities.eastmoney.com/"}
 SH=("600","601","603","605","688","689")
@@ -55,14 +55,14 @@ def query_batch(codes, *, timeout=25, attempts=2):
     """One batch, first 500 latest report rows for all requested companies."""
     names=",".join('"'+secu_code(c)+'"' for c in codes)
     params={
-        "reportName":"RPT_F10_FINANCE_MAINFINADATA",
-        "columns":"ALL",
+        "type":"RPT_F10_FINANCE_MAINFINADATA",
+        "sty":"APP_F10_MAINFINADATA",
         "filter":f"(SECUCODE in ({names}))",
-        "sortColumns":"REPORT_DATE",
-        "sortTypes":"-1",
-        "pageSize":500,
-        "pageNumber":1,
-        "source":"WEB","client":"WEB",
+        "st":"REPORT_DATE",
+        "sr":-1,
+        "ps":500,
+        "p":1,
+        "source":"HSF10","client":"PC",
     }
     error=None
     for attempt in range(attempts):
@@ -178,7 +178,7 @@ def find_asof_row(rows, code, asof):
                 as_number(row.get("DJD_DEDUCTDPNP_YOY")),
             "single_quarter_revenue_yoy":as_number(row.get("DJD_TOI_YOY")),
             "source_report":SOURCE,
-            "source_public_url":"https://datacenter-web.eastmoney.com/api/data/v1/get",
+            "source_public_url":URL,
         })
     if not candidates:
         return None
