@@ -13,9 +13,7 @@ trend_handoff
 → 本轮 universe company codes
 ```
 
-到此结束。
-
-本文件只校验和传递行业身份；公司过滤、预筛、业务证据和交易买点均由后续研究流程承担。
+本文件只校验和传递行业身份；公司过滤、预筛、业务证据和交易买点由后续流程承担。
 
 完整数据读取、run-local working set 构造与冻结由 [主协议](TREND_BUY_CANONICAL.md) 第2节第3步统一负责。
 
@@ -28,7 +26,7 @@ trend_handoff
 3. 若存在人工行业名称别名，它只允许帮助展示或辅助查找，不具有新增行业代码、修改已确认受益范围或放宽正式交接资格的权力。
 4. 数据生产层的Universe以 `data/research/company_industry_index.json` 生成；研究阶段以完成日期及覆盖校验的 `data/low_risk/index.json`、各行业manifest与声明的全部parts为公司事实权威。
 5. Manifest的 `universe_company_codes` 必须与所有parts的公司身份、顺序、总数严格一致；完整读取一次并冻结研究工作集按主协议第2节第3步执行。
-6. Routed行业的index存在性、公司数量及异常状态按第3节统一处理；已有映射但日期/manifest/parts校验失败时标记明确数据错误并停止该行业研究，正式发布按主协议的关键数据错误规则阻断。
+6. index存在性、公司数量及异常状态按第3节处理；日期/manifest/parts校验失败属于数据错误，停止该行业研究，按主协议阻断正式发布。
 7. 多条趋势信号命中同一公司时，保留唯一公司事实及每个趋势的来源上下文。
 
 ---
@@ -44,7 +42,6 @@ trend_handoff
 - 本轮handoff提供的三级行业代码无法与同日正式Registry及有效index共同核验（包括代码缺失于有效index）时：
   `ROUTING_UNRESOLVED`（数据错误，必须BLOCK；**不得通过人工alias、名称猜测或外围概念代码绕过确认/受益Gate**）
 
-
 ---
 
 ## 4. 输出给 canonical flow
@@ -55,12 +52,6 @@ Routing 只输出：
 - universe_company_codes
 - 每家公司对应的 trend_name / trend_state / market_state 来源上下文
 
-随后交给 canonical flow：
-
-```text
-Manifest + all declared parts
-→ run-local working set
-→ Freeze
-```
+按主协议第2节第3步构造并冻结工作集。
 
 三级行业代码只承担身份与路由功能，不重复判断行业景气。
