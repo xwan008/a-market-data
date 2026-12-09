@@ -6,8 +6,6 @@ on:
       - '.github/workflows/validate-trend-state.yml'
       - 'research/trend_handoff.json'
       - 'research/trend_registry.json'
-      - 'scripts/audit_trend_lifecycle_semantics.py'
-      - 'scripts/build_trend_outcome_cohort.py'
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
@@ -19,8 +17,6 @@ on:
       - 'tests/test_industry_lifecycle.py'
       - 'tests/test_trend_discovery_checkpoint.py'
       - 'tests/test_trend_industry_report.py'
-      - 'tests/test_trend_lifecycle_semantics.py'
-      - 'tests/test_trend_outcome_cohort.py'
       - 'tests/test_trend_publication_pair.py'
       - 'tests/test_trend_registry.py'
   push:
@@ -30,8 +26,6 @@ on:
       - 'research/.trend-publish/draft_handoff.json'
       - 'research/.trend-publish/source.json'
       - '.github/workflows/validate-trend-state.yml'
-      - 'scripts/audit_trend_lifecycle_semantics.py'
-      - 'scripts/build_trend_outcome_cohort.py'
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
@@ -43,8 +37,6 @@ on:
       - 'tests/test_industry_lifecycle.py'
       - 'tests/test_trend_discovery_checkpoint.py'
       - 'tests/test_trend_industry_report.py'
-      - 'tests/test_trend_lifecycle_semantics.py'
-      - 'tests/test_trend_outcome_cohort.py'
       - 'tests/test_trend_publication_pair.py'
       - 'tests/test_trend_registry.py'
   workflow_dispatch:
@@ -69,12 +61,10 @@ jobs:
           python -m unittest discover -s tests -p 'test_trend_registry.py' -v
           python -m unittest discover -s tests -p 'test_industry_lifecycle.py' -v
           python -m unittest discover -s tests -p 'test_trend_industry_report.py' -v
-          python -m unittest discover -s tests -p 'test_trend_outcome_cohort.py' -v
           python -m unittest discover -s tests -p 'test_trend_discovery_checkpoint.py' -v
-          python -m unittest discover -s tests -p 'test_trend_lifecycle_semantics.py' -v
           python -m unittest discover -s tests -p 'test_trend_publication_pair.py' -v
       - name: Validate source compiles
-        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/audit_trend_lifecycle_semantics.py scripts/validate_trend_discovery_checkpoint.py scripts/build_trend_outcome_cohort.py
+        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/validate_trend_discovery_checkpoint.py
       - name: Validate actual changed formal pair and render report
         if: github.event_name == 'pull_request'
         env:
