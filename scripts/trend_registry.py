@@ -4,10 +4,10 @@ import re
 from datetime import datetime, timezone, timedelta
 
 try:
-    from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
     from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 except ModuleNotFoundError:
-    from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
     from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
@@ -502,9 +502,7 @@ def _surge_review_errors(item, previous, day):
 def _d123_stage_errors(item, previous, day):
     """D3 is a terminal yes/no verdict, NOT another ongoing tracking phase.
 
-    Market-state monitoring continues separately after a D3 verdict. A historical
-    D3 reconstruction is permitted only when an actual published close records
-    the non-confirmed/confirmed state; never manufacture a historical matrix.
+    Market-state monitoring continues separately after a confirmed verdict.
     """
     episode = item.get("episode_id", "unknown")
     stage = item.get("d123_stage")
@@ -1049,7 +1047,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                                                      now.get("trend_basis") == "COMMODITY")):
                 errors.append(f"{episode}:market_change_without_independent_evidence")
     # Every current observation/candidate/confirmed episode is reviewed at the
-    # same Beijing cutoff. Existing 2026-10-26 registry is not rewritten.
+    # same Beijing cutoff.
     for theme in proposed["trends"]:
         prior = prior_by_id.get(theme.get("episode_id"))
         errors.extend(_research_audit_errors(theme, day, prior))
@@ -1099,7 +1097,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                     for e in evidence if isinstance(e, dict)
                 ):
                     errors.append(f"{episode}:{code}:core_downgrade_without_own_counter")
-    # Prospective SW3-level routing audit. No retroactive rewriting of 10/26.
+    # Independent SW3-level routing audit.
     # This checks the presence, identity and provenance of each independent
     # industry decision; it does NOT automatically confirm stock-price trends.
     seen_industries = {}

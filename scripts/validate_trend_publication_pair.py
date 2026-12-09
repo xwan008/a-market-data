@@ -51,7 +51,15 @@ def validate(registry, handoff):
     if scan.get("active_research_contract") != "ACTIVE_ONLY_V1":
         errors.append("active_research_contract_required")
     for theme in trends:
-        for row in theme.get("industry_assessments") or []:
+        rows = theme.get("industry_assessments") or []
+        codes, labels = theme.get("industry_codes") or [], theme.get("industry_names") or []
+        if (not isinstance(rows, list) or len(codes) != len(labels)
+                or len(rows) != len(codes)
+                or any(not isinstance(a, dict) for a in rows)
+                or [(a.get("industry_code"), a.get("industry_name")) for a in rows] != list(zip(codes, labels))):
+            errors.append(f"{theme.get('trend_name')}:industry_identity_mismatch")
+            continue
+        for row in rows:
             life = row.get("industry_lifecycle") or {}
             episodes = life.get("episodes")
             if (set(life) != {"episodes"} or not isinstance(episodes, list)

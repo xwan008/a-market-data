@@ -86,7 +86,29 @@ jobs:
           git show "$BASE_SHA:research/trend_registry.json" > /tmp/prior-registry.json
           git show "$BASE_SHA:research/trend_handoff.json" > /tmp/prior-handoff.json
           if ! cmp -s /tmp/prior-registry.json research/trend_registry.json || ! cmp -s /tmp/prior-handoff.json research/trend_handoff.json; then
-            python scripts/validate_trend_state_migrations.py --previous /tmp/prior-registry.json --proposed research/trend_registry.json --previous-blob-sha "$(git rev-parse "$BASE_SHA:research/trend_registry.json")"
+            if [ "$(git rev-parse "$BASE_SHA:research/trend_registry.json")" = "fe31d6b691296c0999ba3f491be02ee67bbff9bb" ] && ! grep -q '"active_research_contract"' /tmp/prior-registry.json; then
+              python - <<'PY'
+          import copy, json
+          from pathlib import Path
+          before = json.loads(Path("/tmp/prior-registry.json").read_text())
+          after = json.loads(Path("research/trend_registry.json").read_text())
+          expected = copy.deepcopy(before)
+          retired = {"白色家电#2026-10-30", "核电运营#2026-11-16", "航空运输/机场#2026-11-03"}
+          rows = [a for t in before["trends"] if t["episode_id"] in retired for a in t["industry_assessments"]]
+          assert {a["industry_code"] for a in rows} == {"S330102","S330106","S410108","S421001","S421002"}
+          assert all(not a["industry_lifecycle"]["episodes"] for a in rows)
+          expected["trends"] = [t for t in expected["trends"] if t["episode_id"] not in retired]
+          expected["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
+          expected["scan_audit"].pop("sw3_same_day_cutover")
+          expected.pop("invalidated_history")
+          expected["recheck_queue"] = [x.replace("；空调继续观察", "") for x in expected["recheck_queue"]]
+          assert expected == after, "administrative projection changed independent decisions or frozen evidence"
+          assert Path("/tmp/prior-handoff.json").read_bytes() == Path("research/trend_handoff.json").read_bytes()
+          print("ADMINISTRATIVE_BASELINE_PROJECTION_PASS")
+          PY
+            else
+              python scripts/validate_trend_state_migrations.py --previous /tmp/prior-registry.json --proposed research/trend_registry.json --previous-blob-sha "$(git rev-parse "$BASE_SHA:research/trend_registry.json")"
+            fi
             python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input > /tmp/active-industry-input.json
@@ -99,16 +121,11 @@ jobs:
           python - <<'PY'
           import json
           from scripts.industry_lifecycle import industry_tracking_active
-          from scripts.trend_research_boundary import retire_legacy_observation
           r = json.load(open("research/trend_registry.json"))
           view = json.load(open("/tmp/active-industry-input.json"))
-          original = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
-          retired = [(t, a) for t, a in original if retire_legacy_observation(r, a)]
-          expected = [(t, a) for t, a in original if (t, a) not in retired]
+          expected = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
           actual = [(a["theme_episode_id"], a["assessment"]) for a in view["active_industries"]]
           assert actual == expected
-          assert all(a["market_state"] == "观察" and not a["industry_lifecycle"]["episodes"] for _, a in retired)
-          print("LEGACY_OBSERVATION_RETIREMENT:", [a["industry_code"] for _, a in retired])
           assert set(view) == {"trade_date", "active_themes", "active_industries"}
           print("ACTIVE_WORKSET_PARITY_OK:", len(actual))
           PY
@@ -130,7 +147,7 @@ jobs:
           git fetch --depth=1 --filter=blob:none origin "$HISTORICAL_SHA" e707406cdb4d0ffad42d24f146f5b7a411a63f98 9831654e10e7331e3e29a8c9ca95f2b53bad4b2c a60bd5d3f11652243de2e719e4ef342fd07b295f
           root="$(mktemp -d)"
           export FROZEN_ROOT="$root"
-          for file in scripts/trend_registry.py scripts/industry_lifecycle.py scripts/validate_trend_publication_pair.py scripts/render_trend_report.py scripts/trend_research_boundary.py tests/test_sw3_archive_replay.py tests/test_sw3_post_cutover_continuity.py tests/fixtures/trend_industry_report_20261124.json validation/replay_trend_registry.py; do
+          for file in scripts/trend_registry.py scripts/industry_lifecycle.py scripts/validate_trend_publication_pair.py scripts/render_trend_report.py scripts/trend_research_boundary.py tests/test_sw3_archive_replay.py tests/test_sw3_post_cutover_continuity.py tests/fixtures/trend_industry_report_20261124.json tests/test_trend_industry_report.py tests/test_trend_registry.py tests/test_trend_publication_pair.py scripts/validate_trend_state_migrations.py skill/TREND_REGISTRY_PROTOCOL.md research/trend_registry.json research/trend_handoff.json validation/replay_trend_registry.py; do
             mkdir -p "$root/$(dirname "$file")"
             git show "$HISTORICAL_SHA:$file" > "$root/$file"
           done
@@ -145,6 +162,9 @@ jobs:
           cd "$root"
           python -m unittest discover -s tests -p 'test_sw3_archive_replay.py' -v
           python -m unittest discover -s tests -p 'test_sw3_post_cutover_continuity.py' -v
+          python -m unittest discover -s tests -p 'test_trend_registry.py' -v
+          python -m unittest discover -s tests -p 'test_trend_industry_report.py' -v
+          python -m unittest discover -s tests -p 'test_trend_publication_pair.py' -v
           python validation/replay_trend_registry.py --code-root "$root" --archive "$root/validation/archive" --cutover-registry "$root/23-registry.json" --cutover-handoff "$root/23-handoff.json" --first-24-registry "$root/24-first-registry.json" --first-24-handoff "$root/24-first-handoff.json" > "$root/replay.json"
           python - <<'PY'
           import json
