@@ -19,7 +19,7 @@ def stamp(x):
     return v
 
 def normalize(probe, cutoff, expected_dates=None):
-    if probe.get("mode")!="RESEARCH_ONLY" or probe.get("schema_version") not in (2,3):
+    if probe.get("mode")!="RESEARCH_ONLY" or probe.get("schema_version")!=3:
         raise ValueError("PROBE_IDENTITY")
     started,finished=stamp(probe["started_at"]),stamp(probe["finished_at"])
     if started>finished:
@@ -215,7 +215,7 @@ def normalize(probe, cutoff, expected_dates=None):
     if hot:
         data=hot["data"]
         hot_candidates={"observed_at":hot["finished_at"],"source":hot["source"],
-                        "counts":data["counts"],"items":data.get("items",data.get("sample",{})),
+                        "counts":data["counts"],"items":data["items"],
                         "full_capture":"items" in data,
                         "status":"DISCOVERY_ONLY","publisher_update_verified":False,
                         "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff,
