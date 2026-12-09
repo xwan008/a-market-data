@@ -13,7 +13,7 @@ except ImportError:
 POLICY = handoff.TOP1_POLICY
 
 def generate(admission_raw, research, structure, evidence, run_id, *, protected_decisions=None):
-    evidence = model.expand_evidence_sources(evidence)
+    evidence = model.normalize_evidence(admission_raw, evidence)
     day = research["trade_date"]
     model.require(evidence.get("as_of_date") == day and
                   evidence.get("explicit_no_prior_formal_or_archive_input") is True,
@@ -80,7 +80,7 @@ def main():
     model.require(out.name not in ("trend_buy_formal_result.json","trend_buy_handoff.json"),
                   "COMPUTATION_MUST_NOT_PUBLISH")
     raw=Path(a.admission).read_bytes()
-    evidence=read(a.evidence)
+    evidence=model.normalize_evidence(raw,read(a.evidence))
     protected={}
     if a.previous:
         try:

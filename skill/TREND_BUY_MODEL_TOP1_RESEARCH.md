@@ -23,7 +23,7 @@
 ## 1. 必须完成的五类研究（全部候选，无一例外）
 A读取本轮Python冻结资金证据，B–E逐项实际外部查询并记录证据；共享行业信息可查一次，但须逐股验证实际传导。B–E按第1.1节来源优先级查询，再动态选择关键词、补充来源和深度。这是最低研究义务，不是固定评分表。
 
-A. 资金强度：读取主协议核验的当轮无损资金视图，或原始 `research/trend_buy_candidates/latest.json#fund_flow` 中本行业 `status=VERIFIED` 的冻结证据，逐股记录 A=VERIFIED_FACT、快照内真实来源URL、查询时点、金额/占比、`frozen_fund_ref=fund_flow.groups/行业代码/stocks/股票代码`。按主协议第6节核验核心窗口与非关键缺项；结合冻结行情趋势、量能与换手判断持续性及背离。组资金INCOMPLETE时本组不得选择TOP1或标记NO_SELECTION，记录尝试与错误。主力资金是供应商按成交分类估算，不代表真实机构持仓。
+A. 资金强度：读取主协议核验的当轮无损资金视图，或原始 `research/trend_buy_candidates/latest.json#fund_flow` 中本行业 `status=VERIFIED` 的冻结证据，逐股记录 A=VERIFIED_FACT、快照内真实来源URL、查询时点、金额/占比、资金引用由程序根据已核验的冻结名单及来源生成。按主协议第6节核验核心窗口与非关键缺项；结合冻结行情趋势、量能与换手判断持续性及背离。组资金INCOMPLETE时本组不得选择TOP1或标记NO_SELECTION，记录尝试与错误。主力资金是供应商按成交分类估算，不代表真实机构持仓。
 B. 公司公告：主动查询交易所、巨潮、公司IR最近5交易日新增公告与近20交易日重要事项，包括业绩、订单、合同、投产、客户验证、回购/增持、减持、异常波动及互动答复。重大事实查原文；披露日期、发生日期、订单是否已兑现和计划/完成区分。核验候选真实主营及对主题的收入/利润传导；不把题材关联当实际受益。
 C. 产业动态：检索当轮行业的近期政策、需求变化、价格、供给、产能、上下游客户、行业事件与海外相关进展；优先主管部门、协会、企业公告等一手资料。对每股判断真实受益路径、强弱、兑现时间以及反向冲击。旧材料只能作为重新核验的背景，不作为今日新增催化。
 D. 市场预期：检索近期机构观点、研报/业绩指引、市场对订单与盈利的预期、潜在预期差及近期事件安排；区分可核实一致预期、单家观点、媒体转述、传闻。若未发现可信的定量一致预期，记录检索范围及结果，不杜撰超预期。股价上涨或同比高增不自动等于市场预期上修。
@@ -91,11 +91,11 @@ E. 风险信息：主动寻找可能推翻判断的证据，包括监管问询�
 
 每项：industry_code、candidate_codes（与原始顺序严格一致）、status、top1_code、reason（含决定性证据、最强竞争者及反证的简述）；
 
-COMPLETE 还须 completion_gate（input_verified、five_categories_searched、core_flow_verified、fact_quality_verified、dynamic_comparison_complete、counterevidence_checked，均为 true）、research_matrix（按 code 键控的 A–E 状态和来源；A 必须包含 frozen_fund_ref，精确格式为 fund_flow.groups/行业代码/stocks/股票代码）、dynamic_comparison（按 code 键控，trend_structure、fund_flow、quarterly_profit 均有文本记录）、comparison_reasons（全部非当选股的未选理由）、strongest_counter、falsifier。
+COMPLETE 还须 completion_gate（input_verified、five_categories_searched、core_flow_verified、fact_quality_verified、dynamic_comparison_complete、counterevidence_checked，均为 true）、research_matrix（按 code 键控的 A–E 状态和来源；A 必须记录真实核验状态及来源；`frozen_fund_ref` 由程序确定性生成，正式结果保持原格式 fund_flow.groups/行业代码/stocks/股票代码。模型不必填写，已有错误引用拒绝）、dynamic_comparison（按 code 键控，trend_structure、fund_flow、quarterly_profit 均有文本记录）、comparison_reasons（全部非当选股的未选理由）、strongest_counter、falsifier。
 
 非 COMPLETE 须 top1_code=null 且有原因。
 
-**证据只记录一次**：公司 `reviews[].source_materials` 保留真实来源的类别、原文URL、标题、日期等完整元数据。同股同类 `research_matrix` 单元格 `sources` 中已记录的URL只写其在该股 source_materials 中的零起始索引（例如 `[0]`）；不同的独立来源仍写真实URL，不为压缩而省略。程序通过 `scripts/research_model_top1.py` 的确定性转换还原完整URL，再执行原研究、恢复、发布及报告校验；原始提交blob照常绑定，正式证据、报告和下游字段保持完整。模型只判断证据、比较与选择，不重复转写同一来源。
+**证据只记录一次**：公司 `reviews[].source_materials` 保留真实来源的类别、原文URL、标题、日期等完整元数据。同股同类 `research_matrix` 单元格 `sources` 中已记录的URL只写其在该股 source_materials 中的零起始索引（例如 `[0]`）；不同的独立来源仍写真实URL，不为压缩而省略。程序通过 `scripts/research_model_top1.py` 的确定性转换还原完整URL，再执行原研究、恢复、发布及报告校验；原始提交blob照常绑定，正式证据、报告和下游字段保持完整。模型只判断证据、比较与选择，不重复转写同一来源。程序仅在当日原始admission SHA、冻结资金、名单原序、完整研究矩阵及A类真实来源绑定全部通过后，补齐缺失的资金引用；不补造研究事实、状态或来源，不覆盖错误引用。正式发布、恢复和报告使用同一规范化结果，原始研究提交SHA保留。
 
 COMPLETE项锁定后仅由主协议计算唯一预测；模型交接只包含研究与选择证据，不包含价格预测或交易计划。不得改写已锁定选择。
 

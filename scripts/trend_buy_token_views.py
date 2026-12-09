@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
-from scripts.research_model_top1 import expand_evidence_sources
+from scripts.research_model_top1 import normalize_evidence
 
 ADMISSION = "research/trend_buy_candidates/latest.json"
 EVIDENCE = "research/trend_buy_company_reviews/latest.json"
@@ -101,7 +101,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     Production would call it only after existing successful byte-wise readback.
     """
     f, h, a, e = map(json.loads, (formal_raw, handoff_raw, admission_raw, evidence_raw))
-    e = expand_evidence_sources(e)
+    e = normalize_evidence(admission_raw, e)
     sha = blob(formal_raw)
     require(canonical(handoff.project(f, sha)) == canonical(h), "HANDOFF_PROJECTION_MISMATCH")
     provenance = f["fresh_mainline_provenance"]
