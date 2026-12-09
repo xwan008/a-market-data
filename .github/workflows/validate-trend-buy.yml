@@ -132,6 +132,40 @@ jobs:
           cp -a scripts/. "$replay_dir/scripts/"
           cp validation/archive_signals.py "$replay_dir/validation/archive_signals.py"
           cd "$replay_dir"
+          # Only this detached historical regression fixture is projected to
+          # today's independent upstream contract. Original archived blobs,
+          # frozen TOP5, model evidence and downstream handoff stay unchanged.
+          python - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          def blob(raw):
+              return hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
+          p = Path("research/trend_registry.json")
+          h = Path("research/trend_handoff.json")
+          raw, handoff = p.read_bytes(), h.read_bytes()
+          assert blob(raw) == "3ec99a15ce6b59286e7d95586a62424a74946385"
+          assert blob(handoff) == "e107afce399a94caf96359211be109fbebb7e6b5"
+          registry = json.loads(raw)
+          old = [t for t in registry["trends"] if not any(a["industry_lifecycle"]["episodes"] for a in t["industry_assessments"])]
+          assert {t["trend_name"] for t in old} == {"白色家电", "核电运营", "航空运输/机场"}
+          assert not any(t["in_new_position_priority"] for t in old)
+          registry["trends"] = [t for t in registry["trends"] if t not in old]
+          assert all(a["industry_lifecycle"]["episodes"] for t in registry["trends"] for a in t["industry_assessments"])
+          for t in registry["trends"]:
+              for a in t["industry_assessments"]:
+                  episodes = a["industry_lifecycle"]["episodes"]
+                  if len(episodes) != 1:
+                      assert a["industry_code"] == "S730204" and len(episodes) == 2
+                      assert episodes[0]["d123_decision"] == "NOT_CONFIRMED"
+                      assert episodes[1]["episode_id"] == "S730204#2026-12-02"
+                      a["industry_lifecycle"]["episodes"] = episodes[-1:]
+          registry["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
+          registry["scan_audit"].pop("sw3_same_day_cutover", None)
+          registry.pop("invalidated_history", None)
+          p.write_text(json.dumps(registry, ensure_ascii=False), encoding="utf-8")
+          assert h.read_bytes() == handoff
+          print("FROZEN_UPSTREAM_INDEPENDENT_FIXTURE_PASS")
+          PY
           python scripts/build_history.py
           python scripts/build_bridge.py
           python - <<'PY'

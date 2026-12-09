@@ -12,6 +12,35 @@ from validate_theme_handoff_routes import check_theme_routes
 import intraday_focus_trial as focus
 
 
+def independent_route(registry, handoff):
+    from scripts.industry_lifecycle import industry_route_lifecycle
+    day = registry["trade_date"]
+    registry["schema_version"] = 2
+    registry["scan_audit"].update(sw3_lifecycle_contract="SW3_V1", active_research_contract="ACTIVE_ONLY_V1")
+    for t in registry["trends"]:
+        t["market_state"] = "趋势确认"
+        t.setdefault("episode_id", t["trend_name"] + "#" + day)
+        t.setdefault("industry_assessments", [])
+        if t["industry_assessments"] and "industry_codes" not in t:
+            t["industry_codes"] = [a["industry_code"] for a in t["industry_assessments"]]
+            t["industry_names"] = [a["industry_name"] for a in t["industry_assessments"]]
+        if not t["industry_assessments"]:
+            t["industry_assessments"] = [{"industry_code": c, "industry_name": n,
+                "market_state": "趋势确认", "benefit_level": "CORE"}
+                for c, n in zip(t["industry_codes"], t["industry_names"])]
+        for row in t["industry_assessments"]:
+            row["industry_lifecycle"] = {"episodes": [{
+                "episode_id": row["industry_code"] + "#" + day,
+                "d123_stage": "D1", "d123_decision": "CONFIRMED" if row["market_state"] == "趋势确认" else "PENDING",
+                "d123_decision_trade_date": day if row["market_state"] == "趋势确认" else None}]}
+    for signal in handoff["signals"]:
+        t = next(t for t in registry["trends"] if t["trend_name"] == signal["trend_name"])
+        signal.update(market_state="趋势确认", theme_market_state=t["market_state"],
+                      industry_display_names=[t["trend_name"] + " - " + n for n in signal["industry_names"]],
+                      industry_lifecycles=[industry_route_lifecycle(a) for a in t["industry_assessments"] if a["industry_code"] in signal["industry_codes"]])
+    return handoff, registry
+
+
 def fixtures():
     handoff = {
         "schema_version": 1, "result_kind": "a_share_trend_handoff",
@@ -38,6 +67,8 @@ def fixtures():
              "priority_rank": 1,
              "industry_codes": ["S110101", "S110502"],
              "industry_names": ["种子", "粮油加工"]}]}
+    registry["scan_audit"] = {"full_market_scan_completed": True, "state_migration_gate": {"mode": "full_close", "current_trade_date": registry["trade_date"]}}
+    independent_route(registry, handoff)
     return handoff, index, registry
 
 
@@ -58,12 +89,16 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         handoff["signals"][0]["industry_names"].append("粮食种植")
         registry["trends"][0]["industry_codes"].append("S110102")
         registry["trends"][0]["industry_names"].append("粮食种植")
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         self.assertEqual(check_theme_routes(handoff, index, registry)["unique_industry_count"], 3)
 
     def test_unknown_code_is_never_published(self):
         handoff, index, registry = fixtures()
         handoff["signals"][0]["industry_codes"][1] = "S999999"
         registry["trends"][0]["industry_codes"][1] = "S999999"
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         with self.assertRaisesRegex(ValueError, "no_universe_industry_code"):
             check_theme_routes(handoff, index, registry)
 
@@ -71,6 +106,8 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         handoff, index, registry = fixtures()
         handoff["signals"][0]["industry_names"][1] = "种子"
         registry["trends"][0]["industry_names"][1] = "种子"
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         with self.assertRaisesRegex(ValueError, "industry_name_code_mismatch"):
             check_theme_routes(handoff, index, registry)
 
@@ -84,13 +121,16 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         handoff["signals"][0]["industry_names"].append("种子")
         registry["trends"][0]["industry_codes"].append("S110101")
         registry["trends"][0]["industry_names"].append("种子")
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         with self.assertRaisesRegex(ValueError, "duplicate"):
             check_theme_routes(handoff, index, registry)
 
     def test_registry_and_handoff_must_match(self):
         handoff, index, registry = fixtures()
         registry["trends"][0]["industry_codes"] = ["S110101"]
-        with self.assertRaisesRegex(ValueError, "registry_route_mismatch"):
+        registry["trends"][0]["industry_assessments"] = registry["trends"][0]["industry_assessments"][:1]
+        with self.assertRaisesRegex(ValueError, "publication_pair_invalid"):
             check_theme_routes(handoff, index, registry)
 
     def test_new_route_can_contain_only_verified_confirmed_subset(self):
@@ -113,6 +153,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         ]
         h["signals"][0]["industry_codes"] = ["S110101"]
         h["signals"][0]["industry_names"] = ["种子"]
+        independent_route(r, h)
         self.assertEqual(check_theme_routes(h, idx, r)["unique_industry_count"], 1)
         h["signals"][0]["industry_codes"].append("S110502")
         h["signals"][0]["industry_names"].append("粮油加工")
@@ -131,6 +172,8 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         }
         r["trends"][0]["in_new_position_priority"] = False
         h["signals"] = []
+        independent_route(r, h)
+        r["trends"][0]["priority_exclusion_reason"] = "本轮无新仓方向，保留独立确认行业观察"
         self.assertEqual(
             check_theme_routes(h, {}, r)["status"], "NO_ELIGIBLE_CONFIRMED_TREND")
         with self.assertRaisesRegex(ValueError, "registry_required_for_verified_handoff"):
@@ -197,6 +240,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                                                   "trend_state": "T1", "market_state": "趋势确认",
                                                   "industry_codes": ["S110101"],
                                                   "industry_names": ["种子"]}]}
+        independent_route(registry, sector)
         from trend_buy_handoff import TOP1_POLICY, project
         stock = {"code": "600105", "company_name": "测试公司", "industry_code": "S110101",
                  "industry_name": "种子", "trend_name": "测试方向", "market_state": "趋势确认",
@@ -248,6 +292,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                 # Valid empty sector pair cannot resurrect the same-date old buy list.
                 empty_registry = copy.deepcopy(registry)
                 empty_registry["trends"][0]["in_new_position_priority"] = False
+                empty_registry["trends"][0]["priority_exclusion_reason"] = "本轮无新仓方向，保留独立确认行业观察"
                 write("trend_registry.json", empty_registry)
                 write("trend_handoff.json", {**sector, "signals": []})
                 empty = focus.baseline(day)

@@ -168,11 +168,11 @@
 
 **`industry_assessments`是唯一行业级身份与受益门槛**：每条候选或确认主题必须覆盖本主题每个`industry_code/name`，包含`benefit_level`（`CORE`/`DIRECT`/`RELATED`/`UNVERIFIED`）、独立`market_state`、有效行业当轮`evidence_trade_date`、可追溯`benefit_reason`与`market_reason`；只有`CORE/DIRECT`能被评为已确认受益行业，`RELATED/UNVERIFIED`可保留观察或候选但不得混入股票handoff。第一次发现的观察可只保留未核实行业映射，不强行填直接受益。
 
-**三级行业独立D1–D3（主题识别规则不变）**：`industry_assessments[]`记录`industry_lifecycle.episodes[]`，以真实`industry_code#trigger_trade_date`作为独立episode身份；**同一SW3在不同主题映射中市场状态和历史记录必须一致**，但受益级别可以因主题而不同。每个新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、结论日`d123_decision_trade_date`。执行第2.2节统一验证期限，冻结行业确认结果与结论日，实时市场状态独立复核。新首次确认需`confirmation_evidence`按同一行业代码分别提供`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`和`RELATIVE_STRENGTH`等当日可得SUPPORT证据；程序验证结构、来源和日期，研究模型负责核实事实。行业内小样本仍按原有相同证据标准审查，不能因样本少降低阈值，不要求不同三级行业同步上涨。
+**三级行业独立D1–D3（主题识别规则不变）**：`industry_assessments[]`的`industry_lifecycle.episodes[]`仅保留本轮独立episode，以真实`industry_code#trigger_trade_date`作为独立episode身份；**同一SW3在不同主题映射中市场状态和历史记录必须一致**，但受益级别可以因主题而不同。每个新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、结论日`d123_decision_trade_date`。执行第2.2节统一验证期限，冻结行业确认结果与结论日，实时市场状态独立复核。新首次确认需`confirmation_evidence`按同一行业代码分别提供`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`和`RELATIVE_STRENGTH`等当日可得SUPPORT证据；程序验证结构、来源和日期，研究模型负责核实事实。行业内小样本仍按原有相同证据标准审查，不能因样本少降低阈值，不要求不同三级行业同步上涨。
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`，且存在已审计独立确认结论或可信的既有确认截面的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备**入选资格**，但不会自动获得优先名次；保留原本通常0—3个优先研究方向的选择机制，存在合格行业却未入选时用 `priority_exclusion_reason` 记录本轮理由。无合格行业时`in_new_position_priority=false`，不得产生该主题信号。handoff保留 `schema_version=1`、主题名及按原顺序排列的 `industry_codes/names`；另以 `industry_display_names` 呈现「主题 - 三级行业」，以 `industry_lifecycles` 如实传递行业D阶段、判定、真实episode身份与存量来源。交接信号的 `market_state` 表示**已路由子行业确认**，`theme_market_state` 保留父主题状态；候选与观察的三级行业不得进入股票handoff，外围受益或未经核验行业也不得送入下游。主题D3未确认而确有已审计的确认子行业时，可仅作为该行业研究容器存续；最后一个确认子行业不再有效时，仍按原D3退出规则处理。
+**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`，且存在已审计的独立确认结论的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备**入选资格**，但不会自动获得优先名次；保留原本通常0—3个优先研究方向的选择机制，存在合格行业却未入选时用 `priority_exclusion_reason` 记录本轮理由。无合格行业时`in_new_position_priority=false`，不得产生该主题信号。handoff保留 `schema_version=1`、主题名及按原顺序排列的 `industry_codes/names`；另以 `industry_display_names` 呈现「主题 - 三级行业」，以 `industry_lifecycles` 如实传递行业D阶段、判定、真实episode身份。交接信号的 `market_state` 表示**已路由子行业确认**，`theme_market_state` 保留父主题状态；候选与观察的三级行业不得进入股票handoff，外围受益或未经核验行业也不得送入下游。主题D3未确认而确有已审计的确认子行业时，可仅作为该行业研究容器存续；最后一个确认子行业不再有效时，仍按原D3退出规则处理。
 
 `research/trend_handoff.json` 是独立的下游交接文件，不是趋势条目字段；其方向、排序和行业范围必须来自同轮已校验的正式账本，不得在交接时重新判断市场状态或调整研究选择。
 
@@ -228,8 +228,6 @@ python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --h
 **同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；必须同步重算及成对校验`research/trend_handoff.json`，不得另存影子文件冒充唯一正式源，也不强制等待第二天。
 
 此模式在发布Gate中使用`scan_audit.same_day_revisions[]`保留每次修订的源Registry blob SHA、原生成时刻、真实修订时刻、具体修订原因及有来源的当日证据；沿用当日首次发布的`state_migration_gate`、独立发现冻结时点、episode身份及此前state_history，不擦除或伪造18:30首次发布历史。当天纠正已有状态时增加同日修订事件，但**不把它冒称为另一个交易日的D2/D3复核**。
-
-若仅纠正可由原始已核验行业历史确定性计算的有效D阶段、期限退出和报告投影，不改变原始市场判断、发现、排名或历史，允许同日修订条目记录 `industry_review_results`（由 `industry_review_records` 计算并严格校验）、`changes=[]`，同时更新时间及配对发布，不新增交易日事件。
 
 跨到下一北京时间自然日，禁止再用同日模式追写旧日榜单，下一有效收盘仍按原full_close跨日迁移；如当天新增或删除正式episode，原则上必须另作完整独立发现与退出审计，不得利用简化同日纠正流程绕过Gate。
 

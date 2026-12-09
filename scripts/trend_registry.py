@@ -4,10 +4,10 @@ import re
 from datetime import datetime, timezone, timedelta
 
 try:
-    from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
     from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 except ModuleNotFoundError:
-    from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active, industry_review_records
+    from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
     from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
@@ -88,8 +88,8 @@ def _valid_evidence(e, after_day):
         and day <= after_day
         and isinstance(e.get("source"), str) and SOURCE.fullmatch(e["source"]) is not None
         and isinstance(e.get("finding"), str) and len(e["finding"].strip()) >= 10
-        and not (day >= "2026-11-10" and _pseudo_counter_gap(e))
-        and not (day == after_day and day >= "2026-11-18"
+        and not _pseudo_counter_gap(e)
+        and not (day == after_day
                  and e.get("direction") == "COUNTER"
                  and e.get("dimension") in {"MARKET_STRUCTURE", "MARKET_BREADTH",
                                            "RELATIVE_STRENGTH"}
@@ -127,18 +127,7 @@ def _market_state_evidence(evidence, direction, since, require_confirmation=Fals
 
 # Prospective research-decision audit. Checks provenance and internal consistency;
 # it cannot verify real-world catalyst truth or profitability.
-RESEARCH_GATE_FROM = "2026-10-27"
-INDUSTRY_ROUTE_FROM = "2026-11-23"
 SW3_CONTRACT = "SW3_V1"
-
-def _sw3_enabled(registry):
-    scan = registry.get("scan_audit") if isinstance(registry, dict) else None
-    return (
-        isinstance(registry, dict)
-        and registry.get("trade_date", "") >= INDUSTRY_ROUTE_FROM
-        and isinstance(scan, dict)
-        and scan.get("sw3_lifecycle_contract") == SW3_CONTRACT
-    )
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -148,7 +137,6 @@ BEIJING = timezone(timedelta(hours=8))
 # Requiring a foreign *same-calendar-day* settlement would systematically
 # erase eligible trends. This only verifies shape / point-in-time provenance;
 # the research model still has to judge the economic and price evidence.
-COMMODITY_REVIEW_FROM = "2026-10-29"
 COMMODITY_MARKET_BLOCKERS = {
     "NO_VERIFIABLE_COMPLETED_PRICES",
     "MULTI_SESSION_PRICE_STRUCTURE_INSUFFICIENT",
@@ -161,7 +149,7 @@ COMMODITY_MARKET_BLOCKERS = {
 
 def _commodity_price_review_errors(item, day):
     episode = item.get("episode_id", "unknown")
-    if item.get("trend_basis") != "COMMODITY" or day < COMMODITY_REVIEW_FROM:
+    if item.get("trend_basis") != "COMMODITY":
         return []
     errors = []
     audit = item.get("confirmation_audit") or {}
@@ -358,27 +346,25 @@ def _research_audit_errors(item, day, prior=None):
         if not isinstance(sufficient, str) or not DAY.fullmatch(sufficient) or sufficient > day:
             errors.append(f"{episode}:first_sufficient_evidence_date_missing")
     # Prospective evidence quality only: never rewrite or invalidate old closes.
-    if day >= "2026-11-18":
-        if _positive_only_market_snapshot(audit.get("strongest_counter")):
-            errors.append(f"{episode}:positive_snapshot_as_strongest_counter")
-        if (item.get("market_state") != "趋势确认" and
-                audit.get("specific_blocker", "").strip() ==
-                "仍需更多有效收盘承接、产业盈利传导与核心行业广度的共同确认。"):
-            errors.append(f"{episode}:generic_confirmation_blocker")
-        for evidence in item.get("contrary_evidence") or []:
-            if (isinstance(evidence, dict) and evidence.get("trade_date") == day
-                    and evidence.get("direction") == "COUNTER"
-                    and evidence.get("dimension") in {
-                        "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}
-                    and _positive_only_market_snapshot(evidence.get("finding"))):
-                errors.append(f"{episode}:positive_market_snapshot_as_counter")
+    if _positive_only_market_snapshot(audit.get("strongest_counter")):
+        errors.append(f"{episode}:positive_snapshot_as_strongest_counter")
+    if (item.get("market_state") != "趋势确认" and
+            audit.get("specific_blocker", "").strip() ==
+            "仍需更多有效收盘承接、产业盈利传导与核心行业广度的共同确认。"):
+        errors.append(f"{episode}:generic_confirmation_blocker")
+    for evidence in item.get("contrary_evidence") or []:
+        if (isinstance(evidence, dict) and evidence.get("trade_date") == day
+                and evidence.get("direction") == "COUNTER"
+                and evidence.get("dimension") in {
+                    "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}
+                and _positive_only_market_snapshot(evidence.get("finding"))):
+            errors.append(f"{episode}:positive_market_snapshot_as_counter")
     # Keep frozen historical findings untouched; check new counters only.
-    if day >= "2026-11-10":
-        for evidence in item.get("contrary_evidence") or []:
-            if (isinstance(evidence, dict)
-                    and evidence.get("trade_date", "") >= "2026-11-10"
-                    and _pseudo_counter_gap(evidence)):
-                errors.append(f"{episode}:missing_proof_mislabeled_counter")
+    for evidence in item.get("contrary_evidence") or []:
+        if (isinstance(evidence, dict)
+                and evidence.get("trade_date") == day
+                and _pseudo_counter_gap(evidence)):
+            errors.append(f"{episode}:missing_proof_mislabeled_counter")
     errors.extend(_commodity_price_review_errors(item, day))
     return errors
 
@@ -516,18 +502,13 @@ def _surge_review_errors(item, previous, day):
 def _d123_stage_errors(item, previous, day):
     """D3 is a terminal yes/no verdict, NOT another ongoing tracking phase.
 
-    Market-state monitoring continues separately after a D3 verdict. A historical
-    D3 reconstruction is permitted only when an actual published close records
-    the non-confirmed/confirmed state; never manufacture a historical matrix.
+    Market-state monitoring continues separately after a confirmed verdict.
     """
     episode = item.get("episode_id", "unknown")
     stage = item.get("d123_stage")
     prior_stage = previous.get("d123_stage") if isinstance(previous, dict) else None
-    if stage is None and prior_stage is None:
-        if (previous is None and day >= "2026-10-28" and
-                (item.get("confirmation_audit") or {}).get("discovery_basis") == "ONE_DAY_SURGE"):
-            return [f"{episode}:d123_stage_missing"]
-        return []
+    if stage is None or (previous is not None and prior_stage is None):
+        return [f"{episode}:d123_stage_missing"]
     errors = []
     if stage not in {"D1", "D2", "D3"}:
         return [f"{episode}:d123_stage_invalid"]
@@ -556,63 +537,27 @@ def _d123_stage_errors(item, previous, day):
                 or not isinstance(trigger, str) or decision_day < trigger or decision_day > day):
             errors.append(f"{episode}:d123_final_date_invalid")
     backfill = item.get("d123_backfill_audit")
-    if prior_stage is None:
+    if backfill is not None:
+        errors.append(f"{episode}:historical_backfill_not_allowed")
+    if previous is None:
         if stage == "D1":
-            if day >= "2026-10-28":
-                initial = item.get("initial_discovery_basis")
-                trigger_evidence = item.get("d123_trigger_evidence")
-                if initial not in {"ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
-                                   "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE"} or (
-                        initial != (item.get("confirmation_audit") or {}).get("discovery_basis")):
-                    errors.append(f"{episode}:initial_discovery_basis_missing_or_mismatch")
-                if (not _valid_evidence(trigger_evidence, day) or
-                        trigger_evidence.get("trade_date") != day or
-                        trigger_evidence.get("direction") != "SUPPORT" or
-                        trigger_evidence.get("dimension") not in {
-                            "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH",
-                            "COMMODITY_ANCHOR", "MAJOR_CATALYST"}):
-                    errors.append(f"{episode}:fresh_d1_trigger_missing")
+            initial = item.get("initial_discovery_basis")
+            trigger_evidence = item.get("d123_trigger_evidence")
+            if initial not in {"ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
+                               "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE"} or (
+                    initial != (item.get("confirmation_audit") or {}).get("discovery_basis")):
+                errors.append(f"{episode}:initial_discovery_basis_missing_or_mismatch")
+            if (not _valid_evidence(trigger_evidence, day) or
+                    trigger_evidence.get("trade_date") != day or
+                    trigger_evidence.get("direction") != "SUPPORT" or
+                    trigger_evidence.get("dimension") not in {
+                        "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH",
+                        "COMMODITY_ANCHOR", "MAJOR_CATALYST"}):
+                errors.append(f"{episode}:fresh_d1_trigger_missing")
             if trigger != day:
                 errors.append(f"{episode}:d123_first_day_mismatch")
         else:
-            if (not isinstance(backfill, dict) or
-                    backfill.get("asof_trade_date") != day or
-                    backfill.get("basis") != "FORMAL_REGISTRY_SESSION_HISTORY" or
-                    backfill.get("first_formal_trade_date") != item.get("first_seen_trade_date") or
-                    backfill.get("first_formal_trade_date") != trigger or
-                    not isinstance(backfill.get("source"), str) or
-                    SOURCE.fullmatch(backfill["source"]) is None or
-                    not isinstance(backfill.get("review_gap"), str) or
-                    len(backfill["review_gap"].strip()) < 12):
-                errors.append(f"{episode}:d123_legacy_backfill_provenance_missing")
-            history = item.get("state_history") or []
-            sessions = {day}
-            for row in history:
-                if isinstance(row, dict):
-                    dt = row.get("trade_date")
-                    if isinstance(dt, str) and DAY.fullmatch(dt) and (
-                            isinstance(trigger, str) and trigger <= dt <= day):
-                        sessions.add(dt)
-            required = {"D2": 2, "D3": 3}.get(stage, 1)
-            if len(sessions) < required or trigger not in sessions:
-                errors.append(f"{episode}:d123_legacy_sessions_insufficient")
-            if stage == "D3":
-                # Ground retrospective yes/no strictly in the *published* D3
-                # market-state record, never in a guessed follow-up result.
-                third = sorted(sessions)[2] if len(sessions) >= 3 else None
-                state_rows = [x for x in history if isinstance(x, dict) and
-                              x.get("trade_date") == decision_day]
-                hist_state = state_rows[-1].get("to") if state_rows else None
-                if (third != decision_day or
-                        not isinstance(backfill, dict) or
-                        backfill.get("d3_published_market_state") != hist_state or
-                        not isinstance(backfill.get("d3_registry_commit_sha"), str) or
-                        SHA.fullmatch(backfill["d3_registry_commit_sha"]) is None or
-                        hist_state not in TRACK or
-                        (decision == "CONFIRMED") != (hist_state == "趋势确认")):
-                    errors.append(f"{episode}:d123_legacy_d3_verdict_unsubstantiated")
-            elif decision == "CONFIRMED" and decision_day != day:
-                errors.append(f"{episode}:d123_legacy_d2_verdict_unsubstantiated")
+            errors.append(f"{episode}:new_cycle_must_start_d1")
     else:
         if previous.get("initial_discovery_basis") != item.get("initial_discovery_basis"):
             errors.append(f"{episode}:initial_discovery_basis_rewritten")
@@ -652,8 +597,7 @@ def _d123_terminal_exit_errors(review, prior, day):
     episode = prior.get("episode_id", "unknown")
     errors = []
     old_stage, old_decision = prior.get("d123_stage"), prior.get("d123_decision")
-    if not ((old_stage == "D2" and old_decision == "PENDING") or
-            (old_stage == "D3" and old_decision == "NOT_CONFIRMED")):
+    if not (old_stage == "D2" and old_decision == "PENDING"):
         return [f"{episode}:d3_timeout_prior_stage_invalid"]
     if review.get("proposed_market_state") != "失效":
         errors.append(f"{episode}:d3_timeout_exit_state_invalid")
@@ -669,8 +613,6 @@ def _d123_terminal_exit_errors(review, prior, day):
         errors.append(f"{episode}:d3_timeout_verdict_invalid")
     if old_stage == "D2" and virtual.get("d123_decision_trade_date") != day:
         errors.append(f"{episode}:d3_timeout_verdict_not_current")
-    if old_stage == "D3" and virtual.get("d123_decision_trade_date") != prior.get("d123_decision_trade_date"):
-        errors.append(f"{episode}:d3_timeout_legacy_verdict_rewritten")
     if not isinstance(final.get("confirmation_audit"), dict):
         errors.append(f"{episode}:d3_timeout_research_snapshot_missing")
     else:
@@ -727,15 +669,6 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
     checkpoint and are deliberately not covered by this correction path.
     """
     import copy
-    # Same-day repair of an independently frozen discovery that an old D3
-    # clean-up incorrectly deferred: additions require a separate strict Gate.
-    prev_entries = previous.get("trends")
-    next_entries = proposed.get("trends")
-    if isinstance(prev_entries, list) and isinstance(next_entries, list) and (
-            [x.get("episode_id") for x in prev_entries if isinstance(x, dict)] !=
-            [x.get("episode_id") for x in next_entries if isinstance(x, dict)]):
-        return _same_day_frozen_d1_correction_errors(
-            previous, proposed, source_sha, snapshot, sector_audit)
     errors = []
     day = previous.get("trade_date")
     if not isinstance(day, str) or DAY.fullmatch(day) is None:
@@ -793,24 +726,6 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
             raise ValueError("time sequence")
     except (KeyError, TypeError, ValueError, OverflowError):
         errors.append("same_day_revision_time_invalid")
-    if revision.get("industry_review_results") is not None:
-        # A corrected deterministic lifecycle interpretation does not change
-        # the original research, session history, market states or ranking.
-        old_body, new_body = copy.deepcopy(previous), copy.deepcopy(proposed)
-        old_body.pop("generated_at", None)
-        new_body.pop("generated_at", None)
-        old_body["scan_audit"].pop("same_day_revisions", None)
-        new_body["scan_audit"].pop("same_day_revisions", None)
-        if old_body != new_body or revision.get("changes") != []:
-            errors.append("industry_review_revision_changed_original_research")
-        if revision.get("industry_review_results") != industry_review_records(previous):
-            errors.append("industry_review_revision_results_mismatch")
-        if not _sw3_enabled(previous):
-            errors.append("industry_review_revision_requires_industry_lifecycle")
-        return errors
-    sw3_enabled = _sw3_enabled(proposed)
-    if _sw3_enabled(previous) != sw3_enabled:
-        errors.append("same_day_sw3_contract_cannot_change")
     prev_trends, new_trends = previous.get("trends"), proposed.get("trends")
     if not isinstance(prev_trends, list) or not isinstance(new_trends, list) or (
             not all(isinstance(t, dict) for t in prev_trends + new_trends)):
@@ -863,18 +778,13 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
             errors.append(str(eid) + ":same_day_history_event_missing")
         if cur.get("market_state") not in TRACK or cur.get("lifecycle_status") == "已失效":
             errors.append(str(eid) + ":same_day_invalid_market_or_priority")
-        if not sw3_enabled:
-            if (cur.get("market_state") == "观察" and cur.get("in_new_position_priority") is True
-                    or cur.get("market_state") != "趋势确认" and cur.get("in_new_position_priority") is True):
-                errors.append(str(eid) + ":same_day_invalid_market_or_priority")
-        else:
-            has_eligible = bool(_confirmed_sw3_assessments(cur)) and cur.get("lifecycle_status") != "已失效"
-            if cur.get("in_new_position_priority") is True and not has_eligible:
-                errors.append(str(eid) + ":same_day_industry_priority_ineligible")
-            if has_eligible and cur.get("in_new_position_priority") is not True and (
-                    not isinstance(cur.get("priority_exclusion_reason"), str)
-                    or len(cur["priority_exclusion_reason"].strip()) < 12):
-                errors.append(str(eid) + ":same_day_industry_priority_exclusion_unexplained")
+        has_eligible = bool(_confirmed_sw3_assessments(cur)) and cur.get("lifecycle_status") != "已失效"
+        if cur.get("in_new_position_priority") is True and not has_eligible:
+            errors.append(str(eid) + ":same_day_industry_priority_ineligible")
+        if has_eligible and cur.get("in_new_position_priority") is not True and (
+                not isinstance(cur.get("priority_exclusion_reason"), str)
+                or len(cur["priority_exclusion_reason"].strip()) < 12):
+            errors.append(str(eid) + ":same_day_industry_priority_exclusion_unexplained")
         if cur.get("trend_state") != old.get("trend_state"):
             errors.append(str(eid) + ":same_day_industry_stage_changed")
         audit = cur.get("confirmation_audit") or {}
@@ -886,17 +796,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                              "d123_decision", "d123_decision_trade_date",
                              "d123_backfill_audit"))
         if phase_changed:
-            historical_fix = (
-                day == "2026-10-27" and
-                old.get("d123_stage") == "POST_D3" and
-                old.get("d123_decision") == "UNVERIFIED" and
-                cur.get("d123_stage") == "D3" and
-                cur.get("d123_decision") in {"CONFIRMED", "NOT_CONFIRMED"} and
-                cur.get("d123_trigger_trade_date") == old.get("d123_trigger_trade_date"))
-            if old.get("d123_stage") is None or historical_fix:
-                errors.extend(_d123_stage_errors(cur, None, day))
-            else:
-                errors.append(str(eid) + ":same_day_d123_stage_or_verdict_changed")
+            errors.append(str(eid) + ":same_day_d123_stage_or_verdict_changed")
         assessments = cur.get("industry_assessments")
         if not isinstance(assessments, list) or (
                 len(assessments) != len(cur.get("industry_codes") or [])):
@@ -904,17 +804,16 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
         else:
             for row in assessments:
                 prior_row = previous_industry_by_code.get(row.get("industry_code")) if isinstance(row, dict) else None
-                frozen_exit = (sw3_enabled and prior_row is not None
+                frozen_exit = (prior_row is not None
                                and not industry_tracking_active(prior_row) and row == prior_row)
                 if not isinstance(row, dict) or (row.get("evidence_trade_date") != day and not frozen_exit) or (
                         row.get("market_state") not in TRACK):
                     errors.append(str(eid) + ":same_day_sw3_assessments_invalid")
                     break
-                if sw3_enabled:
-                    errors.extend(validate_industry_lifecycle(
-                        row, previous_industry_by_code.get(row.get("industry_code")),
-                        day, same_day=True
-                    ))
+                errors.extend(validate_industry_lifecycle(
+                    row, previous_industry_by_code.get(row.get("industry_code")),
+                    day, same_day=True
+                ))
         if cur.get("surge_followup") != old.get("surge_followup"):
             errors.append(str(eid) + ":same_day_surge_history_rewritten")
         info = change_by_id.get(eid)
@@ -957,198 +856,34 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
     if proposed.get("invalidated_history") != previous.get("invalidated_history") or (
             proposed.get("recheck_queue") != previous.get("recheck_queue")):
         errors.append("same_day_close_history_or_queue_rewritten")
-    if sw3_enabled:
-        seen_industries = {}
-        for theme in new_trends:
-            for row in theme.get("industry_assessments", []) or []:
-                if not isinstance(row, dict):
-                    continue
-                code = row.get("industry_code")
-                prior_row = seen_industries.get(code)
-                if prior_row is not None and (
-                    prior_row.get("market_state") != row.get("market_state")
-                    or prior_row.get("industry_lifecycle") != row.get("industry_lifecycle")
-                ):
-                    errors.append(f"{code}:same_day_cross_theme_industry_state_mismatch")
-                else:
-                    seen_industries[code] = row
+    seen_industries = {}
+    for theme in new_trends:
+        for row in theme.get("industry_assessments", []) or []:
+            if not isinstance(row, dict):
+                continue
+            code = row.get("industry_code")
+            prior_row = seen_industries.get(code)
+            if prior_row is not None and (
+                prior_row.get("market_state") != row.get("market_state")
+                or prior_row.get("industry_lifecycle") != row.get("industry_lifecycle")
+            ):
+                errors.append(f"{code}:same_day_cross_theme_industry_state_mismatch")
+            else:
+                seen_industries[code] = row
     return errors
 
 
-
-def _same_day_frozen_d1_correction_errors(previous, proposed, source_sha,
-                                          snapshot=None, sector_audit=None):
-    """Strict exception: restore an already independently frozen D1 discovery.
-
-    Never allow a second run of D1/D2, a new research winner, or mutation of the
-    original full-close audit. The first publish remains visible in Git history.
-    """
-    import copy
-    errors = []
-    day = previous.get("trade_date")
-    if not isinstance(day, str) or not DAY.fullmatch(day) or day != proposed.get("trade_date"):
-        return ["same_day_d1_invalid_date"]
-    if datetime.now(BEIJING).date().isoformat() != day:
-        errors.append("same_day_revision_only_allowed_on_trade_date")
-    if not isinstance(source_sha, str) or not SHA.fullmatch(source_sha):
-        errors.append("invalid_previous_blob_sha")
-    if (previous.get("schema_version") != 2 or proposed.get("schema_version") != 2 or
-            previous.get("result_kind") != "a_share_trend_registry" or
-            proposed.get("result_kind") != "a_share_trend_registry" or
-            previous.get("status") != "COMPLETE" or proposed.get("status") != "COMPLETE"):
-        errors.append("same_day_registry_contract_invalid")
-    if snapshot is not None and (snapshot.get("trade_date") != day or
-                                 snapshot.get("point_in_time_eligible") is not True or
-                                 snapshot.get("auxiliary_only") is not True):
-        errors.append("snapshot_invalid")
-    if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
-        errors.append("sector_audit_invalid")
-    old_scan, new_scan = previous.get("scan_audit"), proposed.get("scan_audit")
-    if not isinstance(old_scan, dict) or not isinstance(new_scan, dict):
-        return errors + ["same_day_scan_audit_missing"]
-    if old_scan.get("full_market_scan_completed") is not True or (
-            not isinstance(old_scan.get("independent_discovery_frozen_at"), str)):
-        errors.append("same_day_original_discovery_not_frozen")
-    old_copy, new_copy = copy.deepcopy(old_scan), copy.deepcopy(new_scan)
-    old_revisions = old_copy.pop("same_day_revisions", [])
-    new_revisions = new_copy.pop("same_day_revisions", [])
-    if new_copy != old_copy:
-        errors.append("same_day_original_close_audit_rewritten")
-    if (not isinstance(old_revisions, list) or not isinstance(new_revisions, list) or
-            new_revisions[:-1] != old_revisions or
-            len(new_revisions) != len(old_revisions) + 1 or
-            not isinstance(new_revisions[-1], dict)):
-        return errors + ["same_day_revision_audit_missing_or_rewritten"]
-    revision = new_revisions[-1]
-    if revision.get("previous_registry_blob_sha") != source_sha:
-        errors.append("same_day_revision_baseline_sha_mismatch")
-    if revision.get("previous_generated_at") != previous.get("generated_at"):
-        errors.append("same_day_revision_parent_time_mismatch")
-    if not isinstance(revision.get("reason"), str) or len(revision["reason"].strip()) < 15:
-        errors.append("same_day_revision_reason_missing")
-    try:
-        original_at = datetime.fromisoformat(previous["generated_at"])
-        revised_at = datetime.fromisoformat(revision["revised_at"])
-        proposed_at = datetime.fromisoformat(proposed["generated_at"])
-        if (any(t.tzinfo is None or t.utcoffset() is None
-                for t in (original_at, revised_at, proposed_at)) or
-                not original_at < revised_at == proposed_at or
-                revised_at.astimezone(BEIJING).date().isoformat() != day or
-                revised_at > datetime.now(BEIJING)):
-            raise ValueError("invalid revision time")
-    except (TypeError, ValueError, KeyError, OverflowError):
-        errors.append("same_day_revision_time_invalid")
-    old_items, next_items = previous.get("trends"), proposed.get("trends")
-    if (not isinstance(old_items, list) or not isinstance(next_items, list) or
-            not all(isinstance(t, dict) for t in old_items + next_items)):
-        return errors + ["same_day_trends_invalid"]
-    if len(next_items) <= len(old_items) or next_items[:len(old_items)] != old_items:
-        return errors + ["same_day_original_trends_rewritten_or_no_addition"]
-    added = next_items[len(old_items):]
-    ids = [t.get("episode_id") for t in next_items]
-    names = [t.get("trend_name") for t in next_items]
-    if len(set(ids)) != len(ids) or len(set(names)) != len(names):
-        errors.append("same_day_duplicate_trend_identity")
-    if (proposed.get("invalidated_history") != previous.get("invalidated_history") or
-            proposed.get("recheck_queue") != previous.get("recheck_queue")):
-        errors.append("same_day_close_history_or_queue_rewritten")
-    if revision.get("changes") not in ([], None):
-        errors.append("same_day_addition_cannot_modify_existing_episodes")
-    appended_audits = revision.get("new_episodes")
-    if not isinstance(appended_audits, list) or len(appended_audits) != len(added):
-        return errors + ["same_day_new_d1_audit_missing"]
-    by_audit = {x.get("episode_id"): x for x in appended_audits if isinstance(x, dict)}
-    if len(by_audit) != len(added) or set(by_audit) != {t.get("episode_id") for t in added}:
-        errors.append("same_day_new_d1_audit_coverage_mismatch")
-    original_candidates = old_scan.get("candidate_disposition_audit") or []
-    exits = (old_scan.get("state_migration_gate") or {}).get("exits") or []
-    for item in added:
-        name, eid = item.get("trend_name"), item.get("episode_id")
-        audit = by_audit.get(eid) or {}
-        independent = next((c for c in original_candidates if isinstance(c, dict) and
-                            c.get("candidate_name") == name and
-                            c.get("origin") == "MODEL_INDEPENDENT" and
-                            c.get("decision") == "D3_EXIT_NEW_TRIGGER_DEFERRED"), None)
-        prior_id = audit.get("prior_exited_episode_id")
-        prior = next((e for e in exits if isinstance(e, dict) and
-                      e.get("episode_id") == prior_id and
-                      e.get("exit_reason_code") == "D3_NOT_CONFIRMED"), None)
-        final = (prior or {}).get("d123_final_audit") or {}
-        if (independent is None or prior is None or
-                not isinstance(prior_id, str) or
-                prior_id != name + "#" + final.get("d123_trigger_trade_date", "") or
-                final.get("d123_decision") != "NOT_CONFIRMED" or
-                not isinstance(final.get("d123_decision_trade_date"), str) or
-                final["d123_decision_trade_date"] >= day or
-                audit.get("original_candidate_name") != name or
-                audit.get("original_candidate_origin") != "MODEL_INDEPENDENT" or
-                audit.get("original_candidate_decision") != "D3_EXIT_NEW_TRIGGER_DEFERRED" or
-                audit.get("initial_independent_discovery_frozen_at") !=
-                    old_scan.get("independent_discovery_frozen_at")):
-            errors.append(str(eid) + ":same_day_d1_not_frozen_prior_exit")
-        if (item.get("episode_id") != episode_key(name, day) or
-                item.get("first_seen_trade_date") != day or
-                item.get("last_verified_trade_date") != day or
-                item.get("market_state") != "观察" or
-                item.get("in_new_position_priority") is not False or
-                item.get("trend_basis") != "A_SHARE" or
-                item.get("lifecycle_status") != "有效" or
-                item.get("initial_discovery_basis") != "ONE_DAY_SURGE" or
-                item.get("d123_stage") != "D1" or
-                item.get("d123_trigger_trade_date") != day or
-                item.get("d123_decision") != "PENDING" or
-                item.get("d123_decision_trade_date") is not None):
-            errors.append(str(eid) + ":same_day_d1_identity_or_qualification_invalid")
-        if not isinstance(item.get("supporting_evidence"), list) or (
-                not item.get("supporting_evidence")):
-            errors.append(str(eid) + ":same_day_d1_evidence_missing")
-        facts = audit.get("evidence")
-        if (not isinstance(facts, list) or len(facts) < 3 or
-                any(not _valid_evidence(f, day) or f.get("trade_date") != day
-                    for f in facts) or
-                not _market_state_evidence(facts, "SUPPORT", "0000-00-00")):
-            errors.append(str(eid) + ":same_day_d1_new_market_evidence_invalid")
-        if item.get("d123_trigger_evidence") != (
-                facts[0] if isinstance(facts, list) and facts else None):
-            errors.append(str(eid) + ":same_day_d1_trigger_audit_mismatch")
-        if (not isinstance(item.get("state_history"), list) or
-                len(item["state_history"]) != 1 or
-                item["state_history"][0].get("trade_date") != day or
-                item["state_history"][0].get("from") is not None or
-                item["state_history"][0].get("to") != "观察"):
-            errors.append(str(eid) + ":same_day_d1_state_history_invalid")
-        assessments = item.get("industry_assessments")
-        if (not isinstance(assessments, list) or
-                len(assessments) != len(item.get("industry_codes") or []) or
-                [a.get("industry_name") for a in assessments if isinstance(a, dict)] !=
-                    item.get("industry_names") or
-                [a.get("industry_code") for a in assessments if isinstance(a, dict)] !=
-                    item.get("industry_codes") or
-                any(not isinstance(a, dict) or a.get("market_state") != "观察" or
-                    a.get("evidence_trade_date") != day for a in assessments)):
-            errors.append(str(eid) + ":same_day_d1_industry_mapping_invalid")
-        if (independent is not None and
-                not set(independent.get("covered_industries") or []).issuperset(
-                    item.get("industry_names") or [])):
-            errors.append(str(eid) + ":same_day_d1_new_industry_not_discovered")
-        errors.extend(_research_audit_errors(item, day, None))
-        errors.extend(_d123_stage_errors(item, None, day))
-        errors.extend(_surge_review_errors(item, None, day))
-    return errors
 
 def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     """Fail closed on unsupported updates or unreviewed exits."""
     errors = []
     before, day = previous.get("trade_date"), proposed.get("trade_date")
-    prior_contract = (previous.get("scan_audit") or {}).get(CONTRACT_FIELD)
-    active_contract = (proposed.get("scan_audit") or {}).get(CONTRACT_FIELD)
-    if active_contract not in (None, ACTIVE_RESEARCH_CONTRACT):
-        return ["active_research_contract_unknown"]
-    if prior_contract == ACTIVE_RESEARCH_CONTRACT and active_contract != prior_contract:
-        return ["active_research_contract_cannot_be_disabled"]
+    for registry in (previous, proposed):
+        scan = registry.get("scan_audit") or {}
+        if (scan.get(CONTRACT_FIELD) != ACTIVE_RESEARCH_CONTRACT
+                or scan.get("sw3_lifecycle_contract") != SW3_CONTRACT):
+            return ["independent_active_contract_required"]
     if isinstance(before, str) and before == day:
-        if active_contract != prior_contract:
-            return ["active_research_contract_requires_cross_day_close"]
         return _same_day_revision_errors(previous, proposed, source_sha,
                                          snapshot=snapshot, sector_audit=sector_audit)
     if previous.get("schema_version") != 2 or proposed.get("schema_version") != 2:
@@ -1168,13 +903,6 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
         errors.append("sector_audit_invalid")
     scan = proposed.get("scan_audit") or {}
-    sw3_enabled = _sw3_enabled(proposed)
-    if _sw3_enabled(previous) and not sw3_enabled:
-        errors.append("sw3_contract_cannot_be_disabled")
-    if scan.get("sw3_lifecycle_contract") not in (None, SW3_CONTRACT):
-        errors.append("sw3_contract_unknown")
-    if scan.get("sw3_lifecycle_contract") == SW3_CONTRACT and day < INDUSTRY_ROUTE_FROM:
-        errors.append("sw3_contract_too_early")
     if scan.get("full_market_scan_completed") is not True:
         errors.append("full_market_scan_incomplete")
     gate = scan.get("state_migration_gate") or {}
@@ -1184,15 +912,12 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         return errors + ["trends_not_list"]
     if not all(isinstance(t, dict) for t in previous["trends"] + proposed["trends"]):
         return errors + ["invalid_trend_entry"]
-    if active_contract == ACTIVE_RESEARCH_CONTRACT:
-        if not sw3_enabled or not _sw3_enabled(previous):
-            return errors + ["active_research_requires_sw3_contract"]
-        try:
-            previous, expected_archive = active_baseline(previous)
-        except (ValueError, TypeError, KeyError, AttributeError) as exc:
-            return errors + ["active_baseline_invalid:" + str(exc)]
-        if gate.get(ARCHIVE_FIELD) != expected_archive:
-            errors.append("active_baseline_archive_mismatch")
+    try:
+        previous, expected_archive = active_baseline(previous)
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        return errors + ["active_baseline_invalid:" + str(exc)]
+    if gate.get(ARCHIVE_FIELD) != expected_archive:
+        errors.append("active_baseline_archive_mismatch")
     names = [t.get("trend_name") for t in proposed["trends"]]
     ids = [t.get("episode_id") for t in proposed["trends"]]
     if not all(isinstance(n, str) and n for n in names) or len(set(names)) != len(names):
@@ -1254,9 +979,9 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         if len(valid) != len(evidence):
             errors.append(f"{episode}:exit_evidence_invalid")
         reason_code = review.get("exit_reason_code")
-        if reason_code == "D3_NOT_CONFIRMED" and day >= "2026-10-28":
+        if reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day))
-        elif reason_code == "MARKET_INVALIDATED" or (reason_code is None and day < "2026-10-28"):
+        elif reason_code == "MARKET_INVALIDATED":
             if not _market_state_evidence(valid, "COUNTER", before,
                                            require_confirmation=prior.get("trend_basis") == "COMMODITY",
                                            commodity=prior.get("trend_basis") == "COMMODITY"):
@@ -1322,139 +1047,128 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                                                      now.get("trend_basis") == "COMMODITY")):
                 errors.append(f"{episode}:market_change_without_independent_evidence")
     # Every current observation/candidate/confirmed episode is reviewed at the
-    # same Beijing cutoff. Existing 2026-10-26 registry is not rewritten.
-    if day >= RESEARCH_GATE_FROM:
-        for theme in proposed["trends"]:
-            prior = prior_by_id.get(theme.get("episode_id"))
-            errors.extend(_research_audit_errors(theme, day, prior))
-            errors.extend(_surge_review_errors(theme, prior, day))
-            errors.extend(_d123_stage_errors(theme, prior, day))
-            if (day >= "2026-10-28" and theme.get("d123_stage") == "D3" and
-                    theme.get("d123_decision") == "NOT_CONFIRMED" and
-                    (not sw3_enabled or not _confirmed_sw3_assessments(theme))):
-                # The broad theme's D3 may fail while an independently verified
-                # CORE/DIRECT SW3 survives. Preserve only its container/route,
-                # never revive an otherwise expired broad theme without a child.
-                errors.append(f"{theme.get('episode_id')}:d3_not_confirmed_must_exit")
-        for episode in continued:
-            old, cur = prior_by_id[episode], curr_by_id[episode]
-            old_assess = {x.get("industry_code"): x for x in
-                          old.get("industry_assessments", []) if isinstance(x, dict)}
-            current_assess = {x.get("industry_code"): x for x in
-                              cur.get("industry_assessments", []) if isinstance(x, dict)}
-            # An individually confirmed SW3 can be downgraded only on evidence
-            # for THAT SW3, not on the weakness of an unrelated theme segment.
-            for code, row in old_assess.items():
-                now_ind = current_assess.get(code)
-                if (active_contract == ACTIVE_RESEARCH_CONTRACT
-                        and industry_tracking_active(row) and now_ind is None
-                        and row.get("market_state") != "趋势确认"):
-                    # A live observation/candidate must not disappear without
-                    # a real industry decision. A D3 verdict is carried in its
-                    # current-day row; an earlier market exit uses the existing
-                    # migration evidence contract for the same industry.
-                    facts = (by_id.get(episode) or {}).get("evidence") or []
-                    counters = [e for e in facts if isinstance(e, dict)
-                                and e.get("industry_code") == code
-                                and _valid_evidence(e, day)]
-                    if not _market_state_evidence(counters, "COUNTER", before):
-                        errors.append(f"{episode}:{code}:active_industry_silently_removed")
-                if row.get("market_state") != "趋势确认":
-                    continue
-                if now_ind is None:
-                    errors.append(f"{episode}:{code}:confirmed_core_disappeared")
-                elif now_ind.get("market_state") != "趋势确认":
-                    evidence = (by_id.get(episode) or {}).get("evidence", [])
-                    if not isinstance(evidence, list) or not any(
-                        e.get("direction") == "COUNTER" and
-                        e.get("impact") in {"STRUCTURAL", "CRITICAL"} and
-                        e.get("industry_code") == code and
-                        e.get("trade_date") > before and
-                        _valid_evidence(e, day)
-                        for e in evidence if isinstance(e, dict)
-                    ):
-                        errors.append(f"{episode}:{code}:core_downgrade_without_own_counter")
-    # Prospective SW3-level routing audit. No retroactive rewriting of 10/26.
+    # same Beijing cutoff.
+    for theme in proposed["trends"]:
+        prior = prior_by_id.get(theme.get("episode_id"))
+        errors.extend(_research_audit_errors(theme, day, prior))
+        errors.extend(_surge_review_errors(theme, prior, day))
+        errors.extend(_d123_stage_errors(theme, prior, day))
+        if (theme.get("d123_stage") == "D3" and
+                theme.get("d123_decision") == "NOT_CONFIRMED" and
+                not _confirmed_sw3_assessments(theme)):
+            # The broad theme's D3 may fail while an independently verified
+            # CORE/DIRECT SW3 survives. Preserve only its container/route,
+            # never revive an otherwise expired broad theme without a child.
+            errors.append(f"{theme.get('episode_id')}:d3_not_confirmed_must_exit")
+    for episode in continued:
+        old, cur = prior_by_id[episode], curr_by_id[episode]
+        old_assess = {x.get("industry_code"): x for x in
+                      old.get("industry_assessments", []) if isinstance(x, dict)}
+        current_assess = {x.get("industry_code"): x for x in
+                          cur.get("industry_assessments", []) if isinstance(x, dict)}
+        # An individually confirmed SW3 can be downgraded only on evidence
+        # for THAT SW3, not on the weakness of an unrelated theme segment.
+        for code, row in old_assess.items():
+            now_ind = current_assess.get(code)
+            if (industry_tracking_active(row) and now_ind is None
+                    and row.get("market_state") != "趋势确认"):
+                # A live observation/candidate must not disappear without
+                # a real industry decision. A D3 verdict is carried in its
+                # current-day row; an earlier market exit uses the existing
+                # migration evidence contract for the same industry.
+                facts = (by_id.get(episode) or {}).get("evidence") or []
+                counters = [e for e in facts if isinstance(e, dict)
+                            and e.get("industry_code") == code
+                            and _valid_evidence(e, day)]
+                if not _market_state_evidence(counters, "COUNTER", before):
+                    errors.append(f"{episode}:{code}:active_industry_silently_removed")
+            if row.get("market_state") != "趋势确认":
+                continue
+            if now_ind is None:
+                errors.append(f"{episode}:{code}:confirmed_core_disappeared")
+            elif now_ind.get("market_state") != "趋势确认":
+                evidence = (by_id.get(episode) or {}).get("evidence", [])
+                if not isinstance(evidence, list) or not any(
+                    e.get("direction") == "COUNTER" and
+                    e.get("impact") in {"STRUCTURAL", "CRITICAL"} and
+                    e.get("industry_code") == code and
+                    e.get("trade_date") > before and
+                    _valid_evidence(e, day)
+                    for e in evidence if isinstance(e, dict)
+                ):
+                    errors.append(f"{episode}:{code}:core_downgrade_without_own_counter")
+    # Independent SW3-level routing audit.
     # This checks the presence, identity and provenance of each independent
     # industry decision; it does NOT automatically confirm stock-price trends.
-    if day >= "2026-10-27":
-        seen_industries = {}
-        for theme in proposed["trends"]:
-            episode = theme.get("episode_id")
-            assessments = theme.get("industry_assessments")
-            codes, names = theme.get("industry_codes"), theme.get("industry_names")
-            if theme.get("market_state") == "观察" and not assessments:
-                # First-day discovery can be researched without claiming that
-                # tentative sector relationships are already verified.
-                if theme.get("in_new_position_priority") is True:
-                    errors.append(f"{episode}:observation_in_priority")
+    seen_industries = {}
+    for theme in proposed["trends"]:
+        episode = theme.get("episode_id")
+        assessments = theme.get("industry_assessments")
+        codes, names = theme.get("industry_codes"), theme.get("industry_names")
+        if theme.get("market_state") == "观察" and not assessments:
+            # First-day discovery can be researched without claiming that
+            # tentative sector relationships are already verified.
+            if theme.get("in_new_position_priority") is True:
+                errors.append(f"{episode}:observation_in_priority")
+            continue
+        if not isinstance(assessments, list) or not isinstance(codes, list) or not isinstance(names, list):
+            errors.append(f"{episode}:sw3_assessments_missing")
+            continue
+        pairs = [(x.get("industry_code"), x.get("industry_name"))
+                 for x in assessments if isinstance(x, dict)]
+        if (len(pairs) != len(assessments) or len(pairs) != len(codes) or
+            len(set(pairs)) != len(pairs) or
+            set(pairs) != set(zip(codes, names))):
+            errors.append(f"{episode}:sw3_route_or_identity_mismatch")
+        confirmed = 0
+        for row in assessments:
+            if not isinstance(row, dict):
                 continue
-            if not isinstance(assessments, list) or not isinstance(codes, list) or not isinstance(names, list):
-                errors.append(f"{episode}:sw3_assessments_missing")
-                continue
-            pairs = [(x.get("industry_code"), x.get("industry_name"))
-                     for x in assessments if isinstance(x, dict)]
-            if (len(pairs) != len(assessments) or len(pairs) != len(codes) or
-                len(set(pairs)) != len(pairs) or
-                set(pairs) != set(zip(codes, names))):
-                errors.append(f"{episode}:sw3_route_or_identity_mismatch")
-            confirmed = 0
-            for row in assessments:
-                if not isinstance(row, dict):
-                    continue
-                code = row.get("industry_code")
-                prior_industry = previous_industry_by_code.get(code)
-                frozen_exit = (sw3_enabled and prior_industry is not None
-                               and not industry_tracking_active(prior_industry)
-                               and row == prior_industry)
-                if (row.get("benefit_level") not in {"CORE", "DIRECT", "RELATED", "UNVERIFIED"} or
-                    row.get("market_state") not in TRACK or
-                    (row.get("evidence_trade_date") != day and not frozen_exit) or
-                    not isinstance(row.get("benefit_reason"), str) or
-                    len(row["benefit_reason"].strip()) < 12 or
-                    not isinstance(row.get("market_reason"), str) or
-                    len(row["market_reason"].strip()) < 12):
-                    errors.append(f"{episode}:{code}:sw3_independent_evidence_missing")
-                if sw3_enabled:
-                    errors.extend(validate_industry_lifecycle(
-                        row, previous_industry_by_code.get(code), day,
-                        source_sha=source_sha
-                    ))
-                if row.get("market_state") == "趋势确认":
-                    if row.get("benefit_level") not in {"CORE", "DIRECT"}:
-                        errors.append(f"{episode}:{code}:confirmed_without_direct_benefit")
-                    elif not sw3_enabled or _industry_route_eligible(row):
-                        confirmed += 1
-                prior_row = seen_industries.get(code)
-                if prior_row is not None and sw3_enabled and (
-                    prior_row.get("market_state") != row.get("market_state")
-                    or prior_row.get("industry_lifecycle") != row.get("industry_lifecycle")
-                ):
-                    errors.append(f"{code}:cross_theme_industry_lifecycle_mismatch")
-                else:
-                    seen_industries[code] = row
-            if (theme.get("market_state") == "趋势确认" and confirmed < 1 and
-                theme.get("trend_basis") != "COMMODITY"):
-                errors.append(f"{episode}:confirmed_without_confirmed_sw3")
-            if sw3_enabled:
-                has_eligible = bool(_confirmed_sw3_assessments(theme)) and theme.get("lifecycle_status") != "已失效"
-                if theme.get("in_new_position_priority") is True and not has_eligible:
-                    errors.append(f"{episode}:priority_without_confirmed_industry")
-                if has_eligible and theme.get("in_new_position_priority") is not True and (
-                        not isinstance(theme.get("priority_exclusion_reason"), str)
-                        or len(theme["priority_exclusion_reason"].strip()) < 12):
-                    errors.append(f"{episode}:unselected_confirmed_industry_without_reason")
+            code = row.get("industry_code")
+            prior_industry = previous_industry_by_code.get(code)
+            frozen_exit = (prior_industry is not None
+                           and not industry_tracking_active(prior_industry)
+                           and row == prior_industry)
+            if (row.get("benefit_level") not in {"CORE", "DIRECT", "RELATED", "UNVERIFIED"} or
+                row.get("market_state") not in TRACK or
+                (row.get("evidence_trade_date") != day and not frozen_exit) or
+                not isinstance(row.get("benefit_reason"), str) or
+                len(row["benefit_reason"].strip()) < 12 or
+                not isinstance(row.get("market_reason"), str) or
+                len(row["market_reason"].strip()) < 12):
+                errors.append(f"{episode}:{code}:sw3_independent_evidence_missing")
+            errors.extend(validate_industry_lifecycle(
+                row, previous_industry_by_code.get(code), day,
+                source_sha=source_sha
+            ))
+            if row.get("market_state") == "趋势确认":
+                if row.get("benefit_level") not in {"CORE", "DIRECT"}:
+                    errors.append(f"{episode}:{code}:confirmed_without_direct_benefit")
+                elif _industry_route_eligible(row):
+                    confirmed += 1
+            prior_row = seen_industries.get(code)
+            if prior_row is not None and (
+                prior_row.get("market_state") != row.get("market_state")
+                or prior_row.get("industry_lifecycle") != row.get("industry_lifecycle")
+            ):
+                errors.append(f"{code}:cross_theme_industry_lifecycle_mismatch")
+            else:
+                seen_industries[code] = row
+        if (theme.get("market_state") == "趋势确认" and confirmed < 1 and
+            theme.get("trend_basis") != "COMMODITY"):
+            errors.append(f"{episode}:confirmed_without_confirmed_sw3")
+        has_eligible = bool(_confirmed_sw3_assessments(theme)) and theme.get("lifecycle_status") != "已失效"
+        if theme.get("in_new_position_priority") is True and not has_eligible:
+            errors.append(f"{episode}:priority_without_confirmed_industry")
+        if has_eligible and theme.get("in_new_position_priority") is not True and (
+                not isinstance(theme.get("priority_exclusion_reason"), str)
+                or len(theme["priority_exclusion_reason"].strip()) < 12):
+            errors.append(f"{episode}:unselected_confirmed_industry_without_reason")
 
     for item in proposed["trends"]:
         episode = item.get("episode_id")
         if item.get("market_state") not in TRACK or item.get("lifecycle_status") == "已失效":
             errors.append(f"{episode}:nontracking_persisted")
-        if not sw3_enabled:
-            if item.get("market_state") == "观察" and item.get("in_new_position_priority") is True:
-                errors.append(f"{episode}:observation_in_priority")
-            if day >= RESEARCH_GATE_FROM and (item.get("in_new_position_priority") is True
-                                              and item.get("market_state") != "趋势确认"):
-                errors.append(f"{episode}:only_confirmed_priority")
         if item.get("trend_basis") not in (None, "A_SHARE", "COMMODITY"):
             errors.append(f"{episode}:invalid_trend_basis")
         if item.get("trend_basis") == "COMMODITY":
@@ -1477,23 +1191,9 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         old_same_name = next(
             (t for t in previous["trends"] if t.get("trend_name") == item.get("trend_name")), None)
         if old_same_name is not None:
-            old_exit = by_exit.get(old_same_name.get("episode_id")) or {}
-            # Old D3 was truly frozen before this close; the old record was
-            # merely retained by a legacy publishing rule. Never reset a
-            # currently-active D1/D2 or today's newly expired D3.
-            frozen_prior = (old_same_name.get("d123_stage") == "D3" and
-                old_same_name.get("d123_decision") == "NOT_CONFIRMED" and
-                isinstance(old_same_name.get("d123_decision_trade_date"), str) and
-                old_same_name["d123_decision_trade_date"] < day)
-            independently_found = any(
-                isinstance(c, dict) and c.get("candidate_name") == item.get("trend_name") and
-                c.get("origin") == "MODEL_INDEPENDENT"
-                for c in (scan.get("candidate_disposition_audit") or []))
-            if not (frozen_prior and old_exit.get("exit_reason_code") == "D3_NOT_CONFIRMED"
-                    and independently_found and item.get("d123_stage") == "D1"):
-                errors.append(f"{episode}:active_cycle_restarted")
+            errors.append(f"{episode}:active_cycle_restarted")
         name = item.get("trend_name")
-        if active_contract == ACTIVE_RESEARCH_CONTRACT and item.get("d123_stage") != "D1":
+        if item.get("d123_stage") != "D1":
             errors.append(f"{episode}:new_cycle_must_start_d1")
         if (item.get("first_seen_trade_date") != day or
                 episode != episode_key(name, day) or
