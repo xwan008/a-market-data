@@ -103,11 +103,16 @@ jobs:
           python - <<'PY'
           import json
           from scripts.industry_lifecycle import industry_tracking_active
+          from scripts.trend_research_boundary import retire_legacy_observation
           r = json.load(open("research/trend_registry.json"))
           view = json.load(open("/tmp/active-industry-input.json"))
-          expected = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
+          original = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
+          retired = [(t, a) for t, a in original if retire_legacy_observation(r, a)]
+          expected = [(t, a) for t, a in original if (t, a) not in retired]
           actual = [(a["theme_episode_id"], a["assessment"]) for a in view["active_industries"]]
           assert actual == expected
+          assert all(a["market_state"] == "观察" and not a["industry_lifecycle"]["episodes"] for _, a in retired)
+          print("LEGACY_OBSERVATION_RETIREMENT:", [a["industry_code"] for _, a in retired])
           assert set(view) == {"trade_date", "active_themes", "active_industries"}
           print("ACTIVE_WORKSET_PARITY_OK:", len(actual))
           PY
