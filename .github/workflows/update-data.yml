@@ -38,7 +38,6 @@ jobs:
         shell: bash
         env:
           TRIGGER_EVENT: ${{ github.event_name }}
-          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
           SKIP_IF_FRESH: ${{ inputs.skip_if_fresh }}
         run: |
           python - <<'PY'
@@ -49,11 +48,7 @@ jobs:
           from zoneinfo import ZoneInfo
 
           event = os.environ.get("TRIGGER_EVENT", "")
-          schedule = os.environ.get("TRIGGER_SCHEDULE", "")
-          is_fallback = (
-              (event == "schedule" and schedule == "37 8 * * 1-5")
-              or (event == "workflow_dispatch" and os.environ.get("SKIP_IF_FRESH", "").lower() == "true")
-          )
+          is_fallback = event == "workflow_dispatch" and os.environ.get("SKIP_IF_FRESH", "").lower() == "true"
           should_run = True
           reason = "primary_or_manual_run"
 
