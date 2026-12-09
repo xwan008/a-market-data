@@ -12,4 +12,4 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | global_digest_model_handoff.py | 打包可用数据、缺口及来源 |
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |
 
-保留已有行情来源和品种口径，金银使用带真实时间的新浪参考报价；铜注明供应商日期。个别缺失不阻断其他数据或日报。旧的独立复核、跨文件哈希、发布阻断状态不再参与生产。现有调度及其他任务不变。
+保留已有行情来源和品种口径，金银使用带真实时间的新浪参考报价；铜注明供应商日期。个别缺失不阻断其他数据或日报。现有调度及其他任务不变。
