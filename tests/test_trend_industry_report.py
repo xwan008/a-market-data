@@ -9,6 +9,7 @@ from scripts.industry_lifecycle import (
     validate_industry_lifecycle,
 )
 from scripts.render_trend_report import render, research_input
+from scripts.trend_research_boundary import active_baseline, assemble, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
 from scripts.industry_lifecycle import industry_review_records
 from scripts.trend_registry import validate as migration_gate
 from scripts.validate_trend_publication_pair import validate as pair_gate
@@ -109,6 +110,98 @@ class TrendReportTests(unittest.TestCase):
         handoff["signals"][0]["industry_display_names"] = ["错误"]
         with self.assertRaises(ValueError):
             render(DATA["registry"], handoff)
+
+class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_real_snapshot_preserves_exact_active_industry_rows(self):
+        previous = DATA["registry"]
+        original = copy.deepcopy(previous)
+        view = research_input(previous, DATA["handoff"])
+        expected = [(t["episode_id"], r) for t in previous["trends"]
+                    for r in t["industry_assessments"] if industry_tracking_active(r)]
+        actual = [(x["theme_episode_id"], x["assessment"])
+                  for x in view["active_industries"]]
+        self.assertEqual(actual, expected)
+        self.assertEqual(previous, original)
+        themes = {t["trend_name"]: t for t in view["active_themes"]}
+        self.assertNotIn("核电运营", themes)
+        self.assertNotIn("航空运输/机场", themes)
+        self.assertNotIn("S330106", themes["白色家电"]["industry_codes"])
+        self.assertNotIn("冰洗", json.dumps(themes["白色家电"], ensure_ascii=False))
+        self.assertNotIn(ARCHIVE_FIELD, view)
+        for phase in ("D1", "D2"):
+            self.assertTrue(any(x["d123_stage"] == phase and
+                                x["d123_decision"] == "PENDING"
+                                for x in view["active_industries"]), phase)
+        self.assertTrue(any(x["assessment"]["industry_code"] == "S330102"
+                            for x in view["active_industries"]))
+
+    def test_only_retired_baseline_can_be_cleaned_without_fake_review(self):
+        previous = copy.deepcopy(DATA["registry"])
+        previous["trends"] = [t for t in previous["trends"] if
+                              t["trend_name"] == "核电运营"]
+        self.assertEqual(len(previous["trends"]), 1)
+        baseline, receipt = active_baseline(previous)
+        self.assertEqual(baseline["trends"], [])
+        self.assertEqual(len(receipt["themes"]), 1)
+        self.assertEqual(receipt["industries"][0]["industry_code"], "S410108")
+        draft = self.draft(previous)
+        sha = "a" * 40
+        proposed = assemble(previous, draft, sha)
+        self.assertEqual(migration_gate(previous, proposed, sha), [])
+        self.assertEqual(proposed["scan_audit"][CONTRACT_FIELD], CONTRACT)
+        self.assertNotIn("invalidated_history", proposed)
+        wrong = copy.deepcopy(proposed)
+        wrong["scan_audit"]["state_migration_gate"][ARCHIVE_FIELD]["themes"] = []
+        self.assertIn("active_baseline_archive_mismatch",
+                      migration_gate(previous, wrong, sha))
+
+    @staticmethod
+    def draft(previous):
+        return {"schema_version": 2, "result_kind": "a_share_trend_registry",
+                "status": "COMPLETE", "trade_date": "2026-11-25", "trends": [],
+                "scan_audit": {"sw3_lifecycle_contract": "SW3_V1",
+                               "full_market_scan_completed": True,
+                               "state_migration_gate": {"reviews": [], "exits": []}}}
+
+    def test_active_themes_cannot_be_silently_dropped(self):
+        previous = DATA["registry"]
+        proposed = assemble(previous, self.draft(previous), "a" * 40)
+        errors = migration_gate(previous, proposed, "a" * 40)
+        baseline, receipt = active_baseline(previous)
+        for theme in baseline["trends"]:
+            self.assertIn(theme["episode_id"] + ":active_silently_removed", errors)
+        for episode in receipt["themes"]:
+            self.assertNotIn(episode + ":active_silently_removed", errors)
+
+    def test_preserve_pending_theme_and_independent_commodity_anchor(self):
+        previous = copy.deepcopy(DATA["registry"])
+        template = next(t for t in previous["trends"] if t["trend_name"] == "核电运营")
+        commodity, pending = copy.deepcopy(template), copy.deepcopy(template)
+        commodity.update(trend_basis="COMMODITY", trend_name="商品锚",
+                         episode_id="商品锚#2026-11-20")
+        pending.update(trend_name="有效验证主题", episode_id="有效验证主题#2026-11-20",
+                       d123_stage="D2", d123_decision="PENDING")
+        previous["trends"] = [commodity, pending]
+        baseline, _ = active_baseline(previous)
+        self.assertEqual([t["episode_id"] for t in baseline["trends"]],
+                         [commodity["episode_id"], pending["episode_id"]])
+        self.assertTrue(all(not t["industry_assessments"] for t in baseline["trends"]))
+
+    def test_program_reattaches_theme_history_without_model_copy(self):
+        previous = DATA["registry"]
+        baseline, _ = active_baseline(previous)
+        prior = next(t for t in baseline["trends"] if t["trend_name"] == "白色家电")
+        current = copy.deepcopy(prior)
+        history = current.pop("state_history")
+        event = {"trade_date": "2026-11-25", "from": "观察", "to": "观察"}
+        current["state_history_append"] = [event]
+        draft = self.draft(previous)
+        draft["trends"] = [current]
+        proposed = assemble(previous, draft, "a" * 40)
+        self.assertEqual(proposed["trends"][0]["state_history"], history + [event])
+        self.assertEqual(prior["state_history"], history)
+        self.assertNotIn("state_history_append", proposed["trends"][0])
+
 
 
 if __name__ == "__main__":
