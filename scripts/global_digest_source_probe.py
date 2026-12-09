@@ -728,42 +728,6 @@ def baidu_fallback():
 
 
 
-HSI_OFFICIAL="https://www.hsi.com.hk/en-hk/indexes/all-indexes/index-details/?seriesCode=hstech"
-STOCKQ_HSTECH="https://en.stockq.org/index/HSTECH.php"
-def hstech_official_close():
-    import html
-    raw,kind=get(HSI_OFFICIAL)
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    text=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())
-    matches=list(re.finditer(r"Hang Seng TECH Index\s+([\d,]+\.\d+)\s+([+\-−]?[\d,]+\.\d+)\s+([+\-−]?[\d.]+)%\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+(\d{2}-\d{2}-\d{4})\s+(\d{2}:\d{2})",text,re.I))
-    if len(matches)!=1: raise ValueError("OFFICIAL_HSTECH_ROW_MISSING_OR_AMBIGUOUS")
-    price,diff,pct,high,low,prev,date,clock=matches[0].groups()
-    price,prev=positive(float(price.replace(",",""))),positive(float(prev.replace(",","")))
-    q=dt.datetime.strptime(date+" "+clock,"%d-%m-%Y %H:%M").replace(tzinfo=ZoneInfo("Asia/Hong_Kong"))
-    return {"market_id":"hstech","provider_name":"Hang Seng TECH Index","price":price,"prev_close":prev,
-            "change_pct":(price/prev-1)*100,"trade_date":q.date().isoformat(),"quote_at":q.isoformat(),
-            "unit":"points","source_url":HSI_OFFICIAL,"quote_type":"official_index_published_value"}
-
-def hstech_stockq_close():
-    import html
-    raw,kind=get(STOCKQ_HSTECH)
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    txt=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())
-    if "Hang Seng TECH Index" not in txt and "Hangseng TECH" not in txt:
-        raise ValueError("STOCKQ_INDEX_IDENTITY_MISSING")
-    rows=[]
-    for m in re.finditer(r"(20\d{2}/\d{2}/\d{2})\s+([\d,]+\.\d+)\s+([+\-−]?[\d.]+)%",txt):
-        date,price,pct=m.groups()
-        rows.append({"trade_date":dt.datetime.strptime(date,"%Y/%m/%d").date().isoformat(),
-                     "price":positive(float(price.replace(",",""))),"change_pct":float(pct.replace("−","-"))})
-    if not rows: raise ValueError("STOCKQ_HISTORY_ROWS_MISSING")
-    latest=max(x["trade_date"] for x in rows)
-    latest_rows=[x for x in rows if x["trade_date"]==latest]
-    if len({(x["price"],x["change_pct"]) for x in latest_rows})!=1: raise ValueError("STOCKQ_ROW_CONFLICT")
-    return {**latest_rows[0],"market_id":"hstech","provider_name":"Hang Seng TECH Index","unit":"points",
-            "source_url":STOCKQ_HSTECH,"quote_type":"secondary_supplier_historical_close"}
-
-
 # Exact commodity series only. Spot uses the provider's USD-denominated
 # bid D1 candles; LME uses the named 3-month reference column.
 PUBLIC_COMMODITIES={
@@ -930,8 +894,7 @@ def main():
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
-            ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss"),
-            ("hstech_official_close",hstech_official_close,HSI_OFFICIAL)]
+            ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss")]
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
@@ -950,8 +913,6 @@ def main():
         results = [f.result() for f in futures]
     # Only investigate fallback paths for the affected module. A partially
     # readable aggregator is not evidence of both platforms being scanned.
-    if not any(r["name"]=="hstech_official_close" and r["status"]=="PROBE_OK" for r in results):
-        results.append(run_one("hstech_stockq_close",hstech_stockq_close,STOCKQ_HSTECH))
     agg=next((r for r in results if r["name"]=="hot_aggregate"),{})
     counts=agg.get("data",{}).get("counts",{})
     if not counts.get("weibo"):
