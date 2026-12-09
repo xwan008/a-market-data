@@ -21,6 +21,9 @@ def independent_route(registry, handoff):
         t["market_state"] = "趋势确认"
         t.setdefault("episode_id", t["trend_name"] + "#" + day)
         t.setdefault("industry_assessments", [])
+        if t["industry_assessments"] and "industry_codes" not in t:
+            t["industry_codes"] = [a["industry_code"] for a in t["industry_assessments"]]
+            t["industry_names"] = [a["industry_name"] for a in t["industry_assessments"]]
         if not t["industry_assessments"]:
             t["industry_assessments"] = [{"industry_code": c, "industry_name": n,
                 "market_state": "趋势确认", "benefit_level": "CORE"}
@@ -103,6 +106,8 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         handoff, index, registry = fixtures()
         handoff["signals"][0]["industry_names"][1] = "种子"
         registry["trends"][0]["industry_names"][1] = "种子"
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         with self.assertRaisesRegex(ValueError, "industry_name_code_mismatch"):
             check_theme_routes(handoff, index, registry)
 
@@ -116,6 +121,8 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         handoff["signals"][0]["industry_names"].append("种子")
         registry["trends"][0]["industry_codes"].append("S110101")
         registry["trends"][0]["industry_names"].append("种子")
+        registry["trends"][0]["industry_assessments"] = []
+        independent_route(registry, handoff)
         with self.assertRaisesRegex(ValueError, "duplicate"):
             check_theme_routes(handoff, index, registry)
 
