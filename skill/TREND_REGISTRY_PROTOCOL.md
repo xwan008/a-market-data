@@ -145,7 +145,7 @@
 - `asof_trade_date`＝当轮收盘日；
 - `market_environment`＝`NORMAL` / `EVENT_LIQUIDITY_SHOCK` / `RISK_OFF` / `MIXED` / `UNCERTAIN`，必须同时记录 `market_environment_reason`（可复核的市场环境归因）与 `market_environment_source`（实际核实的来源URL或仓库证据路径）；市场级集中资金流入不能作为产业确认的独立正证据；
 - `driver_type`＝`INDUSTRIAL_GROWTH` / `CONTENT_COMMERCIALIZATION` / `COMMODITY` / `DEFENSIVE` / `OTHER`，仅用于同一榜内的驱动区别，不是新市场状态；`COMMODITY`必须与`trend_basis=COMMODITY`一致；
-- 顶层`initial_discovery_basis`与审计内`discovery_basis`采用`ONE_DAY_SURGE` / `CONTINUING_STRUCTURE` / `SUSTAINED_FUNDAMENTAL` / `COMMODITY_STRUCTURE`；前者是冻结的首次发现依据（旧episode可保持历史缺省），后者是本轮判断的证据基础，可随新证据更新；单日爆发资格按第2.2节；
+- 顶层`initial_discovery_basis`与审计内`discovery_basis`采用`ONE_DAY_SURGE` / `CONTINUING_STRUCTURE` / `SUSTAINED_FUNDAMENTAL` / `COMMODITY_STRUCTURE`；前者是冻结的首次发现依据，后者是本轮判断的证据基础，可随新证据更新；单日爆发资格按第2.2节；
 - `catalyst_kind`＝`EVENT` / `SUSTAINED_DRIVER` / `COMMODITY_SUPPLY` / `UNVERIFIED`；`catalyst_fact`（经核对的事实、并指出尚属预期的部分）、`catalyst_source`（URL或有效research/data路径）、`catalyst_available_at`（包含真实时区偏移的ISO 8601时间，不得晚于当日北京时间18:30）；`UNVERIFIED`不能支撑候选或确认；
 - **商品跨时区审计**：`trend_basis=COMMODITY` 的 `confirmation_audit.commodity_price_review` 必须说明 `reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成海外交易时段的`instrument/trade_date/price_basis/source/available_at`；不可得则为null并说明缺失）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（可得盘中报价时的`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及用于结构判定的`completed_sessions`，已确认至少两条不同完成交易日的可核验报价记录）和`independent_supply_driver`（`status/finding/source`）。商品市场确认要求已完成时段多日结构和独立供需证据都得到支持；下游订单利润待兑现的影响只写入`transmission_gap`，不作为确认硬门槛。D3判`NOT_CONFIRMED`还需`market_blockers`逐项注明**与当轮结构/供需状态一致**的真实市场缺证类别（如缺多日价格、报价不可核验、供应独立证据不足、价格结构已反向证伪）；不得以当日尚未结算或利润未兑现作为`market_blockers`。校验器检查来源、真实时点及审计结构，不代替研究模型对事实真伪的判断。历史冻结结果只读。
 - `core_industry_codes`为原行业代码集合中的真实核心受益行业；`strongest_counter`记录最有力的不利事实或明确标明尚待核实的缺口（不得将缺口伪装为COUNTER）；`decision_reason`说明本轮维持/升级/降级理由，`decision_state`与实际`market_state`一致；
@@ -228,8 +228,6 @@ python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --h
 **同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；必须同步重算及成对校验`research/trend_handoff.json`，不得另存影子文件冒充唯一正式源，也不强制等待第二天。
 
 此模式在发布Gate中使用`scan_audit.same_day_revisions[]`保留每次修订的源Registry blob SHA、原生成时刻、真实修订时刻、具体修订原因及有来源的当日证据；沿用当日首次发布的`state_migration_gate`、独立发现冻结时点、episode身份及此前state_history，不擦除或伪造18:30首次发布历史。当天纠正已有状态时增加同日修订事件，但**不把它冒称为另一个交易日的D2/D3复核**。
-
-若仅纠正可由原始已核验行业历史确定性计算的有效D阶段、期限退出和报告投影，不改变原始市场判断、发现、排名或历史，允许同日修订条目记录 `industry_review_results`（由 `industry_review_records` 计算并严格校验）、`changes=[]`，同时更新时间及配对发布，不新增交易日事件。
 
 跨到下一北京时间自然日，禁止再用同日模式追写旧日榜单，下一有效收盘仍按原full_close跨日迁移；如当天新增或删除正式episode，原则上必须另作完整独立发现与退出审计，不得利用简化同日纠正流程绕过Gate。
 

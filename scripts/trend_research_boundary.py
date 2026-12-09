@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Separate active research input from the immutable publication baseline.
 
-Previously terminal rows and a one-time inherited-observation cleanup are
-removed; live independent reviews and commodity anchors are retained.
+Only active independent industries and valid theme/commodity anchors enter research.
 This module does not make market judgments or fabricate review evidence.
 """
 import argparse
@@ -21,22 +20,6 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
-def retire_legacy_observation(registry, row):
-    """One-time cutover cleanup, not a market-state or expiry rule."""
-    life = row.get("industry_lifecycle") or {}
-    base = life.get("cutover_baseline") or {}
-    return (
-        registry["trade_date"] >= "2026-12-08"
-        and (registry.get("scan_audit") or {}).get(CONTRACT_FIELD) != CONTRACT
-        and not life.get("episodes")
-        and base.get("phase_origin") == "LEGACY_THEME_D123"
-        and industry_review_phase(row)[1] == "INHERITED_CONFIRMED"
-        and row.get("market_state") == "观察"
-        and not any(event.get("to") == "趋势确认"
-                    for event in base.get("state_history") or [])
-    )
-
-
 def active_baseline(registry):
     """Return a deterministic effective baseline and a machine-only audit receipt."""
     result = copy.deepcopy(registry)
@@ -47,12 +30,11 @@ def active_baseline(registry):
         rows = theme.get("industry_assessments") or []
         active, retired = [], []
         for row in rows:
-            legacy_cleanup = retire_legacy_observation(registry, row)
-            if industry_tracking_active(row) and not legacy_cleanup:
+            if industry_tracking_active(row):
                 active.append(row)
                 continue
             stage, decision, verdict_date = industry_review_phase(row)
-            if not legacy_cleanup and not (
+            if not (
                     stage == "D3" and decision == "NOT_CONFIRMED"
                     and isinstance(verdict_date, str) and verdict_date <= date):
                 raise ValueError("inactive industry has no auditable terminal verdict")
@@ -62,8 +44,6 @@ def active_baseline(registry):
                 "industry_code": row["industry_code"],
                 "decision_trade_date": verdict_date,
             }
-            if legacy_cleanup:
-                record["reason"] = "LEGACY_OBSERVATION_RETIREMENT"
             receipt["industries"].append(record)
         # A pending theme or an independent commodity anchor is itself a live
         # research object; an unmapped first observation is not an expired row.
@@ -150,7 +130,8 @@ def assemble(previous, draft, source_sha):
     if day <= previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
     scan = proposed["scan_audit"]
-    if (previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1":
+    if ((previous.get("scan_audit") or {}).get("active_research_contract") != CONTRACT
+            or (previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1"):
         raise ValueError("previous registry lacks the active industry contract")
     scan["sw3_lifecycle_contract"] = "SW3_V1"
     scan[CONTRACT_FIELD] = CONTRACT
