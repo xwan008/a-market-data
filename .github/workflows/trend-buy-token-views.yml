@@ -38,7 +38,10 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           git clone --shared --no-checkout . "$work/fixture"
-          git -C "$work/fixture" checkout --detach 5522042839bb621255b0c5dc01764e6e8635ccd4
+          # Current independent-SW3 registry contract, with the real 2026-12-08
+          # admission and published pair preserved. Older immutable snapshots
+          # remain covered by the read-only replays above.
+          git -C "$work/fixture" checkout --detach 5b66fb50bed3dd24030db9514464edf83fb05e14
           cp -a scripts/. "$work/fixture/scripts/"
           cd "$work/fixture"
           git add scripts
