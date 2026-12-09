@@ -366,7 +366,7 @@ def self_test():
     early=normalize(sample,stamp("2026-12-05T00:00:00+00:00"))
     assert "OBSERVED_AFTER_CUTOFF" in early["market_candidates"]["sse"]["blockers"]
     assert normalize(sample,stamp("2026-12-04T00:00:00+00:00"))["candidate_count"]==0
-    print("9 snapshot research assertions passed")
+    print("9 snapshot normalization assertions passed")
 
     # Historical selection: use the independently supplied completed
     # date even when a later bar exists, never substitute a stale date.
