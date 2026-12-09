@@ -36,7 +36,8 @@ jobs:
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request
-          from research_model_top1 import expand_evidence_sources
+          from research_model_top1 import normalize_evidence, validate_pick
+          from freeze_trend_buy_fund_flow import validate_selections
           read=lambda p:json.loads(Path(p).read_bytes())
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
@@ -51,10 +52,11 @@ jobs:
               index=read('data/low_risk/index.json')
               check_theme_routes(handoff,index,registry)
               assert index['trade_date']==day and index['validation']['status']=='passed'
-              admission=read('research/trend_buy_candidates/latest.json')
+              admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
+              admission=json.loads(admission_raw)
               assert admission['trade_date']==day
               validate_admission(Path('.'),admission)
-              evidence=expand_evidence_sources(read('research/trend_buy_company_reviews/latest.json'))
+              evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'))
               assert evidence['as_of_date']==day
               assert evidence['explicit_no_prior_formal_or_archive_input'] is True
               assert evidence['top1_selection']['prompt_version']=='V1.6-R1'
@@ -64,6 +66,13 @@ jobs:
                   print('EXACT_EXISTING_RESULT_NO_REPUBLICATION')
               else:
                   assert 'fund_flow' in admission, 'NEW_FORMAL_RUN_REQUIRES_FROZEN_FUND_SNAPSHOT'
+                  selections=evidence['top1_selection']
+                  roster={g['industry_code']:g['selected_codes'] for g in admission['industries']}
+                  picks={p['industry_code']:p for p in selections['items']}
+                  assert len(picks)==len(selections['items']) and set(picks)==set(roster), 'SELECTION_GROUP_MISMATCH'
+                  for industry,codes in roster.items():
+                      validate_pick(picks[industry],codes)
+                  validate_selections(admission,selections)
                   manual=active_manual_request(previous,day)
                   validate_revision(previous,admission,evidence,manual_request=manual)
                   run='true'
@@ -101,6 +110,7 @@ jobs:
           import sys
           sys.path.insert(0,'scripts')
           from trend_buy_revision import same_session_result,validate_protected_outputs,validate_revision,active_manual_request
+          from research_model_top1 import normalize_evidence
           read=lambda p:json.loads(Path(p).read_bytes())
           res=read('/tmp/mainline-fresh-result.json')
           research=read('/tmp/mainline-fresh-research.json')
@@ -127,7 +137,9 @@ jobs:
               res['fresh_mainline_provenance'][key]=subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()
           previous=read('research/trend_buy_formal_result.json')
           manual=active_manual_request(previous,res['trade_date'])
-          validate_revision(previous,read('research/trend_buy_candidates/latest.json'),read('research/trend_buy_company_reviews/latest.json'),manual_request=manual)
+          admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
+          evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'))
+          validate_revision(previous,json.loads(admission_raw),evidence,manual_request=manual)
           validate_protected_outputs(previous,res,manual_request=manual)
           if manual:
               res['manual_full_rerun']={**manual,'rerun_industries':[p['industry_code'] for p in res['model_top1_selection']['items']]}
@@ -166,9 +178,11 @@ jobs:
           from pathlib import Path
           sys.path.insert(0,'scripts')
           from trend_buy_revision import validate_revision,validate_protected_outputs,active_manual_request
+          from research_model_top1 import normalize_evidence
           old=json.loads(subprocess.check_output(['git','show','HEAD:research/trend_buy_formal_result.json']))
-          a=json.loads(Path('research/trend_buy_candidates/latest.json').read_bytes())
-          e=json.loads(Path('research/trend_buy_company_reviews/latest.json').read_bytes())
+          admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
+          a=json.loads(admission_raw)
+          e=normalize_evidence(admission_raw,json.loads(Path('research/trend_buy_company_reviews/latest.json').read_bytes()))
           f=json.loads(Path('research/trend_buy_formal_result.json').read_bytes())
           manual=active_manual_request(old,f['trade_date'])
           validate_revision(old,a,e,manual_request=manual)
