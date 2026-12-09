@@ -11,6 +11,7 @@ on:
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
+      - 'scripts/trend_research_boundary.py'
       - 'scripts/validate_trend_discovery_checkpoint.py'
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
@@ -35,6 +36,7 @@ on:
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
+      - 'scripts/trend_research_boundary.py'
       - 'scripts/validate_trend_discovery_checkpoint.py'
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/validate_trend_state_migrations.py'
@@ -78,7 +80,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_sw3_post_cutover_continuity.py' -v
           python -m unittest discover -s tests -p 'test_sw3_archive_replay.py' -v
       - name: Validate source compiles
-        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/audit_trend_lifecycle_semantics.py scripts/validate_trend_discovery_checkpoint.py scripts/build_trend_outcome_cohort.py
+        run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/audit_trend_lifecycle_semantics.py scripts/validate_trend_discovery_checkpoint.py scripts/build_trend_outcome_cohort.py
       - name: Validate actual changed formal pair and render report
         if: github.event_name == 'pull_request'
         env:
@@ -95,6 +97,20 @@ jobs:
           fi
       - name: Verify current active registry and handoff using the formal pair validator
         run: python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
+      - name: Verify active research projection against the current formal pair
+        run: |
+          python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input > /tmp/active-industry-input.json
+          python - <<'PY'
+          import json
+          from scripts.industry_lifecycle import industry_tracking_active
+          r = json.load(open("research/trend_registry.json"))
+          view = json.load(open("/tmp/active-industry-input.json"))
+          expected = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
+          actual = [(a["theme_episode_id"], a["assessment"]) for a in view["active_industries"]]
+          assert actual == expected
+          assert set(view) == {"trade_date", "active_themes", "active_industries"}
+          print("ACTIVE_WORKSET_PARITY_OK:", len(actual))
+          PY
       - name: Compare real archived trend publication replay before and after cleanup
         if: github.event_name == 'pull_request'
         env:
@@ -105,6 +121,9 @@ jobs:
           for file in trend_registry.py industry_lifecycle.py validate_trend_publication_pair.py render_trend_report.py; do
             git show "$BASE_SHA:scripts/$file" > "/tmp/trend-before/scripts/$file"
           done
+          if git cat-file -e "$BASE_SHA:scripts/trend_research_boundary.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/trend_research_boundary.py" > /tmp/trend-before/scripts/trend_research_boundary.py
+          fi
           git show e707406cdb4d0ffad42d24f146f5b7a411a63f98:research/trend_registry.json > /tmp/trend-replay/23-registry.json
           git show e707406cdb4d0ffad42d24f146f5b7a411a63f98:research/trend_handoff.json > /tmp/trend-replay/23-handoff.json
           git show 9831654e10e7331e3e29a8c9ca95f2b53bad4b2c:research/trend_registry.json > /tmp/trend-replay/24-first-registry.json
