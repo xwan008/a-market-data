@@ -36,6 +36,61 @@ class FormalTop1Tests(unittest.TestCase):
         f=self.f
         return formal.generate(f.raw,f.research,f.structure,self.evidence,"synthetic-run")
 
+    def test_shared_source_references_preserve_formal_result_and_report(self):
+        from scripts import trend_buy_token_views as views
+        f = self.f
+        for row in self.evidence["reviews"]:
+            code = row["code"]
+            row["source_materials"] = [
+                {"category": category, "title": "synthetic", "url": "https://example.com/" + code + "/" + category,
+                 "published_at": f.day, "asof": f.day}
+                for category in "ABCDE"
+            ]
+            for material in row["source_materials"]:
+                f.pick["research_matrix"][code][material["category"]]["sources"] = [material["url"]]
+        original = copy.deepcopy(self.evidence)
+        expected = self.run_formal()
+        for row in self.evidence["reviews"]:
+            for index, material in enumerate(row["source_materials"]):
+                f.pick["research_matrix"][row["code"]][material["category"]]["sources"] = [index]
+        compact_input = copy.deepcopy(self.evidence)
+        self.assertEqual(formal.model.expand_evidence_sources(compact_input), original)
+        self.assertEqual(self.run_formal(), expected)
+        self.assertEqual(self.evidence, compact_input)
+
+        upstream = json.dumps({"trade_date": f.day, "signals": [
+            {"trend_name": "银行", "industry_codes": [f.pick["industry_code"]]}]}).encode()
+        index = json.dumps({"trade_date": f.day}).encode()
+        def report(evidence):
+            raw = json.dumps(evidence).encode()
+            result = copy.deepcopy(expected)
+            result["fresh_mainline_provenance"] = {
+                "company_research_admission_sha": views.blob(f.raw),
+                "company_review_sha": views.blob(raw),
+                "industry_handoff_sha": views.blob(upstream),
+                "frozen_company_index_sha": views.blob(index),
+                "source_trade_date": f.day,
+                "old_formal_or_replay_used_as_input": False,
+                "github_actions_run_id": "synthetic-run",
+            }
+            formal_raw = json.dumps(result).encode()
+            handoff_raw = json.dumps(handoff.project(result, views.blob(formal_raw))).encode()
+            return views.publication_view(formal_raw, handoff_raw, f.raw, raw,
+                                          upstream_raw=upstream, index_raw=index)
+        before, after = report(original), report(compact_input)
+        self.assertEqual(before["groups"], after["groups"])
+        self.assertEqual(before["monitoring_codes"], after["monitoring_codes"])
+        # An explicit source not shared by the review still retains its URL.
+        cell = f.pick["research_matrix"][f.codes[0]]["B"]
+        cell["sources"] = [1, "https://example.com/additional"]
+        expanded = formal.model.expand_evidence_sources(self.evidence)
+        self.assertEqual(expanded["top1_selection"]["items"][0]["research_matrix"][f.codes[0]]["B"]["sources"],
+                         [original["reviews"][0]["source_materials"][1]["url"], "https://example.com/additional"])
+        for invalid in (-1, 5, True, 0, None):
+            cell["sources"] = [invalid]
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                formal.model.expand_evidence_sources(self.evidence)
+
     def test_price_only_top1_and_roster_retained(self):
         self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
         with patch.object(formal.model,"price_only_decision",wraps=formal.model.price_only_decision) as evaluate:

@@ -36,6 +36,7 @@ jobs:
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request
+          from research_model_top1 import expand_evidence_sources
           read=lambda p:json.loads(Path(p).read_bytes())
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
@@ -53,7 +54,7 @@ jobs:
               admission=read('research/trend_buy_candidates/latest.json')
               assert admission['trade_date']==day
               validate_admission(Path('.'),admission)
-              evidence=read('research/trend_buy_company_reviews/latest.json')
+              evidence=expand_evidence_sources(read('research/trend_buy_company_reviews/latest.json'))
               assert evidence['as_of_date']==day
               assert evidence['explicit_no_prior_formal_or_archive_input'] is True
               assert evidence['top1_selection']['prompt_version']=='V1.6-R1'

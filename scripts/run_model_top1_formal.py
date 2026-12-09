@@ -13,6 +13,7 @@ except ImportError:
 POLICY = handoff.TOP1_POLICY
 
 def generate(admission_raw, research, structure, evidence, run_id, *, protected_decisions=None):
+    evidence = model.expand_evidence_sources(evidence)
     day = research["trade_date"]
     model.require(evidence.get("as_of_date") == day and
                   evidence.get("explicit_no_prior_formal_or_archive_input") is True,
