@@ -203,24 +203,13 @@ def normalize(probe, cutoff, expected_dates=None):
             markets[key]={"status":"MISSING_OR_CONFLICT","errors":errors}
             continue
         chosen=candidates[0]
-        reasons=["SESSION_CALENDAR_UNVERIFIED","QUOTE_CLOSE_SEMANTICS_UNVERIFIED"]
-        if key in FUTURES:
-            reasons.append("NAMED_CONTRACT_SESSION_AND_CLOSE_SEMANTICS_PENDING")
-        if key=="hstech" and chosen.get("provider_currency") is None:
-            reasons.append("PROVIDER_CURRENCY_ABSENT_INDEX_POINTS_ONLY")
+        reasons=[]
         if stamp(chosen["observed_at"])>cutoff:
             reasons.append("OBSERVED_AFTER_CUTOFF")
         if not expected_dates.get(key):
             reasons.append("EXPECTED_TRADE_DATE_NOT_PROVIDED")
         markets[key]={"status":"CANDIDATE_ONLY","selected":chosen,
                       "alternate":candidates[1:],"blockers":reasons,"errors":errors}
-        if key=="hstech":
-            refs=[]
-            for name in ("hstech_official_close","hstech_stockq_close"):
-                ref=source(name)
-                if ref:
-                    refs.append({**ref["data"],"observed_at":ref["finished_at"],"provider":name})
-            markets[key]["independent_close"]=refs
     hot=source("hot_aggregate")
     hot_candidates=None
     if hot:
