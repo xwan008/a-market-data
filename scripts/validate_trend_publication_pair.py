@@ -16,6 +16,48 @@ except ModuleNotFoundError:
 SW3_CONTRACT = "SW3_V1"
 
 
+def eligible_industries(theme):
+    """Project the model's confirmed, directly benefiting SW3 conclusions."""
+    return [row for row in (theme.get("industry_assessments") or [])
+            if industry_route_confirmed(row)]
+
+
+def build_handoff(registry):
+    """Serialize the model's ordered priority decisions; never rank or research."""
+    signals = []
+    for theme in registry["trends"]:
+        if theme.get("in_new_position_priority") is not True:
+            continue
+        allowed = eligible_industries(theme)
+        name = theme["trend_name"]
+        names = [row["industry_name"] for row in allowed]
+        lifecycles = [industry_route_lifecycle(row) for row in allowed]
+        signals.append({
+            "rank": len(signals) + 1,
+            "trend_name": name,
+            "trend_state": theme["trend_state"],
+            "market_state": "趋势确认",
+            "industry_codes": [row["industry_code"] for row in allowed],
+            "industry_names": names,
+            "mapping_status": "resolved",
+            "mapping_note": "仅交接" + "、".join(
+                life["d123_stage"] + "确认的" + label
+                for label, life in zip(names, lifecycles)
+            ) + "。",
+            "theme_market_state": theme["market_state"],
+            "industry_display_names": [name + " - " + label for label in names],
+            "industry_lifecycles": lifecycles,
+        })
+    return {
+        "schema_version": 1,
+        "result_kind": "a_share_trend_handoff",
+        "trade_date": registry["trade_date"],
+        "generated_at": registry["generated_at"],
+        "source": {"task": "A股板块趋势榜", "logic_unchanged": True},
+        "signals": signals,
+    }
+
+
 def validate(registry, handoff):
     errors = []
     if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
@@ -70,10 +112,6 @@ def validate(registry, handoff):
     ids = [t.get("episode_id") for t in trends]
     if not all(isinstance(x, str) and x for x in ids) or len(set(ids)) != len(ids):
         errors.append("duplicate_or_missing_episode_ids")
-    def eligible_industries(theme):
-        return [row for row in (theme.get("industry_assessments") or [])
-                if industry_route_confirmed(row)]
-
     for theme in trends:
         eligible = eligible_industries(theme)
         has_eligible = bool(eligible) and theme.get("lifecycle_status") != "已失效"
