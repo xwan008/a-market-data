@@ -158,6 +158,12 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         confirmed = copy.deepcopy(row)
         confirmed["market_state"] = "趋势确认"
         self.assertFalse(retire_legacy_observation(previous, confirmed))
+        reconfirmed = copy.deepcopy(row)
+        reconfirmed["industry_lifecycle"]["cutover_baseline"]["state_history"] += [
+            {"trade_date": "2026-12-01", "from": "观察", "to": "趋势确认"},
+            {"trade_date": "2026-12-02", "from": "趋势确认", "to": "观察"},
+        ]
+        self.assertFalse(retire_legacy_observation(previous, reconfirmed))
         previous["scan_audit"][CONTRACT_FIELD] = CONTRACT
         self.assertFalse(retire_legacy_observation(previous, row))
 
