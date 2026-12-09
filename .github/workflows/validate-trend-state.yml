@@ -28,8 +28,11 @@ on:
       - 'tests/test_trend_registry.py'
       - 'validation/replay_trend_registry.py'
   push:
-    branches: [main]
+    branches: [main, 'trend-publish/**']
     paths:
+      - 'research/.trend-publish/draft_registry.json'
+      - 'research/.trend-publish/draft_handoff.json'
+      - 'research/.trend-publish/source.json'
       - '.github/workflows/validate-trend-state.yml'
       - 'scripts/audit_trend_lifecycle_semantics.py'
       - 'scripts/build_trend_outcome_cohort.py'
@@ -59,6 +62,7 @@ permissions:
 
 jobs:
   migration-gate-tests:
+    if: ${{ !startsWith(github.ref, 'refs/heads/trend-publish/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -169,3 +173,72 @@ jobs:
           PY
           python -c 'import json; print(json.dumps(json.load(open("/tmp/trend-replay/after.json"))["summary"], ensure_ascii=False, indent=2))'
           echo "ARCHIVED_TREND_REPLAY_PARITY_OK"
+
+  stage-publication:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/trend-publish/')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify draft source and assemble formal pair
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          d = Path("research/.trend-publish")
+          source = json.loads((d / "source.json").read_text())
+          parent = git("rev-parse", "HEAD^")
+          assert source["source_commit"] == parent
+          assert set(git("diff", "--name-only", parent, "HEAD").splitlines()) == {
+              str(d / "source.json"), str(d / "draft_registry.json"),
+              str(d / "draft_handoff.json")}
+          for name in ("registry", "handoff"):
+              path = f"research/trend_{name}.json"
+              assert source[f"{name}_blob_sha"] == git("rev-parse", f"{parent}:{path}")
+              assert source[f"{name}_blob_sha"] == git("hash-object", path)
+          PY
+          python scripts/trend_research_boundary.py \
+            --previous research/trend_registry.json \
+            --previous-handoff research/trend_handoff.json \
+            --previous-blob-sha "$(git hash-object research/trend_registry.json)" \
+            --draft research/.trend-publish/draft_registry.json \
+            --proposed-handoff research/.trend-publish/draft_handoff.json \
+            --output /tmp/proposed-registry.json
+          cp /tmp/proposed-registry.json research/trend_registry.json
+          cp research/.trend-publish/draft_handoff.json research/trend_handoff.json
+          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          d = Path("research/.trend-publish")
+          source = json.loads((d / "source.json").read_text())
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          result = dict(source, status="PASS", draft_commit=git("rev-parse", "HEAD"),
+                        trade_date=json.loads(Path("research/trend_registry.json").read_text())["trade_date"],
+                        proposed_registry_blob_sha=git("hash-object", "research/trend_registry.json"),
+                        proposed_handoff_blob_sha=git("hash-object", "research/trend_handoff.json"))
+          (d / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Stage verified pair atomically and read back
+        run: |
+          case "$GITHUB_REF" in refs/heads/trend-publish/*) ;; *) exit 1 ;; esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/trend_registry.json research/trend_handoff.json research/.trend-publish/result.json
+          git commit -m "data: stage validated trend publication"
+          git push origin "HEAD:$GITHUB_REF"
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          git diff --quiet HEAD FETCH_HEAD -- research/trend_registry.json research/trend_handoff.json research/.trend-publish/result.json
+          echo "STAGED_PAIR_READBACK_PASS $(git rev-parse HEAD)"
