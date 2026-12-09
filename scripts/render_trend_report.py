@@ -11,9 +11,11 @@ from pathlib import Path
 try:
     from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
     from scripts.validate_trend_publication_pair import validate
+    from scripts.trend_research_boundary import research_view
 except ModuleNotFoundError:
     from industry_lifecycle import industry_review_phase, industry_tracking_active
     from validate_trend_publication_pair import validate
+    from trend_research_boundary import research_view
 
 
 def _cell(value):
@@ -163,19 +165,7 @@ def research_input(registry, handoff):
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))
-    return {
-        "trade_date": registry["trade_date"],
-        "active_industries": [
-            {"theme": theme["trend_name"], "theme_episode_id": theme["episode_id"],
-             "d123_stage": industry_review_phase(row)[0],
-             "d123_decision": industry_review_phase(row)[1],
-             "d123_decision_trade_date": industry_review_phase(row)[2],
-             "assessment": row}
-            for theme in registry["trends"]
-            for row in theme.get("industry_assessments") or []
-            if industry_tracking_active(row)
-        ],
-    }
+    return research_view(registry)
 
 
 def main():
