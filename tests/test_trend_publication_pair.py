@@ -1,12 +1,43 @@
 import copy
 import unittest
-from scripts.validate_trend_publication_pair import validate
+from scripts.validate_trend_publication_pair import build_handoff, validate
 from test_trend_industry_report import published
 
 
 class PublicationPairTests(unittest.TestCase):
     def test_valid_pair(self):
         self.assertEqual(validate(*published()), [])
+
+    def test_generated_handoff_matches_published_pair(self):
+        r, h = published()
+        original = copy.deepcopy(r)
+        self.assertEqual(build_handoff(r), h)
+        self.assertEqual(r, original)
+
+    def test_generated_handoff_preserves_model_order_and_parent_observation(self):
+        r, _ = published()
+        r["trends"][0]["market_state"] = "观察"
+        r["trends"][0], r["trends"][1] = r["trends"][1], r["trends"][0]
+        for rank, theme in enumerate(r["trends"][:2], 1):
+            theme["priority_rank"] = rank
+        h = build_handoff(r)
+        self.assertEqual([s["trend_name"] for s in h["signals"]],
+                         [t["trend_name"] for t in r["trends"][:2]])
+        self.assertEqual(h["signals"][1]["theme_market_state"], "观察")
+        self.assertEqual(validate(r, h), [])
+
+    def test_generated_handoff_empty_and_invalid_selection(self):
+        r, _ = published()
+        for theme in r["trends"]:
+            theme["in_new_position_priority"] = False
+            theme["priority_exclusion_reason"] = "本轮模型选择不交接，保留已确认行业继续研究"
+        h = build_handoff(r)
+        self.assertEqual(h["signals"], [])
+        self.assertEqual(validate(r, h), [])
+        pending = r["trends"][2]
+        pending["in_new_position_priority"] = True
+        h = build_handoff(r)
+        self.assertTrue(any("industry_priority_ineligible" in e for e in validate(r, h)))
 
     def test_schema_scan_and_cutover_rejected(self):
         for key, value, expected in [
