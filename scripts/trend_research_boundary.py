@@ -181,6 +181,16 @@ def assemble(previous, draft, source_sha):
     return proposed
 
 
+def publication_handoff_bytes(proposed, previous_raw, build_handoff):
+    """Retain exact upstream bytes on a same-day revision with unchanged handoff content."""
+    previous = json.loads(previous_raw)
+    handoff = build_handoff(proposed)
+    if (handoff["trade_date"] == previous.get("trade_date")
+            and {**handoff, "generated_at": previous.get("generated_at")} == previous):
+        return previous_raw
+    return (json.dumps(handoff, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", required=True, type=Path)
@@ -208,7 +218,8 @@ def main():
         if sha != args.previous_blob_sha:
             raise ValueError("previous registry blob SHA mismatch")
         previous = json.loads(raw)
-        errors = validate_pair(previous, load(args.previous_handoff))
+        previous_handoff_raw = args.previous_handoff.read_bytes()
+        errors = validate_pair(previous, json.loads(previous_handoff_raw))
         if errors:
             raise ValueError("REGISTRY_BASELINE_UNAVAILABLE: " + "; ".join(errors))
         draft = load(args.draft)
@@ -221,8 +232,8 @@ def main():
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
-        handoff = build_handoff(proposed)
-        errors = validate_pair(proposed, handoff)
+        handoff_raw = publication_handoff_bytes(proposed, previous_handoff_raw, build_handoff)
+        errors = validate_pair(proposed, json.loads(handoff_raw))
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
@@ -234,7 +245,7 @@ def main():
         if len(outputs) != 2 or outputs & inputs:
             raise ValueError("outputs must be distinct and must not overwrite inputs")
         args.output.write_text(json.dumps(proposed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        args.handoff_output.write_text(json.dumps(handoff, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.handoff_output.write_bytes(handoff_raw)
         print(json.dumps({"status": "PASS"}))
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:

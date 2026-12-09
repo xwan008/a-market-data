@@ -108,11 +108,12 @@ class FocusTests(unittest.TestCase):
                 path.write_text(json.dumps(value))
                 return f.history.blob_sha(path.read_bytes())
             write("trend_registry.json",{"trade_date":day})
-            write("trend_handoff.json",{"trade_date":day,"signals":[{}]})
+            sector_sha=write("trend_handoff.json",{"trade_date":day,"signals":[{}]})
             formal={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
                     "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
                     "selection_policy":TOP1_POLICY,"trade_date":day,"run_id":"run",
-                    "top1_decisions":[],"top1_by_industry":[],"eligible":[]}
+                    "top1_decisions":[],"top1_by_industry":[],"eligible":[],
+                    "fresh_mainline_provenance":{"industry_handoff_sha":sector_sha}}
             handoff={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE",
                      "selection_policy":TOP1_POLICY,"trade_date":day,"shadow":False,
                      "source_run_id":"run"}

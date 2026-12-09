@@ -6,7 +6,8 @@ import unittest
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
-from scripts.trend_research_boundary import active_baseline, assemble, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
+from scripts.trend_research_boundary import active_baseline, assemble, publication_handoff_bytes, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
+from scripts.validate_trend_publication_pair import build_handoff
 from scripts.trend_registry import validate as migration_gate
 from scripts.validate_trend_publication_pair import validate as pair_gate
 
@@ -37,6 +38,23 @@ def published(day="2026-12-08"):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_same_day_unchanged_handoff_retains_exact_bytes(self):
+        registry, _ = published()
+        prior = build_handoff(registry)
+        raw = json.dumps(prior, ensure_ascii=False).encode("utf-8")
+        revised = copy.deepcopy(registry)
+        revised["generated_at"] = "2026-12-08T21:00:00+08:00"
+        self.assertEqual(publication_handoff_bytes(revised, raw, build_handoff), raw)
+        self.assertEqual(pair_gate(revised, json.loads(raw)), [])
+        # Changed priorities must generate new handoff bytes, including a legitimate empty route.
+        for trend in revised["trends"]:
+            trend["in_new_position_priority"] = False
+        changed = publication_handoff_bytes(revised, raw, build_handoff)
+        self.assertNotEqual(changed, raw)
+        self.assertEqual(json.loads(changed)["signals"], [])
+        revised["trade_date"] = "2026-12-09"
+        self.assertNotEqual(publication_handoff_bytes(revised, raw, build_handoff), raw)
+
     def test_real_snapshot_preserves_exact_active_industry_rows(self):
         previous, handoff = published()
         original = copy.deepcopy(previous)

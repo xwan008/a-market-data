@@ -213,6 +213,8 @@ jobs:
                   assert all(abs(a-b) < 1e-10 for a,b in zip(p["prediction_zone"],expected[x["code"]]))
                   assert p["market_source_blob"] == "60f37970c235736297d1ac818e6ec002ecabe4ab"
                   assert p["history_source_blob"] == blob((root/"data/history_shards"/(x["code"][:4]+".json")).read_bytes())
+              # Mirror the production publication wrapper\u2019s source binding for this isolated fixture.
+              result["fresh_mainline_provenance"] = {"industry_handoff_sha": blob((root/"research/trend_handoff.json").read_bytes())}
               # Formal pair and archive are written only within the detached test worktree.
               f = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
               (root/"research/trend_buy_formal_result.json").write_bytes(f)
