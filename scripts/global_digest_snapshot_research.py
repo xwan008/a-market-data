@@ -364,6 +364,15 @@ def self_test():
     assert "OBSERVED_AFTER_CUTOFF" in early["market_candidates"]["sse"]["blockers"]
     assert normalize(sample,stamp("2026-12-04T00:00:00+00:00"))["candidate_count"]==0
     print("9 snapshot normalization assertions passed")
+    feed=copy.deepcopy(sample)
+    feed["results"].append({"name":"huxiu_rss","source":"https://rss.huxiu.com/","status":"PROBE_OK",
+        "started_at":start,"finished_at":finish,"data":{"source_url":"https://rss.huxiu.com/",
+        "items":[{"title":"Huxiu fixture","url":"https://www.huxiu.com/article/123.html","published_at":start}]}})
+    huxiu=normalize(feed,stamp(finish),{"sse":"2026-12-04"})
+    assert huxiu["required_count"]==14 and "hsi" in huxiu["market_candidates"]
+    assert any(x["source_id"]=="huxiu_rss" and x["within_window_candidate"] for x in huxiu["rss_candidates"])
+    assert any(x["name"]=="huxiu_rss" and x["status"]=="PROBE_OK" for x in huxiu["discovery_source_status"])
+    print("Market universe and Huxiu feed normalization checks passed")
 
     # Historical selection: use the independently supplied completed
     # date even when a later bar exists, never substitute a stale date.
