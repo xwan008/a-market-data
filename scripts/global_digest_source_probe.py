@@ -60,7 +60,6 @@ YAHOO = {
     "chinext": ("399006.SZ","INDEX","Asia/Shanghai","CNY","points"),
     "star50": ("000688.SS","INDEX","Asia/Shanghai","CNY","points"),
     "hsi": ("^HSI","INDEX","Asia/Hong_Kong","HKD","points"),
-    "hstech": ("HSTECH.HK","INDEX","Asia/Hong_Kong","HKD","points"),
     "nikkei": ("^N225","INDEX","Asia/Tokyo","JPY","points"),
     "kospi": ("^KS11","INDEX","Asia/Seoul","KRW","points"),
     "sp500": ("^GSPC","INDEX","America/New_York","USD","points"),
@@ -100,16 +99,7 @@ def parse_yahoo(raw, key, observed, expected_symbol=None, expected_name=None):
     if meta.get("symbol") != sym or meta.get("instrumentType") != kind:
         raise ValueError("SYMBOL_OR_INSTRUMENT_MISMATCH")
     raw_currency=meta.get("currency")
-    # A price index is denominated in index points, not a currency amount.
-    # This sole documented provider omission is accepted as a research
-    # candidate only, under exact symbol, index type, name and exchange.
-    # Never accept an explicit contradictory currency or an ETF.
-    if key=="hstech":
-        if (meta.get("longName") or meta.get("shortName"))!="Hang Seng TECH Index" or meta.get("exchangeName")!="HKG":
-            raise ValueError("HSTECH_IDENTITY_MISMATCH")
-        if raw_currency not in (None,"HKD"):
-            raise ValueError("CURRENCY_MISMATCH")
-    elif raw_currency != currency:
+    if raw_currency != currency:
         raise ValueError("CURRENCY_MISMATCH")
     # For futures, exchange timezone can be Chicago; record provider timezone
     # rather than reinterpret bars in Beijing. Do not infer settlement.
@@ -404,6 +394,7 @@ def rss_probe(url):
 FED_PRESS_PAGE="https://www.federalreserve.gov/newsevents/pressreleases.htm"
 FED_PRESS_FEED="https://www.federalreserve.gov/feeds/press_all.xml"
 NEWS_FEEDS={
+    "huxiu_rss":("https://rss.huxiu.com/","society_cn"),
     "cns_finance_rss":("https://www.chinanews.com.cn/rss/finance.xml","macro_cn"),
     "bbc_business_rss":("https://feeds.bbci.co.uk/news/business/rss.xml","macro_intl"),
     # 36Kr RSS variants failed live XML parsing; model reads its official news page.
@@ -647,16 +638,8 @@ def self_test():
     assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
     print("6 source parser checks passed")
-    h={"chart":{"error":None,"result":[{"meta":{"symbol":"HSTECH.HK","instrumentType":"INDEX","currency":None,"exchangeTimezoneName":"Asia/Hong_Kong","exchangeName":"HKG","longName":"Hang Seng TECH Index"},"timestamp":[1796371714],"indicators":{"quote":[{"close":[3469.14]}]}}]}}
-    hobs=dt.datetime.fromtimestamp(1796482000,UTC)
-    assert parse_yahoo(json.dumps(h).encode(),"hstech",hobs)["provider_currency"] is None
-    for field,wrong in (("currency","USD"),("longName","Hang Seng TECH ETF"),("exchangeName","NMS"),("instrumentType","ETF")):
-        import copy
-        bad=copy.deepcopy(h);bad["chart"]["result"][0]["meta"][field]=wrong
-        try: parse_yahoo(json.dumps(bad).encode(),"hstech",hobs)
-        except ValueError: pass
-        else: raise AssertionError("must reject wrong HSTECH metadata")
-    print("5 HSTECH identity checks passed")
+    assert len(YAHOO)==14 and YAHOO["hsi"][0]=="^HSI"
+    print("14 configured markets including HSI")
     fixture_rss=b'<rss><channel><item><title>Example</title><link>https://example.org/a</link><pubDate>Fri, 04 Dec 2026 08:30:00 GMT</pubDate></item></channel></rss>'
     assert parse_rss_candidates(fixture_rss,"https://example.org/feed")["items"][0]["published_at"]=="2026-12-04T08:30:00+00:00"
     try: parse_rss_candidates(b"<html/>","https://example.org/feed")
