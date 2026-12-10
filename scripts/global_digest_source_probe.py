@@ -72,6 +72,10 @@ YAHOO = {
 }
 # Failed sources remain missing; respect provider access restrictions.
 YBASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
+ASIA_INDEX = {"hsi": ("HSI", ("恒生指数",)),
+              "nikkei": ("N225", ("日经225", "日经225指数")),
+              "kospi": ("KS11", ("韩国KOSPI", "韩国综合指数", "韩国KOSPI指数", "韩国综合"))}
+EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 HOT_AGG = "https://top.goodssoft.com/"
 BLS_MIRROR = "https://blsmon1.bls.gov"
 
@@ -128,7 +132,7 @@ def parse_yahoo(raw, key, observed, expected_symbol=None, expected_name=None):
         days.add(date)
         if p is not None:
             valid.append({"bar_start_at":stamp.isoformat(),"provider_local_date":date,"close":positive(p)})
-    if not valid or bars[-1] is None:
+    if not valid or (bars[-1] is None and key not in ASIA_INDEX):
         raise ValueError("LATEST_BAR_MISSING")
     name = meta.get("longName") or meta.get("shortName")
     if expected_name is not None and name!=expected_name:
@@ -180,6 +184,36 @@ def yahoo(key):
             "quote_type":"supplier_named_contract_daily_bar_close_candidate",
             "contract_roll":"NAMED_CONTRACT_SERIES"}
 
+
+def eastmoney_url(key):
+    code, _ = ASIA_INDEX[key]
+    return (EASTMONEY_KLINE + "?secid=100." + code +
+            "&klt=101&fqt=0&lmt=10&end=20500101&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53")
+
+def parse_eastmoney_index(raw, key, observed):
+    code, names = ASIA_INDEX[key]
+    _, kind, zone, currency, unit = YAHOO[key]
+    data = json.loads(raw).get("data")
+    if not isinstance(data, dict) or data.get("code") != code or data.get("market") != 100 or data.get("name") not in names:
+        raise ValueError("EASTMONEY_INDEX_IDENTITY")
+    bars = []
+    for line in data.get("klines") or []:
+        day, _, close = line.split(",")
+        date = dt.date.fromisoformat(day)
+        start = dt.datetime.combine(date, dt.time.min, ZoneInfo(zone))
+        if start > observed or (bars and day <= bars[-1]["provider_local_date"]):
+            raise ValueError("EASTMONEY_BAR_DATE")
+        bars.append({"provider_local_date": day, "bar_start_at": start.isoformat(), "close": positive(float(close))})
+    if not bars:
+        raise ValueError("EASTMONEY_NO_BARS")
+    return {"market_id":key, "provider_symbol":code, "provider_name":data["name"],
+            "provider_currency":currency, "provider_timezone":zone, "instrument_type":kind,
+            "expected_unit":unit, "bars":bars[-5:], "source_url":eastmoney_url(key),
+            "quote_type":"supplier_daily_bar_close_candidate"}
+
+def eastmoney_index(key):
+    raw, _ = get(eastmoney_url(key))
+    return parse_eastmoney_index(raw, key, dt.datetime.now(UTC))
 
 def parse_cn_quote(text, provider, symbol):
     # Reuse the field contract already used by the repository's intraday
@@ -640,6 +674,20 @@ def self_test():
     print("6 source parser checks passed")
     assert len(YAHOO)==14 and YAHOO["hsi"][0]=="^HSI"
     print("14 configured markets including HSI")
+    for key, (code, names) in ASIA_INDEX.items():
+        sym, kind, zone, currency, _ = YAHOO[key]
+        times = [dt.datetime(2026,12,d,9,tzinfo=ZoneInfo(zone)).timestamp() for d in (9,10,11)]
+        observed = dt.datetime(2026,12,11,12,tzinfo=UTC)
+        fixture = {"chart":{"result":[{"meta":{"symbol":sym,"instrumentType":kind,"currency":currency,"exchangeTimezoneName":zone},
+                   "timestamp":times,"indicators":{"quote":[{"close":[100,102,None]}]}}]}}
+        assert parse_yahoo(json.dumps(fixture).encode(),key,observed)["bars"][-1]["close"]==102
+        em = {"data":{"code":code,"market":100,"name":names[0],"klines":["2026-12-09,99,100","2026-12-10,101,102"]}}
+        assert parse_eastmoney_index(json.dumps(em).encode(),key,observed)["bars"][-1]["close"]==102
+        em["data"]["code"]="WRONG"
+        try: parse_eastmoney_index(json.dumps(em).encode(),key,observed)
+        except ValueError: pass
+        else: raise AssertionError("wrong backup index identity")
+    print("Asia index empty tail and independent backup parser checks passed")
     fixture_rss=b'<rss><channel><item><title>Example</title><link>https://example.org/a</link><pubDate>Fri, 04 Dec 2026 08:30:00 GMT</pubDate></item></channel></rss>'
     assert parse_rss_candidates(fixture_rss,"https://example.org/feed")["items"][0]["published_at"]=="2026-12-04T08:30:00+00:00"
     try: parse_rss_candidates(b"<html/>","https://example.org/feed")
@@ -699,6 +747,7 @@ def main():
             jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
+    jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
     jobs.append(("public_copper",lambda:public_commodity("copper"),PUBLIC_COMMODITIES["copper"][0]))
     jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
