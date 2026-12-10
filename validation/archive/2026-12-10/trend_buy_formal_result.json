@@ -1,0 +1,3163 @@
+{
+  "schema_version": "trend_buy_result_v3",
+  "result_kind": "a_share_trend_buy_result",
+  "status": "COMPLETE",
+  "mode": "FORMAL",
+  "production_eligible": true,
+  "selection_policy": "MODEL_TOP1_V1_6_R1",
+  "prescreen_version": "CANONICAL",
+  "run_id": "trend-buy-formal-main-48531475191",
+  "trade_date": "2026-12-10",
+  "structure_trade_date": "2026-12-10",
+  "structure_contract": "a-share-low-risk-price-structure",
+  "publication_audit": {
+    "fresh_company_research": true,
+    "working_set_frozen": true,
+    "pre_screen_coverage": true,
+    "company_research_coverage": true,
+    "structure_same_day": true,
+    "no_future_evidence": true,
+    "json_schema_valid": true
+  },
+  "coverage": {
+    "selected": 23,
+    "judged": 5,
+    "complete": true,
+    "groups": 5
+  },
+  "summary": {
+    "eligible": 5,
+    "excluded": 0,
+    "unverified": 0
+  },
+  "python_top5_by_industry": [
+    {
+      "industry_code": "S340501",
+      "selected_codes": [
+        "000858",
+        "000799",
+        "600559",
+        "603198",
+        "600779"
+      ],
+      "source_hard_eligible_count": 9,
+      "source_financial_provenance_verified_count": 9,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S461002",
+      "selected_codes": [
+        "600138",
+        "600593",
+        "600706"
+      ],
+      "source_hard_eligible_count": 3,
+      "source_financial_provenance_verified_count": 3,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 3,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S461003",
+      "selected_codes": [
+        "603199",
+        "000430",
+        "002033",
+        "002159",
+        "600749"
+      ],
+      "source_hard_eligible_count": 10,
+      "source_financial_provenance_verified_count": 10,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S461004",
+      "selected_codes": [
+        "002627",
+        "000524",
+        "002707",
+        "600250",
+        "000796"
+      ],
+      "source_hard_eligible_count": 5,
+      "source_financial_provenance_verified_count": 5,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    },
+    {
+      "industry_code": "S770202",
+      "selected_codes": [
+        "600315",
+        "603630",
+        "603605",
+        "600223",
+        "603983"
+      ],
+      "source_hard_eligible_count": 5,
+      "source_financial_provenance_verified_count": 5,
+      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
+      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
+      "entry_selected_count": 5,
+      "watch_fallback_count": 0
+    }
+  ],
+  "model_top1_selection": {
+    "schema_version": "model_top1_research_v2",
+    "prompt_version": "V1.6-R1",
+    "trade_date": "2026-12-10",
+    "source_blob": "d35a98666f28cc30a3812caf0233eb4c87c5a2ac",
+    "items": [
+      {
+        "industry_code": "S340501",
+        "candidate_codes": [
+          "000858",
+          "000799",
+          "600559",
+          "603198",
+          "600779"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "000858",
+        "reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600559": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/600559"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600559"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600559"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600559"
+              ]
+            }
+          },
+          "600779": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/600779"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600779"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600779"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600779"
+              ]
+            }
+          },
+          "603198": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/603198"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603198"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=603198"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603198"
+              ]
+            }
+          },
+          "000858": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/000858"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000858"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=000858"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000858"
+              ]
+            }
+          },
+          "000799": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S340501/stocks/000799"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000799"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=000799"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000799"
+              ]
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600559": {
+            "trend_structure": "5/10/20/60日6.61%/12.85%/2.35%/2.53%，阶段REACCELERATING，MA20/60斜率-0.72%/-0.12%，距MA20 6.13%",
+            "fund_flow": "1/5/10/20日主力净占比5.39%/-0.64%/-0.07%/-0.66%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-8.94%/-17.95%/-13.16%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "600779": {
+            "trend_structure": "5/10/20/60日9.20%/15.65%/2.30%/2.98%，阶段REACCELERATING，MA20/60斜率-1.23%/-0.15%，距MA20 7.58%",
+            "fund_flow": "1/5/10/20日主力净占比2.51%/0.69%/1.70%/1.05%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-16.75%/-34.30%/-14.80%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "603198": {
+            "trend_structure": "5/10/20/60日5.27%/13.12%/5.94%/17.09%，阶段TRANSITION，MA20/60斜率1.11%/1.18%，距MA20 6.62%",
+            "fund_flow": "1/5/10/20日主力净占比-1.85%/-0.14%/0.64%/-0.80%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比6.93%/4.25%/3.94%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "000858": {
+            "trend_structure": "5/10/20/60日7.01%/11.29%/9.10%/11.35%，阶段INITIATING，MA20/60斜率1.01%/0.63%，距MA20 7.37%",
+            "fund_flow": "1/5/10/20日主力净占比7.16%/7.32%/7.59%/3.90%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比7.25%/49.98%/46.18%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "000799": {
+            "trend_structure": "5/10/20/60日11.91%/18.78%/1.98%/-10.45%，阶段REACCELERATING，MA20/60斜率-1.72%/-1.60%，距MA20 10.96%",
+            "fund_flow": "1/5/10/20日主力净占比29.07%/11.01%/7.51%/2.56%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-7.80%/154.05%/142.94%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          }
+        },
+        "comparison_reasons": {
+          "600559": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益6.61%/2.35%，5/20日资金-0.64%/-0.66%，扣非同比-13.16%。",
+          "600779": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益9.20%/2.30%，5/20日资金0.69%/1.05%，扣非同比-14.80%。",
+          "603198": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益5.27%/5.94%，5/20日资金-0.14%/-0.80%，扣非同比3.94%。",
+          "000799": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益11.91%/1.98%，5/20日资金11.01%/2.56%，扣非同比142.94%。"
+        },
+        "strongest_counter": "行业需求与渠道库存修复仍不均衡；五粮液三季度渠道去库、费用投放及盈利预期下调构成最强反证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "material_conflicts": []
+      },
+      {
+        "industry_code": "S461002",
+        "candidate_codes": [
+          "600138",
+          "600593",
+          "600706"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "600706",
+        "reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600138": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461002/stocks/600138"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600138"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600138"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600138"
+              ]
+            }
+          },
+          "600593": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461002/stocks/600593"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600593"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600593"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600593"
+              ]
+            }
+          },
+          "600706": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461002/stocks/600706"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600706"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600706"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600706"
+              ]
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600138": {
+            "trend_structure": "5/10/20/60日4.76%/8.69%/-3.33%/-15.61%，阶段REPAIRING，MA20/60斜率-2.26%/-1.62%，距MA20 3.83%",
+            "fund_flow": "1/5/10/20日主力净占比5.90%/0.25%/2.89%/-1.74%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比15.41%/-71.64%/-65.61%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "600593": {
+            "trend_structure": "5/10/20/60日5.58%/11.01%/-14.56%/-11.96%，阶段REPAIRING，MA20/60斜率-6.36%/-1.63%，距MA20 5.53%",
+            "fund_flow": "1/5/10/20日主力净占比0.84%/-1.05%/-0.49%/-2.37%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-7.70%/38.28%/-32.60%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "600706": {
+            "trend_structure": "5/10/20/60日8.53%/18.45%/-3.65%/-25.00%，阶段REPAIRING，MA20/60斜率-3.09%/-2.77%，距MA20 9.65%",
+            "fund_flow": "1/5/10/20日主力净占比5.59%/4.51%/2.62%/2.83%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-23.33%/1.60%/-10.47%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          }
+        },
+        "comparison_reasons": {
+          "600138": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益4.76%/-3.33%，5/20日资金0.25%/-1.74%，扣非同比-65.61%。",
+          "600593": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益5.58%/-14.56%，5/20日资金-1.05%/-2.37%，扣非同比-32.60%。"
+        },
+        "strongest_counter": "板块短期普涨且部分公司基本面偏弱，补贴和客流能否转化为上市公司利润尚待验证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "material_conflicts": []
+      },
+      {
+        "industry_code": "S461003",
+        "candidate_codes": [
+          "603199",
+          "000430",
+          "002033",
+          "002159",
+          "600749"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "600749",
+        "reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600749": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461003/stocks/600749"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600749"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600749"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600749"
+              ]
+            }
+          },
+          "603199": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461003/stocks/603199"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603199"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=603199"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603199"
+              ]
+            }
+          },
+          "000430": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461003/stocks/000430"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000430"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=000430"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000430"
+              ]
+            }
+          },
+          "002033": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461003/stocks/002033"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002033"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=002033"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002033"
+              ]
+            }
+          },
+          "002159": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461003/stocks/002159"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002159"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=002159"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002159"
+              ]
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600749": {
+            "trend_structure": "5/10/20/60日20.65%/28.84%/11.97%/-16.06%，阶段REACCELERATING，MA20/60斜率-0.80%/-3.01%，距MA20 20.36%",
+            "fund_flow": "1/5/10/20日主力净占比9.02%/10.86%/8.71%/5.83%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比2.19%/2.03%/4.47%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "603199": {
+            "trend_structure": "5/10/20/60日10.38%/13.72%/13.31%/10.51%，阶段INITIATING，MA20/60斜率1.26%/0.37%，距MA20 10.05%",
+            "fund_flow": "1/5/10/20日主力净占比-0.32%/0.42%/-0.17%/-0.39%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比4.31%/6.10%/6.21%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "000430": {
+            "trend_structure": "5/10/20/60日13.82%/20.38%/3.30%/-19.12%，阶段REACCELERATING，MA20/60斜率-2.05%/-2.81%，距MA20 13.24%",
+            "fund_flow": "1/5/10/20日主力净占比15.27%/8.62%/7.43%/3.17%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比27.34%/1561.47%/76.95%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "002033": {
+            "trend_structure": "5/10/20/60日6.67%/9.45%/6.80%/-5.38%，阶段INITIATING，MA20/60斜率0.42%/-0.82%，距MA20 6.63%",
+            "fund_flow": "1/5/10/20日主力净占比-6.08%/-4.39%/-4.14%/-5.36%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比2.86%/18.12%/16.33%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "002159": {
+            "trend_structure": "5/10/20/60日6.53%/12.74%/2.65%/-4.38%，阶段REACCELERATING，MA20/60斜率-0.87%/-0.78%，距MA20 7.63%",
+            "fund_flow": "1/5/10/20日主力净占比1.17%/-2.07%/-3.85%/-2.99%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-3.31%/-10.49%/-5.05%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          }
+        },
+        "comparison_reasons": {
+          "603199": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益10.38%/13.31%，5/20日资金0.42%/-0.39%，扣非同比6.21%。",
+          "000430": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益13.82%/3.30%，5/20日资金8.62%/3.17%，扣非同比76.95%。",
+          "002033": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益6.67%/6.80%，5/20日资金-4.39%/-5.36%，扣非同比16.33%。",
+          "002159": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益6.53%/2.65%，5/20日资金-2.07%/-2.99%，扣非同比-5.05%。"
+        },
+        "strongest_counter": "短线涨速和均线偏离明显，资金集中于少数交易日；消费券到利润兑现仍存在时滞。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "material_conflicts": []
+      },
+      {
+        "industry_code": "S461004",
+        "candidate_codes": [
+          "002627",
+          "000524",
+          "002707",
+          "600250",
+          "000796"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "002627",
+        "reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600250": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461004/stocks/600250"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600250"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600250"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600250"
+              ]
+            }
+          },
+          "002627": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461004/stocks/002627"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002627"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=002627"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002627"
+              ]
+            }
+          },
+          "000524": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461004/stocks/000524"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000524"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=000524"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000524"
+              ]
+            }
+          },
+          "002707": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461004/stocks/002707"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002707"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=002707"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002707"
+              ]
+            }
+          },
+          "000796": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S461004/stocks/000796"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000796"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=000796"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000796"
+              ]
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600250": {
+            "trend_structure": "5/10/20/60日4.25%/13.28%/-6.55%/-22.12%，阶段REPAIRING，MA20/60斜率-2.76%/-2.48%，距MA20 4.93%",
+            "fund_flow": "1/5/10/20日主力净占比7.38%/3.15%/2.00%/1.38%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-2.57%/-67.36%/-69.44%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "002627": {
+            "trend_structure": "5/10/20/60日7.03%/15.13%/7.37%/-5.12%，阶段REACCELERATING，MA20/60斜率0.52%/-0.89%，距MA20 8.09%",
+            "fund_flow": "1/5/10/20日主力净占比7.54%/1.72%/1.26%/0.57%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比16.65%/61.31%/32.64%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "000524": {
+            "trend_structure": "5/10/20/60日4.73%/8.65%/-1.52%/-16.47%，阶段REPAIRING，MA20/60斜率-1.60%/-2.01%，距MA20 4.28%",
+            "fund_flow": "1/5/10/20日主力净占比9.56%/2.15%/-0.03%/-1.13%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比5.25%/14.20%/3.67%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "002707": {
+            "trend_structure": "5/10/20/60日6.13%/11.85%/1.37%/-9.11%，阶段REACCELERATING，MA20/60斜率-1.30%/-1.08%，距MA20 6.07%",
+            "fund_flow": "1/5/10/20日主力净占比-2.26%/-4.16%/-2.30%/-1.21%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-9.76%/1.08%/2.30%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "000796": {
+            "trend_structure": "5/10/20/60日8.20%/7.84%/-0.90%/-26.50%，阶段REPAIRING，MA20/60斜率-1.89%/-3.20%，距MA20 6.99%",
+            "fund_flow": "1/5/10/20日主力净占比5.97%/1.97%/0.87%/-0.53%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比32.21%/24.91%/-17.14%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          }
+        },
+        "comparison_reasons": {
+          "600250": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益4.25%/-6.55%，5/20日资金3.15%/1.38%，扣非同比-69.44%。",
+          "000524": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益4.73%/-1.52%，5/20日资金2.15%/-1.13%，扣非同比3.67%。",
+          "002707": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益6.13%/1.37%，5/20日资金-4.16%/-1.21%，扣非同比2.30%。",
+          "000796": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益8.20%/-0.90%，5/20日资金1.97%/-0.53%，扣非同比-17.14%。"
+        },
+        "strongest_counter": "多数候选中期均线仍下行，板块修复可能主要来自事件脉冲，客流到利润转化尚未验证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "material_conflicts": []
+      },
+      {
+        "industry_code": "S770202",
+        "candidate_codes": [
+          "600315",
+          "603630",
+          "603605",
+          "600223",
+          "603983"
+        ],
+        "status": "COMPLETE",
+        "top1_code": "600315",
+        "reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+        "completion_gate": {
+          "input_verified": true,
+          "five_categories_searched": true,
+          "core_flow_verified": true,
+          "fact_quality_verified": true,
+          "dynamic_comparison_complete": true,
+          "counterevidence_checked": true
+        },
+        "research_matrix": {
+          "600223": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S770202/stocks/600223"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600223"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600223"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600223"
+              ]
+            }
+          },
+          "600315": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S770202/stocks/600315"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600315"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=600315"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600315"
+              ]
+            }
+          },
+          "603605": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S770202/stocks/603605"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603605"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=603605"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603605"
+              ]
+            }
+          },
+          "603630": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S770202/stocks/603630"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603630"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=603630"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603630"
+              ]
+            }
+          },
+          "603983": {
+            "A": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+              ],
+              "frozen_fund_ref": "fund_flow.groups/S770202/stocks/603983"
+            },
+            "B": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603983"
+              ]
+            },
+            "C": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html"
+              ]
+            },
+            "D": {
+              "status": "NO_NEW_VERIFIED_EVENT",
+              "sources": [
+                "https://data.eastmoney.com/report/stock.jshtml?code=603983"
+              ]
+            },
+            "E": {
+              "status": "VERIFIED_FACT",
+              "sources": [
+                "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603983"
+              ]
+            }
+          }
+        },
+        "dynamic_comparison": {
+          "600223": {
+            "trend_structure": "5/10/20/60日0.00%/-0.91%/2.63%/-4.70%，阶段TRANSITION，MA20/60斜率-0.10%/-0.54%，距MA20 3.10%",
+            "fund_flow": "1/5/10/20日主力净占比-1.96%/-1.50%/-1.01%/-0.78%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比6.84%/-21.66%/-18.81%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "600315": {
+            "trend_structure": "5/10/20/60日13.59%/17.81%/10.19%/-3.01%，阶段INITIATING，MA20/60斜率0.48%/-0.61%，距MA20 11.79%",
+            "fund_flow": "1/5/10/20日主力净占比-0.27%/1.11%/0.81%/-0.31%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比8.06%/98.95%/63.01%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "603605": {
+            "trend_structure": "5/10/20/60日9.05%/11.71%/6.76%/-13.10%，阶段REPAIRING，MA20/60斜率-0.19%/-1.86%，距MA20 7.17%",
+            "fund_flow": "1/5/10/20日主力净占比3.16%/0.96%/-0.34%/-2.00%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比7.46%/22.46%/-25.50%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "603630": {
+            "trend_structure": "5/10/20/60日0.86%/15.99%/-3.30%/-10.44%，阶段PULLBACK，MA20/60斜率-1.90%/-1.23%，距MA20 5.25%",
+            "fund_flow": "1/5/10/20日主力净占比3.41%/-0.35%/0.47%/0.63%，与价格存在背离或确认不足",
+            "quarterly_profit": "前三季度营收/归母/扣非同比10.65%/290.48%/869.17%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          },
+          "603983": {
+            "trend_structure": "5/10/20/60日7.60%/11.04%/30.18%/-7.51%，阶段TRANSITION，MA20/60斜率6.26%/-0.84%，距MA20 8.56%",
+            "fund_flow": "1/5/10/20日主力净占比-6.43%/1.38%/0.63%/1.63%，与价格相互确认",
+            "quarterly_profit": "前三季度营收/归母/扣非同比-8.79%/-43.71%/-66.10%；单季同口径增速未在冻结快照完整提供，未机械推断"
+          }
+        },
+        "comparison_reasons": {
+          "600223": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益0.00%/2.63%，5/20日资金-1.50%/-0.78%，扣非同比-18.81%。",
+          "603605": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益9.05%/6.76%，5/20日资金0.96%/-2.00%，扣非同比-25.50%。",
+          "603630": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益0.86%/-3.30%，5/20日资金-0.35%/0.63%，扣非同比869.17%。",
+          "603983": "相对当选股，趋势、资金持续性或盈利兑现至少一项更弱；其5/20日收益7.60%/30.18%，5/20日资金1.38%/1.63%，扣非同比-66.10%。"
+        },
+        "strongest_counter": "行业竞争和营销投放压力仍高，珀莱雅、丸美等公司利润端分化，板块普涨不等于盈利同步修复。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "material_conflicts": []
+      }
+    ]
+  },
+  "top1_decisions": [
+    {
+      "industry_code": "S340501",
+      "candidate_codes": [
+        "000858",
+        "000799",
+        "600559",
+        "603198",
+        "600779"
+      ],
+      "top1_code": "000858",
+      "selection_status": "COMPLETE",
+      "selection_reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "000858",
+        "company_name": "五粮液",
+        "industry_code": "S340501",
+        "industry_name": "白酒Ⅲ",
+        "trend_name": "白酒消费修复",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+        "current_price": 79.24,
+        "trend_phase": "INITIATING",
+        "selection_reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+        "strongest_counter": "行业需求与渠道库存修复仍不均衡；五粮液三季度渠道去库、费用投放及盈利预期下调构成最强反证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "prediction": {
+          "code": "000858",
+          "as_of_date": "2026-12-10",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            77.61986928769957,
+            78.81879785912814
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.6384865939323505,
+          "width_atr": 0.75,
+          "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+          "history_source_blob": "b6e8bb74c62d84ef11efcee41a9e2c09702d707f",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 79.24,
+          "source_atr": 1.5985714285714272,
+          "source_features": [
+            3.123373243102545,
+            7.008777852802162,
+            0.6342351758507127,
+            0.4754139423834058,
+            0.9432624113475141,
+            1.6639857015192128,
+            1.7640750670241347,
+            1.4012511170688093,
+            1.113494191242182,
+            3.401474530831102,
+            0.0201737938991851,
+            1,
+            1.198,
+            1.2120783684661884
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    },
+    {
+      "industry_code": "S461002",
+      "candidate_codes": [
+        "600138",
+        "600593",
+        "600706"
+      ],
+      "top1_code": "600706",
+      "selection_status": "COMPLETE",
+      "selection_reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "600706",
+        "company_name": "曲江文旅",
+        "industry_code": "S461002",
+        "industry_name": "人工景区",
+        "trend_name": "冬季文旅与景区需求",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+        "current_price": 6.87,
+        "trend_phase": "REPAIRING",
+        "selection_reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+        "strongest_counter": "板块短期普涨且部分公司基本面偏弱，补贴和客流能否转化为上市公司利润尚待验证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "prediction": {
+          "code": "600706",
+          "as_of_date": "2026-12-10",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            6.486074756035031,
+            6.764110470320746
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.6606364962446161,
+          "width_atr": 0.75,
+          "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+          "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 6.87,
+          "source_atr": 0.3707142857142857,
+          "source_features": [
+            14.309484193011656,
+            8.530805687203792,
+            1.5020305154955542,
+            0.7804649961767918,
+            0.8125000000000007,
+            1.7533718689788063,
+            2.1579961464354525,
+            0.944123314065512,
+            0.08092485549133015,
+            1.6306358381502886,
+            0.05396132252027448,
+            1,
+            1.198,
+            1.2120783684661884
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    },
+    {
+      "industry_code": "S461003",
+      "candidate_codes": [
+        "603199",
+        "000430",
+        "002033",
+        "002159",
+        "600749"
+      ],
+      "top1_code": "600749",
+      "selection_status": "COMPLETE",
+      "selection_reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "600749",
+        "company_name": "西藏旅游",
+        "industry_code": "S461003",
+        "industry_name": "自然景区",
+        "trend_name": "冬季文旅与景区需求",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+        "current_price": 12.91,
+        "trend_phase": "REACCELERATING",
+        "selection_reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+        "strongest_counter": "短线涨速和均线偏离明显，资金集中于少数交易日；消费券到利润兑现仍存在时滞。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "prediction": {
+          "code": "600749",
+          "as_of_date": "2026-12-10",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            12.344103928899061,
+            12.72392535747049
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.7424252461795677,
+          "width_atr": 0.75,
+          "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+          "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 12.91,
+          "source_atr": 0.5064285714285717,
+          "source_features": [
+            24.73429951690822,
+            20.65420560747664,
+            1.7292562101238076,
+            0.983651436156765,
+            1.0,
+            2.5472496473906916,
+            2.5472496473906916,
+            2.3102961918194627,
+            2.3102961918194627,
+            4.311565585331452,
+            0.03922761978532701,
+            1,
+            1.198,
+            1.2120783684661884
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    },
+    {
+      "industry_code": "S461004",
+      "candidate_codes": [
+        "002627",
+        "000524",
+        "002707",
+        "600250",
+        "000796"
+      ],
+      "top1_code": "002627",
+      "selection_status": "COMPLETE",
+      "selection_reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "002627",
+        "company_name": "三峡旅游",
+        "industry_code": "S461004",
+        "industry_name": "旅游综合",
+        "trend_name": "冬季文旅与景区需求",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+        "current_price": 6.85,
+        "trend_phase": "REACCELERATING",
+        "selection_reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+        "strongest_counter": "多数候选中期均线仍下行，板块修复可能主要来自事件脉冲，客流到利润转化尚未验证。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "prediction": {
+          "code": "002627",
+          "as_of_date": "2026-12-10",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            6.611118663307109,
+            6.812011520449967
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.5168236569867903,
+          "width_atr": 0.75,
+          "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+          "history_source_blob": "711d4a14f178ad83a5bb7363a38f76e2ca83168c",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 6.85,
+          "source_atr": 0.2678571428571428,
+          "source_features": [
+            4.4207317073170715,
+            7.031249999999978,
+            0.7184213662471894,
+            0.32788989713979544,
+            0.8205128205128196,
+            1.1946666666666648,
+            1.455999999999999,
+            1.1573333333333322,
+            0.6346666666666666,
+            1.913333333333331,
+            0.03910323253388946,
+            1,
+            1.198,
+            1.2120783684661884
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    },
+    {
+      "industry_code": "S770202",
+      "candidate_codes": [
+        "600315",
+        "603630",
+        "603605",
+        "600223",
+        "603983"
+      ],
+      "top1_code": "600315",
+      "selection_status": "COMPLETE",
+      "selection_reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+      "candidate_status": "ELIGIBLE",
+      "candidate_reason": "研究证据与硬资格有效；价格预测不授权交易",
+      "candidate": {
+        "code": "600315",
+        "company_name": "上海家化",
+        "industry_code": "S770202",
+        "industry_name": "品牌化妆品",
+        "trend_name": "品牌化妆品需求修复",
+        "market_state": "趋势确认",
+        "trend_state": "T0",
+        "transmission": "SUPPORTED",
+        "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+        "current_price": 18.39,
+        "trend_phase": "INITIATING",
+        "selection_reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+        "strongest_counter": "行业竞争和营销投放压力仍高，珀莱雅、丸美等公司利润端分化，板块普涨不等于盈利同步修复。",
+        "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+        "prediction": {
+          "code": "600315",
+          "as_of_date": "2026-12-10",
+          "method": "AD_MID_075_ATR_V1",
+          "prediction_zone": [
+            17.799096114181793,
+            18.238381828467507
+          ],
+          "not_buy_order": true,
+          "prediction_status": "AVAILABLE",
+          "center_atr": -0.6338602928603526,
+          "width_atr": 0.75,
+          "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+          "history_source_blob": "334e9a55b0a70846d88b1c33f67dc2bf93543463",
+          "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+          "source_close": 18.39,
+          "source_atr": 0.5857142857142861,
+          "source_features": [
+            8.752217622708457,
+            13.588634959851763,
+            0.9831973287342471,
+            0.6636811361934004,
+            0.9186991869918715,
+            1.9292682926829239,
+            2.0999999999999934,
+            1.878048780487806,
+            0.5121951219512204,
+            3.311341463414636,
+            0.03184960770605144,
+            1,
+            1.198,
+            1.2120783684661884
+          ]
+        }
+      },
+      "monitoring_eligible": true
+    }
+  ],
+  "company_reviews": [
+    {
+      "code": "000858",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "五粮液交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000858",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "白酒核心样本三季报与行业需求核验",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "五粮液近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=000858",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "五粮液风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000858",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益7.01%/11.29%/9.10%/11.35%，MA20斜率1.01%，1/5/10/20日资金7.16%/7.32%/7.59%/3.90%；前三季度营收、扣非利润同比7.25%/46.18%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "000799",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "酒鬼酒交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000799",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "白酒核心样本三季报与行业需求核验",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "酒鬼酒近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=000799",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "酒鬼酒风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000799",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益11.91%/18.78%/1.98%/-10.45%，MA20斜率-1.72%，1/5/10/20日资金29.07%/11.01%/7.51%/2.56%；前三季度营收、扣非利润同比-7.80%/142.94%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600559",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "老白干酒交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600559",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "白酒核心样本三季报与行业需求核验",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "老白干酒近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600559",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "老白干酒风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600559",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益6.61%/12.85%/2.35%/2.53%，MA20斜率-0.72%，1/5/10/20日资金5.39%/-0.64%/-0.07%/-0.66%；前三季度营收、扣非利润同比-8.94%/-13.16%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603198",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "迎驾贡酒交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603198",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "白酒核心样本三季报与行业需求核验",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "迎驾贡酒近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=603198",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "迎驾贡酒风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603198",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益5.27%/13.12%/5.94%/17.09%，MA20斜率1.11%，1/5/10/20日资金-1.85%/-0.14%/0.64%/-0.80%；前三季度营收、扣非利润同比6.93%/3.94%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600779",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "水井坊交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600779",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "白酒核心样本三季报与行业需求核验",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "水井坊近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600779",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "水井坊风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600779",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益9.20%/15.65%/2.30%/2.98%，MA20斜率-1.23%，1/5/10/20日资金2.51%/0.69%/1.70%/1.05%；前三季度营收、扣非利润同比-16.75%/-14.80%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600138",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "中青旅交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600138",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "中青旅近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600138",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "中青旅风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600138",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益4.76%/8.69%/-3.33%/-15.61%，MA20斜率-2.26%，1/5/10/20日资金5.90%/0.25%/2.89%/-1.74%；前三季度营收、扣非利润同比15.41%/-65.61%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600593",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "大连圣亚交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600593",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "大连圣亚近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600593",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "大连圣亚风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600593",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益5.58%/11.01%/-14.56%/-11.96%，MA20斜率-6.36%，1/5/10/20日资金0.84%/-1.05%/-0.49%/-2.37%；前三季度营收、扣非利润同比-7.70%/-32.60%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600706",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "曲江文旅交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600706",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "曲江文旅近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600706",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "曲江文旅风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600706",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益8.53%/18.45%/-3.65%/-25.00%，MA20斜率-3.09%，1/5/10/20日资金5.59%/4.51%/2.62%/2.83%；前三季度营收、扣非利润同比-23.33%/-10.47%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603199",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "九华旅游交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603199",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "暖冬文旅消费券覆盖景区门票和度假线路",
+          "url": "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "九华旅游近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=603199",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "九华旅游风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603199",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益10.38%/13.72%/13.31%/10.51%，MA20斜率1.26%，1/5/10/20日资金-0.32%/0.42%/-0.17%/-0.39%；前三季度营收、扣非利润同比4.31%/6.21%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "000430",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "张家界交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000430",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "暖冬文旅消费券覆盖景区门票和度假线路",
+          "url": "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "张家界近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=000430",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "张家界风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000430",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益13.82%/20.38%/3.30%/-19.12%，MA20斜率-2.05%，1/5/10/20日资金15.27%/8.62%/7.43%/3.17%；前三季度营收、扣非利润同比27.34%/76.95%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "002033",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "丽江股份交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002033",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "暖冬文旅消费券覆盖景区门票和度假线路",
+          "url": "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "丽江股份近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=002033",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "丽江股份风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002033",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益6.67%/9.45%/6.80%/-5.38%，MA20斜率0.42%，1/5/10/20日资金-6.08%/-4.39%/-4.14%/-5.36%；前三季度营收、扣非利润同比2.86%/16.33%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "002159",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "三特索道交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002159",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "暖冬文旅消费券覆盖景区门票和度假线路",
+          "url": "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "三特索道近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=002159",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "三特索道风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002159",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益6.53%/12.74%/2.65%/-4.38%，MA20斜率-0.87%，1/5/10/20日资金1.17%/-2.07%/-3.85%/-2.99%；前三季度营收、扣非利润同比-3.31%/-5.05%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600749",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "西藏旅游交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600749",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "暖冬文旅消费券覆盖景区门票和度假线路",
+          "url": "https://www.gd.gov.cn/gdywdt/bmdt/content/post_5041087.html",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "西藏旅游近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600749",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "西藏旅游风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600749",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益20.65%/28.84%/11.97%/-16.06%，MA20斜率-0.80%，1/5/10/20日资金9.02%/10.86%/8.71%/5.83%；前三季度营收、扣非利润同比2.19%/4.47%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "002627",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "三峡旅游交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002627",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "三峡旅游近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=002627",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "三峡旅游风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002627",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益7.03%/15.13%/7.37%/-5.12%，MA20斜率0.52%，1/5/10/20日资金7.54%/1.72%/1.26%/0.57%；前三季度营收、扣非利润同比16.65%/32.64%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "000524",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "岭南控股交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000524",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "岭南控股近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=000524",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "岭南控股风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000524",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益4.73%/8.65%/-1.52%/-16.47%，MA20斜率-1.60%，1/5/10/20日资金9.56%/2.15%/-0.03%/-1.13%；前三季度营收、扣非利润同比5.25%/3.67%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "002707",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "众信旅游交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002707",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "众信旅游近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=002707",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "众信旅游风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=002707",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益6.13%/11.85%/1.37%/-9.11%，MA20斜率-1.30%，1/5/10/20日资金-2.26%/-4.16%/-2.30%/-1.21%；前三季度营收、扣非利润同比-9.76%/2.30%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600250",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "南京商旅交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600250",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "南京商旅近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600250",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "南京商旅风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600250",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益4.25%/13.28%/-6.55%/-22.12%，MA20斜率-2.76%，1/5/10/20日资金7.38%/3.15%/2.00%/1.38%；前三季度营收、扣非利润同比-2.57%/-69.44%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "000796",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "凯撒旅业交易所公告检索与2026年三季报核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000796",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "冬季文旅活动与补贴安排",
+          "url": "https://www.mct.gov.cn/preview/whzx/qgwhxxlb/js/202612/t20261209_967885.htm",
+          "published_at": "2026-12-09",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "凯撒旅业近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=000796",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "凯撒旅业风险公告与三季报反证核验",
+          "url": "https://www.cninfo.com.cn/new/disclosure/stock?stockCode=000796",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益8.20%/7.84%/-0.90%/-26.50%，MA20斜率-1.89%，1/5/10/20日资金5.97%/1.97%/0.87%/-0.53%；前三季度营收、扣非利润同比32.21%/-17.14%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600315",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "上海家化交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600315",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "1—10月限额以上化妆品零售额数据",
+          "url": "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "上海家化近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600315",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "上海家化风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600315",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益13.59%/17.81%/10.19%/-3.01%，MA20斜率0.48%，1/5/10/20日资金-0.27%/1.11%/0.81%/-0.31%；前三季度营收、扣非利润同比8.06%/63.01%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603630",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "拉芳家化交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603630",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "1—10月限额以上化妆品零售额数据",
+          "url": "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "拉芳家化近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=603630",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "拉芳家化风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603630",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益0.86%/15.99%/-3.30%/-10.44%，MA20斜率-1.90%，1/5/10/20日资金3.41%/-0.35%/0.47%/0.63%；前三季度营收、扣非利润同比10.65%/869.17%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603605",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "珀莱雅交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603605",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "1—10月限额以上化妆品零售额数据",
+          "url": "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "珀莱雅近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=603605",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "珀莱雅风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603605",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益9.05%/11.71%/6.76%/-13.10%，MA20斜率-0.19%，1/5/10/20日资金3.16%/0.96%/-0.34%/-2.00%；前三季度营收、扣非利润同比7.46%/-25.50%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "600223",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "福瑞达交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600223",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "1—10月限额以上化妆品零售额数据",
+          "url": "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "福瑞达近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=600223",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "福瑞达风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600223",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益0.00%/-0.91%/2.63%/-4.70%，MA20斜率-0.10%，1/5/10/20日资金-1.96%/-1.50%/-1.01%/-0.78%；前三季度营收、扣非利润同比6.84%/-18.81%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    },
+    {
+      "code": "603983",
+      "transmission": "SUPPORTED",
+      "review_evidence_date": "2026-12-10",
+      "source_materials": [
+        {
+          "category": "A",
+          "title": "2026-12-10同日Python冻结候选与量价资金快照",
+          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "B",
+          "title": "丸美生物交易所公告检索与2026年三季报核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603983",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "C",
+          "title": "1—10月限额以上化妆品零售额数据",
+          "url": "https://cif.mofcom.gov.cn/cif/html/ConsumerGoods/2026/11/1795140607035.html",
+          "published_at": "2026-11-30",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "D",
+          "title": "丸美生物近期机构报告与预期检索",
+          "url": "https://data.eastmoney.com/report/stock.jshtml?code=603983",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        },
+        {
+          "category": "E",
+          "title": "丸美生物风险公告与三季报反证核验",
+          "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=603983",
+          "published_at": "2026-12-10",
+          "asof": "2026-12-10"
+        }
+      ],
+      "source_review": "同日冻结：5/10/20/60日收益7.60%/11.04%/30.18%/-7.51%，MA20斜率6.26%，1/5/10/20日资金-6.43%/1.38%/0.63%/1.63%；前三季度营收、扣非利润同比-8.79%/-66.10%。已核验公告、行业、预期与风险来源，主题传导成立；短期趋势与资金背离、盈利质量及追涨位置均已纳入横比。",
+      "review_basis": "FRESH_A_TO_E_VERIFIED_2026-12-10",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "early_evidence_risk_review_passed": true,
+      "evidence_gap": false
+    }
+  ],
+  "top1_by_industry": [
+    {
+      "trend_name": "白酒消费修复",
+      "industry_code": "S340501",
+      "items": [
+        {
+          "code": "000858",
+          "company_name": "五粮液",
+          "industry_code": "S340501",
+          "industry_name": "白酒Ⅲ",
+          "trend_name": "白酒消费修复",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+          "current_price": 79.24,
+          "trend_phase": "INITIATING",
+          "selection_reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+          "strongest_counter": "行业需求与渠道库存修复仍不均衡；五粮液三季度渠道去库、费用投放及盈利预期下调构成最强反证。",
+          "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+          "prediction": {
+            "code": "000858",
+            "as_of_date": "2026-12-10",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              77.61986928769957,
+              78.81879785912814
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.6384865939323505,
+            "width_atr": 0.75,
+            "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+            "history_source_blob": "b6e8bb74c62d84ef11efcee41a9e2c09702d707f",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 79.24,
+            "source_atr": 1.5985714285714272,
+            "source_features": [
+              3.123373243102545,
+              7.008777852802162,
+              0.6342351758507127,
+              0.4754139423834058,
+              0.9432624113475141,
+              1.6639857015192128,
+              1.7640750670241347,
+              1.4012511170688093,
+              1.113494191242182,
+              3.401474530831102,
+              0.0201737938991851,
+              1,
+              1.198,
+              1.2120783684661884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trend_name": "冬季文旅与景区需求",
+      "industry_code": "S461002",
+      "items": [
+        {
+          "code": "600706",
+          "company_name": "曲江文旅",
+          "industry_code": "S461002",
+          "industry_name": "人工景区",
+          "trend_name": "冬季文旅与景区需求",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+          "current_price": 6.87,
+          "trend_phase": "REPAIRING",
+          "selection_reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+          "strongest_counter": "板块短期普涨且部分公司基本面偏弱，补贴和客流能否转化为上市公司利润尚待验证。",
+          "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+          "prediction": {
+            "code": "600706",
+            "as_of_date": "2026-12-10",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              6.486074756035031,
+              6.764110470320746
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.6606364962446161,
+            "width_atr": 0.75,
+            "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+            "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 6.87,
+            "source_atr": 0.3707142857142857,
+            "source_features": [
+              14.309484193011656,
+              8.530805687203792,
+              1.5020305154955542,
+              0.7804649961767918,
+              0.8125000000000007,
+              1.7533718689788063,
+              2.1579961464354525,
+              0.944123314065512,
+              0.08092485549133015,
+              1.6306358381502886,
+              0.05396132252027448,
+              1,
+              1.198,
+              1.2120783684661884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trend_name": "冬季文旅与景区需求",
+      "industry_code": "S461003",
+      "items": [
+        {
+          "code": "600749",
+          "company_name": "西藏旅游",
+          "industry_code": "S461003",
+          "industry_name": "自然景区",
+          "trend_name": "冬季文旅与景区需求",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+          "current_price": 12.91,
+          "trend_phase": "REACCELERATING",
+          "selection_reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+          "strongest_counter": "短线涨速和均线偏离明显，资金集中于少数交易日；消费券到利润兑现仍存在时滞。",
+          "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+          "prediction": {
+            "code": "600749",
+            "as_of_date": "2026-12-10",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              12.344103928899061,
+              12.72392535747049
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.7424252461795677,
+            "width_atr": 0.75,
+            "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+            "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 12.91,
+            "source_atr": 0.5064285714285717,
+            "source_features": [
+              24.73429951690822,
+              20.65420560747664,
+              1.7292562101238076,
+              0.983651436156765,
+              1.0,
+              2.5472496473906916,
+              2.5472496473906916,
+              2.3102961918194627,
+              2.3102961918194627,
+              4.311565585331452,
+              0.03922761978532701,
+              1,
+              1.198,
+              1.2120783684661884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trend_name": "冬季文旅与景区需求",
+      "industry_code": "S461004",
+      "items": [
+        {
+          "code": "002627",
+          "company_name": "三峡旅游",
+          "industry_code": "S461004",
+          "industry_name": "旅游综合",
+          "trend_name": "冬季文旅与景区需求",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+          "current_price": 6.85,
+          "trend_phase": "REACCELERATING",
+          "selection_reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+          "strongest_counter": "多数候选中期均线仍下行，板块修复可能主要来自事件脉冲，客流到利润转化尚未验证。",
+          "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+          "prediction": {
+            "code": "002627",
+            "as_of_date": "2026-12-10",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              6.611118663307109,
+              6.812011520449967
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.5168236569867903,
+            "width_atr": 0.75,
+            "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+            "history_source_blob": "711d4a14f178ad83a5bb7363a38f76e2ca83168c",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 6.85,
+            "source_atr": 0.2678571428571428,
+            "source_features": [
+              4.4207317073170715,
+              7.031249999999978,
+              0.7184213662471894,
+              0.32788989713979544,
+              0.8205128205128196,
+              1.1946666666666648,
+              1.455999999999999,
+              1.1573333333333322,
+              0.6346666666666666,
+              1.913333333333331,
+              0.03910323253388946,
+              1,
+              1.198,
+              1.2120783684661884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trend_name": "品牌化妆品需求修复",
+      "industry_code": "S770202",
+      "items": [
+        {
+          "code": "600315",
+          "company_name": "上海家化",
+          "industry_code": "S770202",
+          "industry_name": "品牌化妆品",
+          "trend_name": "品牌化妆品需求修复",
+          "market_state": "趋势确认",
+          "trend_state": "T0",
+          "transmission": "SUPPORTED",
+          "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+          "current_price": 18.39,
+          "trend_phase": "INITIATING",
+          "selection_reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+          "strongest_counter": "行业竞争和营销投放压力仍高，珀莱雅、丸美等公司利润端分化，板块普涨不等于盈利同步修复。",
+          "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+          "prediction": {
+            "code": "600315",
+            "as_of_date": "2026-12-10",
+            "method": "AD_MID_075_ATR_V1",
+            "prediction_zone": [
+              17.799096114181793,
+              18.238381828467507
+            ],
+            "not_buy_order": true,
+            "prediction_status": "AVAILABLE",
+            "center_atr": -0.6338602928603526,
+            "width_atr": 0.75,
+            "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+            "history_source_blob": "334e9a55b0a70846d88b1c33f67dc2bf93543463",
+            "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+            "source_close": 18.39,
+            "source_atr": 0.5857142857142861,
+            "source_features": [
+              8.752217622708457,
+              13.588634959851763,
+              0.9831973287342471,
+              0.6636811361934004,
+              0.9186991869918715,
+              1.9292682926829239,
+              2.0999999999999934,
+              1.878048780487806,
+              0.5121951219512204,
+              3.311341463414636,
+              0.03184960770605144,
+              1,
+              1.198,
+              1.2120783684661884
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "focus_watchlist": [
+    {
+      "code": "000858",
+      "industry_code": "S340501",
+      "trend_name": "白酒消费修复",
+      "trade_date": "2026-12-10",
+      "decision_reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+      "not_buy_order": true
+    },
+    {
+      "code": "600706",
+      "industry_code": "S461002",
+      "trend_name": "冬季文旅与景区需求",
+      "trade_date": "2026-12-10",
+      "decision_reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+      "not_buy_order": true
+    },
+    {
+      "code": "600749",
+      "industry_code": "S461003",
+      "trend_name": "冬季文旅与景区需求",
+      "trade_date": "2026-12-10",
+      "decision_reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+      "not_buy_order": true
+    },
+    {
+      "code": "002627",
+      "industry_code": "S461004",
+      "trend_name": "冬季文旅与景区需求",
+      "trade_date": "2026-12-10",
+      "decision_reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+      "not_buy_order": true
+    },
+    {
+      "code": "600315",
+      "industry_code": "S770202",
+      "trend_name": "品牌化妆品需求修复",
+      "trade_date": "2026-12-10",
+      "decision_reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+      "not_buy_order": true
+    }
+  ],
+  "eligible": [
+    {
+      "code": "000858",
+      "company_name": "五粮液",
+      "industry_code": "S340501",
+      "industry_name": "白酒Ⅲ",
+      "trend_name": "白酒消费修复",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "current_price": 79.24,
+      "trend_phase": "INITIATING",
+      "selection_reason": "趋势与资金最均衡：20/60日保持正收益、确认突破，1/5/10/20日资金均显著为正；虽有渠道去库与盈利预测下调反证，但相对酒鬼酒的高追涨和负经营现金流，持续性更完整。",
+      "strongest_counter": "行业需求与渠道库存修复仍不均衡；五粮液三季度渠道去库、费用投放及盈利预期下调构成最强反证。",
+      "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+      "prediction": {
+        "code": "000858",
+        "as_of_date": "2026-12-10",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          77.61986928769957,
+          78.81879785912814
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.6384865939323505,
+        "width_atr": 0.75,
+        "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+        "history_source_blob": "b6e8bb74c62d84ef11efcee41a9e2c09702d707f",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 79.24,
+        "source_atr": 1.5985714285714272,
+        "source_features": [
+          3.123373243102545,
+          7.008777852802162,
+          0.6342351758507127,
+          0.4754139423834058,
+          0.9432624113475141,
+          1.6639857015192128,
+          1.7640750670241347,
+          1.4012511170688093,
+          1.113494191242182,
+          3.401474530831102,
+          0.0201737938991851,
+          1,
+          1.198,
+          1.2120783684661884
+        ]
+      }
+    },
+    {
+      "code": "600706",
+      "company_name": "曲江文旅",
+      "industry_code": "S461002",
+      "industry_name": "人工景区",
+      "trend_name": "冬季文旅与景区需求",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "current_price": 6.87,
+      "trend_phase": "REPAIRING",
+      "selection_reason": "10日趋势和1/5/10/20日资金在人工景区组内最强，短线价格与资金相互确认；但营收仍明显下滑、均线斜率向下且追涨风险高，只作为研究TOP1交由程序资格核验。",
+      "strongest_counter": "板块短期普涨且部分公司基本面偏弱，补贴和客流能否转化为上市公司利润尚待验证。",
+      "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+      "prediction": {
+        "code": "600706",
+        "as_of_date": "2026-12-10",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          6.486074756035031,
+          6.764110470320746
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.6606364962446161,
+        "width_atr": 0.75,
+        "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+        "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 6.87,
+        "source_atr": 0.3707142857142857,
+        "source_features": [
+          14.309484193011656,
+          8.530805687203792,
+          1.5020305154955542,
+          0.7804649961767918,
+          0.8125000000000007,
+          1.7533718689788063,
+          2.1579961464354525,
+          0.944123314065512,
+          0.08092485549133015,
+          1.6306358381502886,
+          0.05396132252027448,
+          1,
+          1.198,
+          1.2120783684661884
+        ]
+      }
+    },
+    {
+      "code": "600749",
+      "company_name": "西藏旅游",
+      "industry_code": "S461003",
+      "industry_name": "自然景区",
+      "trend_name": "冬季文旅与景区需求",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "current_price": 12.91,
+      "trend_phase": "REACCELERATING",
+      "selection_reason": "5/10/20日趋势及5/10/20日资金持续性均居自然景区组前列，价格与资金共振优于九华旅游的资金偏弱和丽江股份的持续流出；最大反证是距MA20过远和60日结构仍弱。",
+      "strongest_counter": "短线涨速和均线偏离明显，资金集中于少数交易日；消费券到利润兑现仍存在时滞。",
+      "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+      "prediction": {
+        "code": "600749",
+        "as_of_date": "2026-12-10",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          12.344103928899061,
+          12.72392535747049
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.7424252461795677,
+        "width_atr": 0.75,
+        "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+        "history_source_blob": "529baf69636181eac1cb8ec2a47c403d5d4551c6",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 12.91,
+        "source_atr": 0.5064285714285717,
+        "source_features": [
+          24.73429951690822,
+          20.65420560747664,
+          1.7292562101238076,
+          0.983651436156765,
+          1.0,
+          2.5472496473906916,
+          2.5472496473906916,
+          2.3102961918194627,
+          2.3102961918194627,
+          4.311565585331452,
+          0.03922761978532701,
+          1,
+          1.198,
+          1.2120783684661884
+        ]
+      }
+    },
+    {
+      "code": "002627",
+      "company_name": "三峡旅游",
+      "industry_code": "S461004",
+      "industry_name": "旅游综合",
+      "trend_name": "冬季文旅与景区需求",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "current_price": 6.85,
+      "trend_phase": "REACCELERATING",
+      "selection_reason": "旅游综合组内同时具备最强20日相对趋势、正向1/5/10/20日资金和营收、利润增长，三维证据最一致；中期MA60仍下行且短期涨幅较快。",
+      "strongest_counter": "多数候选中期均线仍下行，板块修复可能主要来自事件脉冲，客流到利润转化尚未验证。",
+      "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+      "prediction": {
+        "code": "002627",
+        "as_of_date": "2026-12-10",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          6.611118663307109,
+          6.812011520449967
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.5168236569867903,
+        "width_atr": 0.75,
+        "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+        "history_source_blob": "711d4a14f178ad83a5bb7363a38f76e2ca83168c",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 6.85,
+        "source_atr": 0.2678571428571428,
+        "source_features": [
+          4.4207317073170715,
+          7.031249999999978,
+          0.7184213662471894,
+          0.32788989713979544,
+          0.8205128205128196,
+          1.1946666666666648,
+          1.455999999999999,
+          1.1573333333333322,
+          0.6346666666666666,
+          1.913333333333331,
+          0.03910323253388946,
+          1,
+          1.198,
+          1.2120783684661884
+        ]
+      }
+    },
+    {
+      "code": "600315",
+      "company_name": "上海家化",
+      "industry_code": "S770202",
+      "industry_name": "品牌化妆品",
+      "trend_name": "品牌化妆品需求修复",
+      "market_state": "趋势确认",
+      "trend_state": "T0",
+      "transmission": "SUPPORTED",
+      "research_falsifier": "若资金持续转负并破坏同日趋势结构，或后续经营披露否定行业需求向收入与扣非利润传导，则本轮判断失效。",
+      "current_price": 18.39,
+      "trend_phase": "INITIATING",
+      "selection_reason": "品牌化妆品组内趋势强、累计收入与扣非利润增长最稳健，5日资金为正；相较珀莱雅扣非下滑、丸美利润显著承压，经营兑现更完整，但当日资金微负且距MA20偏高。",
+      "strongest_counter": "行业竞争和营销投放压力仍高，珀莱雅、丸美等公司利润端分化，板块普涨不等于盈利同步修复。",
+      "falsifier": "若当选股未来资金与价格连续背离、同日核心结构失效，或后续公告证伪行业传导及盈利持续性，则本次TOP1研究假设失效。",
+      "prediction": {
+        "code": "600315",
+        "as_of_date": "2026-12-10",
+        "method": "AD_MID_075_ATR_V1",
+        "prediction_zone": [
+          17.799096114181793,
+          18.238381828467507
+        ],
+        "not_buy_order": true,
+        "prediction_status": "AVAILABLE",
+        "center_atr": -0.6338602928603526,
+        "width_atr": 0.75,
+        "market_source_blob": "030c2a07576c59bcf404750dee755cf42b42a943",
+        "history_source_blob": "334e9a55b0a70846d88b1c33f67dc2bf93543463",
+        "model_source_blob": "07236609e9388b927fd120b8087b131ddbefe0ca",
+        "source_close": 18.39,
+        "source_atr": 0.5857142857142861,
+        "source_features": [
+          8.752217622708457,
+          13.588634959851763,
+          0.9831973287342471,
+          0.6636811361934004,
+          0.9186991869918715,
+          1.9292682926829239,
+          2.0999999999999934,
+          1.878048780487806,
+          0.5121951219512204,
+          3.311341463414636,
+          0.03184960770605144,
+          1,
+          1.198,
+          1.2120783684661884
+        ]
+      }
+    }
+  ],
+  "excluded": [],
+  "unverified": [],
+  "fresh_mainline_provenance": {
+    "source_trade_date": "2026-12-10",
+    "run": "frozen_top5_locked_model_top1_unified_prediction",
+    "old_formal_or_replay_used_as_input": false,
+    "github_actions_run_id": "48531475191",
+    "technical_rebuilt_at": "2026-12-10T19:04:17.807991+08:00",
+    "industry_handoff_sha": "e6bc4e5016420df056869f86ca38ee0eea215bfd",
+    "frozen_company_index_sha": "83ea57ca439f3b74893334e56b4056cfc6c7897a",
+    "company_review_sha": "a1ab86c338694652036bfc9fe454ebc1346be8e6",
+    "company_research_admission_sha": "d35a98666f28cc30a3812caf0233eb4c87c5a2ac"
+  }
+}
