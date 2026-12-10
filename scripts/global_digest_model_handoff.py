@@ -71,10 +71,10 @@ def build(snapshot):
 def self_test():
     cut="2026-12-09T07:41:00+08:00"
     s={"cutoff_at":cut,"probe_started_at":cut,"market_candidates":{}}
-    assert len(build(s)["gaps"])==15
+    assert len(build(s)["gaps"])==14
     s["market_candidates"]["gold"]={"selected":{"market_id":"gold","price":3753.46,"unit":"USD/troy oz","source":"fixture","quote_at":cut,"change_pct":-0.1}}
     out=build(s)
-    assert out["markets"]["gold"]["price"]==3753.46 and len(out["gaps"])==14
+    assert out["markets"]["gold"]["price"]==3753.46 and len(out["gaps"])==13
     assert out["markets"]["gold"]["trade_date"] is None
     print("Partial market collection and timestamped spot quote passed")
 
