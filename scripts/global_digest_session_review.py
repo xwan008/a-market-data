@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from global_digest_snapshot_research import FUTURES
 from global_digest_source_probe import CN
 
-CALENDARS={**dict.fromkeys(CN,"XSHG"),"hsi":"XHKG","hstech":"XHKG",
+CALENDARS={**dict.fromkeys(CN,"XSHG"),"hsi":"XHKG",
            "nikkei":"XTKS","kospi":"XKRX","sp500":"XNYS",
            "nasdaq_composite":"XNYS","dow":"XNYS",
            **dict.fromkeys(FUTURES,"CMES")}
