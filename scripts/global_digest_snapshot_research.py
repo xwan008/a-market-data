@@ -74,10 +74,7 @@ def normalize(probe, cutoff, expected_dates=None):
             sym=expected
         if (q["provider_symbol"],q["instrument_type"],q["expected_unit"])!=(sym,kind,unit):
             raise ValueError("BAR_IDENTITY_OR_UNIT")
-        if key=="hstech":
-            if q["provider_currency"] not in (None,"HKD") or q["provider_name"]!="Hang Seng TECH Index" or q["provider_timezone"]!="Asia/Hong_Kong":
-                raise ValueError("HSTECH_IDENTITY_OR_UNIT")
-        elif q["provider_currency"]!=currency:
+        if q["provider_currency"]!=currency:
             raise ValueError("BAR_CURRENCY_MISMATCH")
         bars=q["bars"]
         if not bars:
