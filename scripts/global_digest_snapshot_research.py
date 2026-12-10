@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS
+from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -61,12 +61,16 @@ def normalize(probe, cutoff, expected_dates=None):
                 "observed_at":r["finished_at"],"source":q.get("source_url",r["source"]),
                 "quote_type":"supplier_latest_quote_candidate"}
 
-    def bar_candidate(key):
-        r=source("yahoo_"+key)
+    def bar_candidate(key, provider="yahoo"):
+        r=source(provider+"_"+key)
         if not r:
             return None
         q=r["data"]
-        sym,kind,_,currency,unit=YAHOO[key]
+        sym,kind,zone,currency,unit=YAHOO[key]
+        if provider=="eastmoney":
+            sym,names=ASIA_INDEX[key]
+            if q.get("provider_name") not in names or q.get("source_url")!=eastmoney_url(key) or q.get("provider_timezone")!=zone:
+                raise ValueError("BACKUP_INDEX_IDENTITY")
         if key in FUTURES:
             expected,month,exchange=contract_identity(key,q["provider_name"],stamp(r["finished_at"]))
             if q.get("continuous_alias")!=sym or q.get("contract_month")!=month or q.get("provider_exchange")!=exchange or q.get("contract_selection")!="supplier_displayed_named_contract":
@@ -106,7 +110,7 @@ def normalize(probe, cutoff, expected_dates=None):
         price=positive(last["close"])
         # Adjacent bars need not be adjacent exchange sessions. Contract rolls
         # also make cross-bar futures comparisons unsafe; omit percentage.
-        return {"market_id":key,"provider":"yahoo","provider_symbol":sym,
+        return {"market_id":key,"provider":provider,"provider_symbol":sym,
                 "provider_name":q["provider_name"],"provider_currency":q["provider_currency"],"reference_currency":currency,"price":price,"change_pct":None,
                 "unit":unit,"trade_date":last["provider_local_date"],
                 "bar_start_at":last["bar_start_at"],"observed_at":r["finished_at"],
@@ -175,11 +179,13 @@ def normalize(probe, cutoff, expected_dates=None):
     for key in YAHOO:
         errors=[]
         candidates=[]
-        for name in (["cn_tencent_batch","cn_sina_batch"] if key in CN else ["public"] if key in PUBLIC_COMMODITIES else ["yahoo"]):
+        for name in (["cn_tencent_batch","cn_sina_batch"] if key in CN else ["public"] if key in PUBLIC_COMMODITIES else ["yahoo","eastmoney"] if key in ASIA_INDEX else ["yahoo"]):
             try:
-                c=cn_candidate(key,name) if key in CN else public_candidate(key) if key in PUBLIC_COMMODITIES else bar_candidate(key)
+                c=cn_candidate(key,name) if key in CN else public_candidate(key) if key in PUBLIC_COMMODITIES else bar_candidate(key,name)
                 if c:
                     candidates.append(c)
+                    if key in ASIA_INDEX:
+                        break  # primary first; backup only if primary unusable
             except (ValueError,KeyError,TypeError) as e:
                 errors.append({"provider":name,"reason":str(e)[:100]})
         # Compare both valid A-share sources, but don't average conflicting data.
@@ -384,6 +390,27 @@ def self_test():
     assert normalize(barsample,bar_cut,{"wti":"2026-12-02"})["candidate_count"]==0
     assert normalize(barsample,bar_cut,{"wti":None})["candidate_count"]==0
     print("4 completed-session bar selection checks passed")
+    for key,(code,names) in ASIA_INDEX.items():
+        _,kind,zone,currency,unit=YAHOO[key]
+        def bar(day,close):
+            return {"provider_local_date":day,"bar_start_at":dt.datetime.combine(dt.date.fromisoformat(day),dt.time.min,ZoneInfo(zone)).isoformat(),"close":close}
+        b={"schema_version":3,"started_at":start,"finished_at":finish,"results":[
+            {"name":"eastmoney_"+key,"status":"PROBE_OK","source":eastmoney_url(key),"started_at":start,"finished_at":finish,
+             "data":{"provider_symbol":code,"provider_name":names[0],"provider_currency":currency,"provider_timezone":zone,
+                     "instrument_type":kind,"expected_unit":unit,"source_url":eastmoney_url(key),
+                     "bars":[bar("2026-12-03",100),bar("2026-12-04",102)]}}]}
+        assert normalize(b,stamp(finish),{key:"2026-12-04"})["market_candidates"][key]["selected"]["provider"]=="eastmoney"
+        assert normalize(b,stamp(finish),{key:"2026-12-05"})["candidate_count"]==0
+        assert normalize(b,stamp(finish),{key:None})["candidate_count"]==0
+        primary=copy.deepcopy(b["results"][0])
+        primary["name"]="yahoo_"+key
+        primary["data"]["provider_symbol"]=YAHOO[key][0]
+        primary["data"]["bars"]=[bar("2026-12-03",100)]
+        b["results"].append(primary)
+        assert normalize(b,stamp(finish),{key:"2026-12-04"})["market_candidates"][key]["selected"]["provider"]=="eastmoney"
+        primary["data"]["bars"].append(bar("2026-12-04",103))
+        assert normalize(b,stamp(finish),{key:"2026-12-04"})["market_candidates"][key]["selected"]["provider"]=="yahoo"
+    print("Asia backup, primary priority and stale-date rejection checks passed")
 
 
 def main():
