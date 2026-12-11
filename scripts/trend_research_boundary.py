@@ -20,6 +20,40 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
+def canonical_registry(registry):
+    """Copy current records, omitting only empty, non-evidence audit placeholders.
+
+    Preserve every substantive field and leave any nonempty value visible to
+    the publication validators. The source ledger and its blob are immutable.
+    """
+    result = copy.deepcopy(registry)
+
+    def omit_empty(record):
+        if isinstance(record, dict):
+            for field in ("backfill_audit", "d123_backfill_audit"):
+                if field in record and record[field] is None:
+                    del record[field]
+
+    if not isinstance(result.get("trends"), list):
+        return result
+    for theme in result["trends"]:
+        if not isinstance(theme, dict):
+            continue
+        omit_empty(theme)
+        rows = theme.get("industry_assessments")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            life = row.get("industry_lifecycle")
+            if not isinstance(life, dict) or not isinstance(life.get("episodes"), list):
+                continue
+            for episode in life["episodes"]:
+                omit_empty(episode)
+    return result
+
+
 def active_baseline(registry):
     """Return a deterministic effective baseline and a machine-only audit receipt."""
     result = copy.deepcopy(registry)
@@ -90,6 +124,7 @@ def _theme_context(theme, retired_codes):
 
 def research_view(registry):
     """Model-facing projection; never return the raw ledger or archive receipt."""
+    registry = canonical_registry(registry)
     baseline, _ = active_baseline(registry)
     raw = {t["episode_id"]: t for t in registry["trends"]}
     active_themes, active_industries = [], []
@@ -158,7 +193,7 @@ def assemble(previous, draft, source_sha):
             raise ValueError("state_history_append must contain current-day events")
         theme["state_history"] = copy.deepcopy(prior["state_history"]) + tail
         if prior.get("d123_stage") is not None:
-            for key in ("initial_discovery_basis", "d123_trigger_evidence", "d123_backfill_audit"):
+            for key in ("initial_discovery_basis", "d123_trigger_evidence"):
                 if key in theme and theme[key] != prior.get(key):
                     raise ValueError("immutable theme field changed: " + key)
                 if key in prior:
@@ -178,7 +213,7 @@ def assemble(previous, draft, source_sha):
         if (review.get("exit_reason_code") == "D3_NOT_CONFIRMED"
                 and surge.get("decision") == "PENDING" and isinstance(final, dict)):
             _append_surge(surge, final.get("surge_followup"), day)
-    return proposed
+    return canonical_registry(proposed)
 
 
 def publication_handoff_bytes(proposed, previous_raw, build_handoff):
@@ -225,7 +260,8 @@ def main():
         draft = load(args.draft)
         # Same-day corrections use the existing full-ledger revision contract;
         # cross-day drafts retain the existing incremental assembly contract.
-        proposed = draft if draft.get("trade_date") == previous["trade_date"] else assemble(previous, draft, sha)
+        proposed = (canonical_registry(draft) if draft.get("trade_date") == previous["trade_date"]
+                    else assemble(previous, draft, sha))
         errors = validate_migrations(previous, proposed, sha,
                     snapshot=load(args.snapshot) if args.snapshot else None,
                     sector_audit=load(args.sector_audit) if args.sector_audit else None)

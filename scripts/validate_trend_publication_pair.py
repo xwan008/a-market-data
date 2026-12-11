@@ -93,6 +93,8 @@ def validate(registry, handoff):
     if scan.get("active_research_contract") != "ACTIVE_ONLY_V1":
         errors.append("active_research_contract_required")
     for theme in trends:
+        if any(theme.get(key) is not None for key in ("backfill_audit", "d123_backfill_audit")):
+            errors.append(f"{theme.get('trend_name')}:historical_backfill_not_allowed")
         rows = theme.get("industry_assessments") or []
         codes, labels = theme.get("industry_codes") or [], theme.get("industry_names") or []
         if (not isinstance(rows, list) or len(codes) != len(labels)
@@ -106,7 +108,7 @@ def validate(registry, handoff):
             episodes = life.get("episodes")
             if (set(life) != {"episodes"} or not isinstance(episodes, list)
                     or len(episodes) != 1 or not isinstance(episodes[0], dict)
-                    or episodes[0].get("backfill_audit") is not None
+                    or any(episodes[0].get(key) is not None for key in ("backfill_audit", "d123_backfill_audit"))
                     or industry_review_phase(row)[1] not in {"PENDING", "CONFIRMED", "NOT_CONFIRMED"}):
                 errors.append(f"{row.get('industry_code')}:independent_industry_episode_required")
     ids = [t.get("episode_id") for t in trends]

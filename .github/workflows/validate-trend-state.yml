@@ -95,7 +95,15 @@ jobs:
           from scripts.industry_lifecycle import industry_tracking_active
           r = json.load(open("research/trend_registry.json"))
           view = json.load(open("/tmp/active-industry-input.json"))
-          expected = [(t["episode_id"], a) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
+          import copy
+          def expected_row(row):
+              row = copy.deepcopy(row)
+              for episode in row["industry_lifecycle"]["episodes"]:
+                  for field in ("backfill_audit", "d123_backfill_audit"):
+                      if field in episode and episode[field] is None:
+                          del episode[field]
+              return row
+          expected = [(t["episode_id"], expected_row(a)) for t in r["trends"] for a in t.get("industry_assessments", []) if industry_tracking_active(a)]
           actual = [(a["theme_episode_id"], a["assessment"]) for a in view["active_industries"]]
           assert actual == expected
           assert set(view) == {"trade_date", "active_themes", "active_industries"}

@@ -154,7 +154,7 @@ def _episode_errors(episode, code, day):
                 errors.append(f"{prefix}:industry_confirmation_evidence_incomplete")
 
 
-    if episode.get("backfill_audit") is not None:
+    if episode.get("backfill_audit") is not None or episode.get("d123_backfill_audit") is not None:
         errors.append(f"{prefix}:historical_backfill_not_allowed")
     if trigger == day and (len(sessions) != 1 or sessions[0] != day):
         errors.append(f"{prefix}:new_industry_episode_history_invalid")
