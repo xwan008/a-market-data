@@ -20,6 +20,8 @@ on:
       - 'scripts/freeze_trend_buy_fund_flow.py'
       - 'scripts/prepare_trend_buy_candidates.py'
       - 'scripts/price_inputs.py'
+      - 'scripts/intraday_focus_collector.py'
+      - 'scripts/intraday_market_sources.py'
       - 'scripts/research_model_top1.py'
       - 'scripts/run_model_top1_formal.py'
       - 'scripts/trend_buy_handoff.py'
@@ -54,6 +56,8 @@ on:
       - 'scripts/freeze_trend_buy_fund_flow.py'
       - 'scripts/prepare_trend_buy_candidates.py'
       - 'scripts/price_inputs.py'
+      - 'scripts/intraday_focus_collector.py'
+      - 'scripts/intraday_market_sources.py'
       - 'scripts/research_model_top1.py'
       - 'scripts/run_model_top1_formal.py'
       - 'scripts/trend_buy_handoff.py'
@@ -131,7 +135,7 @@ jobs:
           import run_model_top1_formal as formal
           import trend_buy_handoff as handoff
           import trend_buy_token_views as views
-          import intraday_focus_trial as focus
+          import intraday_focus_collector as focus
           from trend_buy_revision import validate_protected_outputs
           root = Path.cwd()
           day = "2026-12-11"
@@ -328,7 +332,7 @@ jobs:
           import json,sys
           from pathlib import Path
           sys.path.insert(0,'scripts')
-          from intraday_focus_trial import baseline, symbol
+          from intraday_focus_collector import baseline, symbol
           read=lambda name:json.loads(Path('research',name).read_text())
           sector=read('trend_handoff.json')
           day=sector['trade_date']
@@ -353,7 +357,7 @@ jobs:
                   print('CURRENT_MAINLINE_HANDOFF_VALID',len(result['symbols']))
           PY
       - name: Syntax check trend-buy modules
-        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/research_model_top1.py scripts/run_model_top1_formal.py scripts/trend_buy_research_quality.py scripts/trend_buy_handoff.py scripts/intraday_focus_trial.py
+        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/research_model_top1.py scripts/run_model_top1_formal.py scripts/trend_buy_research_quality.py scripts/trend_buy_handoff.py scripts/intraday_focus_collector.py
 
   frozen-fund-flow-validation:
     permissions:

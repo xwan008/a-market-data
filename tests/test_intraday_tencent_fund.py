@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"scripts"))
 import intraday_tencent_fund as m
-import intraday_focus_trial as trial
-import on_demand_market_probe as p
+import intraday_focus_collector as collector
+import intraday_market_sources as p
 
 
 def stamp(hm,seconds=0):
@@ -132,11 +132,11 @@ class TencentEvidenceTests(unittest.TestCase):
         mn,flow,q=fixture()
         calls=lambda sym:{"fund_flow":lambda:flow,"minute":lambda:mn,
                          "sina_quote":lambda:q,"tencent_quote":lambda:q}
-        with patch.object(trial,"component_calls",calls),patch.object(trial,"metrics",return_value={"volume_units_crosschecked":True}),patch.object(trial,"locked_flow") as east:
-            out=trial.collect(["sz000001"])["sz000001"]
+        with patch.object(collector,"component_calls",calls),patch.object(collector,"metrics",return_value={"volume_units_crosschecked":True}),patch.object(collector,"locked_flow") as east:
+            out=collector.collect(["sz000001"])["sz000001"]
         east.assert_not_called()
         self.assertEqual(out["components"]["sina_quote"]["status"],"skipped")
-        self.assertEqual(trial.data(out["components"],"fund_flow")["source"],"tencent")
+        self.assertEqual(collector.data(out["components"],"fund_flow")["source"],"tencent")
         self.assertEqual(out["fund_flow_evidence"]["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
 
     def test_rejected_primary_uses_independent_fallback(self):
@@ -145,23 +145,23 @@ class TencentEvidenceTests(unittest.TestCase):
         calls=lambda sym:{"fund_flow":lambda:flow,"minute":lambda:mn,
                          "sina_quote":lambda:q,"tencent_quote":lambda:q}
         backup={"source":"eastmoney","points":[{"time":"backup_only"}]}
-        with patch.object(trial,"component_calls",calls),patch.object(trial,"metrics",return_value={"volume_units_crosschecked":True}),patch.object(trial,"locked_flow",return_value=backup) as east:
-            out=trial.collect(["sz000001"])["sz000001"]
+        with patch.object(collector,"component_calls",calls),patch.object(collector,"metrics",return_value={"volume_units_crosschecked":True}),patch.object(collector,"locked_flow",return_value=backup) as east:
+            out=collector.collect(["sz000001"])["sz000001"]
         east.assert_called_once_with("sz000001")
-        self.assertEqual(trial.data(out["components"],"fund_flow"),backup)
+        self.assertEqual(collector.data(out["components"],"fund_flow"),backup)
         self.assertNotIn("fund_flow_evidence",out)
 
     def test_failed_both_remains_isolated(self):
         def fail(): raise ValueError("TENCENT_UNAVAILABLE")
         calls=lambda sym:{"fund_flow":fail}
-        with patch.object(trial,"component_calls",calls),patch.object(trial,"metrics",return_value={"volume_units_crosschecked":False}),patch.object(trial,"locked_flow",side_effect=ValueError("EAST_UNAVAILABLE")):
-            out=trial.collect(["sz000001"])["sz000001"]
+        with patch.object(collector,"component_calls",calls),patch.object(collector,"metrics",return_value={"volume_units_crosschecked":False}),patch.object(collector,"locked_flow",side_effect=ValueError("EAST_UNAVAILABLE")):
+            out=collector.collect(["sz000001"])["sz000001"]
         self.assertEqual(out["components"]["fund_flow"]["status"],"failed")
         self.assertEqual(out["fund_provider_selection"]["primary_status"],"rejected")
 
     def test_tencent_does_not_trigger_east_anchor(self):
-        with patch.object(trial,"live_flow_anchors") as east:
-            out=trial.resolve_flow_anchors({"sz000001":{"components":{"fund_flow":{"status":"ok","data":{"source":"tencent"}}}}})
+        with patch.object(collector,"live_flow_anchors") as east:
+            out=collector.resolve_flow_anchors({"sz000001":{"components":{"fund_flow":{"status":"ok","data":{"source":"tencent"}}}}})
         east.assert_not_called()
         self.assertEqual(out,{})
 

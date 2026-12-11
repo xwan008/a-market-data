@@ -1,7 +1,7 @@
 """Read-only live check of the actual industry discovery and member resolver."""
 import json
 import time
-import intraday_focus_trial as f
+import intraday_focus_collector as f
 
 CASES={
     "印制电路板":["sh603920","sh603386","sz000823","sz002913","sz002815"],

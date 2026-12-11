@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import freeze_trend_buy_fund_flow as frozen
-import on_demand_market_probe as probe
+import intraday_market_sources as probe
 
 FOCUS_SCHEMA_VERSION = 3
 FOCUS_RESULT_KIND = "a_share_intraday_focus"
