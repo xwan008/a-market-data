@@ -107,7 +107,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("D1以来的逐日演变为重点", protocol)
         self.assertIn("不得把D2机械绑定候选或把D3当作常规确认日", protocol)
         self.assertIn("不能将空值视作零", protocol)
-        self.assertIn("新增辅助字段不构成发布Gate或程序排名规则", protocol)
+        self.assertIn("辅助字段仅提供客观研究证据；发布资格和优先级按第3、4节判断", protocol)
 
     def test_missing_historical_participation_does_not_invent_breadth(self):
         latest, industry, structure = inputs()

@@ -445,17 +445,13 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(row["episode_id"] + ":commodity_latest_completed_reference_mismatch",
                       engine._commodity_price_review_errors(row, day))
 
-    def _d3_timeout_case(self, legacy=False):
+    def _d3_timeout_case(self):
         day = "2026-10-29"
         previous = theme("复核到期行业", "候选趋势", "2026-10-27")
         previous.update(d123_stage="D2", d123_decision="PENDING",
                         d123_trigger_trade_date="2026-10-27",
                         d123_decision_trade_date=None)
         verdict_day = day
-        if legacy:
-            previous.update(d123_stage="D3", d123_decision="NOT_CONFIRMED",
-                            d123_decision_trade_date="2026-10-28")
-            verdict_day = "2026-10-28"
         final = {
             "d123_stage": "D3", "d123_decision": "NOT_CONFIRMED",
             "d123_decision_trade_date": verdict_day,
