@@ -1,14 +1,18 @@
 """Current independent contract: replay actual decisions, not historical rules."""
 import copy
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
-from scripts.trend_research_boundary import active_baseline, assemble, publication_handoff_bytes, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
+from scripts.trend_research_boundary import active_baseline, assemble, publication_handoff_bytes, canonical_registry, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
 from scripts.validate_trend_publication_pair import build_handoff
+from scripts import trend_registry as registry_engine
 from scripts.trend_registry import validate as migration_gate
+from scripts.trend_health import health_one
 from scripts.validate_trend_publication_pair import validate as pair_gate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +41,89 @@ def published(day="2026-12-08"):
             json.loads((path / "trend_handoff.json").read_text("utf-8")))
 
 
+def without_empty_audits(record):
+    """Independent comparison oracle for the two optional, empty audit slots."""
+    result = copy.deepcopy(record)
+    def visit(value):
+        if isinstance(value, dict):
+            for key in list(value):
+                if key in {"backfill_audit", "d123_backfill_audit"} and value[key] is None:
+                    del value[key]
+                else:
+                    visit(value[key])
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+    visit(result)
+    return result
+
+
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_current_pair_and_health_are_invariant(self):
+        previous = json.loads((ROOT / "research/trend_registry.json").read_text("utf-8"))
+        handoff = json.loads((ROOT / "research/trend_handoff.json").read_text("utf-8"))
+        health = json.loads((ROOT / "research/trend_health.json").read_text("utf-8"))
+        untouched = copy.deepcopy(previous)
+        clean = canonical_registry(previous)
+        self.assertEqual(clean, without_empty_audits(previous))
+        self.assertEqual(canonical_registry(clean), clean)
+        self.assertEqual(previous, untouched)
+        self.assertEqual(pair_gate(previous, handoff), [])
+        self.assertEqual(pair_gate(clean, handoff), [])
+        self.assertEqual(build_handoff(clean), build_handoff(previous))
+        self.assertEqual(research_input(previous, handoff), research_input(clean, handoff))
+        self.assertEqual(render_report(previous, handoff, health, True),
+                         render_report(clean, handoff, health, True))
+        for original, projected in zip(previous["trends"], clean["trends"]):
+            self.assertEqual(health_one(original, health["sector_history"]),
+                             health_one(projected, health["sector_history"]))
+        self.assertEqual(previous, untouched)
+
+    def test_nonempty_audit_is_never_silently_discarded(self):
+        previous, handoff = published()
+        for level in ("theme", "industry"):
+            invalid = copy.deepcopy(previous)
+            theme = invalid["trends"][0]
+            if level == "theme":
+                theme["d123_backfill_audit"] = {"unverified": True}
+            else:
+                theme["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["backfill_audit"] = {"unverified": True}
+            clean = canonical_registry(invalid)
+            self.assertEqual(clean, without_empty_audits(invalid))
+            self.assertTrue(pair_gate(clean, handoff))
+            with self.assertRaises(ValueError):
+                research_input(clean, handoff)
+
+    def test_same_day_revision_does_not_count_empty_fields_as_changes(self):
+        path = ARCHIVE / "2026-12-11"
+        previous = json.loads((path / "trend_registry.json").read_text("utf-8"))
+        handoff_raw = (path / "trend_handoff.json").read_bytes()
+        revised = copy.deepcopy(previous)
+        day = previous["trade_date"]
+        stamp = (datetime.fromisoformat(previous["generated_at"]) + timedelta(minutes=5)).isoformat()
+        revised["generated_at"] = stamp
+        theme = revised["trends"][0]
+        state = theme["market_state"]
+        evidence = next(r["evidence"] for r in previous["scan_audit"]["state_migration_gate"]["reviews"]
+                        if r["episode_id"] == theme["episode_id"])
+        reason = "测试同日补充核验：保持当日真实研究结论与优先顺序。"
+        theme["change_reason"] = reason
+        theme["state_history"].append({"trade_date": day, "from": state, "to": state,
+                                      "event": "same_day_revision", "reason": reason})
+        sha = "a" * 40
+        revised["scan_audit"]["same_day_revisions"] = [{
+            "previous_registry_blob_sha": sha, "previous_generated_at": previous["generated_at"],
+            "revised_at": stamp, "reason": reason,
+            "changes": [{"episode_id": theme["episode_id"], "from": state, "to": state,
+                         "reason": reason, "evidence": evidence}]
+        }]
+        with patch.object(registry_engine, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
+            self.assertEqual(migration_gate(previous, revised, sha), [])
+            self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
+        self.assertEqual(publication_handoff_bytes(canonical_registry(revised), handoff_raw, build_handoff),
+                         handoff_raw)
+
     def test_same_day_unchanged_handoff_retains_exact_bytes(self):
         registry, _ = published()
         prior = build_handoff(registry)
@@ -59,7 +145,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         previous, handoff = published()
         original = copy.deepcopy(previous)
         view = research_input(previous, handoff)
-        expected = [(t["episode_id"], r) for t in previous["trends"]
+        expected = [(t["episode_id"], without_empty_audits(r)) for t in previous["trends"]
                     for r in t["industry_assessments"] if industry_tracking_active(r)]
         actual = [(x["theme_episode_id"], x["assessment"]) for x in view["active_industries"]]
         self.assertEqual(actual, expected)
@@ -183,7 +269,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             self.assertEqual(pair_gate(assembled, generated_handoff), [])
             self.assertEqual(render_report(assembled, generated_handoff),
                              render_report(original, handoff))
-            expected = [(t["episode_id"], a) for t in original["trends"]
+            expected = [(t["episode_id"], without_empty_audits(a)) for t in original["trends"]
                         for a in t["industry_assessments"] if industry_tracking_active(a)]
             actual = [(t["episode_id"], a) for t in assembled["trends"]
                       for a in t["industry_assessments"] if industry_tracking_active(a)]
@@ -196,7 +282,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             # The pre-cutover replay keeps the prior valid scope; the real
             # December 8 research projection applies the authorized cleanup.
             self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
-            self.assertEqual(assembled["trends"], original["trends"])
+            self.assertEqual(assembled["trends"], without_empty_audits(original["trends"]))
             self.assertTrue(render(assembled, handoff))
             self.assertEqual(migration_gate(previous, assembled, sha), [])
             # Current independent gate must reject silent active-theme removal,

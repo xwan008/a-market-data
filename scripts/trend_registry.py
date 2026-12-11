@@ -5,10 +5,10 @@ from datetime import datetime, timezone, timedelta
 
 try:
     from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
-    from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
+    from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 except ModuleNotFoundError:
     from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
-    from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline
+    from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
           "候选趋势": 3, "趋势确认": 4}
@@ -537,7 +537,7 @@ def _d123_stage_errors(item, previous, day):
                 or not isinstance(trigger, str) or decision_day < trigger or decision_day > day):
             errors.append(f"{episode}:d123_final_date_invalid")
     backfill = item.get("d123_backfill_audit")
-    if backfill is not None:
+    if backfill is not None or item.get("backfill_audit") is not None:
         errors.append(f"{episode}:historical_backfill_not_allowed")
     if previous is None:
         if stage == "D1":
@@ -884,7 +884,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                 or scan.get("sw3_lifecycle_contract") != SW3_CONTRACT):
             return ["independent_active_contract_required"]
     if isinstance(before, str) and before == day:
-        return _same_day_revision_errors(previous, proposed, source_sha,
+        return _same_day_revision_errors(canonical_registry(previous), canonical_registry(proposed), source_sha,
                                          snapshot=snapshot, sector_audit=sector_audit)
     if previous.get("schema_version") != 2 or proposed.get("schema_version") != 2:
         errors.append("schema_version_mismatch")
