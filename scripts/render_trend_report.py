@@ -122,7 +122,7 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
 
 
 def render(registry, handoff):
-    """Render only the formal tables; keep historical replay byte-for-byte stable."""
+    """Render the formal industry pool, terminal decisions and priority routes."""
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))

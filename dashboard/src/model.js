@@ -160,8 +160,8 @@ export function summarizeTrades(rawRecords) {
 export const formatSource = state => ({OK:'已连接',NOT_PUBLISHED:'尚未发布',NOT_CONFIGURED:'待配置',UNAUTHORIZED:'无访问权限',UNEXPECTED_SCHEMA:'结构不匹配',PAGINATION_INCOMPLETE:'分页读取未完成'}[state] || (state ? '暂不可用' : '未检查'));
 
 
-// 正式研究状态排序独立于 handoff rank，其他未知状态放最后；额外的「趋势扩散」归入确认级。
-const MARKET_STATE_ORDER=new Map([['趋势确认',0],['趋势扩散',0],['候选趋势',1],['观察',2],['新异动',3],['高潮/衰退',4],['失效',5]]);
+// 三级行业正式状态排序独立于 handoff rank。
+const MARKET_STATE_ORDER=new Map([['趋势确认',0],['候选趋势',1],['观察',2]]);
 const formalNumber=value=>Number.isInteger(value)&&value>0?value:Infinity;
 export function rankedBuyRows(items){
   return (Array.isArray(items)?items:[]).slice().sort((a,b)=>{
@@ -169,7 +169,7 @@ export function rankedBuyRows(items){
     return x===y?0:x-y;
   });
 }
-// 新版板块趋势榜以真实申万三级行业展示，保留原主题为研究容器。
+// 板块趋势榜按申万三级行业展示，主题提供研究上下文。
 export function rankedIndustryTrendRows(registry, handoff, mode='formal') {
   const priorities=new Map((Array.isArray(handoff?.signals)?handoff.signals:[])
     .filter(x=>Number.isInteger(x?.rank)&&x.rank>0&&x.trend_name)
@@ -181,15 +181,17 @@ export function rankedIndustryTrendRows(registry, handoff, mode='formal') {
     const signal=priorities.get(theme.trend_name);
     for (const assessment of assessments) {
       if (!['趋势确认','候选趋势','观察'].includes(assessment?.market_state)) continue;
-      const episodes=assessment?.industry_lifecycle?.episodes||[];
-      const episode=episodes.at(-1)||{};
+      const episodes=assessment?.industry_lifecycle?.episodes;
+      if(!Array.isArray(episodes)||episodes.length!==1||!episodes[0]||
+         !['D1','D2','D3'].includes(episodes[0].d123_stage)||
+         !['PENDING','CONFIRMED','NOT_CONFIRMED'].includes(episodes[0].d123_decision))continue;
+      const episode=episodes[0];
       const isRouted=signal?.industry_codes?.includes(assessment.industry_code)===true;
       items.push({
         ...theme,
         trend_name:theme.trend_name+' - '+assessment.industry_name,
         theme_name:theme.trend_name,
         theme_market_state:theme.market_state,
-        legacyIndustryStatus:!Array.isArray(assessment?.industry_lifecycle?.episodes),
         industry_code:assessment.industry_code,
         industry_names:[assessment.industry_name],
         market_state:assessment.market_state,

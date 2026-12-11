@@ -261,22 +261,18 @@ test('独立SW3展示为主题 - 行业且不借用主题盘中快照',()=>{
  assert.equal(items[0].theme_market_state,'候选趋势');
  assert.equal(items[0].industry_code,'S330102');
  assert.equal(items[1].d123_decision,'NOT_CONFIRMED');
- assert.deepEqual(rankedIndustryTrendRows({trends:[{trend_name:'旧主题',market_state:'趋势确认'}]},handoff),[]);
+ assert.deepEqual(rankedIndustryTrendRows({trends:[{trend_name:'无行业评估主题',market_state:'趋势确认'}]},handoff),[]);
 });
 
-test('11月20日旧正式账本按三级行业展示但不伪造独立D1阶段',()=>{
+test('缺少独立生命周期的行业不进入正式展示',()=>{
  const registry={trade_date:'2026-11-20',trends:[{
    trend_name:'白色家电',lifecycle_status:'有效',trend_state:'T1',
    market_state:'候选趋势',last_verified_trade_date:'2026-11-20',
    industry_assessments:[{industry_code:'S330102',industry_name:'空调',
-      market_state:'趋势确认',market_reason:'归档原始判断'}]
+      market_state:'趋势确认',market_reason:'缺少生命周期证据'}]
  }]};
  const rows=rankedIndustryTrendRows(registry,{signals:[]});
- assert.equal(rows[0].trend_name,'白色家电 - 空调');
- assert.equal(rows[0].market_state,'趋势确认');
- assert.equal(rows[0].legacyIndustryStatus,true);
- assert.equal(rows[0].d123_stage,null);
- assert.equal(rows[0].priorityRank,null);
+ assert.deepEqual(rows,[]);
 });
 
 test('当前快照同日校验、真实计划点、前复权日K与代理分开显示',()=>{
@@ -306,8 +302,8 @@ test('缺失计划时点不得补造；无效行情不触发风险计划',()=>{
 
 test('现行三级行业排名只认正式路由名次，不给未上榜行业造排名',()=>{
  const registry={trends:[{trend_name:'主题',market_state:'趋势确认',industry_assessments:[
-  {industry_code:'S1',industry_name:'甲',market_state:'观察'},
-  {industry_code:'S2',industry_name:'乙',market_state:'趋势确认'},
+  {industry_code:'S1',industry_name:'甲',market_state:'观察',industry_lifecycle:{episodes:[{d123_stage:'D1',d123_decision:'PENDING'}]}},
+  {industry_code:'S2',industry_name:'乙',market_state:'趋势确认',industry_lifecycle:{episodes:[{d123_stage:'D2',d123_decision:'CONFIRMED'}]}},
   {industry_code:'S3',industry_name:'丙',market_state:'失效'}
  ]}]};
  const handoff={signals:[{trend_name:'主题',rank:1,industry_codes:['S2']}]};
