@@ -59,7 +59,7 @@ class CurrentBridgeTests(unittest.TestCase):
     def publish(self,formal):
         formal["fresh_mainline_provenance"]={"industry_handoff_sha":self.sector_sha}
         sha=self.put("trend_buy_formal_result.json",formal)
-        self.handoff=handoff.project(formal,sha,shadow=False)
+        self.handoff=handoff.project(formal,sha)
         self.put("trend_buy_handoff.json",self.handoff)
 
     def test_current_top1_is_read_by_actual_collector(self):
@@ -135,15 +135,15 @@ class CurrentBridgeTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             focus.baseline(DAY)
 
-    def test_stale_or_shadow_handoff_rejected(self):
+    def test_handoff_date_or_mode_mismatch_rejected(self):
         for changed in ({"trade_date":"2026-11-26"},{"shadow":True}):
             self.put("trend_buy_handoff.json",{**self.handoff,**changed})
             with self.assertRaisesRegex(ValueError,"BASELINE_BUY_DATE_OR_MODE"):
                 focus.baseline(DAY)
 
-    def test_legacy_formal_cannot_enter_current_collector(self):
-        old={**self.formal,"schema_version":"trend_buy_result_v2"}
-        sha=self.put("trend_buy_formal_result.json",old)
+    def test_invalid_formal_schema_rejected(self):
+        invalid={**self.formal,"schema_version":"invalid_schema"}
+        sha=self.put("trend_buy_formal_result.json",invalid)
         self.put("trend_buy_handoff.json",{**self.handoff,"source_formal_blob_sha":sha})
         with self.assertRaisesRegex(ValueError,"BASELINE_BUY_PAIR"):
             focus.baseline(DAY)

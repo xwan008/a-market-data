@@ -143,7 +143,7 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(evaluate.call_args.args[0]["code"],"601328")
         self.assertEqual(result["python_top5_by_industry"][0]["selected_codes"],self.f.codes)
         self.assertEqual(result["selection_policy"],formal.POLICY)
-        self.assertNotIn("top5_by_theme",result)
+        self.assertLessEqual(set(result),handoff.FORMAL_RESULT_FIELDS)
         self.assertEqual(result["top1_by_industry"][0]["items"][0]["code"],"601328")
         self.assertEqual(len(result["company_reviews"]),5)
         self.assertTrue(result["production_eligible"])
@@ -230,7 +230,7 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(item["prediction"]["prediction_status"],"UNAVAILABLE")
         self.assertIsNone(item["prediction"]["prediction_zone"])
 
-    def test_reject_legacy_or_fake_extra_handoff(self):
+    def test_reject_inconsistent_top1_handoff(self):
         result=self.run_formal()
         result["top1_decisions"][0]["top1_code"]="601288"
         with self.assertRaises(ValueError):
@@ -241,12 +241,11 @@ class FormalTop1Tests(unittest.TestCase):
 
     def test_noncanonical_policy_blocked_for_all_publication_dates(self):
         result=self.run_formal()
-        result["top5_by_theme"]=result.pop("top1_by_industry")
         result.pop("selection_policy")
         for day in ("2026-10-09", "2026-11-25", "2026-12-01"):
             with self.subTest(day=day):
                 result["trade_date"]=day
-                with self.assertRaisesRegex(ValueError,"LEGACY_TOP5_FORMAL_DISABLED"):
+                with self.assertRaisesRegex(ValueError,"invalid_selection_policy"):
                     handoff.project(result,"synthetic-sha")
 
     def test_producer_rejects_invalid_prediction_and_identity(self):
@@ -269,10 +268,10 @@ class FormalTop1Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     handoff.validate_items(tampered)
 
-    def test_ambiguous_new_top5_field_rejected(self):
+    def test_unexpected_formal_result_field_rejected(self):
         result=self.run_formal()
-        result["top5_by_theme"]=[]
-        with self.assertRaisesRegex(ValueError,"AMBIGUOUS_LEGACY_TOP5_FIELD"):
+        result["unexpected_field"]=[]
+        with self.assertRaisesRegex(ValueError,"unexpected_formal_result_fields"):
             handoff.project(result,"synthetic-sha")
 
     def test_old_or_future_reviews_rejected(self):

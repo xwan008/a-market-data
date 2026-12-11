@@ -7,18 +7,27 @@ from pathlib import Path
 
 TOP1_POLICY="MODEL_TOP1_V1_6_R1"
 
-V3_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
+FORMAL_RESULT_FIELDS = {
+    "schema_version", "result_kind", "status", "mode", "production_eligible",
+    "selection_policy", "prescreen_version", "run_id", "trade_date",
+    "structure_trade_date", "structure_contract", "publication_audit", "coverage",
+    "summary", "python_top5_by_industry", "model_top1_selection", "top1_decisions",
+    "company_reviews", "top1_by_industry", "focus_watchlist", "eligible", "excluded",
+    "unverified", "fresh_mainline_provenance", "manual_full_rerun", "preopen_recovery",
+}
+
+HANDOFF_ITEM_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
            "market_state","trend_state","current_price","trend_phase","transmission",
            "research_falsifier","selection_reason","strongest_counter","falsifier",
            "prediction","rank","trade_date"}
-V3_PREDICTION_FIELDS={"code","as_of_date","method","prediction_status","prediction_zone",
+PREDICTION_FIELDS={"code","as_of_date","method","prediction_status","prediction_zone",
                       "not_buy_order","center_atr","width_atr","reason","market_source_blob",
                       "history_source_blob","model_source_blob","source_close","source_atr","source_features"}
 
-def _validate_v3(h):
+def _validate_handoff(h):
     import math
     if (h.get("status")!="COMPLETE" or h.get("selection_policy")!=TOP1_POLICY
-        or type(h.get("shadow")) is not bool or not isinstance(h.get("items"),list)
+        or h.get("shadow") is not False or not isinstance(h.get("items"),list)
         or not h.get("source_run_id") or not h.get("source_formal_blob_sha")):
         raise ValueError("trend_handoff_invalid_envelope")
     seen, industries = set(),set()
@@ -28,11 +37,11 @@ def _validate_v3(h):
         if (not isinstance(code,str) or len(code)!=6 or not code.isascii() or not code.isdigit()
             or code in seen or not isinstance(industry,str) or not industry or industry in industries
             or item.get("rank")!=rank or item.get("trade_date")!=h.get("trade_date")
-            or item.get("market_state")!="趋势确认" or set(item)!=V3_FIELDS):
-            raise ValueError("invalid_v3_identity_or_fields")
+            or item.get("market_state")!="趋势确认" or set(item)!=HANDOFF_ITEM_FIELDS):
+            raise ValueError("invalid_handoff_identity_or_fields")
         seen.add(code); industries.add(industry)
         p=item.get("prediction")
-        if (not isinstance(p,dict) or not set(p)<=V3_PREDICTION_FIELDS
+        if (not isinstance(p,dict) or not set(p)<=PREDICTION_FIELDS
             or p.get("code")!=code or p.get("as_of_date")!=h.get("trade_date")
             or p.get("method")!="AD_MID_075_ATR_V1" or p.get("not_buy_order") is not True):
             raise ValueError("invalid_price_prediction")
@@ -60,11 +69,11 @@ def _validate_v3(h):
 
 def _top1_identity(row):
     if not isinstance(row,dict):
-        raise ValueError("invalid_v3_identity_or_fields")
+        raise ValueError("invalid_handoff_identity_or_fields")
     code,industry=row.get("code"),row.get("industry_code")
     if (not isinstance(code,str) or len(code)!=6 or not code.isascii() or not code.isdigit()
             or not isinstance(industry,str) or not industry):
-        raise ValueError("invalid_v3_identity_or_fields")
+        raise ValueError("invalid_handoff_identity_or_fields")
     return {"code":code,"industry_code":industry}
 
 def _top1_rows(result, *, identity_only=False):
@@ -100,16 +109,16 @@ def _top1_rows(result, *, identity_only=False):
         raise ValueError("top1_handoff_scope_mismatch")
     return rows
 
-def project(result, formal_sha, *, shadow=False):
+def project(result, formal_sha):
     if (result.get("schema_version")!="trend_buy_result_v3"
             or result.get("result_kind")!="a_share_trend_buy_result"
             or result.get("mode")!="FORMAL" or result.get("status")!="COMPLETE"
-            or result.get("production_eligible") is not True or shadow is not False):
+            or result.get("production_eligible") is not True):
         raise ValueError("not_completed_trend_result")
     if result.get("selection_policy")!=TOP1_POLICY:
-        raise ValueError("LEGACY_TOP5_FORMAL_DISABLED_USE_MODEL_TOP1")
-    if "top5_by_theme" in result:
-        raise ValueError("AMBIGUOUS_LEGACY_TOP5_FIELD")
+        raise ValueError("invalid_selection_policy")
+    if not set(result) <= FORMAL_RESULT_FIELDS:
+        raise ValueError("unexpected_formal_result_fields")
     if not isinstance(formal_sha,str) or not formal_sha:
         raise ValueError("source_blob_sha_required")
     rows=[{**candidate,"rank":rank,"trade_date":result["trade_date"]}
@@ -117,7 +126,7 @@ def project(result, formal_sha, *, shadow=False):
     payload={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE","trade_date":result["trade_date"],
              "source_run_id":result.get("run_id"),"source_formal_blob_sha":formal_sha,
              "shadow":False,"selection_policy":TOP1_POLICY,"items":rows}
-    _validate_v3(payload)
+    _validate_handoff(payload)
     return payload
 
 def monitoring_items(result, formal_sha, handoff):
@@ -126,7 +135,7 @@ def monitoring_items(result, formal_sha, handoff):
             or result.get("result_kind")!="a_share_trend_buy_result"
             or result.get("status")!="COMPLETE" or result.get("mode")!="FORMAL"
             or result.get("production_eligible") is not True or result.get("selection_policy")!=TOP1_POLICY
-            or "top5_by_theme" in result
+            or not set(result) <= FORMAL_RESULT_FIELDS
             or handoff.get("schema_version")!="trend_buy_handoff_v3" or handoff.get("status")!="COMPLETE"
             or handoff.get("shadow") is not False or handoff.get("selection_policy")!=TOP1_POLICY
             or not isinstance(formal_sha,str) or not formal_sha or handoff.get("source_formal_blob_sha")!=formal_sha
@@ -151,7 +160,7 @@ def monitoring_items(result, formal_sha, handoff):
 def validate_items(handoff):
     if handoff.get("schema_version")!="trend_buy_handoff_v3" or handoff.get("shadow") is not False:
         raise ValueError("trend_handoff_invalid_envelope")
-    return _validate_v3(handoff)
+    return _validate_handoff(handoff)
 
 def main():
     ap=argparse.ArgumentParser()
@@ -169,7 +178,7 @@ def main():
     data=project(result,args.result_blob_sha)
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps({"shadow":False,"trade_date":data["trade_date"],"count":len(data["items"])}))
+    print(json.dumps({"trade_date":data["trade_date"],"count":len(data["items"])}))
 
 if __name__=="__main__":
     main()
