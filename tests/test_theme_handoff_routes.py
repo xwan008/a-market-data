@@ -217,7 +217,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertIn("test_intraday_focus_collector.py", ci)
         self.assertIn(".github/workflows/update-intraday-snapshot.yml", ci)
         self.assertIn("git add research/intraday_focus_snapshot.json", snapshot)
-        self.assertIn("git show FETCH_HEAD:research/intraday_focus_snapshot.json | cmp - focus_trial_public.json", snapshot)
+        self.assertIn("git show FETCH_HEAD:research/intraday_focus_snapshot.json | cmp - focus_formal_public.json", snapshot)
         self.assertNotIn("git add research/trend_buy_formal_result.json", snapshot)
         self.assertNotIn("git add research/trend_buy_handoff.json", snapshot)
 
