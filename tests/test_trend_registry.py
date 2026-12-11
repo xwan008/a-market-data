@@ -486,7 +486,7 @@ class TrendRegistryTests(unittest.TestCase):
 class BusinessModelEvidenceProtocolTests(unittest.TestCase):
     """The single canonical trend protocol must keep leading-evidence research non-gating."""
 
-    def test_leading_evidence_discovery_and_audit_without_new_gates(self):
+    def test_leading_evidence_discovery_and_audit_scope(self):
         from pathlib import Path
 
         protocol = (
@@ -497,11 +497,11 @@ class BusinessModelEvidenceProtocolTests(unittest.TestCase):
             "用户规模/活跃度",
             "广告或订阅变现",
             "按其真实商业模式主动检索",
-            "领先证据遗漏审计（沿用现有字段）",
+            "领先证据遗漏审计",
             "已搜索但未找到可靠证据",
             "资料未覆盖/研究尚未完成",
-            "不新增数据字段、评分、迁移Gate",
-            "不改变D1—D3与handoff资格",
+            "落选审计仅用于发现证据缺口及记录理由",
+            "正式状态、D1—D3及handoff资格按第2节和第3.3节判断",
         ):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, protocol)
@@ -515,7 +515,7 @@ class BusinessModelEvidenceProtocolTests(unittest.TestCase):
             / "skill" / "TREND_REGISTRY_PROTOCOL.md"
         ).read_text(encoding="utf-8")
         for requirement in (
-            "产业证据检索优先级（研究顺序，不是新Gate）",
+            "产业证据检索优先级（研究顺序）",
             "适用的直接经营事实",
             "不得在“没有订单/利润”处停止研究",
             "适用的领先指标",
