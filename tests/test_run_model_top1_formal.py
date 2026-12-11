@@ -144,6 +144,7 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(result["python_top5_by_industry"][0]["selected_codes"],self.f.codes)
         self.assertEqual(result["selection_policy"],formal.POLICY)
         self.assertLessEqual(set(result),handoff.FORMAL_RESULT_FIELDS)
+        self.assertNotIn("focus_watchlist",result)
         self.assertEqual(result["top1_by_industry"][0]["items"][0]["code"],"601328")
         self.assertEqual(len(result["company_reviews"]),5)
         self.assertTrue(result["production_eligible"])

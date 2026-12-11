@@ -213,10 +213,29 @@ def prepare(root=ROOT, *, objective_groups=None):
             "financial_hard_filter_policy":scanner.FINANCIAL_HARD_FILTER_POLICY,
             "model_invocations":0,
             "five_company_max_per_sw3":True,
-            "ready_wait_unmodified":True,
             "new_same_day_model_review_required":True,
         },
     }
+
+
+def preserve_frozen_admission(current, prior):
+    """Retain the exact frozen input metadata when retrying its fund collection.
+
+    All current facts, scope and checks must match. The sole retired constant
+    is not evidence and may remain in a previously frozen input until that
+    session finishes. Never rewrite or relax a substantive frozen field.
+    """
+    from copy import deepcopy
+    frozen = {k:v for k,v in prior.items() if k != "fund_flow"}
+    if frozen == current:
+        return deepcopy(frozen)
+    comparison = deepcopy(frozen)
+    checks = comparison.get("checks")
+    if isinstance(checks, dict) and checks.get("ready_wait_unmodified") is True:
+        del checks["ready_wait_unmodified"]
+        if comparison == current:
+            return deepcopy(frozen)
+    return None
 
 
 def validate_admission(root,admission):

@@ -182,8 +182,8 @@ def rank_entry_first(entries, slots=MAX_RESEARCH_PER_INDUSTRY):
     """Entry-qualified candidates compete for ALL five seats; no channel quotas.
 
     Trend-only names are research fallbacks ONLY when fewer than five verified
-    entry-proxy candidates exist. Qualification is NOT confirmed READY and may
-    never bypass the separate completed-bar entry/stop/reward risk gate.
+    entry-proxy candidates exist. The ranking admits research objects only;
+    neither the ranking nor the entry proxy authorizes a trade.
     """
     if slots!=5:
         raise ValueError("prescreen_fixed_five_company_model_budget")
@@ -244,42 +244,7 @@ def rank_entry_first(entries, slots=MAX_RESEARCH_PER_INDUSTRY):
         "entry_top5_codes":[x["code"] for x in entry_order[:5]],
         "watch_fallback_top5_codes":[x["code"] for x in watch_order[:5]],
         "max_model_research_per_sw3":5,
-        "entry_proxy_does_not_authorize_ready":True,
     }
-
-
-def model_deep_review_packets(picked, trade_date):
-    """At most 5 bounded review requests, NEVER requests for the whole sector."""
-    if len(picked)>MAX_RESEARCH_PER_INDUSTRY:
-        raise ValueError("model_review_scope_exceeds_five")
-    return [{
-        "code":company["code"],
-        "company_name":company["name"],
-        "industry_code":company["industry_code"],
-        "asof_date":trade_date,
-        "selected_channel":company["selected_channel"],
-        "program_evidence":{
-            "peer_relative_return_pp":{
-                horizon:company["history"]["relative_to_sw3_median_"+horizon+"d_pp"]
-                for horizon in ("10","20","60")},
-            "continuity_days_10":company["history"]["positive_days_10"],
-            "financial_basic_score":company["fundamental_score"],
-            "core_earnings_growth_available":company["core_profit_growth_verified"],
-            "financial_publication_date_verified":company["financial_publication_date_verified"],
-            "financial_evidence_gaps":company["financial_evidence_gaps"],
-        },
-        "source_requirements":{
-            "published_no_later_than":trade_date,
-            "business_and_sector_transmission":"REQUIRE_VERIFIABLE_DISCLOSURE",
-            "core_profit_and_cashflow":"REQUIRE_OR_MARK_UNKNOWN",
-            "expected_growth_revision":"DATE_STAMPED_FACT_OR_UNKNOWN",
-            "market_prior_expectation":"UNKNOWN_UNLESS_HISTORICAL_SOURCE",
-            "negative_counterevidence":"REQUIRED",
-            "no_imputed_price_target_or_win_probability":True,
-        },
-        "deep_review_status":"PENDING",
-        "may_promote_ready_without_python_risk_gate":False,
-    } for company in picked]
 
 
 def run(root, screen, industry_index=None, selected_date=None,
@@ -320,7 +285,6 @@ def run(root, screen, industry_index=None, selected_date=None,
             "model_research_slots_required":len(picked),
             "selection_evidence":details,
             "selected_candidates":picked,
-            "model_deep_review_packets":model_deep_review_packets(picked,date),
             "reconstruction_fully_verified":bool(picked),
             "requires_fresh_business_review_before_formal_use":True,
         })
@@ -336,7 +300,6 @@ def run(root, screen, industry_index=None, selected_date=None,
             "selection_policy":"ENTRY_FIRST_NO_QUOTAS",
             "forecast_consensus_source":"NOT_AVAILABLE_NO_IMPUTATION",
             "business_review_in_python":False,
-            "ready_wait_and_handoff_untouched":True,
             "asof_history_only":True,
         },
     }

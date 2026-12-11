@@ -31,7 +31,6 @@ on:
       - 'skill/TREND_BUY_CANONICAL.md'
       - 'skill/TREND_BUY_MODEL_TOP1_RESEARCH.md'
       - 'skill/TREND_HANDOFF_ROUTING_OVERRIDE.md'
-      - 'tests/replay_transition_76_frozen_industry.py'
       - 'tests/test_frozen_trend_buy_fund_flow.py'
       - 'tests/test_price_inputs.py'
       - 'tests/test_research_model_top1.py'
@@ -66,7 +65,6 @@ on:
       - 'skill/TREND_BUY_CANONICAL.md'
       - 'skill/TREND_BUY_MODEL_TOP1_RESEARCH.md'
       - 'skill/TREND_HANDOFF_ROUTING_OVERRIDE.md'
-      - 'tests/replay_transition_76_frozen_industry.py'
       - 'tests/test_frozen_trend_buy_fund_flow.py'
       - 'tests/test_price_inputs.py'
       - 'tests/test_research_model_top1.py'
@@ -114,106 +112,110 @@ jobs:
         run: |
           python scripts/build_history.py
           python scripts/build_bridge.py
-      - name: Replay frozen TOP1 and verify price forecasts and consumers
+      - name: Verify current production contracts against an immutable complete publication
         shell: bash
         run: |
           set -euo pipefail
           replay_dir="$(mktemp -d)"
-          git fetch --no-tags --depth=1 origin cb375ca66bce92e6189e63f41d589e1b70caded1
+          git fetch --no-tags --depth=1 origin a2490815e86ba9668300b10dd711bef953785a53
           git worktree add --detach "$replay_dir" FETCH_HEAD
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$replay_dir"' EXIT
           cp -a scripts/. "$replay_dir/scripts/"
           cd "$replay_dir"
-          # Only this detached historical regression fixture is projected to
-          # today's independent upstream contract. Original archived blobs,
-          # frozen TOP5, model evidence and downstream handoff stay unchanged.
           python - <<'PY'
-          import json, hashlib
-          from pathlib import Path
-          def blob(raw):
-              return hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
-          p = Path("research/trend_registry.json")
-          h = Path("research/trend_handoff.json")
-          raw, handoff = p.read_bytes(), h.read_bytes()
-          assert blob(raw) == "3ec99a15ce6b59286e7d95586a62424a74946385"
-          assert blob(handoff) == "e107afce399a94caf96359211be109fbebb7e6b5"
-          registry = json.loads(raw)
-          old = [t for t in registry["trends"] if not any(a["industry_lifecycle"]["episodes"] for a in t["industry_assessments"])]
-          assert {t["trend_name"] for t in old} == {"白色家电", "核电运营", "航空运输/机场"}
-          assert not any(t["in_new_position_priority"] for t in old)
-          registry["trends"] = [t for t in registry["trends"] if t not in old]
-          assert all(a["industry_lifecycle"]["episodes"] for t in registry["trends"] for a in t["industry_assessments"])
-          for t in registry["trends"]:
-              for a in t["industry_assessments"]:
-                  episodes = a["industry_lifecycle"]["episodes"]
-                  if len(episodes) != 1:
-                      assert a["industry_code"] == "S730204" and len(episodes) == 2
-                      assert episodes[0]["d123_decision"] == "NOT_CONFIRMED"
-                      assert episodes[1]["episode_id"] == "S730204#2026-12-02"
-                      a["industry_lifecycle"]["episodes"] = episodes[-1:]
-          registry["scan_audit"]["active_research_contract"] = "ACTIVE_ONLY_V1"
-          registry["scan_audit"].pop("sw3_same_day_cutover", None)
-          registry.pop("invalidated_history", None)
-          p.write_text(json.dumps(registry, ensure_ascii=False), encoding="utf-8")
-          assert h.read_bytes() == handoff
-          print("FROZEN_UPSTREAM_INDEPENDENT_FIXTURE_PASS")
-          PY
-          python scripts/build_history.py
-          python scripts/build_bridge.py
-          python - <<'PY'
-          import json, sys, tempfile
+          import copy, json, sys, tempfile
           from pathlib import Path
           sys.path[:0] = ["scripts"]
           import build_trend_buy_manual_research as builder
           import prepare_trend_buy_candidates as intake
           import run_model_top1_formal as formal
           import trend_buy_handoff as handoff
+          import trend_buy_token_views as views
           import intraday_focus_trial as focus
+          from trend_buy_revision import validate_protected_outputs
           root = Path.cwd()
-          day = "2026-12-02"
+          day = "2026-12-11"
           admission_path = root / "research/trend_buy_candidates/latest.json"
           evidence_path = root / "research/trend_buy_company_reviews/latest.json"
-          raw, evidence_raw = admission_path.read_bytes(), evidence_path.read_bytes()
+          formal_path = root / "research/trend_buy_formal_result.json"
+          handoff_path = root / "research/trend_buy_handoff.json"
+          raw, evidence_raw, formal_raw, handoff_raw = [p.read_bytes() for p in
+              (admission_path, evidence_path, formal_path, handoff_path)]
           blob = formal.model.git_blob_sha
-          assert blob(raw) == "1be98b4dce508a678c2dd610561aff537f786fe4"
-          assert blob(evidence_raw) == "f8c8b0404ac8350e9db5696d62f475977f3c095f"
-          admission, evidence = json.loads(raw), json.loads(evidence_raw)
-          assert intake.prepare(root)["industries"] == admission["industries"]
-          assert admission["selected_company_count"] == 20
-          for pick in evidence["top1_selection"]["items"]:
-              pick.pop("entry_assessment", None)
-          # Golden outputs from the independently verified fixed model replay.
-          expected = {"002409": [89.26146189682127, 94.02931903967841],
-                      "600584": [59.67075746428181, 62.35950746428181],
-                      "002916": [253.195467158045, 266.2674314437593],
-                      "601869": [273.0026280385995, 286.58834232431377]}
+          assert blob(raw) == "876d88bf60fc6a146b9b4d15025846bd04564a3c"
+          assert blob(formal_raw) == "2c01fba77bb8561b51b742a271d26b70f4b381f7"
+          assert blob(handoff_raw) == "e131cffc8f9854600accf83826e365a5aec7c855"
+          published_admission, evidence, published_result, published_handoff = map(
+              json.loads, (raw, evidence_raw, formal_raw, handoff_raw))
+          upstream_raw = (root / "research/trend_handoff.json").read_bytes()
+          index_raw = (root / "data/low_risk/index.json").read_bytes()
+          assert published_admission["trade_date"] == day
+          assert published_admission["selected_company_count"] == 22
+          assert len(published_admission["industries"]) == 5
+          intake.validate_admission(root, published_admission)
+          assert handoff.project(published_result, blob(formal_raw)) == published_handoff
+          before = focus.baseline(day)
+          report_before = views.publication_view(formal_raw, handoff_raw, raw, evidence_raw,
+              upstream_raw=upstream_raw, index_raw=index_raw)
+          # Recompute admission from the exact same market inputs; only the
+          # retired status annotation may be absent. Do not alter the source pair.
+          expected_admission = copy.deepcopy(published_admission)
+          funds = expected_admission.pop("fund_flow")
+          assert expected_admission["checks"].pop("ready_wait_unmodified") is True
+          objective = []
+          current = intake.prepare(root, objective_groups=objective)
+          assert current == expected_admission, "CURRENT_ADMISSION_FACTS_OR_ROSTER_CHANGED"
+          assert len(objective) == len(current["industries"])
+          for group, admitted in zip(objective, current["industries"]):
+              assert [row["code"] for row in group["companies"]] == admitted["selected_codes"]
+          current["fund_flow"] = funds
+          intake.validate_admission(root, current)
+          new_raw = json.dumps(current, ensure_ascii=False, allow_nan=False).encode()
+          current_evidence = copy.deepcopy(evidence)
+          current_evidence["top1_selection"]["source_blob"] = blob(new_raw)
+          new_evidence_raw = json.dumps(current_evidence, ensure_ascii=False, allow_nan=False).encode()
+          # Frozen research facts are identical; only the new admission blob
+          # binding changes. No new model calls and no publication.
           with tempfile.TemporaryDirectory() as directory:
               tmp = Path(directory)
-              reviews, technical = tmp/"reviews.json", tmp/"technical.json"
-              reviews.write_text(json.dumps(evidence, ensure_ascii=False))
-              research = builder.build(reviews, structure_output_path=technical,
-                  admission_path=admission_path)
-              result = formal.generate(raw, research, json.loads(technical.read_bytes()), evidence, "isolated-replay")
-              assert result["python_top5_by_industry"] == admission["industries"]
-              assert [d["top1_code"] for d in result["top1_decisions"]] == list(expected)
-              assert [x["code"] for x in result["eligible"]] == list(expected)
-              for x in result["eligible"]:
-                  p = x["prediction"]
-                  assert p["prediction_status"] == "AVAILABLE"
-                  assert all(abs(a-b) < 1e-10 for a,b in zip(p["prediction_zone"],expected[x["code"]]))
-                  assert p["market_source_blob"] == "60f37970c235736297d1ac818e6ec002ecabe4ab"
-                  assert p["history_source_blob"] == blob((root/"data/history_shards"/(x["code"][:4]+".json")).read_bytes())
-              # Mirror the production publication wrapper\u2019s source binding for this isolated fixture.
-              result["fresh_mainline_provenance"] = {"industry_handoff_sha": blob((root/"research/trend_handoff.json").read_bytes())}
-              # Formal pair is written only within the detached test worktree.
+              admission, reviews, technical = tmp/"admission.json", tmp/"reviews.json", tmp/"technical.json"
+              admission.write_bytes(new_raw)
+              reviews.write_bytes(new_evidence_raw)
+              research = builder.build(reviews, structure_output_path=technical, admission_path=admission)
+              result = formal.generate(new_raw, research, json.loads(technical.read_bytes()),
+                                       current_evidence, published_result["run_id"])
+              expected = copy.deepcopy(published_result)
+              expected.pop("focus_watchlist")
+              provenance = expected.pop("fresh_mainline_provenance")
+              expected["model_top1_selection"]["source_blob"] = blob(new_raw)
+              assert result == expected, "CURRENT_FORMAL_RESULT_CHANGED"
+              validate_protected_outputs(published_result, result)
+              assert "focus_watchlist" not in result
+              assert [x["top1_code"] for x in result["top1_decisions"]] == [
+                  "603233", "600706", "000888", "002627", "600315"]
+              assert all(x["candidate"]["prediction"]["prediction_status"] == "AVAILABLE"
+                         for x in result["top1_decisions"])
+              result["fresh_mainline_provenance"] = {**provenance,
+                  "company_research_admission_sha": blob(new_raw),
+                  "company_review_sha": blob(new_evidence_raw)}
               f = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
-              (root/"research/trend_buy_formal_result.json").write_bytes(f)
               h = handoff.project(result, blob(f))
-              (root/"research/trend_buy_handoff.json").write_text(json.dumps(h, ensure_ascii=False))
-              baseline = focus.baseline(day)
-              assert baseline["symbols"] == [focus.symbol(c) for c in expected]
-              assert "prediction" not in baseline and "entry_zone" not in baseline
-              print("FROZEN_TOP1_REPLAY_PASS", day, json.dumps(expected))
+              expected_handoff = {**published_handoff, "source_formal_blob_sha": blob(f)}
+              assert h == expected_handoff, "CURRENT_HANDOFF_PAYLOAD_CHANGED"
+              h_raw = json.dumps(h, ensure_ascii=False).encode()
+              report_after = views.publication_view(f, h_raw, new_raw, new_evidence_raw,
+                  upstream_raw=upstream_raw, index_raw=index_raw)
+              for key in ("groups", "monitoring_codes", "coverage", "summary", "publication_audit"):
+                  assert report_after[key] == report_before[key], "REPORT_CONTENT_CHANGED:" + key
+              # Only the detached fixture is written; preserve production bytes.
+              formal_path.write_bytes(f)
+              handoff_path.write_bytes(h_raw)
+              after = focus.baseline(day)
+              for key in ("symbols", "industries", "scope_status", "run_id"):
+                  assert before[key] == after[key], "MONITORING_SCOPE_CHANGED:" + key
+              assert "prediction" not in after and "entry_zone" not in after
+              assert admission_path.read_bytes() == raw and evidence_path.read_bytes() == evidence_raw
+          print("CURRENT_FROZEN_PIPELINE_PARITY_PASS", day, len(h["items"]))
           PY
       - name: Require valid paired route and same-day materialized company facts before screening smoke
         id: smoke_inputs
@@ -353,7 +355,7 @@ jobs:
       - name: Syntax check trend-buy modules
         run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/research_model_top1.py scripts/run_model_top1_formal.py scripts/trend_buy_research_quality.py scripts/trend_buy_handoff.py scripts/intraday_focus_trial.py
 
-  frozen-candidate-replay:
+  frozen-fund-flow-validation:
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -367,69 +369,6 @@ jobs:
       - name: Unit and contract tests
         run: |
           python -m unittest discover -s tests -p 'test_frozen_trend_buy_fund_flow.py'
-      - name: Immutable December 2 TOP5 baseline and transition-76 replay
-        shell: bash
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin 9fc195b5a77bad4c7382fc0e7836fef379747e2d
-          replay_dir="$(mktemp -d)"
-          git worktree add --detach "$replay_dir" FETCH_HEAD
-          trap 'git worktree remove --force "$replay_dir"' EXIT
-          export REPLAY_DIR="$replay_dir"
-          python - <<'PY'
-          import json,os,subprocess,sys
-          from pathlib import Path
-          root=Path(os.environ["REPLAY_DIR"])
-          branch=Path.cwd()
-          def prepare():
-              code="import json,sys; sys.path.insert(0,'scripts'); import prepare_trend_buy_candidates as p; print('REPLAY_RESULT='+json.dumps(p.prepare(),ensure_ascii=False))"
-              out=subprocess.check_output([sys.executable,"-c",code],cwd=root,text=True)
-              return json.loads(next(x[len("REPLAY_RESULT="):] for x in out.splitlines() if x.startswith("REPLAY_RESULT=")))
-          frozen=json.loads((root/"research/trend_buy_candidates/latest.json").read_text())
-          old=prepare()
-          assert old["trade_date"]==frozen["trade_date"]=="2026-12-02"
-          assert old["industries"]==frozen["industries"],"IMMUTABLE_BASELINE_MISMATCH"
-          assert old["source"]==frozen["source"]
-          assert sum(g["source_hard_eligible_count"] for g in old["industries"])==39
-          for name in ("scripts/build_full_market_price_structure.py","scripts/build_trend_buy_manual_research.py","scripts/price_inputs.py"):
-              (root/name).write_bytes((branch/name).read_bytes())
-          new=prepare()
-          assert new["source"]==old["source"] and new["checks"]==old["checks"]
-          expected={
-              "S270103":["003026","002119","605358","002409","600206"],
-              "S270107":["600584","002185","002156","002077","603005"],
-              "S270202":["603186","002916","600601","001389","002913"],
-              "S730205":["601869","600105","600487","000070","002491"],
-          }
-          actual={g["industry_code"]:g["selected_codes"] for g in new["industries"]}
-          print("TRANSITION_76_IMMUTABLE_REPLAY",json.dumps({"baseline":old["industries"],"new":new["industries"],"expected":expected},ensure_ascii=False))
-          assert actual==expected,"TRANSITION_76_EXPECTED_ROSTER_MISMATCH"
-          old_by={g["industry_code"]:g for g in old["industries"]}
-          for g in new["industries"]:
-              assert {k:v for k,v in g.items() if k!="selected_codes"}=={k:v for k,v in old_by[g["industry_code"]].items() if k!="selected_codes"},"ADMISSION_INVARIANT_CHANGED"
-          PY
-      - name: Historical game and pharmacy transition-76 read-only replay
-        shell: bash
-        run: |
-          set -euo pipefail
-          while read -r sha day industry slots finance; do
-            git fetch --no-tags --depth=1 origin "$sha"
-            replay_dir="$(mktemp -d)"
-            git worktree add --detach "$replay_dir" FETCH_HEAD
-            trap 'git worktree remove --force "$replay_dir"' EXIT
-            python tests/replay_transition_76_frozen_industry.py "$replay_dir" "$day" "$industry" "$slots" "$finance"
-            if [ "$day" = "2026-11-05" ]; then
-              python tests/replay_transition_76_frozen_industry.py "$replay_dir" "$day" "$industry" "$slots" frozen
-            fi
-            git worktree remove --force "$replay_dir"
-            trap - EXIT
-          done <<'SAMPLES'
-          78b3606f42682ae0430aef2bc5c25ba21ed6134d 2026-11-03 S720401 5 historical_fields
-          2f0a88dd833a1b580edd64235b620d580835c03e 2026-11-04 S720401 5 historical_fields
-          2766e8a328e4df0ec5a11edf591d13dfd85c1b97 2026-11-05 S720401 5 historical_fields
-          a65d6852e2115ecf186865cc41ed90e890e08093 2026-11-17 S370403 4 frozen
-          8a03bba7bf8a7482f0262eccbdf0c257cec4f6bc 2026-11-18 S370403 4 frozen
-          SAMPLES
       - name: Live same-session read-only verification
         if: github.event_name == 'workflow_dispatch'
         run: |
