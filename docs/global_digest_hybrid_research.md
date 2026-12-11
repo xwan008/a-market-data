@@ -12,4 +12,4 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | global_digest_model_handoff.py | 打包可用数据、缺口及来源 |
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |
 
-行情为10项股指和4项商品，港股仅保留恒生指数；虎嗅RSS候选进入现有资讯采集链路，不可用时模型定向查阅官网。其他行情来源和品种口径不变，金银使用带真实时间的新浪参考报价；铜注明供应商日期。个别缺失不阻断其他数据或日报。现有调度及其他任务不变。
+生产交付为 research/global_digest_latest.json（schema_version=2），包含行情、资讯与热榜候选、日程、来源状态和数据缺口。模型按正式协议完成标题初筛、有限正文研究与发布。
