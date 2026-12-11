@@ -264,7 +264,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
             b"blob " + str(len(sector_raw)).encode() + b"\0" + sector_raw).hexdigest()}
         raw = json.dumps(formal, ensure_ascii=False).encode("utf-8")
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
-        handoff = project(formal, sha, shadow=False)
+        handoff = project(formal, sha)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             research = root / "research"
