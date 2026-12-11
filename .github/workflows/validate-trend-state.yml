@@ -19,6 +19,9 @@ on:
       - 'tests/test_trend_industry_report.py'
       - 'tests/test_trend_publication_pair.py'
       - 'tests/test_trend_registry.py'
+      - 'validation/archive_signals.py'
+      - 'validation/analyze.py'
+      - 'validation/test_validation.py'
   push:
     branches: [main, 'trend-publish/**']
     paths:
@@ -38,6 +41,9 @@ on:
       - 'tests/test_trend_industry_report.py'
       - 'tests/test_trend_publication_pair.py'
       - 'tests/test_trend_registry.py'
+      - 'validation/archive_signals.py'
+      - 'validation/analyze.py'
+      - 'validation/test_validation.py'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +68,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_trend_industry_report.py' -v
           python -m unittest discover -s tests -p 'test_trend_discovery_checkpoint.py' -v
           python -m unittest discover -s tests -p 'test_trend_publication_pair.py' -v
+          python -m unittest discover -s validation -p 'test_*.py' -v
       - name: Validate source compiles
         run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/validate_trend_discovery_checkpoint.py
       - name: Validate actual changed formal pair and render report

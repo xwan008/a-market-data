@@ -2,7 +2,7 @@
 
 本模块独立观察正式板块趋势榜，不参与生产决策。
 
-- archive/YYYY-MM-DD/：同一完成交易日的 trend_registry、trend_handoff 原始副本、来源 Git blob SHA 与当日冻结板块成分 universe.json；原有历史档案不可改写。
+- archive/YYYY-MM-DD/：同一完成交易日的 trend_registry、trend_handoff 原始副本、来源 Git blob SHA 与当日冻结板块成分 universe.json；板块原始档案及来源哈希不可改写。
 - prices/YYYY-MM-DD.json：完成日收盘价格和市场等权日收益代理，仅跟踪冻结板块成分。
 - results/summary.json、trends.json：板块趋势确认及推荐事件的观察统计。
 - archive_signals.py、analyze.py：独立只读正式板块数据，仅写 validation/。
