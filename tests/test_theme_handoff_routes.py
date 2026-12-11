@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from validate_theme_handoff_routes import check_theme_routes
-import intraday_focus_trial as focus
+import intraday_focus_collector as focus
 
 
 def independent_route(registry, handoff):
@@ -211,13 +211,13 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertNotIn("EXPECTED_BASELINE_DATE:", snapshot)
         self.assertIn("focus_formal:", snapshot)
         self.assertNotIn("focus_shadow:", snapshot)
-        self.assertIn("python3 scripts/intraday_focus_trial.py", snapshot)
+        self.assertIn("python3 scripts/intraday_focus_collector.py", snapshot)
         self.assertNotIn("unittest discover", snapshot)
         ci = (root / ".github/workflows/validate-intraday-continuity.yml").read_text()
-        self.assertIn("test_intraday_focus_trial.py", ci)
+        self.assertIn("test_intraday_focus_collector.py", ci)
         self.assertIn(".github/workflows/update-intraday-snapshot.yml", ci)
         self.assertIn("git add research/intraday_focus_snapshot.json", snapshot)
-        self.assertIn("git show FETCH_HEAD:research/intraday_focus_snapshot.json | cmp - focus_trial_public.json", snapshot)
+        self.assertIn("git show FETCH_HEAD:research/intraday_focus_snapshot.json | cmp - focus_formal_public.json", snapshot)
         self.assertNotIn("git add research/trend_buy_formal_result.json", snapshot)
         self.assertNotIn("git add research/trend_buy_handoff.json", snapshot)
 

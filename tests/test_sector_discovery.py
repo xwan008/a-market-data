@@ -173,7 +173,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         protocol = (root / "TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
         buy = (root / "TREND_BUY_CANONICAL.md").read_text(encoding="utf-8")
         routing = (root / "TREND_HANDOFF_ROUTING_OVERRIDE.md").read_text(encoding="utf-8")
-        intraday = (root / "INTRADAY_FOCUS_UPGRADE_DRAFT.md").read_text(encoding="utf-8")
+        intraday = (root / "INTRADAY_FOCUS_PROTOCOL.md").read_text(encoding="utf-8")
         # Research reviews the surge promptly but a deadline never forces
         # confirmation. The formal stock route is narrower than the registry.
         self.assertIn("### 2.2 本轮机会的D1/D2/D3验证", protocol)

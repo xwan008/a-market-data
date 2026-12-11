@@ -13,7 +13,7 @@ import statistics
 import threading
 import urllib.parse
 import urllib.request
-import on_demand_market_probe as p
+import intraday_market_sources as p
 import intraday_focus_history as history
 from intraday_focus_view import same_time_samples
 import intraday_suspension as suspension
@@ -855,7 +855,7 @@ def main():
         # Only public previous-scan observations; no new personalized research or orders.
         target=ROOT/"research/intraday_crossday_archive.json"
         if archive!=history.load(target):
-            Path("focus_trial_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+            Path("focus_formal_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
@@ -896,15 +896,15 @@ def main():
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
             "board_source_error":board.get("error") or board_data.get("direct_error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
-            "crossday_archive_status":archive_status,"completed_history_baseline":expected,
+            "crossday_archive_status":archive_status,
             "publication_prepared_at":p.now().isoformat(),"research_only":True}
     assert set(result["stocks"])==public|private
     text=json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(",",":"))
     assert json.loads(text)==result
-    Path("focus_trial_public.json").write_text(text,encoding="utf-8")
-    assert json.loads(Path("focus_trial_public.json").read_text())==result
-    print("FOCUS_TRIAL_SUMMARY "+json.dumps({k:v for k,v in result.items() if k not in ("stocks","market_indexes","market_breadth","related_boards")},ensure_ascii=False))
-    print("FOCUS_TRIAL_COMPONENTS "+json.dumps({"stock_count":len(rows),"stock_components":{s:summary(r) for s,r in rows.items()},"indexes":{s:{"status":r["status"],"quality":r.get("data",{}).get("quality")} for s,r in indexes.items()},"board_status":{s:r["status"] for s,r in related.items()}},ensure_ascii=False))
+    Path("focus_formal_public.json").write_text(text,encoding="utf-8")
+    assert json.loads(Path("focus_formal_public.json").read_text())==result
+    print("FOCUS_FORMAL_SUMMARY "+json.dumps({k:v for k,v in result.items() if k not in ("stocks","market_indexes","market_breadth","related_boards")},ensure_ascii=False))
+    print("FOCUS_FORMAL_COMPONENTS "+json.dumps({"stock_count":len(rows),"stock_components":{s:summary(r) for s,r in rows.items()},"indexes":{s:{"status":r["status"],"quality":r.get("data",{}).get("quality")} for s,r in indexes.items()},"board_status":{s:r["status"] for s,r in related.items()}},ensure_ascii=False))
 
 if __name__=="__main__":
     main()

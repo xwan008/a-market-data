@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-import intraday_focus_trial as focus
+import intraday_focus_collector as focus
 import trend_buy_handoff as handoff
 
 DAY="2026-11-27"

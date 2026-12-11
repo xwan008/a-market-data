@@ -3,7 +3,7 @@ import datetime as dt
 from unittest.mock import patch
 import sys
 sys.path.insert(0,"scripts")
-import intraday_focus_trial as f
+import intraday_focus_collector as f
 
 class FocusTests(unittest.TestCase):
     def test_isolate_bad_holding(self):
