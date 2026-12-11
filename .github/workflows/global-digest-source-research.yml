@@ -41,13 +41,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Identify current edition
+        id: edition
         env:
           SCHEDULED_AT: ${{ inputs.scheduled_at }}
           REQUESTED_AT: ${{ inputs.requested_at }}
         run: |
           python - <<'PY'
-          import datetime as dt, json, os
-          from pathlib import Path
+          import datetime as dt, os
           now = dt.datetime.now(dt.timezone.utc)
           if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
               scheduled_at = os.environ['SCHEDULED_AT']
@@ -62,11 +62,10 @@ jobs:
               scheduled_at = slot.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
               assert slot <= requested <= now and requested < slot + dt.timedelta(hours=12)
           else:
-              scheduled_at = None
-              requested_at = now.isoformat()
-          r = dict(scheduled_at=scheduled_at)
-          Path('global_digest_request.json').write_text(json.dumps(r))
-          print('REQUEST_ACCEPTED', r, os.environ['GITHUB_SHA'])
+              scheduled_at = ''
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f'scheduled_at={scheduled_at}\n')
+          print('EDITION_IDENTIFIED', scheduled_at, os.environ['GITHUB_SHA'])
           PY
       - name: Scheduler regression (no external requests)
         run: |
@@ -154,18 +153,20 @@ jobs:
       - name: Prepare digest data
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json
       - name: Attach current edition
+        env:
+          SCHEDULED_AT: ${{ steps.edition.outputs.scheduled_at }}
         run: |
           python - <<'PY'
           import datetime as dt, json, os
           from pathlib import Path
-          r = json.loads(Path('global_digest_request.json').read_text())
+          scheduled_at = os.environ['SCHEDULED_AT'] or None
           out = json.loads(Path('global_digest_model_handoff.json').read_text())
-          slot = dt.datetime.fromisoformat(r['scheduled_at']) if r['scheduled_at'] else None
+          slot = dt.datetime.fromisoformat(scheduled_at) if scheduled_at else None
           edition = None
           if slot:
               bj = slot.astimezone(dt.timezone(dt.timedelta(hours=8)))
               edition = {'date': bj.date().isoformat(), 'session': 'morning' if bj.hour == 7 else 'evening'}
-          out.update(edition=edition, scheduled_at=r['scheduled_at'], run_id=os.environ['GITHUB_RUN_ID'],
+          out.update(edition=edition, scheduled_at=scheduled_at, run_id=os.environ['GITHUB_RUN_ID'],
                      prepared_at=dt.datetime.now(dt.timezone.utc).isoformat())
           p = Path(os.environ['RUNNER_TEMP']) / 'global_digest_latest.json'
           p.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')

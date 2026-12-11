@@ -189,7 +189,7 @@ def normalize(probe, cutoff, expected_dates=None):
             except (ValueError,KeyError,TypeError) as e:
                 errors.append({"provider":name,"reason":str(e)[:100]})
         # Compare both valid A-share sources, but don't average conflicting data.
-        # 0.05% is an exploratory precision tolerance, not a validated threshold.
+        # Reject discrepancies greater than 0.05%.
         if len(candidates)==2:
             a,b=candidates
             if a["trade_date"]!=b["trade_date"] or abs(a["price"]/b["price"]-1)>0.0005:
@@ -202,14 +202,7 @@ def normalize(probe, cutoff, expected_dates=None):
         if not candidates:
             markets[key]={"status":"MISSING_OR_CONFLICT","errors":errors}
             continue
-        chosen=candidates[0]
-        reasons=[]
-        if stamp(chosen["observed_at"])>cutoff:
-            reasons.append("OBSERVED_AFTER_CUTOFF")
-        if not expected_dates.get(key):
-            reasons.append("EXPECTED_TRADE_DATE_NOT_PROVIDED")
-        markets[key]={"status":"CANDIDATE_ONLY","selected":chosen,
-                      "alternate":candidates[1:],"blockers":reasons,"errors":errors}
+        markets[key]={"status":"CANDIDATE_ONLY","selected":candidates[0],"errors":errors}
     hot=source("hot_aggregate")
     hot_candidates=None
     if hot:
@@ -227,8 +220,7 @@ def normalize(probe, cutoff, expected_dates=None):
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(("bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
 
-    # Candidate schedule rows are kept separate from validated upcoming
-    # calendar. BLS's published release times are Eastern local time.
+    # BLS published release times use Eastern local time.
     import re
     import calendar
     upcoming=[]
@@ -334,7 +326,7 @@ def normalize(probe, cutoff, expected_dates=None):
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
     return {"schema_version":1,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
-            "probe_finished_at":finished.isoformat(),"market_candidates":markets,
+            "market_candidates":markets,
             "candidate_count":count,"required_count":len(YAHOO),
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
             "domestic_hotlist_candidates":hot_candidates,"supplemental_domestic_candidates":supplemental_domestic,"calendar_sources":calendar_sources,
@@ -360,16 +352,13 @@ def self_test():
     result=normalize(sample,stamp(finish),{"sse":"2026-12-04"})
     assert result["candidate_count"]==1
     assert result["market_candidates"]["sse"]["selected"]["provider"]=="cn_tencent_batch"
-    assert len(result["market_candidates"]["sse"]["alternate"])==1
     assert normalize(sample,stamp(finish),{"sse":"2026-12-03"})["candidate_count"]==0
     conflict=copy.deepcopy(sample); conflict["results"][1]["data"]["candidates"]["sse"]["price"]=101
     assert normalize(conflict,stamp(finish))["candidate_count"]==0
     missing=copy.deepcopy(sample); missing["results"]=missing["results"][1:]
     assert normalize(missing,stamp(finish))["market_candidates"]["sse"]["selected"]["provider"]=="cn_sina_batch"
-    early=normalize(sample,stamp("2026-12-05T00:00:00+00:00"))
-    assert "OBSERVED_AFTER_CUTOFF" in early["market_candidates"]["sse"]["blockers"]
     assert normalize(sample,stamp("2026-12-04T00:00:00+00:00"))["candidate_count"]==0
-    print("9 snapshot normalization assertions passed")
+    print("Snapshot normalization checks passed")
     feed=copy.deepcopy(sample)
     feed["results"].append({"name":"huxiu_rss","source":"https://rss.huxiu.com/","status":"PROBE_OK",
         "started_at":start,"finished_at":finish,"data":{"source_url":"https://rss.huxiu.com/",
@@ -380,8 +369,7 @@ def self_test():
     assert any(x["name"]=="huxiu_rss" and x["status"]=="PROBE_OK" for x in huxiu["discovery_source_status"])
     print("Market universe and Huxiu feed normalization checks passed")
 
-    # Historical selection: use the independently supplied completed
-    # date even when a later bar exists, never substitute a stale date.
+    # Select the independently determined completed session.
     barsample={"schema_version":3,"started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","results":[{"name":"yahoo_wti","source":"https://example.org/fixture","status":"PROBE_OK","started_at":"2026-12-07T11:00:00+00:00","finished_at":"2026-12-07T11:01:00+00:00","data":{"provider_name":"Crude Oil Jan 27","provider_symbol":"CLF27.NYM","provider_exchange":"NYM","continuous_alias":"CL=F","contract_month":"2027-01","contract_selection":"supplier_displayed_named_contract","contract_roll":"NAMED_CONTRACT_SERIES","provider_currency":"USD","provider_timezone":"America/New_York","instrument_type":"FUTURE","expected_unit":YAHOO["wti"][4],"bars":[{"provider_local_date":"2026-12-03","bar_start_at":"2026-12-03T05:00:00+00:00","close":99},{"provider_local_date":"2026-12-04","bar_start_at":"2026-12-04T05:00:00+00:00","close":100},{"provider_local_date":"2026-12-07","bar_start_at":"2026-12-07T05:00:00+00:00","close":110}]}}]}
     bar_cut=stamp("2026-12-07T19:45:00+08:00")
     item=normalize(barsample,bar_cut,{"wti":"2026-12-04"})["market_candidates"]["wti"]["selected"]

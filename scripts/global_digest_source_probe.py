@@ -431,7 +431,6 @@ NEWS_FEEDS={
     "huxiu_rss":("https://rss.huxiu.com/","society_cn"),
     "cns_finance_rss":("https://www.chinanews.com.cn/rss/finance.xml","macro_cn"),
     "bbc_business_rss":("https://feeds.bbci.co.uk/news/business/rss.xml","macro_intl"),
-    # 36Kr RSS variants failed live XML parsing; model reads its official news page.
     "cns_society_rss":("https://www.chinanews.com.cn/rss/society.xml","society_cn"),
     "bbc_world_rss":("https://feeds.bbci.co.uk/news/world/rss.xml","society_intl"),
 }
@@ -572,8 +571,7 @@ def baidu_fallback():
 
 
 
-# Exact commodity series only. Spot uses the provider's USD-denominated
-# bid D1 candles; LME uses the named 3-month reference column.
+# Sina spot-linked reference quotes and LME three-month daily reference.
 PUBLIC_COMMODITIES={
     "gold":("https://finance.sina.com.cn/futures/quotes/XAU.shtml","XAU/USD"),
     "silver":("https://finance.sina.com.cn/futures/quotes/XAG.shtml","XAG/USD"),
@@ -650,9 +648,8 @@ def sina_spot_quotes():
     raw,_=get(SINA_SPOT_URL,"https://finance.sina.com.cn/")
     return parse_sina_spot_quotes(raw.decode("gb18030"),dt.datetime.now(UTC))
 
-def public_commodity(key):
-    if key!="copper": raise ValueError("USE_SINA_SPOT_BATCH")
-    raw,kind=get(PUBLIC_COMMODITIES[key][0])
+def lme_copper():
+    raw,kind=get(PUBLIC_COMMODITIES["copper"][0])
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
     return parse_lme_copper(raw,dt.datetime.now(UTC))
 
@@ -748,7 +745,7 @@ def main():
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
     jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
-    jobs.append(("public_copper",lambda:public_commodity("copper"),PUBLIC_COMMODITIES["copper"][0]))
+    jobs.append(("public_copper",lme_copper,PUBLIC_COMMODITIES["copper"][0]))
     jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
