@@ -47,7 +47,7 @@ test('展开持仓以退出价格和计划动作为主，冗长规则与备注�
 test('趋势验证的强调数字仍来自发布结果，未成熟和断档不会冒充成功率',()=>{
  assert.match(validation,/summary\.horizon_stats\?\.\[horizon\]/);
  assert.match(validation,/matured\.trend_avg_excess_vs_market_pct/);
- assert.match(validation,/matured\.stock_avg_excess_vs_market_pct/);
+ assert.doesNotMatch(validation,/matured\.stock_avg_excess_vs_market_pct|validationStocks|price_prediction/);
  assert.match(validation,/result\.state === 'data_gap'/);
  assert.match(validation,/result\.state === 'pending'/);
  assert.match(validation,/state_timeline/);
@@ -64,7 +64,7 @@ test('全站可见筛选统一使用有键盘交互的自定义菜单',()=>{
  assert.match(selectMenu,/Escape/);
  assert.match(selectMenu,/pointerdown/);
  assert.match(app,/className="ui-select--group"/);
- assert.match(validation,/<SelectMenu label="按信号状态筛选"/);
+ assert.doesNotMatch(validation,/按信号状态筛选|个股信号/);
  assert.match(refreshCss,/\.ui-select-trigger:focus-visible[\s\S]*?outline:none/);
  assert.match(refreshCss,/\.new-home \.overview-brief-monitor\{background:transparent\}/);
  assert.match(refreshCss,/\.data-table thead,\.app-shell \.data-table th\{background:#E6ECF5/);

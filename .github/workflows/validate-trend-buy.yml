@@ -42,9 +42,6 @@ on:
       - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
-      - 'validation/analyze.py'
-      - 'validation/archive_signals.py'
-      - 'validation/test_validation.py'
   push:
     branches: [main]
     paths:
@@ -80,9 +77,6 @@ on:
       - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
-      - 'validation/analyze.py'
-      - 'validation/archive_signals.py'
-      - 'validation/test_validation.py'
   workflow_dispatch:
 
 permissions:
@@ -106,7 +100,6 @@ jobs:
           test ! -e data/research/full_market_price_structure.json
       - name: Test technical entry and no stale/future leakage
         run: |
-          python -m unittest discover -s validation -p 'test_*.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_revision.py' -v
           python -m unittest discover -s tests -p 'test_research_model_top1.py' -v
           python -m unittest discover -s tests -p 'test_run_model_top1_formal.py' -v
@@ -130,7 +123,6 @@ jobs:
           git worktree add --detach "$replay_dir" FETCH_HEAD
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$replay_dir"' EXIT
           cp -a scripts/. "$replay_dir/scripts/"
-          cp validation/archive_signals.py "$replay_dir/validation/archive_signals.py"
           cd "$replay_dir"
           # Only this detached historical regression fixture is projected to
           # today's independent upstream contract. Original archived blobs,
@@ -171,14 +163,12 @@ jobs:
           python - <<'PY'
           import json, sys, tempfile
           from pathlib import Path
-          from unittest.mock import patch
-          sys.path[:0] = ["scripts", "validation"]
+          sys.path[:0] = ["scripts"]
           import build_trend_buy_manual_research as builder
           import prepare_trend_buy_candidates as intake
           import run_model_top1_formal as formal
           import trend_buy_handoff as handoff
           import intraday_focus_trial as focus
-          import archive_signals as archive
           root = Path.cwd()
           day = "2026-12-02"
           admission_path = root / "research/trend_buy_candidates/latest.json"
@@ -215,7 +205,7 @@ jobs:
                   assert p["history_source_blob"] == blob((root/"data/history_shards"/(x["code"][:4]+".json")).read_bytes())
               # Mirror the production publication wrapper\u2019s source binding for this isolated fixture.
               result["fresh_mainline_provenance"] = {"industry_handoff_sha": blob((root/"research/trend_handoff.json").read_bytes())}
-              # Formal pair and archive are written only within the detached test worktree.
+              # Formal pair is written only within the detached test worktree.
               f = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
               (root/"research/trend_buy_formal_result.json").write_bytes(f)
               h = handoff.project(result, blob(f))
@@ -223,11 +213,6 @@ jobs:
               baseline = focus.baseline(day)
               assert baseline["symbols"] == [focus.symbol(c) for c in expected]
               assert "prediction" not in baseline and "entry_zone" not in baseline
-              with patch.object(archive, "ARCHIVE_ROOT", tmp/"archive"):
-                  assert archive.archive(day) == "created"
-                  assert archive.archive(day) == "existing"
-                  manifest = json.loads((tmp/"archive"/day/"manifest.json").read_bytes())
-                  assert manifest["prediction_eligible_count"] == len(expected)
               print("FROZEN_TOP1_REPLAY_PASS", day, json.dumps(expected))
           PY
       - name: Require valid paired route and same-day materialized company facts before screening smoke

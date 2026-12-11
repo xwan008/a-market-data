@@ -1,19 +1,10 @@
-name: Independent trend validation archive and metrics
+name: Independent sector trend validation
 
 on:
-  # The final formal buy handoff is the downstream publication boundary.
-  # Does not alter or depend on the production writer.
   push:
     branches: [main]
     paths:
-      - "research/trend_buy_handoff.json"
-  # GITHUB_TOKEN commits from the formal workflow do not trigger push workflows.
-  # Observe the workflow completion instead; archive_signals.py independently
-  # verifies that all four official files form a complete same-day publication.
-  workflow_run:
-    workflows: ["A-share trend-buy formal mainline run"]
-    types: [completed]
-    branches: [main]
+      - "research/trend_handoff.json"
   workflow_dispatch:
   schedule:
     # Fallback only: 20:10 Beijing, Mon-Fri. GitHub schedule may be delayed.
@@ -38,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Archive today's verified formal results if available
+      - name: Archive today's verified sector results if available
         run: python validation/archive_signals.py
       - name: Capture completed-day prices and recompute analysis
         run: python validation/analyze.py
@@ -67,6 +58,6 @@ jobs:
             echo "No new validation records; existing production data unchanged."
             exit 0
           fi
-          git commit -m "data(validation): archive formal signals and observed outcomes"
+          git commit -m "data(validation): archive sector signals and observed outcomes"
           git pull --rebase origin main
           git push origin HEAD:main

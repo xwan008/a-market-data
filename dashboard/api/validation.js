@@ -2,8 +2,7 @@ import {authorized, noStore} from '../lib/auth.js';
 
 const FILES = {
   validationSummary: 'validation/results/summary.json',
-  validationTrends: 'validation/results/trends.json',
-  validationStocks: 'validation/results/stocks.json'
+  validationTrends: 'validation/results/trends.json'
 };
 
 async function readPublished(path) {

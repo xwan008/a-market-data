@@ -1,4 +1,4 @@
-"""Read-only, point-in-time archive of the two published A-share research products.
+"""Read-only, point-in-time archive of the published A-share sector trend.
 
 Writes ONLY validation/archive/<trade_date>/.  Once archived, a day's files
 are immutable; later source revisions cannot silently rewrite old decisions.
@@ -16,8 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = {
     "trend_registry.json": "research/trend_registry.json",
     "trend_handoff.json": "research/trend_handoff.json",
-    "trend_buy_formal_result.json": "research/trend_buy_formal_result.json",
-    "trend_buy_handoff.json": "research/trend_buy_handoff.json",
 }
 ARCHIVE_ROOT = ROOT / "validation" / "archive"
 
@@ -82,40 +80,27 @@ def archive(requested_date: str | None = None) -> str:
             return "waiting"
 
     registry = originals["trend_registry.json"][1]
-    formal = originals["trend_buy_formal_result.json"][1]
     trend_handoff = originals["trend_handoff.json"][1]
-    buy_handoff = originals["trend_buy_handoff.json"][1]
     audit = registry.get("scan_audit") or {}
     if (registry.get("status") != "COMPLETE"
             or not audit.get("full_market_scan_completed")
             or registry.get("generated_at", "")[:10] != trade_date):
         print("VALIDATION_WAIT_FOR_COMPLETE_CLOSE_RESEARCH", trade_date)
         return "waiting"
-    if (formal.get("mode") != "FORMAL" or formal.get("status") != "COMPLETE"
-            or formal.get("production_eligible") is not True):
-        print("VALIDATION_WAIT_FOR_FORMAL_BUY_RESEARCH", trade_date)
-        return "waiting"
-    if (buy_handoff.get("status") != "COMPLETE"
-            or buy_handoff.get("shadow") is not False
-            or buy_handoff.get("source_run_id") != formal.get("run_id")
-            or buy_handoff.get("source_formal_blob_sha")
-                != sha_blob(originals["trend_buy_formal_result.json"][0])):
-        print("VALIDATION_WAIT_FOR_VERIFIED_HANDOFF", trade_date)
-        return "waiting"
     if trend_handoff.get("result_kind") != "a_share_trend_handoff":
         raise ValueError("TREND_HANDOFF_KIND_MISMATCH")
 
     import sys
     sys.path.insert(0,str(ROOT/"scripts"))
-    from trend_buy_handoff import project
-    if project(formal,sha_blob(originals["trend_buy_formal_result.json"][0]))!=buy_handoff:
-        raise ValueError("VALIDATION_FORMAL_PROJECTION_MISMATCH")
+    from validate_trend_publication_pair import validate
+    errors = validate(registry, trend_handoff)
+    if errors:
+        raise ValueError("VALIDATION_SECTOR_PAIR_MISMATCH:" + ",".join(errors))
     universe = frozen_universe(registry, trade_date)
     metadata = {
         "schema_version": 1,
         "trade_date": trade_date,
         "archived_at": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
-        "research_run_id": formal["run_id"],
         "archive_policy": "immutable_point_in_time_after_close",
         "constituents_frozen_at_archive": True,
         "sources": {
@@ -123,10 +108,6 @@ def archive(requested_date: str | None = None) -> str:
             for name, rel in SOURCE.items()
         },
         "trend_count": len(universe),
-        "company_research_count": sum(len(g["selected_codes"]) for g in formal["python_top5_by_industry"]),
-        "selection_policy": formal["selection_policy"],
-        "buy_result_schema": formal["schema_version"],
-        "prediction_eligible_count": len(formal["eligible"]),
     }
     # Write the manifest last.  GitHub Actions stages/commits this new directory
     # only after the complete and verified source copies exist.
