@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from global_digest_source_probe import YAHOO
+from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
 
 def build(snapshot):
@@ -15,7 +15,7 @@ def build(snapshot):
         # Normalization already checks symbol, unit, price, and selects the
         # latest completed calendar session for daily bars.
         if not q:
-            names=("cn_tencent_batch","cn_sina_batch") if key in ("sse","szse","chinext","star50") else ("sina_spot_quote_batch",) if key in ("gold","silver") else ("public_copper",) if key=="copper" else ("yahoo_"+key,)
+            names=("cn_tencent_batch","cn_sina_batch") if key in ("sse","szse","chinext","star50") else ("sina_spot_quote_batch",) if key in ("gold","silver") else ("public_copper",) if key=="copper" else ("yahoo_"+key,"eastmoney_"+key) if key in ASIA_INDEX else ("yahoo_"+key,)
             gaps.append({"module":"markets","key":key,"reason":"NO_USABLE_QUOTE",
                          "errors":entry.get("errors",[]),
                          "attempts":[{k:attempts[n].get(k) for k in ("name","status","source","errors")} for n in names if n in attempts]})
