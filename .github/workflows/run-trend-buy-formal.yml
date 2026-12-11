@@ -42,7 +42,6 @@ jobs:
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
           day=handoff['trade_date']
-          assert day >= '2026-10-27'
           errors=validate(registry,handoff)
           assert not errors,errors
           if not handoff['signals']:

@@ -213,7 +213,6 @@ def prepare(root=ROOT, *, objective_groups=None):
             "financial_hard_filter_policy":scanner.FINANCIAL_HARD_FILTER_POLICY,
             "model_invocations":0,
             "five_company_max_per_sw3":True,
-            "ready_wait_unmodified":True,
             "new_same_day_model_review_required":True,
         },
     }

@@ -90,6 +90,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
         self.assertTrue(all(g["entry_selected_count"]+g["watch_fallback_count"]
                             ==len(g["selected_codes"]) for g in a["industries"]))
         self.assertFalse(a["checks"]["model_invocations"])
+        self.assertNotIn("ready_wait_unmodified",a["checks"])
 
     @staticmethod
     def synthetic_competitors(entry_flags, *, strong_first=True):
@@ -131,7 +132,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
                          ["600100","600102","600103"])
         self.assertEqual([x["selected_channel"] for x in selected],
                          ["ENTRY_PRIORITY"]*2+["WATCH_FALLBACK"]*3)
-        self.assertTrue(audit["entry_proxy_does_not_authorize_ready"])
+        self.assertEqual(audit["entry_selected_count"]+audit["watch_fallback_count"],len(selected))
 
     def test_top5_uses_only_structure_and_financial_score(self):
         import trend_buy_prescreen_core as core

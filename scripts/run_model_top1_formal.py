@@ -37,7 +37,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
     result = model.run(admission_raw, research, structure, selections,
                        protected_decisions=protected_decisions)
     roster = {c["code"]:c for c in research["companies"]}
-    groups, focus = [], []
+    groups = []
     states = {"eligible":[], "excluded":[], "unverified":[]}
     admitted={g["industry_code"]:g for g in admission["industries"]}
     for item in result["items"]:
@@ -50,9 +50,6 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
             states[item["candidate_status"].lower()].append(row)
             if item["monitoring_eligible"]:
                 group["items"].append(row)
-                focus.append({"code":code,"industry_code":industry,"trend_name":theme,
-                              "trade_date":day,"decision_reason":item["selection_reason"],
-                              "not_buy_order":True})
         groups.append(group)
     out={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
          "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
@@ -63,7 +60,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
          "summary":{k:len(v) for k,v in states.items()},
          "python_top5_by_industry":admission["industries"],"model_top1_selection":selections,
          "top1_decisions":result["items"],"company_reviews":reviews,
-         "top1_by_industry":groups,"focus_watchlist":focus,**states}
+         "top1_by_industry":groups,**states}
     projected=handoff.project(out,"prepublish-validation")
     wanted=[x["top1_code"] for x in result["items"] if x["monitoring_eligible"]]
     model.require([x["code"] for x in projected["items"]]==wanted,"TOP1_HANDOFF_SCOPE_MISMATCH")
