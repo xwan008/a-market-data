@@ -100,6 +100,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0,'scripts')
           from trend_buy_revision import active_manual_request
+          from prepare_trend_buy_candidates import preserve_frozen_admission
           x=json.loads(Path('research/trend_buy_candidates/latest.json').read_text())
           assert x['mode']=='PROGRAM_VERIFIED_MODEL_RESEARCH_PENDING'
           assert x['checks']['model_invocations']==0
@@ -113,9 +114,20 @@ jobs:
               assert prior['python_top5_by_industry']==x['industries'],'REVISION_FROZEN_ROSTER_CHANGED'
               old=json.loads(Path('/tmp/prior-admission.json').read_text())
               protected={p['industry_code'] for p in prior['model_top1_selection']['items'] if p['status']!='INCOMPLETE'}
+              frozen=preserve_frozen_admission(x,old)
               if protected:
-                  assert {k:v for k,v in old.items() if k!='fund_flow'}==x,'REVISION_PROTECTED_INPUT_CHANGED'
+                  assert frozen is not None,'REVISION_PROTECTED_INPUT_CHANGED'
                   assert protected<={g['industry_code'] for g in old['fund_flow']['groups'] if g['status'] in ('VERIFIED','SKIPPED_NO_CANDIDATES')},'REVISION_PROTECTED_FUND_MISSING'
+              if frozen is not None and frozen!=x:
+                  # Keep identical frozen metadata so verified fund groups and
+                  # protected evidence retain their exact original inputs.
+                  x=frozen
+                  Path('research/trend_buy_candidates/latest.json').write_text(json.dumps(x,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+                  view=Path('/tmp/trend-buy-objective.json')
+                  if view.exists():
+                      obj=json.loads(view.read_bytes())
+                      obj['admission']=x
+                      view.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':'),allow_nan=False))
           assert all(1<=len(g['selected_codes'])<=5 or
                      (g['selected_codes']==[] and g.get('admission_status')=='NO_CANDIDATES')
                      for g in x['industries'])

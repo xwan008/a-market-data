@@ -50,9 +50,28 @@ jobs:
           mkdir -p "$work/trend_buy_candidates"
           python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"
           test -s "$work/objective.json"
-          GITHUB_RUN_ID=fixture-candidate python scripts/trend_buy_token_views.py --candidate-readback "$work/objective.json" --output "$work/candidate.json"
           historical_run=$(python -c 'import json; print(json.load(open("research/trend_buy_formal_result.json"))["fresh_mainline_provenance"]["github_actions_run_id"])')
           GITHUB_RUN_ID="$historical_run" python scripts/trend_buy_token_views.py --report-readback --output "$work/report.json"
+          # Validate a newly frozen admission independently of the immutable
+          # report pair. Only this disposable checkout receives new bytes.
+          python - "$work" <<'PY'
+          import copy,json,sys
+          from pathlib import Path
+          from scripts import trend_buy_token_views as v
+          work=Path(sys.argv[1])
+          old=json.loads(Path(v.ADMISSION).read_bytes())
+          current=json.loads((work/'trend_buy_candidates/latest.json').read_bytes())
+          expected=copy.deepcopy(old)
+          funds=expected.pop('fund_flow')
+          assert expected['checks'].pop('ready_wait_unmodified') is True
+          assert current==expected
+          current['fund_flow']=funds
+          Path(v.ADMISSION).write_text(json.dumps(current,ensure_ascii=False,allow_nan=False),encoding='utf-8')
+          PY
+          git add research/trend_buy_candidates/latest.json
+          git -c user.name=fixture -c user.email=fixture@example.invalid commit -m 'Local current candidate fixture'
+          git update-ref refs/remotes/origin/main HEAD
+          GITHUB_RUN_ID=fixture-candidate python scripts/trend_buy_token_views.py --candidate-readback "$work/objective.json" --output "$work/candidate.json"
           python - "$work" <<'PY'
           import json,sys
           from pathlib import Path

@@ -256,6 +256,29 @@ class CanonicalAdmissionTests(unittest.TestCase):
         three[-1]["date"] = str(date.fromisoformat(two[-1]["date"])+timedelta(days=1))
         self.assertIsNone(transition_quality_evidence(three,"TRANSITION"))
 
+    def test_frozen_admission_recovery_retains_exact_metadata(self):
+        current={"trade_date":"2026-12-11","industries":[{"industry_code":"S340501",
+            "selected_codes":["600519"]}],"source":{"source_hash":"bound"},
+            "checks":{"financial_hard_filter_policy":builder.FINANCIAL_HARD_FILTER_POLICY,
+                      "model_invocations":0}}
+        frozen=deepcopy(current)
+        frozen["checks"]["ready_wait_unmodified"]=True
+        prior={**frozen,"fund_flow":{"groups":[]}}
+        original=deepcopy(prior)
+        self.assertEqual(intake.preserve_frozen_admission(current,prior),frozen)
+        self.assertEqual(prior,original)
+        self.assertEqual(intake.preserve_frozen_admission(current,current),current)
+        for key in ("trade_date","source","industries"):
+            bad=deepcopy(prior)
+            bad[key]=None
+            self.assertIsNone(intake.preserve_frozen_admission(current,bad))
+        for key,value in (("ready_wait_unmodified",False),("model_invocations",1),
+                          ("unexpected_check",True)):
+            bad=deepcopy(prior)
+            bad["checks"][key]=value
+            self.assertIsNone(intake.preserve_frozen_admission(current,bad))
+        self.assertNotIn("ready_wait_unmodified",current["checks"])
+
     def test_admission_mutation_fails_closed(self):
         self.require_current_paired_working_set()
         a=intake.prepare(ROOT)
