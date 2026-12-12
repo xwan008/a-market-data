@@ -19,8 +19,6 @@ on:
       - 'scripts/global_digest_session_review.py'
       - 'scripts/global_digest_model_handoff.py'
       - 'scripts/global_digest_research_material.py'
-      - 'scripts/publish_global_digest_private.py'
-      - 'tests/test_global_digest_private_publish.py'
       - 'tests/test_global_digest_research_material.py'
       - 'scripts/global_digest_execution_state.py'
       - 'tests/test_global_digest_execution_state.py'
@@ -151,7 +149,6 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
-          python tests/test_global_digest_private_publish.py
           python scripts/global_digest_execution_state.py --self-test
           python -m unittest discover -s tests -p 'test_global_digest_execution_state.py'
       - name: Install existing repository requirements
@@ -165,7 +162,7 @@ jobs:
         run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json
       - name: Prepare digest data
         if: github.event_name == 'workflow_dispatch'
-        run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json --private-output "$RUNNER_TEMP/global_digest_private.json"
+        run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json
       - name: Attach current edition
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -175,32 +172,18 @@ jobs:
           import datetime as dt, json, os
           from pathlib import Path
           scheduled_at = os.environ['SCHEDULED_AT'] or None
-          public = json.loads(Path('global_digest_model_handoff.json').read_text())
-          private_path = Path(os.environ['RUNNER_TEMP']) / 'global_digest_private.json'
-          private = json.loads(private_path.read_text())
+          out = json.loads(Path('global_digest_model_handoff.json').read_text())
           slot = dt.datetime.fromisoformat(scheduled_at) if scheduled_at else None
-          if slot is None:
-              raise SystemExit('MISSING_SLOT')
-          bj = slot.astimezone(dt.timezone(dt.timedelta(hours=8)))
-          edition = {'date': bj.date().isoformat(), 'session': 'morning' if bj.hour == 7 else 'evening'}
-          metadata = dict(edition=edition, scheduled_at=scheduled_at, run_id=os.environ['GITHUB_RUN_ID'],
-                          prepared_at=dt.datetime.now(dt.timezone.utc).isoformat())
-          for out in (public, private):
-              out.update(metadata)
+          edition = None
+          if slot:
+              bj = slot.astimezone(dt.timezone(dt.timedelta(hours=8)))
+              edition = {'date': bj.date().isoformat(), 'session': 'morning' if bj.hour == 7 else 'evening'}
+          out.update(edition=edition, scheduled_at=scheduled_at, run_id=os.environ['GITHUB_RUN_ID'],
+                     prepared_at=dt.datetime.now(dt.timezone.utc).isoformat())
           p = Path(os.environ['RUNNER_TEMP']) / 'global_digest_latest.json'
-          p.write_text(json.dumps(public, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
-          private_path.write_text(json.dumps(private, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
-          print('SNAPSHOT_READY', edition, len(public['markets']), p.stat().st_size)
+          p.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
+          print('SNAPSHOT_READY', edition, len(out['markets']), p.stat().st_size)
           PY
-      - name: Publish private research snapshot and verify readback
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        env:
-          GLOBAL_DIGEST_HANDOFF_TOKEN: ${{ secrets.GLOBAL_DIGEST_HANDOFF_TOKEN }}
-        run: |
-          python scripts/publish_global_digest_private.py "$RUNNER_TEMP/global_digest_private.json"
-      - name: Remove local private research packet
-        if: always()
-        run: rm -f "$RUNNER_TEMP/global_digest_private.json" global_digest_probe.json global_digest_snapshot_research.json
       - name: Publish latest formal JSON to main and verify readback
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         shell: bash
@@ -242,12 +225,12 @@ jobs:
           echo 'SNAPSHOT_PUBLICATION_FAILED'
           exit 1
 
-  compact-material-smoke:
+  full-handoff-smoke:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 3
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -255,5 +238,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Read live RSS and report only aggregate statistics
-        run: python tests/test_global_digest_research_material.py --live
+      - name: Install existing repository requirements
+        run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
+      - name: Read live sources and run the production handoff locally
+        run: |
+          python scripts/global_digest_source_probe.py --output "$RUNNER_TEMP/global_digest_probe.json"
+          python scripts/global_digest_snapshot_research.py --probe "$RUNNER_TEMP/global_digest_probe.json" --output "$RUNNER_TEMP/global_digest_snapshot.json"
+          python scripts/global_digest_model_handoff.py --snapshot "$RUNNER_TEMP/global_digest_snapshot.json" --output "$RUNNER_TEMP/global_digest_handoff.json"
+      - name: Verify actual handoff and print only aggregate counts
+        run: |
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          d=json.loads((root/'global_digest_handoff.json').read_text())
+          s=json.loads((root/'global_digest_snapshot.json').read_text())
+          rows=d['current_window_feed_candidates']
+          expected=[r for r in s['rss_candidates'] if r.get('within_window_candidate')]
+          assert d['schema_version']==3
+          assert len(rows)==len(expected)
+          assert d['cutoff_at']==s['cutoff_at']
+          assert all(len(r['research_material']['text'])<=300 for r in rows)
+          assert all(r['research_material']['field'] in ('description', None) for r in rows)
+          assert all(not (set(r)&{'description','content_encoded','body','full_text'}) for r in rows)
+          assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
+          assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
+          assert d['material_coverage']['candidate_count']==len(rows)
+          by_scope=Counter(r['discovery_scope'] for r in rows)
+          with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])
+          print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'hotlist':len(d['domestic_topic_candidates']),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
+          assert rows and d['material_coverage']['with_text']>0, 'NO_LIVE_SHORT_MATERIAL'
+          PY
+      - name: Clean local test data
+        if: always()
+        run: rm -f "$RUNNER_TEMP/global_digest_probe.json" "$RUNNER_TEMP/global_digest_snapshot.json" "$RUNNER_TEMP/global_digest_handoff.json"
