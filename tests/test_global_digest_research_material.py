@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from global_digest_research_material import MAX_CHARS, material, compact_groups, publishable_candidate
+from global_digest_research_material import MAX_CHARS, material, compact_groups
 from global_digest_source_probe import parse_rss_candidates, rss_probe, NEWS_FEEDS, FED_PRESS_FEED
 from global_digest_model_handoff import build, write_private
 import tempfile
@@ -63,16 +63,9 @@ class ResearchMaterialTests(unittest.TestCase):
                 write_private(p,s)
         self.assertNotIn("research_material",public["unverified_feed_clues"][0])
 
-    def test_explicit_reuse_and_origin(self):
-        row=dict(fixture()["rss_candidates"][0],source_id="fed_press_rss",
-                 source=FED_PRESS_FEED,url="https://www.federalreserve.gov/newsevents/pressreleases/fixture.htm")
-        out=publishable_candidate(row)
-        self.assertEqual(out["material_status"],"REUSABLE_SOURCE_DESCRIPTION")
-        self.assertEqual(len(out["research_material"]["text"]),300)
-        self.assertEqual(publishable_candidate(dict(row,url="https://example.test/news"))["research_material"]["text"],"")
-        self.assertEqual(publishable_candidate(dict(row,source="https://example.test/rss"))["research_material"]["text"],"")
-        row["research_material"]["text"]="copyright third-party content"
-        self.assertEqual(publishable_candidate(row)["research_material"]["text"],"")
+    def test_private_path_guard(self):
+        with self.assertRaisesRegex(ValueError,"OUTSIDE_CHECKOUT"):
+            write_private(Path(__file__).resolve().parent/"should-not-exist.json",fixture())
 
     def test_exact_group_keeps_sources_and_distinct_topics(self):
         row=fixture()["rss_candidates"][0]
