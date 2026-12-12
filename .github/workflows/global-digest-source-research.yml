@@ -66,8 +66,7 @@ jobs:
           else:
               scheduled_at = ''
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
-              f.write(f'scheduled_at={scheduled_at}
-')
+              f.write(f'scheduled_at={scheduled_at}\n')
           print('EDITION_IDENTIFIED', scheduled_at, os.environ['GITHUB_SHA'])
           PY
       - name: Scheduler regression (no external requests)
