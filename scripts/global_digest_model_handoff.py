@@ -2,11 +2,10 @@
 from __future__ import annotations
 import argparse
 import json
-import os
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
-from global_digest_research_material import compact_groups, public_candidate
+from global_digest_research_material import publishable_candidate, public_candidate
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -63,38 +62,13 @@ def build(snapshot):
     eligible=[x for x in feeds if x.get("within_window_candidate")]
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
-    return {"schema_version":2,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
+    return {"schema_version":3,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
             "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
-            "current_window_feed_candidates":[public_candidate(x) for x in eligible],
+            "current_window_feed_candidates":[publishable_candidate(x) for x in eligible],
             "unverified_feed_clues":[public_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[])}
-
-def build_private_packet(snapshot):
-    """Same structured data, with compact research materials for transient use."""
-    out = build(snapshot)
-    eligible = [x for x in snapshot.get("rss_candidates", []) if x.get("within_window_candidate")]
-    out["schema_version"] = 3
-    out["candidate_groups"] = compact_groups(eligible)
-    out["candidate_count"] = len(eligible)
-    out.pop("current_window_feed_candidates")
-    return out
-
-
-def write_private_packet(path, snapshot):
-    # The caller supplies a private transient destination outside the Git checkout.
-    # Never upload the packet as a public artifact or print its contents.
-    root = Path(__file__).resolve().parents[1]
-    path = path.resolve()
-    if path.is_relative_to(root):
-        raise ValueError("PRIVATE_PACKET_MUST_BE_OUTSIDE_REPOSITORY")
-    payload = json.dumps(build_private_packet(snapshot), ensure_ascii=False,
-                         separators=(",", ":"), allow_nan=False)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(payload)
-
 
 def self_test():
     cut="2026-12-09T07:41:00+08:00"
@@ -111,13 +85,10 @@ def main():
     p.add_argument("--self-test",action="store_true")
     p.add_argument("--snapshot",type=Path)
     p.add_argument("--output",type=Path,default=Path("global_digest_model_handoff.json"))
-    p.add_argument("--private-output", type=Path, help="Optional transient local packet outside repository; never publish")
     a=p.parse_args()
     if a.self_test: self_test(); return
     snapshot=json.loads(a.snapshot.read_text(encoding="utf-8"))
     out=build(snapshot)
-    if a.private_output:
-        write_private_packet(a.private_output, snapshot)
     a.output.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf-8")
     print("DIGEST_DATA",len(out["markets"]),"/",out["required_markets"],"markets",len(out["current_window_feed_candidates"]),"news")
 
