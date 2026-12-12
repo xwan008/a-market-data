@@ -97,6 +97,11 @@ def publish_blockers(ledger: dict[str, Any]) -> list[str]:
             errors.append(f"NO_NEW_WITHOUT_RESEARCH_FINDING:{key}")
         if status == "COMPLETED" and row.get("evidence_count", 0) < 1:
             errors.append(f"COMPLETED_WITHOUT_EVIDENCE:{key}")
+        if key in TOPIC_DIRECTIONS and status in {"COMPLETED", "NO_NEW"}:
+            full_text_refs = [x for x in evidence if isinstance(x, dict)
+                              and x.get("direction") == key and x.get("evidence_type") == "FULL_TEXT"]
+            if not full_text_refs:
+                errors.append(f"TOPIC_STATUS_WITHOUT_FULL_TEXT:{key}")
         if status == "BLOCKED":
             if not row.get("block_reason") or not row.get("collection_refs"):
                 errors.append(f"BLOCKED_WITHOUT_COLLECTION_DIAGNOSTICS:{key}")
