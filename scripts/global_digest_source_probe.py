@@ -415,8 +415,13 @@ def parse_rss_candidates(raw,url):
             parsed=parsedate_to_datetime(pub)
             if parsed.tzinfo:
                 published=parsed.isoformat()
+        description=item.findtext("description") or ""
+        content_encoded=item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
+        # Preserve feed-provided article text for the downstream content-quality
+        # stage; never mistake a short teaser for verified full text.
         items.append({"title":title[:400],"url":link,"published_at":published,
-                      "provider_date_raw":pub,"discussion_url":item.findtext("comments")})
+                      "provider_date_raw":pub,"discussion_url":item.findtext("comments"),
+                      "description":description[:12000],"content_encoded":content_encoded[:40000]})
     if not items:
         raise ValueError("NO_RSS_ITEMS")
     return {"source_url":url,"count":len(items),"items":items[:100]}
