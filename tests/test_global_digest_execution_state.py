@@ -48,6 +48,13 @@ class GlobalDigestExecutionStateTests(unittest.TestCase):
         state["directions"]["macro_cn"]["evidence_count"] = 0
         self.assertIn("COMPLETED_WITHOUT_EVIDENCE:macro_cn", publish_blockers(state))
 
+    def test_completed_news_direction_requires_full_text(self):
+        state = self.complete_fixture()
+        state["evidence_refs"] = [x for x in state["evidence_refs"] if x["direction"] != "macro_cn"]
+        state["current_evidence_count"] = len(state["evidence_refs"])
+        state["directions"]["macro_cn"]["evidence_count"] = 0
+        self.assertIn("TOPIC_STATUS_WITHOUT_FULL_TEXT:macro_cn", publish_blockers(state))
+
     def test_blocked_requires_collection_diagnostics_not_web_attempts(self):
         state = self.complete_fixture()
         row = state["directions"]["tech_intl"]
