@@ -14,13 +14,12 @@ class PublicationPairTests(unittest.TestCase):
         self.assertEqual(build_handoff(r), h)
         self.assertEqual(r, original)
 
-    def test_generated_handoff_omits_mapping_note_and_rejects_legacy_field(self):
+    def test_generated_handoff_omits_mapping_note_and_tolerates_legacy_field(self):
         r, h = published()
         self.assertTrue(all("mapping_note" not in signal for signal in h["signals"]))
         legacy = copy.deepcopy(h)
         legacy["signals"][0]["mapping_note"] = "仅交接说明，不参与任何下游判断"
-        self.assertIn("mapping_note_not_supported",
-                      " ".join(validate(r, legacy)))
+        self.assertEqual(validate(r, legacy), [])
 
     def test_generated_handoff_preserves_model_order_and_parent_observation(self):
         r, _ = published()

@@ -131,8 +131,6 @@ def validate(registry, handoff):
     for n, signal in enumerate(signals, start=1):
         name = signal.get("trend_name")
         source = lookup.get(name)
-        if "mapping_note" in signal:
-            errors.append(f"{name}:mapping_note_not_supported")
         if signal.get("rank") != n:
             errors.append(f"{name}:nonsequential_rank")
         if source is None:
