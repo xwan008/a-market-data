@@ -1,16 +1,13 @@
-"""Regression and read-only live smoke check for simple digest screening."""
-import datetime as dt
+"""Regression tests for bounded RSS material and the single digest handoff."""
 import json
 import sys
 import unittest
 import xml.etree.ElementTree as ET
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from global_digest_research_material import MAX_CHARS, material, compact_groups
-from global_digest_source_probe import parse_rss_candidates, rss_probe, NEWS_FEEDS, FED_PRESS_FEED
+from global_digest_research_material import MAX_CHARS, material
+from global_digest_source_probe import parse_rss_candidates
 from global_digest_model_handoff import build
 
 CUT = "2026-12-12T11:41:00+00:00"
@@ -56,60 +53,15 @@ class ResearchMaterialTests(unittest.TestCase):
         item=ET.fromstring('<item xmlns:content="http://purl.org/rss/1.0/modules/content/"><content:encoded>FULL_BODY</content:encoded></item>')
         self.assertEqual(material(item,"title")["kind"],"TITLE_ONLY")
 
-    def test_exact_group_keeps_sources_and_distinct_topics(self):
-        row=fixture()["rss_candidates"][0]
-        items=[row,dict(row,source_id="second"),dict(row,title="Another topic")]
-        groups=compact_groups(items)
-        self.assertEqual(len(groups),2)
-        self.assertEqual(len(groups[0]["entries"]),2)
-        self.assertEqual(len(groups[1]["entries"]),1)
-
-def live():
-    feeds={**{n:u for n,(u,_) in NEWS_FEEDS.items()},
-           "fed_press_rss":FED_PRESS_FEED,
-           "techmeme_rss":"https://www.techmeme.com/feed.xml",
-           "hacker_news_rss":"https://news.ycombinator.com/rss",
-           "ithome_rss":"https://www.ithome.com/rss/",
-           "google_trends_us_rss":"https://trends.google.com/trending/rss?geo=US"}
-    now=dt.datetime.now(dt.timezone.utc)
-    def one(pair):
-        name,url=pair
-        try:
-            rows=[]
-            for item in rss_probe(url)["items"]:
-                if not item.get("published_at"):
-                    continue
-                date=dt.datetime.fromisoformat(item["published_at"])
-                if now-dt.timedelta(hours=12)<date<=now:
-                    rows.append(dict(item,source_id=name,source=url,within_window_candidate=True))
-            groups=compact_groups(rows)
-            counts=Counter(x["research_material"]["kind"] for x in rows)
-            assert all(len(x["research_material"]["text"])<=MAX_CHARS for x in rows)
-            snapshot={"cutoff_at":now.isoformat(),"probe_started_at":now.isoformat(),"market_candidates":{},"rss_candidates":rows}
-            packet=build(snapshot)
-            published=packet["current_window_feed_candidates"]
-            assert packet["material_coverage"]["candidate_count"]==len(rows)
-            assert "RAW_BODY_SENTINEL" not in json.dumps(packet)
-            return {"source":name,"status":"OK","items":len(rows),"groups":len(groups),
-                    "handoff_material_count":sum(bool(x["research_material"]["text"]) for x in published),
-                    "handoff_chars":sum(len(x["research_material"]["text"]) for x in published),
-                    "material_counts":dict(counts),"chars":sum(len(x["research_material"]["text"]) for x in rows),
-                    "related_links":sum(len(x["related_news"]) for x in rows)}
-        except Exception as exc:
-            return {"source":name,"status":"FAILED","error_type":type(exc).__name__}
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        result=list(pool.map(one,feeds.items()))
-    for row in result:
-        print("SIMPLE_SCREENING "+json.dumps(row,sort_keys=True))
-    print("SIMPLE_TOTAL "+json.dumps({"sources_ok":sum(x["status"]=="OK" for x in result),
-          "sources_total":len(result),"items":sum(x.get("items",0) for x in result),
-          "chars":sum(x.get("chars",0) for x in result),
-          "handoff_material_count":sum(x.get("handoff_material_count",0) for x in result)}))
-    if not any(x["status"]=="OK" and x.get("items",0) for x in result):
-        raise SystemExit("NO_LIVE_RESEARCH_MATERIAL")
+    def test_handoff_preserves_sources_and_distinct_topics(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        s["rss_candidates"]=[row,dict(row,source_id="second"),dict(row,title="Another topic")]
+        out=build(s)
+        self.assertEqual(out["material_coverage"]["candidate_count"],3)
+        rows=out["current_window_feed_candidates"]
+        self.assertEqual([x["source_id"] for x in rows],["fixture","second","fixture"])
+        self.assertEqual([x["title"] for x in rows],["fixture title","fixture title","Another topic"])
 
 if __name__=="__main__":
-    if "--live" in sys.argv:
-        live()
-    else:
-        unittest.main()
+    unittest.main()
