@@ -229,6 +229,9 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         previous = independent_snapshot(json.loads(previous_path.read_text("utf-8")))
         original = independent_snapshot(json.loads(published_path.read_text("utf-8")))
         handoff = json.loads(published_handoff.read_text("utf-8"))
+        # Historical snapshots keep the legacy note; replay the current handoff contract.
+        for signal in handoff.get("signals", []):
+            signal.pop("mapping_note", None)
         raw = json.dumps(previous, ensure_ascii=False, indent=2).encode("utf-8")
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
         original["scan_audit"]["state_migration_gate"]["previous_registry_blob_sha"] = sha
