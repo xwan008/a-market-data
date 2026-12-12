@@ -18,6 +18,8 @@ on:
       - 'scripts/global_digest_snapshot_research.py'
       - 'scripts/global_digest_session_review.py'
       - 'scripts/global_digest_model_handoff.py'
+      - 'scripts/global_digest_execution_state.py'
+      - 'tests/test_global_digest_execution_state.py'
       - 'docs/global_digest_hybrid_research.md'
       - 'cloudflare/a-share-scheduler.js'
       - 'skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md'
@@ -144,15 +146,22 @@ jobs:
           python scripts/global_digest_source_probe.py --self-test
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
+          python scripts/global_digest_execution_state.py --self-test
+          python -m unittest discover -s tests -p 'test_global_digest_execution_state.py'
       - name: Install existing repository requirements
+        if: github.event_name == 'workflow_dispatch'
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
       - name: Collect live source data
+        if: github.event_name == 'workflow_dispatch'
         run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
       - name: Normalize collected data
+        if: github.event_name == 'workflow_dispatch'
         run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json
       - name: Prepare digest data
+        if: github.event_name == 'workflow_dispatch'
         run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json
       - name: Attach current edition
+        if: github.event_name == 'workflow_dispatch'
         env:
           SCHEDULED_AT: ${{ steps.edition.outputs.scheduled_at }}
         run: |
