@@ -186,6 +186,16 @@ jobs:
           p.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
           print('SNAPSHOT_READY', edition, len(out['markets']), p.stat().st_size)
           PY
+      - name: Prevent public repository publication of raw article content
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          if os.environ.get('REPOSITORY_PRIVATE', '').lower() != 'true':
+              sys.exit('PUBLIC_REPOSITORY_RAW_ARTICLE_STORAGE_PROHIBITED')
+          PY
       - name: Publish latest formal JSON to main and verify readback
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         shell: bash
