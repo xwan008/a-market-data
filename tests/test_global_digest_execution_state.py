@@ -1,8 +1,12 @@
 """Regression tests for the global digest model research state machine."""
 import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from global_digest_execution_state import (
-    DIRECTIONS, PHASES, advance_phase, can_publish, new_ledger,
+    PHASES, advance_phase, can_publish, new_ledger,
     publish_blockers, record_body_read,
 )
 
@@ -16,7 +20,7 @@ class GlobalDigestExecutionStateTests(unittest.TestCase):
         for phase in PHASES[1:-1]:
             advance_phase(state, phase)
         for key, row in state["directions"].items():
-            row.update(status="COMPLETED", screening_complete=True, finding="reviewed")
+            row.update(status="COMPLETED", screening_complete=True, finding="reviewed", evidence_count=1)
         state["calendar_coverage"] = {"china_checked": True, "international_checked": True}
         state["current_evidence_count"] = 1
         state["audit_passed"] = True
@@ -42,6 +46,11 @@ class GlobalDigestExecutionStateTests(unittest.TestCase):
         state["directions"]["society_cn"].update(status="NO_NEW", finding=None)
         self.assertIn("NO_NEW_WITHOUT_RESEARCH_FINDING:society_cn", publish_blockers(state))
 
+    def test_completed_requires_supporting_evidence(self):
+        state = self.complete_fixture()
+        state["directions"]["macro_cn"]["evidence_count"] = 0
+        self.assertIn("COMPLETED_WITHOUT_EVIDENCE:macro_cn", publish_blockers(state))
+
     def test_blocked_requires_attempt_and_alternative(self):
         state = self.complete_fixture()
         row = state["directions"]["tech_intl"]
@@ -55,7 +64,10 @@ class GlobalDigestExecutionStateTests(unittest.TestCase):
         row = state["directions"]["macro_intl"]
         row["supplement_required"] = True
         self.assertIn("REQUIRED_SUPPLEMENT_NOT_COMPLETED:macro_intl", publish_blockers(state))
-        row.update(supplement_attempted=True, supplement_result="checked alternatives")
+        row.update(supplement_attempted=True, supplement_attempt_count=1, supplement_result="checked alternatives")
+        row["supplement_attempt_count"] = 2
+        self.assertIn("SUPPLEMENT_ATTEMPT_LIMIT_EXCEEDED:macro_intl", publish_blockers(state))
+        row["supplement_attempt_count"] = 1
         self.assertNotIn("REQUIRED_SUPPLEMENT_NOT_COMPLETED:macro_intl", publish_blockers(state))
 
     def test_both_calendar_regions_are_required(self):
