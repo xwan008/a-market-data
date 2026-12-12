@@ -147,19 +147,6 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
-      - name: One-off legacy reference audit
-        if: github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          set +e
-          git grep -l -I -E 'global_digest_execution_state|compact_groups|PUBLIC_FEED_FIELDS|GLOBAL_DIGEST_HANDOFF_TOKEN|publish_global_digest_private|publishable_candidate' -- '*.py' '*.md' '*.yml' '*.yaml' '*.js' '*.jsx' '*.ts' '*.tsx' '*.sh' '*.toml' ':!.github/workflows/global-digest-source-research.yml'
-          result=$?
-          set -e
-          if [ "$result" != 1 ]; then
-            echo "LEGACY_REFERENCE_AUDIT_FAILED $result"
-            exit 1
-          fi
-          echo 'LEGACY_REFERENCE_AUDIT_OK'
       - name: Install existing repository requirements
         if: github.event_name == 'workflow_dispatch'
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
