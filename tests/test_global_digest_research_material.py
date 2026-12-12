@@ -1,0 +1,114 @@
+"""Regression and read-only live smoke check for simple digest screening."""
+import datetime as dt
+import json
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from global_digest_research_material import MAX_CHARS, material, compact_groups
+from global_digest_source_probe import parse_rss_candidates, rss_probe, NEWS_FEEDS, FED_PRESS_FEED
+from global_digest_model_handoff import build, build_private_packet, write_private_packet
+
+CUT = "2026-12-12T11:41:00+00:00"
+
+def fixture():
+    row = {"url":"https://example.test/story","title":"fixture title",
+           "source_id":"fixture","published_at":CUT,"within_window_candidate":True,
+           "research_material":{"kind":"RSS_EXCERPT","text":"a"*300,"field":"description","truncated":True},
+           "description":"RAW_BODY_SENTINEL","content_encoded":"RAW_BODY_SENTINEL"}
+    return {"cutoff_at":CUT,"probe_started_at":CUT,"market_candidates":{},"rss_candidates":[row]}
+
+class ResearchMaterialTests(unittest.TestCase):
+    def test_clean_bound_and_placeholder(self):
+        item = ET.fromstring("<item><description>&lt;p&gt;"+("信息"*200)+"&lt;/p&gt;&lt;script&gt;bad&lt;/script&gt;</description></item>")
+        m=material(item,"title")
+        self.assertEqual(m["kind"],"RSS_EXCERPT")
+        self.assertLessEqual(len(m["text"]),MAX_CHARS)
+        self.assertNotIn("bad",m["text"])
+        item=ET.fromstring("<item><description>Comments</description></item>")
+        self.assertEqual(material(item,"title")["kind"],"TITLE_ONLY")
+
+    def test_parser(self):
+        raw=b'<rss><channel><item><title>Topic</title><link>https://example.test/1</link><description>Useful source description.</description><pubDate>Sat, 12 Dec 2026 10:00:00 +0000</pubDate></item></channel></rss>'
+        row=parse_rss_candidates(raw,"https://example.test/rss")["items"][0]
+        self.assertEqual(row["research_material"]["text"],"Useful source description.")
+        self.assertEqual(row["research_material"]["kind"],"RSS_DESCRIPTION")
+
+    def test_no_public_leak(self):
+        s=fixture()
+        clue=dict(s["rss_candidates"][0],within_window_candidate=False,published_at=None)
+        s["rss_candidates"].append(clue)
+        public=build(s)
+        self.assertEqual(public["schema_version"],2)
+        self.assertNotIn("research_material",json.dumps(public))
+        self.assertNotIn("RAW_BODY_SENTINEL",json.dumps(public))
+        packet=build_private_packet(s)
+        self.assertEqual(packet["schema_version"],3)
+        self.assertEqual(packet["candidate_count"],1)
+        self.assertEqual(len(packet["candidate_groups"][0]["entries"][0]["research_material"]["text"]),300)
+        self.assertNotIn("RAW_BODY_SENTINEL",json.dumps(packet))
+
+    def test_exact_group_keeps_sources_and_distinct_topics(self):
+        row=fixture()["rss_candidates"][0]
+        items=[row,dict(row,source_id="second"),dict(row,title="Another topic")]
+        groups=compact_groups(items)
+        self.assertEqual(len(groups),2)
+        self.assertEqual(len(groups[0]["entries"]),2)
+        self.assertEqual(len(groups[1]["entries"]),1)
+
+    def test_local_packet_exclusive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p=Path(temp)/"packet.json"
+            write_private_packet(p,fixture())
+            self.assertEqual(p.stat().st_mode & 0o777,0o600)
+            with self.assertRaises(FileExistsError):
+                write_private_packet(p,fixture())
+        with self.assertRaisesRegex(ValueError,"OUTSIDE_REPOSITORY"):
+            write_private_packet(Path(__file__).resolve().parent/"should-not-exist.json",fixture())
+
+def live():
+    feeds={**{n:u for n,(u,_) in NEWS_FEEDS.items()},
+           "fed_press_rss":FED_PRESS_FEED,
+           "techmeme_rss":"https://www.techmeme.com/feed.xml",
+           "hacker_news_rss":"https://news.ycombinator.com/rss",
+           "ithome_rss":"https://www.ithome.com/rss/",
+           "google_trends_us_rss":"https://trends.google.com/trending/rss?geo=US"}
+    now=dt.datetime.now(dt.timezone.utc)
+    def one(pair):
+        name,url=pair
+        try:
+            rows=[]
+            for item in rss_probe(url)["items"]:
+                if not item.get("published_at"):
+                    continue
+                date=dt.datetime.fromisoformat(item["published_at"])
+                if now-dt.timedelta(hours=12)<date<=now:
+                    rows.append(dict(item,source_id=name,within_window_candidate=True))
+            groups=compact_groups(rows)
+            counts=Counter(x["research_material"]["kind"] for x in rows)
+            assert all(len(x["research_material"]["text"])<=MAX_CHARS for x in rows)
+            return {"source":name,"status":"OK","items":len(rows),"groups":len(groups),
+                    "material_counts":dict(counts),"chars":sum(len(x["research_material"]["text"]) for x in rows),
+                    "related_links":sum(len(x["related_news"]) for x in rows)}
+        except Exception as exc:
+            return {"source":name,"status":"FAILED","error_type":type(exc).__name__}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        result=list(pool.map(one,feeds.items()))
+    for row in result:
+        print("SIMPLE_SCREENING "+json.dumps(row,sort_keys=True))
+    print("SIMPLE_TOTAL "+json.dumps({"sources_ok":sum(x["status"]=="OK" for x in result),
+          "sources_total":len(result),"items":sum(x.get("items",0) for x in result),
+          "chars":sum(x.get("chars",0) for x in result)}))
+    if not any(x["status"]=="OK" and x.get("items",0) for x in result):
+        raise SystemExit("NO_LIVE_RESEARCH_MATERIAL")
+
+if __name__=="__main__":
+    if "--live" in sys.argv:
+        live()
+    else:
+        unittest.main()
