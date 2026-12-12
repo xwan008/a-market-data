@@ -37,15 +37,23 @@ def independent_snapshot(registry):
 
 def published(day="2026-12-08"):
     path = ARCHIVE / day
-    return (independent_snapshot(json.loads((path / "trend_registry.json").read_text("utf-8"))),
-            json.loads((path / "trend_handoff.json").read_text("utf-8")))
+    registry = independent_snapshot(json.loads((path / "trend_registry.json").read_text("utf-8")))
+    handoff = json.loads((path / "trend_handoff.json").read_text("utf-8"))
+    # Historical snapshots retain their original shape; tests use the current contract.
+    for signal in handoff.get("signals", []):
+        signal.pop("mapping_note", None)
+    return registry, handoff
 
 
 def without_empty_audits(record):
-    """Independent comparison oracle for the two optional, empty audit slots."""
+    """Independent oracle for empty audit slots and exact duplicate reasons."""
     result = copy.deepcopy(record)
     def visit(value):
         if isinstance(value, dict):
+            audit = value.get("confirmation_audit")
+            if (isinstance(audit, dict) and isinstance(value.get("change_reason"), str)
+                    and value["change_reason"] == audit.get("decision_reason")):
+                del value["change_reason"]
             for key in list(value):
                 if key in {"backfill_audit", "d123_backfill_audit"} and value[key] is None:
                     del value[key]
@@ -94,10 +102,23 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 research_input(clean, handoff)
 
+    def test_duplicate_change_reason_is_deduplicated_but_distinct_reason_is_preserved(self):
+        previous, _ = published()
+        theme = previous["trends"][0]
+        theme["change_reason"] = theme["confirmation_audit"]["decision_reason"]
+        clean = canonical_registry(previous)
+        self.assertNotIn("change_reason", clean["trends"][0])
+
+        reason = "同日新增独立核验说明，不替代本轮确认判断理由。"
+        theme["change_reason"] = reason
+        clean = canonical_registry(previous)
+        self.assertEqual(clean["trends"][0]["change_reason"], reason)
+        self.assertEqual(theme["change_reason"], reason)
+
     def test_same_day_revision_does_not_count_empty_fields_as_changes(self):
         path = ARCHIVE / "2026-12-11"
         previous = json.loads((path / "trend_registry.json").read_text("utf-8"))
-        handoff_raw = (path / "trend_handoff.json").read_bytes()
+        handoff_raw = (json.dumps(build_handoff(previous), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         revised = copy.deepcopy(previous)
         day = previous["trade_date"]
         stamp = (datetime.fromisoformat(previous["generated_at"]) + timedelta(minutes=5)).isoformat()

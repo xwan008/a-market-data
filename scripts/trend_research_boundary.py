@@ -21,10 +21,10 @@ ARCHIVE_FIELD = "active_baseline_archive"
 
 
 def canonical_registry(registry):
-    """Copy current records, omitting only empty, non-evidence audit placeholders.
+    """Copy records, omitting empty audit placeholders and exact duplicate reasons.
 
-    Preserve every substantive field and leave any nonempty value visible to
-    the publication validators. The source ledger and its blob are immutable.
+    Preserve distinct reasons and every nonempty audit value. This is a
+    deterministic projection: the source ledger and its blob remain immutable.
     """
     result = copy.deepcopy(registry)
 
@@ -34,12 +34,20 @@ def canonical_registry(registry):
                 if field in record and record[field] is None:
                     del record[field]
 
+    def omit_duplicate_reason(theme):
+        audit = theme.get("confirmation_audit")
+        reason = theme.get("change_reason")
+        if (isinstance(audit, dict) and isinstance(reason, str)
+                and reason == audit.get("decision_reason")):
+            del theme["change_reason"]
+
     if not isinstance(result.get("trends"), list):
         return result
     for theme in result["trends"]:
         if not isinstance(theme, dict):
             continue
         omit_empty(theme)
+        omit_duplicate_reason(theme)
         rows = theme.get("industry_assessments")
         if not isinstance(rows, list):
             continue

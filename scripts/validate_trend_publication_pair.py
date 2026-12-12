@@ -40,10 +40,6 @@ def build_handoff(registry):
             "industry_codes": [row["industry_code"] for row in allowed],
             "industry_names": names,
             "mapping_status": "resolved",
-            "mapping_note": "仅交接" + "、".join(
-                life["d123_stage"] + "确认的" + label
-                for label, life in zip(names, lifecycles)
-            ) + "。",
             "theme_market_state": theme["market_state"],
             "industry_display_names": [name + " - " + label for label in names],
             "industry_lifecycles": lifecycles,
@@ -135,6 +131,8 @@ def validate(registry, handoff):
     for n, signal in enumerate(signals, start=1):
         name = signal.get("trend_name")
         source = lookup.get(name)
+        if "mapping_note" in signal:
+            errors.append(f"{name}:mapping_note_not_supported")
         if signal.get("rank") != n:
             errors.append(f"{name}:nonsequential_rank")
         if source is None:
