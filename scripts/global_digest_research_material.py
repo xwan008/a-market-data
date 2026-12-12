@@ -1,7 +1,7 @@
 """Build small RSS research materials. These are not verified facts or summaries.
 
-Raw feed bodies are never returned by this module. Short excerpts are only
-for the private digest packet; the public snapshot retains metadata.
+Return only bounded, source-provided RSS descriptions and link metadata.
+No article page fetching, full-body field, or historical archive.
 """
 from __future__ import annotations
 
@@ -68,11 +68,7 @@ def prefix(value):
 def material(item, title):
     text = clean(item.findtext("description"))
     field = "description"
-    # RSS description is often a body, not an editor-written summary.
-    # Only use content:encoded if description is absent/repetitive.
-    if not normalized(text) or normalized(text) == normalized(clean(title)) or text.casefold() in PLACEHOLDERS:
-        text = clean(item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded"))
-        field = "content:encoded"
+    # Do not fall back to content:encoded or fetch article pages.
     if not normalized(text) or normalized(text) == normalized(clean(title)) or text.casefold() in PLACEHOLDERS:
         return {"kind": "TITLE_ONLY", "text": "", "field": None, "truncated": False}
     short, truncated = prefix(text)
