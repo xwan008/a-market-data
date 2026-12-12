@@ -2,16 +2,9 @@
 
 业务以[正式日报协议](./GLOBAL_TREND_RESEARCH_PROTOCOL.md)为准。
 
-- Cloudflare 每天北京时间07:40、19:40触发 main 的 global-digest-source-research.yml，模型07:45、19:45启动。
-- Python 采集、规范化后覆盖 main 的 research/global_digest_latest.json，仅保留本期数据；PR 运行仅用于回归验证。局部来源失败时交接可用数据和缺口。恒生、日经225、KOSPI优先Yahoo最近有效完成交易日的日K，东方财富日K备用；跳过未完成日K的空值，通过独立交易日校验选取有效历史日K，涨跌幅采用同源相邻交易日。
-- 模型调用 GitHub fetch_file（repository_full_name=xwan008/a-market-data、ref=main、path=research/global_digest_latest.json），解析 result.content，确认 schema_version=2、edition.date/session 与本期一致及更新时间合理。读取 markets、gaps、current_window_feed_candidates、domestic_topic_candidates、calendar_candidates、calendar_source_status、discovery_sources；按需使用 unverified_feed_clues。行情涨跌幅使用 change_pct。
-- 在工具中解析 JSON，按六方向和来源分组返回全部当期候选标题、链接、来源及可用时间（含国内热榜、虎嗅），同时返回行情、缺口及日程。分批返回并核对数量，直至读取完整；公共字段只返回一次。按正式协议执行研究。
-- 本期数据不可用时，先独立研究资讯和日程，必要时重新读取一次；仍不可用则从正式协议的信源获取数据。模型只读已发布数据并独立补查，不触发或轮询采集任务。
-
-## 模型研究状态机交接边界
-
-采集工作流只负责产生并发布当期 `research/global_digest_latest.json`，不负责资讯正文研究、方向状态判定、补查或日报发布。模型研究必须遵守 `GLOBAL_TREND_RESEARCH_PROTOCOL.md` 第3节的状态机及发布门禁。
-
-模型读取当期文件后，必须将 `edition`、`snapshot Git blob SHA`、`protocol Git blob SHA` 绑定到单轮运行账本；账本仅用于模型研究阶段检查点，不得写入或混入采集JSON，不得触发采集工作流。恢复只允许使用同一edition、同一输入SHA和可验证的账本/证据；输入版本变化时停止恢复并按当前协议重新初始化，不能拼接不同快照。
-
-采集交接成功不代表日报研究成功。采集器的schema校验、行情完整性和来源探测状态不得替代模型的六方向标题初筛、正文读取、定向补查、中国/国际日程核查及最终审计。模型研究存在任何UNEXECUTED或发布门禁未通过时，只能报告“本期执行未完成（非正式日报）”，不得发布正式日报。模型不得为了完成研究而主动触发、重跑或轮询采集；只读使用已发布快照及协议允许的外部研究来源。
+- Cloudflare 每天北京时间07:40、19:40触发采集，模型07:45、19:45启动；现有行情、日程、调度和市场口径保持不变。恒生、日经225、KOSPI优先Yahoo最近有效完成交易日的日K，东方财富日K备用；跳过未完成日K的空值，通过独立交易日校验选取有效历史日K，涨跌幅采用同源相邻交易日。
+- Python 采集并清洗来源描述，保留完整候选标题、链接、发布时间和来源；RSS正文或描述只向临时研究材料传递最多300字符，优先完整句段，明确标识截断、来源字段和仅标题。不同主题共用入口URL不视为重复；仅URL和标题完全一致的候选一起展示，保留各来源和证据。程序不判断资讯的语义价值。
+- 公开 main 的 research/global_digest_latest.json 仍为 schema_version=2 的元数据快照，包含结构化行情、日程、热榜及资讯索引，不含RSS描述、全文或临时摘录。不得通过公开Git历史、Actions日志或公开artifact泄露临时研究材料。
+- 临时私有研究材料采用 schema_version=3，保留结构化字段及 candidate_groups（各组 entries 保留来源、标题、时间、链接、research_material 和相关链接）。模型应通过已配置的私有交接读取当期材料，并检查 edition/date/session、cutoff_at、prepared_at 及 candidate_count；缺少当期材料应报告执行未完成，不主动联网补查。短材料仅限本期研究，处理后删除，不归档全文或原文摘录。
+- 模型按六个资讯方向分批阅读可用材料，一次完成筛选和事实提炼；不设固定收录数、50篇正文预算、强制补查或多级筛选。行情涨跌幅使用 change_pct，日程核对中国与国际覆盖，信源缺口如实说明。
+- 生产接通条件：当前分支仅实现本地临时包（global_digest_model_handoff.py --private-output），没有可供定时模型读取的私有跨环境交接通道，也没有给临时包附本期调度元数据。必须先配置并验证私有交接、期次绑定、访问权限与删除机制，再启用新协议；不得提前合并启用。PR回归及真实RSS测试仅输出统计，不发布生产数据。
