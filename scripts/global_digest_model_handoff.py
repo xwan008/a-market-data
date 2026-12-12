@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
@@ -62,10 +63,13 @@ def build(snapshot):
     eligible=[x for x in feeds if x.get("within_window_candidate")]
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
+    published=[publishable_candidate(x) for x in eligible]
+    material_counts=Counter(x["material_status"] for x in published)
     return {"schema_version":3,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
             "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
-            "current_window_feed_candidates":[publishable_candidate(x) for x in eligible],
+            "current_window_feed_candidates":published,
+            "material_coverage":{"candidate_count":len(published), "with_text":sum(bool(x["research_material"]["text"]) for x in published), "by_status":dict(material_counts)},
             "unverified_feed_clues":[public_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[])}
