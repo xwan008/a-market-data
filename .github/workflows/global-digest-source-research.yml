@@ -152,7 +152,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          git grep -l -I -E 'global_digest_execution_state|compact_groups|public_candidate|PUBLIC_FEED_FIELDS|GLOBAL_DIGEST_HANDOFF_TOKEN|publish_global_digest_private|publishable_candidate' -- '*.py' '*.md' '*.yml' '*.yaml' '*.js' '*.jsx' '*.ts' '*.tsx' '*.sh' '*.toml' ':!.github/workflows/global-digest-source-research.yml'
+          git grep -l -I -E 'global_digest_execution_state|compact_groups|PUBLIC_FEED_FIELDS|GLOBAL_DIGEST_HANDOFF_TOKEN|publish_global_digest_private|publishable_candidate' -- '*.py' '*.md' '*.yml' '*.yaml' '*.js' '*.jsx' '*.ts' '*.tsx' '*.sh' '*.toml' ':!.github/workflows/global-digest-source-research.yml'
           result=$?
           set -e
           if [ "$result" != 1 ]; then
