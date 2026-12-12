@@ -396,6 +396,7 @@ def nbs_annual():
     return parse_nbs_calendar(raw,dt.datetime.now(ZoneInfo("Asia/Shanghai")).year)
 
 def parse_rss_candidates(raw,url):
+    from global_digest_research_material import material, related_news
     import xml.etree.ElementTree as ET
     from email.utils import parsedate_to_datetime
     root=ET.fromstring(raw)
@@ -416,7 +417,9 @@ def parse_rss_candidates(raw,url):
             if parsed.tzinfo:
                 published=parsed.isoformat()
         items.append({"title":title[:400],"url":link,"published_at":published,
-                      "provider_date_raw":pub,"discussion_url":item.findtext("comments")})
+                      "provider_date_raw":pub,"discussion_url":item.findtext("comments"),
+                      "research_material":material(item,title),
+                      "related_news":related_news(item)})
     if not items:
         raise ValueError("NO_RSS_ITEMS")
     return {"source_url":url,"count":len(items),"items":items[:100]}

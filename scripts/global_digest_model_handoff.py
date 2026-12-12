@@ -2,9 +2,11 @@
 from __future__ import annotations
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
+from global_digest_research_material import compact_candidate, public_candidate
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -61,12 +63,19 @@ def build(snapshot):
     eligible=[x for x in feeds if x.get("within_window_candidate")]
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
-    return {"schema_version":2,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
+    published=[compact_candidate(x) for x in eligible]
+    out={"schema_version":3,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
             "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
-            "current_window_feed_candidates":eligible,"unverified_feed_clues":clues,
+            "current_window_feed_candidates":published,
+            "unverified_feed_clues":[public_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[])}
+    counts=Counter(x["research_material"]["kind"] for x in published)
+    out["material_coverage"]={"candidate_count":len(published),
+                              "with_text":sum(bool(x["research_material"]["text"]) for x in published),
+                              "by_kind":dict(counts)}
+    return out
 
 def self_test():
     cut="2026-12-09T07:41:00+08:00"
@@ -85,7 +94,8 @@ def main():
     p.add_argument("--output",type=Path,default=Path("global_digest_model_handoff.json"))
     a=p.parse_args()
     if a.self_test: self_test(); return
-    out=build(json.loads(a.snapshot.read_text(encoding="utf-8")))
+    snapshot=json.loads(a.snapshot.read_text(encoding="utf-8"))
+    out=build(snapshot)
     a.output.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf-8")
     print("DIGEST_DATA",len(out["markets"]),"/",out["required_markets"],"markets",len(out["current_window_feed_candidates"]),"news")
 

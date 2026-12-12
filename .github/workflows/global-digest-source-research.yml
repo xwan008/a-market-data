@@ -18,6 +18,8 @@ on:
       - 'scripts/global_digest_snapshot_research.py'
       - 'scripts/global_digest_session_review.py'
       - 'scripts/global_digest_model_handoff.py'
+      - 'scripts/global_digest_research_material.py'
+      - 'tests/test_global_digest_research_material.py'
       - 'scripts/global_digest_execution_state.py'
       - 'tests/test_global_digest_execution_state.py'
       - 'docs/global_digest_hybrid_research.md'
@@ -146,6 +148,7 @@ jobs:
           python scripts/global_digest_source_probe.py --self-test
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
+          python tests/test_global_digest_research_material.py
           python scripts/global_digest_execution_state.py --self-test
           python -m unittest discover -s tests -p 'test_global_digest_execution_state.py'
       - name: Install existing repository requirements
@@ -221,3 +224,52 @@ jobs:
           done
           echo 'SNAPSHOT_PUBLICATION_FAILED'
           exit 1
+
+  full-handoff-smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing repository requirements
+        run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
+      - name: Read live sources and run the production handoff locally
+        run: |
+          python scripts/global_digest_source_probe.py --output "$RUNNER_TEMP/global_digest_probe.json"
+          python scripts/global_digest_snapshot_research.py --probe "$RUNNER_TEMP/global_digest_probe.json" --output "$RUNNER_TEMP/global_digest_snapshot.json"
+          python scripts/global_digest_model_handoff.py --snapshot "$RUNNER_TEMP/global_digest_snapshot.json" --output "$RUNNER_TEMP/global_digest_handoff.json"
+      - name: Verify actual handoff and print only aggregate counts
+        run: |
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          d=json.loads((root/'global_digest_handoff.json').read_text())
+          s=json.loads((root/'global_digest_snapshot.json').read_text())
+          rows=d['current_window_feed_candidates']
+          expected=[r for r in s['rss_candidates'] if r.get('within_window_candidate')]
+          assert d['schema_version']==3
+          assert len(rows)==len(expected)
+          assert d['cutoff_at']==s['cutoff_at']
+          assert all(len(r['research_material']['text'])<=300 for r in rows)
+          assert all(r['research_material']['field'] in ('description', None) for r in rows)
+          assert all(not (set(r)&{'description','content_encoded','body','full_text'}) for r in rows)
+          assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
+          assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
+          assert d['material_coverage']['candidate_count']==len(rows)
+          by_scope=Counter(r['discovery_scope'] for r in rows)
+          with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])
+          print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'hotlist':len(d['domestic_topic_candidates']),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
+          assert rows and d['material_coverage']['with_text']>0, 'NO_LIVE_SHORT_MATERIAL'
+          PY
+      - name: Clean local test data
+        if: always()
+        run: rm -f "$RUNNER_TEMP/global_digest_probe.json" "$RUNNER_TEMP/global_digest_snapshot.json" "$RUNNER_TEMP/global_digest_handoff.json"
