@@ -184,7 +184,9 @@ def error_code(exc):
 
 def enrich_one(item):
     started = dt.datetime.now(dt.timezone.utc).isoformat()
-    summary = clean_text(item.get("description") or item.get("summary") or "")
+    summary = clean_text(re.sub(r"<[^>]+>", " ", item.get("description") or item.get("summary") or ""))
+    rss_body_raw = item.get("content_encoded") or ""
+    rss_body = clean_text(re.sub(r"<[^>]+>", " ", rss_body_raw))
     result = {
         "article_id": hashlib.sha256(item["url"].encode()).hexdigest()[:16],
         "url": item["url"],
@@ -202,7 +204,13 @@ def enrich_one(item):
         "error": None,
     }
     try:
-        page = fetch_article(item["url"])
+        if len(rss_body) >= MIN_FULL_TEXT:
+            page = {"title": item.get("title"), "text": rss_body[:MAX_TEXT],
+                    "description": summary, "method": "rss_content_encoded",
+                    "final_url": item["url"], "content_type": "application/rss+xml",
+                    "bytes": len(rss_body_raw.encode("utf-8"))}
+        else:
+            page = fetch_article(item["url"])
         text = page["text"]
         title = page["title"]
         result.update(
