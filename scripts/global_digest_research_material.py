@@ -1,7 +1,7 @@
 """Build small RSS research materials. These are not verified facts or summaries.
 
-Raw feed bodies are never returned by this module. The resulting short source
-excerpts are transient research inputs, not material for public Git snapshots.
+Raw feed bodies are never returned by this module. Only explicitly reusable
+source material may enter the existing public Git snapshot.
 """
 from __future__ import annotations
 
@@ -117,11 +117,45 @@ def compact_candidate(item):
     return row
 
 
+# Default deny. A source rule must have a documented reuse basis, and must
+# match both source identity and the actual article origin.
+PUBLIC_REUSE_RULES = {
+    "fed_press_rss": {
+        "host": "www.federalreserve.gov",
+        "path_prefix": "/newsevents/pressreleases/",
+        "source_url": "https://www.federalreserve.gov/feeds/press_all.xml",
+        "policy_url": "https://www.federalreserve.gov/disclaimer.htm",
+    },
+}
+
+
+def publishable_candidate(item):
+    row = compact_candidate(item)
+    rule = PUBLIC_REUSE_RULES.get(row.get("source_id"))
+    url = urlsplit(row.get("url") or "")
+    allowed = bool(rule and row.get("source") == rule["source_url"]
+                   and url.scheme == "https" and url.netloc == rule["host"]
+                   and url.path.startswith(rule["path_prefix"]))
+    m = row["research_material"]
+    if allowed and m["field"] == "description" and m["text"]:
+        # Fed's policy excludes separately identified third-party content.
+        # Only official release feed descriptions, never content:encoded.
+        if re.search(r"copyright|©|all rights reserved|third.party|reprinted", m["text"], re.I):
+            allowed = False
+        else:
+            row["material_status"] = "REUSABLE_SOURCE_DESCRIPTION"
+            row["material_policy_url"] = rule["policy_url"]
+            return row
+    row["material_status"] = ("REUSE_NOT_CONFIRMED" if m["text"] else "TITLE_ONLY")
+    row["research_material"] = {"kind":"TITLE_ONLY", "text":"", "field":None, "truncated":False}
+    return row
+
+
 def compact_groups(items):
     """Group exact URL+title duplicates for display, retaining each source."""
     groups = {}
     for item in items:
-        row = compact_candidate(item)
+        row = publishable_candidate(item)
         key = (row.get("url"), row.get("title"))
         # Generic trend URLs are never identity on their own.
         group = groups.setdefault(key, {"entries": []})
