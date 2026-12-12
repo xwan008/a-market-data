@@ -164,7 +164,7 @@ def fetch_article(url: str):
     if content_type not in {"text/html", "application/xhtml+xml"}:
         raise ValueError("UNSUPPORTED_CONTENT_TYPE:" + content_type)
     parsed_content = parse_article(raw)
-    return {**parsed_content, "final_url": final_url, "content_type": content_type, "bytes": len(raw)}
+    return {**parsed_content, "final_url": final_url, "content_type": content_type, "http_status": response.status, "bytes": len(raw)}
 
 
 def error_code(exc):
@@ -213,20 +213,24 @@ def enrich_one(item):
             page = fetch_article(item["url"])
         text = page["text"]
         title = page["title"]
+        lowered = text[:4000].lower()
+        if any(marker in lowered for marker in ("verify you are human", "enable javascript", "access denied", "captcha", "subscribe to continue", "sign in to continue")):
+            raise ValueError("BOT_WALL_OR_PAYWALL")
         result.update(
             title=title, final_url=page["final_url"], content_type=page["content_type"],
-            response_bytes=page["bytes"], extraction_method=page["method"],
+            http_status=page.get("http_status"), response_bytes=page["bytes"], extraction_method=page["method"],
             text=text, text_chars=len(text), page_description=page["description"],
             status="FULL_TEXT" if len(text) >= MIN_FULL_TEXT else "SUMMARY_ONLY",
         )
         if result["status"] == "SUMMARY_ONLY" and len(summary) < MIN_SUMMARY and len(page["description"] or "") >= MIN_SUMMARY:
             result["summary"] = page["description"][:2000]
             result["summary_chars"] = len(result["summary"])
-        if result["status"] == "SUMMARY_ONLY" and result["summary_chars"] < MIN_SUMMARY:
-            result["status"] = "UNAVAILABLE"
-            result["error"] = "INSUFFICIENT_ARTICLE_TEXT"
+        if result["status"] == "SUMMARY_ONLY":
             result["text"] = ""
             result["text_chars"] = 0
+            if result["summary_chars"] < MIN_SUMMARY:
+                result["status"] = "UNAVAILABLE"
+                result["error"] = "INSUFFICIENT_ARTICLE_TEXT"
     except Exception as exc:
         result["error"] = error_code(exc)
         if len(summary) >= MIN_SUMMARY:
@@ -278,7 +282,7 @@ def prepare(snapshot):
         },
     }
     output["current_window_feed_candidates"] = [
-        {**item, "article_id": by_url[item["url"]]["article_id"],
+        {**{k: v for k, v in item.items() if k != "content_encoded"}, "article_id": by_url[item["url"]]["article_id"],
          "content_status": by_url[item["url"]]["status"],
          "content_sha256": by_url[item["url"]]["content_sha256"]}
         if item["url"] in by_url else item
