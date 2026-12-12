@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/audit_global_digest_source_capabilities.py'
+      - 'scripts/audit_global_digest_extraction.py'
       - '.github/workflows/audit-global-digest-source-capabilities.yml'
 permissions:
   contents: read
@@ -19,4 +20,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Read sources and report aggregate capability only
-        run: python scripts/audit_global_digest_source_capabilities.py
+        run: python scripts/audit_global_digest_extraction.py
