@@ -2,7 +2,6 @@
 import datetime as dt
 import json
 import sys
-import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -10,9 +9,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from global_digest_research_material import MAX_CHARS, material, compact_groups
+from global_digest_research_material import MAX_CHARS, material, compact_groups, publishable_candidate
 from global_digest_source_probe import parse_rss_candidates, rss_probe, NEWS_FEEDS, FED_PRESS_FEED
-from global_digest_model_handoff import build, build_private_packet, write_private_packet
+from global_digest_model_handoff import build
 
 CUT = "2026-12-12T11:41:00+00:00"
 
@@ -44,14 +43,23 @@ class ResearchMaterialTests(unittest.TestCase):
         clue=dict(s["rss_candidates"][0],within_window_candidate=False,published_at=None)
         s["rss_candidates"].append(clue)
         public=build(s)
-        self.assertEqual(public["schema_version"],2)
-        self.assertNotIn("research_material",json.dumps(public))
+        self.assertEqual(public["schema_version"],3)
         self.assertNotIn("RAW_BODY_SENTINEL",json.dumps(public))
-        packet=build_private_packet(s)
-        self.assertEqual(packet["schema_version"],3)
-        self.assertEqual(packet["candidate_count"],1)
-        self.assertEqual(len(packet["candidate_groups"][0]["entries"][0]["research_material"]["text"]),300)
-        self.assertNotIn("RAW_BODY_SENTINEL",json.dumps(packet))
+        row=public["current_window_feed_candidates"][0]
+        self.assertEqual(row["research_material"]["text"],"")
+        self.assertEqual(row["material_status"],"REUSE_NOT_CONFIRMED")
+        self.assertNotIn("research_material",public["unverified_feed_clues"][0])
+
+    def test_explicit_reuse_and_origin(self):
+        row=dict(fixture()["rss_candidates"][0],source_id="fed_press_rss",
+                 source=FED_PRESS_FEED,url="https://www.federalreserve.gov/newsevents/pressreleases/fixture.htm")
+        out=publishable_candidate(row)
+        self.assertEqual(out["material_status"],"REUSABLE_SOURCE_DESCRIPTION")
+        self.assertEqual(len(out["research_material"]["text"]),300)
+        self.assertEqual(publishable_candidate(dict(row,url="https://example.test/news"))["research_material"]["text"],"")
+        self.assertEqual(publishable_candidate(dict(row,source="https://example.test/rss"))["research_material"]["text"],"")
+        row["research_material"]["text"]="copyright third-party content"
+        self.assertEqual(publishable_candidate(row)["research_material"]["text"],"")
 
     def test_exact_group_keeps_sources_and_distinct_topics(self):
         row=fixture()["rss_candidates"][0]
@@ -60,16 +68,6 @@ class ResearchMaterialTests(unittest.TestCase):
         self.assertEqual(len(groups),2)
         self.assertEqual(len(groups[0]["entries"]),2)
         self.assertEqual(len(groups[1]["entries"]),1)
-
-    def test_local_packet_exclusive(self):
-        with tempfile.TemporaryDirectory() as temp:
-            p=Path(temp)/"packet.json"
-            write_private_packet(p,fixture())
-            self.assertEqual(p.stat().st_mode & 0o777,0o600)
-            with self.assertRaises(FileExistsError):
-                write_private_packet(p,fixture())
-        with self.assertRaisesRegex(ValueError,"OUTSIDE_REPOSITORY"):
-            write_private_packet(Path(__file__).resolve().parent/"should-not-exist.json",fixture())
 
 def live():
     feeds={**{n:u for n,(u,_) in NEWS_FEEDS.items()},
@@ -88,11 +86,14 @@ def live():
                     continue
                 date=dt.datetime.fromisoformat(item["published_at"])
                 if now-dt.timedelta(hours=12)<date<=now:
-                    rows.append(dict(item,source_id=name,within_window_candidate=True))
+                    rows.append(dict(item,source_id=name,source=url,within_window_candidate=True))
             groups=compact_groups(rows)
             counts=Counter(x["research_material"]["kind"] for x in rows)
             assert all(len(x["research_material"]["text"])<=MAX_CHARS for x in rows)
+            published=[publishable_candidate(x) for x in rows]
             return {"source":name,"status":"OK","items":len(rows),"groups":len(groups),
+                    "publishable_material_count":sum(bool(x["research_material"]["text"]) for x in published),
+                    "publishable_chars":sum(len(x["research_material"]["text"]) for x in published),
                     "material_counts":dict(counts),"chars":sum(len(x["research_material"]["text"]) for x in rows),
                     "related_links":sum(len(x["related_news"]) for x in rows)}
         except Exception as exc:
@@ -103,7 +104,8 @@ def live():
         print("SIMPLE_SCREENING "+json.dumps(row,sort_keys=True))
     print("SIMPLE_TOTAL "+json.dumps({"sources_ok":sum(x["status"]=="OK" for x in result),
           "sources_total":len(result),"items":sum(x.get("items",0) for x in result),
-          "chars":sum(x.get("chars",0) for x in result)}))
+          "chars":sum(x.get("chars",0) for x in result),
+          "publishable_material_count":sum(x.get("publishable_material_count",0) for x in result)}))
     if not any(x["status"]=="OK" and x.get("items",0) for x in result):
         raise SystemExit("NO_LIVE_RESEARCH_MATERIAL")
 
