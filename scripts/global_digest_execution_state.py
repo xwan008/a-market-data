@@ -49,6 +49,7 @@ def new_ledger(edition: dict[str, str], snapshot_sha: str,
                 "screening_complete": key not in TOPIC_DIRECTIONS,
                 "supplement_required": False,
                 "supplement_attempted": False,
+                "supplement_attempt_count": 0,
                 "supplement_result": None,
                 "attempts": [],
                 "evidence_count": 0,
@@ -93,6 +94,9 @@ def publish_blockers(ledger: dict[str, Any]) -> list[str]:
         errors.append("RUN_IDENTITY_INCOMPLETE")
     if ledger.get("phase") != "AUDIT":
         errors.append("AUDIT_PHASE_NOT_REACHED")
+    expected_history = list(PHASES[:PHASES.index("AUDIT") + 1])
+    if ledger.get("phase_history") != expected_history:
+        errors.append("PHASE_HISTORY_INVALID")
     if ledger.get("audit_passed") is not True:
         errors.append("FINAL_AUDIT_NOT_PASSED")
     if ledger.get("body_read_budget") != 50:
@@ -118,6 +122,8 @@ def publish_blockers(ledger: dict[str, Any]) -> list[str]:
             errors.append(f"DIRECTION_NOT_TERMINAL:{key}:{status}")
         if status == "NO_NEW" and not row.get("finding"):
             errors.append(f"NO_NEW_WITHOUT_RESEARCH_FINDING:{key}")
+        if status == "COMPLETED" and row.get("evidence_count", 0) < 1:
+            errors.append(f"COMPLETED_WITHOUT_EVIDENCE:{key}")
         if status == "BLOCKED":
             attempts = row.get("attempts") or []
             if not attempts or not any(
@@ -133,8 +139,10 @@ def publish_blockers(ledger: dict[str, Any]) -> list[str]:
         if key in TOPIC_DIRECTIONS:
             if row.get("screening_complete") is not True:
                 errors.append(f"SCREENING_INCOMPLETE:{key}")
+            if row.get("supplement_attempt_count", 0) > 1:
+                errors.append(f"SUPPLEMENT_ATTEMPT_LIMIT_EXCEEDED:{key}")
             if row.get("supplement_required") is True:
-                if row.get("supplement_attempted") is not True or not row.get("supplement_result"):
+                if row.get("supplement_attempted") is not True or row.get("supplement_attempt_count") != 1 or not row.get("supplement_result"):
                     errors.append(f"REQUIRED_SUPPLEMENT_NOT_COMPLETED:{key}")
         if key == "calendar":
             coverage = ledger.get("calendar_coverage", {})
@@ -167,6 +175,7 @@ def self_test() -> None:
         row["status"] = "COMPLETED"
         row["screening_complete"] = True
         row["finding"] = "fixture reviewed"
+        row["evidence_count"] = 1
     state["calendar_coverage"] = {"china_checked": True, "international_checked": True}
     state["current_evidence_count"] = 1
     state["audit_passed"] = True
@@ -179,7 +188,7 @@ def self_test() -> None:
     state["directions"]["macro_cn"]["screening_complete"] = True
     state["directions"]["macro_intl"]["supplement_required"] = True
     assert "REQUIRED_SUPPLEMENT_NOT_COMPLETED:macro_intl" in publish_blockers(state)
-    state["directions"]["macro_intl"].update(supplement_attempted=True, supplement_result="no usable source after alternatives")
+    state["directions"]["macro_intl"].update(supplement_attempted=True, supplement_attempt_count=1, supplement_result="no usable source after alternatives")
     assert "REQUIRED_SUPPLEMENT_NOT_COMPLETED:macro_intl" not in publish_blockers(state)
     state["directions"]["tech_cn"].update(status="BLOCKED", attempts=[])
     assert "BLOCKED_WITHOUT_ACTUAL_ATTEMPT:tech_cn" in publish_blockers(state)
