@@ -1,0 +1,22 @@
+name: Global digest source capability audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit_global_digest_source_capabilities.py'
+      - '.github/workflows/audit-global-digest-source-capabilities.yml'
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read sources and report aggregate capability only
+        run: python scripts/audit_global_digest_source_capabilities.py
