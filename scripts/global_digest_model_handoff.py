@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
-from global_digest_research_material import compact_candidate, public_candidate
+from global_digest_research_material import compact_candidate, metadata_candidate
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -68,7 +68,7 @@ def build(snapshot):
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
             "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
             "current_window_feed_candidates":published,
-            "unverified_feed_clues":[public_candidate(x) for x in clues],
+            "unverified_feed_clues":[metadata_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[])}
     counts=Counter(x["research_material"]["kind"] for x in published)

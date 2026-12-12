@@ -20,8 +20,6 @@ on:
       - 'scripts/global_digest_model_handoff.py'
       - 'scripts/global_digest_research_material.py'
       - 'tests/test_global_digest_research_material.py'
-      - 'scripts/global_digest_execution_state.py'
-      - 'tests/test_global_digest_execution_state.py'
       - 'docs/global_digest_hybrid_research.md'
       - 'cloudflare/a-share-scheduler.js'
       - 'skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md'
@@ -149,8 +147,6 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
-          python scripts/global_digest_execution_state.py --self-test
-          python -m unittest discover -s tests -p 'test_global_digest_execution_state.py'
       - name: Install existing repository requirements
         if: github.event_name == 'workflow_dispatch'
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0

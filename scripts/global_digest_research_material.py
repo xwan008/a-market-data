@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 MAX_CHARS = 300
 BOUNDARY = re.compile(r"[。！？；\n]|[.!?;](?=\s|$)")
 PLACEHOLDERS = {"comments", "discussion", "read more", "阅读全文", "阅读更多", "查看全文"}
-PUBLIC_FEED_FIELDS = (
+FEED_METADATA_FIELDS = (
     "title", "url", "published_at", "provider_date_raw", "discussion_url",
     "source", "source_id", "discovery_scope", "observed_at",
     "within_window_candidate", "content_verified",
@@ -90,13 +90,13 @@ def related_news(item):
     return result[:3]
 
 
-def public_candidate(item):
-    # Explicit allowlist: never leak material or unknown raw-feed fields.
-    return {key: item[key] for key in PUBLIC_FEED_FIELDS if key in item}
+def metadata_candidate(item):
+    # Keep only the explicit metadata fields; material is attached separately.
+    return {key: item[key] for key in FEED_METADATA_FIELDS if key in item}
 
 
 def compact_candidate(item):
-    row = public_candidate(item)
+    row = metadata_candidate(item)
     m = item.get("research_material") or {}
     text = m.get("text", "")
     if not isinstance(text, str) or len(text) > MAX_CHARS:
@@ -111,15 +111,3 @@ def compact_candidate(item):
     row["related_news"] = [{k: x[k] for k in ("title", "url")}
                            for x in item.get("related_news", [])[:3]]
     return row
-
-
-def compact_groups(items):
-    """Group exact URL+title duplicates for display, retaining each source."""
-    groups = {}
-    for item in items:
-        row = compact_candidate(item)
-        key = (row.get("url"), row.get("title"))
-        # Generic trend URLs are never identity on their own.
-        group = groups.setdefault(key, {"entries": []})
-        group["entries"].append(row)
-    return list(groups.values())
