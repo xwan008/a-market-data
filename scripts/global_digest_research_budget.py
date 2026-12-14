@@ -9,6 +9,9 @@ HARD_LIMIT = 50_000
 TARGET_VIEW = 40_000
 MAX_VIEW = 42_000
 MAX_DESCRIPTION = 100
+RECEIPT_RESERVE = 1_000
+BATCH_MAX_CHARS = 5_000
+BATCH_MAX_ROWS = 20
 
 
 def compact_json(value):
@@ -65,6 +68,23 @@ def group_rows(rows, hot=False):
     return groups, counts
 
 
+def batch_manifest(groups):
+    result = {}
+    for key, rows in groups.items():
+        ranges = []
+        start = 0
+        while start < len(rows):
+            end = start + 1
+            while end < len(rows) and end-start < BATCH_MAX_ROWS:
+                if len(compact_json(rows[start:end+1])) > BATCH_MAX_CHARS:
+                    break
+                end += 1
+            ranges.append([start, end, len(compact_json(rows[start:end]))])
+            start = end
+        result[key] = ranges
+    return result
+
+
 def make_view(snapshot):
     feed, feed_counts = group_rows(snapshot["current_window_feed_candidates"])
     hot, hot_counts = group_rows(snapshot["domestic_topic_candidates"], hot=True)
@@ -101,16 +121,18 @@ def make_view(snapshot):
             kind = "T" if not short else "E" if m.get("truncated") or len(short) < len(original) else "D"
             return [item["ids"], item["title"], item["origins"][1:],
                     item["material_id"] if short else None, kind, short, item["related"]]
-        return {**common, "description_limit": limit,
-                "feed": {key: [feed_row(x) for x in rows] for key, rows in feed.items()},
-                "hot": {key: [[x["ids"], x["title"], x["origins"][1:]] for x in rows]
-                        for key, rows in hot.items()}}
+        f = {key: [feed_row(x) for x in rows] for key, rows in feed.items()}
+        h = {key: [[x["ids"], x["title"], x["origins"][1:]] for x in rows]
+             for key, rows in hot.items()}
+        return {**common, "description_limit": limit, "feed": f, "hot": h,
+                "batch_manifest": {"feed": batch_manifest(f), "hot": batch_manifest(h)}}
 
     # Find the largest cap that fits the target. Never delete a title to fit.
     baseline = pack(0)
     baseline_chars = len(compact_json(baseline))
     stats = {"version": 1, "hard_limit": HARD_LIMIT, "target_view": TARGET_VIEW,
-             "max_view": MAX_VIEW, "feed_raw": feed_total, "feed_unique": unique_feed,
+             "max_view": MAX_VIEW, "receipt_reserve": RECEIPT_RESERVE,
+             "feed_raw": feed_total, "feed_unique": unique_feed,
              "hot_raw": hot_total, "hot_unique": unique_hot, "title_only_chars": baseline_chars}
     if baseline_chars > MAX_VIEW:
         return None, {**stats, "status": "TITLE_BUDGET_EXCEEDED", "view_chars": 0,
@@ -130,7 +152,7 @@ def make_view(snapshot):
     size = len(compact_json(view))
     assert size <= MAX_VIEW
     return view, {**stats, "status": "OK", "view_chars": size,
-                  "reference_budget": HARD_LIMIT - size,
+                  "reference_budget": HARD_LIMIT - size - RECEIPT_RESERVE,
                   "description_limit": view["description_limit"]}
 
 
