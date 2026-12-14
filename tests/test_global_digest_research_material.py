@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from global_digest_research_material import MAX_CHARS, material
 from global_digest_source_probe import parse_rss_candidates
-from global_digest_model_handoff import build
+from global_digest_model_handoff import build, limit_huxiu
 from global_digest_research_budget import compact_json, references, attach_view, HARD_LIMIT, MAX_VIEW
 
 CUT = "2026-12-12T11:41:00+00:00"
@@ -49,6 +49,28 @@ class ResearchMaterialTests(unittest.TestCase):
         row["research_material"]["text"]="x"*301
         with self.assertRaisesRegex(ValueError,"INVALID_RESEARCH_MATERIAL_LENGTH"):
             build(s)
+
+    def test_huxiu_latest_twenty_and_other_sources_unchanged(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        h=[dict(row,source_id="huxiu_rss",title=f"Huxiu {i}",url=f"https://example.test/h{i}",
+                published_at=f"2026-12-12T{(i//60)+1:02d}:{i%60:02d}:00+00:00") for i in range(30)]
+        other=[dict(row,source_id="ithome_rss",title=f"Other {i}",url=f"https://example.test/o{i}") for i in range(25)]
+        s["rss_candidates"]=h[:15]+other+h[15:]+[dict(h[-1],within_window_candidate=False)]
+        out=build(s)
+        rows=out["current_window_feed_candidates"]
+        self.assertEqual([x["title"] for x in rows if x["source_id"]=="huxiu_rss"],[f"Huxiu {i}" for i in range(10,30)])
+        self.assertEqual([x["title"] for x in rows if x["source_id"]=="ithome_rss"],[x["title"] for x in other])
+        self.assertEqual(out["source_selection"]["huxiu_rss"],{"eligible":30,"retained":20,"excluded_by_limit":10,"limit":20})
+        self.assertEqual(out["research_view"]["source_selection"],out["source_selection"])
+        self.assertEqual(limit_huxiu(h[:5])[0],h[:5])
+        # Rank by absolute publication time, not the feed's ordering or offset.
+        a=dict(h[0],published_at="2026-12-12T09:00:00+08:00")
+        b=dict(h[1],published_at="2026-12-12T01:01:00+00:00")
+        rows,stats=limit_huxiu([b,a]+h[2:])
+        self.assertEqual(stats["retained"],20)
+        self.assertNotIn(a,rows)
+        self.assertNotIn(b,rows)
 
     def test_no_full_content_fallback(self):
         item=ET.fromstring('<item xmlns:content="http://purl.org/rss/1.0/modules/content/"><content:encoded>FULL_BODY</content:encoded></item>')
