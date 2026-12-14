@@ -7,6 +7,7 @@ from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
 from global_digest_research_material import compact_candidate, metadata_candidate
+from global_digest_research_budget import attach_view
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -75,7 +76,7 @@ def build(snapshot):
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
                               "by_kind":dict(counts)}
-    return out
+    return attach_view(out)
 
 def self_test():
     cut="2026-12-09T07:41:00+08:00"
