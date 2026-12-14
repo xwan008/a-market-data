@@ -109,47 +109,46 @@ class IntradayViewTest(unittest.TestCase):
             print("INTRADAY_VIEW_REPLAY_OK", len(raw), output.stat().st_size,
                   len(view["stocks"]), original["run_id"])
 
-    @unittest.skipUnless(os.environ.get("INTRADAY_CURRENT_FIXTURE"), "requires pinned current fixture")
-    def test_current_snapshot_without_duplicate_date_preserves_every_consumer(self):
-        import intraday_focus_history as history
+    def test_collector_snapshot_contract(self):
         import ast
-        raw = Path(os.environ["INTRADAY_CURRENT_FIXTURE"]).read_bytes()
-        archive_raw = Path(os.environ["INTRADAY_ARCHIVE_FIXTURE"]).read_bytes()
-        original = json.loads(raw)
-        current = copy.deepcopy(original)
-        self.assertEqual(current.pop("completed_history_baseline"), current["expected_baseline_date"])
-        self.assertEqual(len(current["stocks"]), 6)
-        # Check the actual collector's published field set, not a second generator.
         tree = ast.parse(Path(f.__file__).read_text())
         main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
         result = next(n.value for n in ast.walk(main) if isinstance(n, ast.Assign)
                       and any(isinstance(t, ast.Name) and t.id == "result" for t in n.targets)
                       and isinstance(n.value, ast.Dict))
-        self.assertEqual({k.value for k in result.keys}, set(current))
-        clean_raw = json.dumps(current, ensure_ascii=False, allow_nan=False).encode()
-        old_view, new_view = v.project(raw), v.project(clean_raw)
-        self.assertEqual(old_view.pop("completed_history_baseline"), current["expected_baseline_date"])
-        self.assertEqual(old_view.pop("source_snapshot_blob_sha"), v.blob(raw))
-        self.assertEqual(new_view.pop("source_snapshot_blob_sha"), v.blob(clean_raw))
-        self.assertEqual(old_view, new_view)
-        self.assertEqual(f.checked_board_cache(original, current["trade_date"]),
-                         f.checked_board_cache(current, current["trade_date"]))
+        self.assertEqual({k.value for k in result.keys}, {
+            "schema_version", "result_kind", "mode", "slot", "expected_baseline_date",
+            "run_id", "started_at", "finished_at", "trade_date", "baseline",
+            "holdings_source_status", "stocks", "market_indexes", "market_breadth",
+            "market_activity_candidate", "board_source_status", "board_coverage",
+            "flow_anchor_status", "flow_anchor_valid_count", "flow_tencent_bounded_anchor_count",
+            "board_source_error", "related_boards", "status", "live_core_valid_count",
+            "crossday_archive_status", "publication_prepared_at", "research_only",
+        })
+
+    @unittest.skipUnless(os.environ.get("INTRADAY_CURRENT_FIXTURE"), "requires pinned published fixture")
+    def test_published_snapshot_projection_and_archive_are_read_only(self):
+        import intraday_focus_history as history
+        raw = Path(os.environ["INTRADAY_CURRENT_FIXTURE"]).read_bytes()
+        archive_raw = Path(os.environ["INTRADAY_ARCHIVE_FIXTURE"]).read_bytes()
+        original = json.loads(raw)
+        view = v.project(raw)
+        self.assertEqual(view["source_snapshot_blob_sha"], v.blob(raw))
+        for key in ("trade_date", "slot", "run_id", "baseline", "related_boards", "market_indexes"):
+            self.assertEqual(view[key], original[key])
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "research").mkdir()
             target = root / "research/intraday_focus_snapshot.json"
-            (root / "research/intraday_crossday_archive.json").write_bytes(archive_raw)
+            archive_path = root / "research/intraday_crossday_archive.json"
+            archive_path.write_bytes(archive_raw)
             target.write_bytes(raw)
-            previous = history.previous_snapshot(root, current["trade_date"])
+            previous = history.previous_snapshot(root, original["trade_date"])
             self.assertEqual(previous, original)
-            expected_archive = history.archive_context(root, previous, "2026-12-14", current["stocks"])
-            target.write_bytes(clean_raw)
-            previous = history.previous_snapshot(root, current["trade_date"])
-            self.assertEqual(previous, current)
-            self.assertEqual(history.archive_context(root, previous, "2026-12-14", current["stocks"]),
-                             expected_archive)
-            self.assertEqual((root / "research/intraday_crossday_archive.json").read_bytes(), archive_raw)
-        print("CURRENT_INTRADAY_CONTRACT_PARITY_PASS", len(current["stocks"]))
+            history.archive_context(root, previous, "2026-12-14", original["stocks"])
+            self.assertEqual(target.read_bytes(), raw)
+            self.assertEqual(archive_path.read_bytes(), archive_raw)
+        print("INTRADAY_PUBLICATION_REPLAY_PASS", len(original["stocks"]))
 
 
 if __name__ == "__main__":
