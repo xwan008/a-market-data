@@ -178,6 +178,13 @@ jobs:
               assert sorted(all_ids)==sorted(prefix+str(i) for i in range(1,len(original)+1))
           ids=[r[0][0] for rows in v['feed'].values() for r in rows][:10]
           assert len(references(d,ids))==len(ids)
+          assert len(v['calendar'])==len(d['calendar_candidates'])
+          for packed, original in zip(v['calendar'], d['calendar_candidates']):
+              assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
+              extra=packed[6] if len(packed)>6 else {}
+              for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
+                  assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
+          print('CALENDAR_PRECISION_OK',len(v['calendar']),sum(r[1] is None for r in v['calendar']))
           print('SAVED_SNAPSHOT_BUDGET',json.dumps(b,sort_keys=True))
           PY
           fi
@@ -311,6 +318,13 @@ jobs:
           assert sorted(i for r in hot for i in r[0])==sorted(f'H{i}' for i in range(1,len(d['domestic_topic_candidates'])+1))
           assert all(len(r[2][1:])<=100 for r in feed)
           assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
+          assert len(view['calendar'])==len(d['calendar_candidates'])
+          for packed, original in zip(view['calendar'], d['calendar_candidates']):
+              assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
+              extra=packed[6] if len(packed)>6 else {}
+              for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
+                  assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
+          print('CALENDAR_PRECISION_OK',len(view['calendar']),sum(r[1] is None for r in view['calendar']))
           print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
           with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])
