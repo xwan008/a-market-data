@@ -85,6 +85,20 @@ def batch_manifest(groups):
     return result
 
 
+def calendar_row(row):
+    """Keep exact time precision and source qualifiers without inventing a time."""
+    packed = [row.get(k) for k in (
+        "title", "beijing_at", "region", "schedule_kind", "source_url",
+        "adjustments_verified")]
+    extra = {key: row[key] for key in (
+        "beijing_date", "local_start_date", "local_end_date", "timezone",
+        "time_precision", "projection", "official_announcement_url")
+        if key in row and row[key] is not None}
+    if extra:
+        packed.append(extra)
+    return packed
+
+
 def make_view(snapshot):
     feed, feed_counts = group_rows(snapshot["current_window_feed_candidates"])
     hot, hot_counts = group_rows(snapshot["domestic_topic_candidates"], hot=True)
@@ -103,9 +117,7 @@ def make_view(snapshot):
             for key, row in snapshot["markets"].items()},
         "market_gaps": [[x.get("key"), x.get("reason")] for x in snapshot["gaps"]],
         "required_markets": snapshot["required_markets"],
-        "calendar": [[row.get(k) for k in (
-            "title", "beijing_at", "region", "schedule_kind", "source_url",
-            "adjustments_verified")] for row in snapshot["calendar_candidates"]],
+        "calendar": [calendar_row(row) for row in snapshot["calendar_candidates"]],
         "calendar_status": snapshot["calendar_source_status"],
         "source_status": [[x.get(k) for k in ("name", "scope", "status")]
                           for x in snapshot["discovery_sources"]],
