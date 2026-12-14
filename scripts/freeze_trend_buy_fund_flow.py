@@ -108,6 +108,48 @@ print(x[['date','close','amount']].to_json(orient='records'))"""
             for r in rows if r["date"] in dates}
 
 
+def collect_exact_quotes(codes, inputs):
+    """Retry failed shared quote dependencies once, serially, before fund calls.
+
+    Both fund providers require the same exact unadjusted daily amounts.
+    Never let an initial parallel timeout poison both provider attempts.
+    """
+    def attempt(code, attempt_no):
+        dates, _ = inputs[code]
+        try:
+            quotes = actual_quotes(code, dates)
+            # Only the core five sessions are mandatory; older gaps remain UNKNOWN.
+            require(all(d in quotes and quotes[d]["close"] > 0
+                        and quotes[d]["amount"] > 0 for d in dates[-5:]),
+                    "EXACT_QUOTE_CORE_FIVE_MISSING_OR_INVALID")
+            print("EXACT_QUOTE_ATTEMPT", json.dumps({
+                "code": code, "attempt": attempt_no, "status": "VERIFIED",
+                "source": "sina_unadjusted_daily", "queried_at": stamp(),
+            }), flush=True)
+            return quotes, None
+        except Exception as exc:
+            reason = (type(exc).__name__ + ": " + str(exc))[:500]
+            print("EXACT_QUOTE_ATTEMPT", json.dumps({
+                "code": code, "attempt": attempt_no, "status": "FAILED",
+                "source": "sina_unadjusted_daily", "queried_at": stamp(),
+                "error": reason,
+            }), flush=True)
+            return {}, reason
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        qs = dict(zip(codes, ex.map(lambda code: attempt(code, 1), codes)))
+    # Drain the parallel pool first, then retry only failures without contention.
+    for code in codes:
+        if qs[code][1] is not None:
+            first_error = qs[code][1]
+            time.sleep(1.5)
+            quotes, error = attempt(code, 2)
+            qs[code] = (quotes, None if error is None else
+                        ("shared exact quote; 2 attempts exhausted: " + error +
+                         "; initial: " + first_error)[:500])
+    return qs
+
+
 def tencent_rows(code, dates, quotes, frozen):
     day = dates[-1]
     today, u1 = qq_data(code, "todayFundFlow")
@@ -258,13 +300,7 @@ def build(root, admission, prior=None):
             dates=sorted({r["date"] for r in h if isinstance(r.get("date"),str) and r["date"]<=day})[-20:]
             require(len(dates)>=5 and dates[-1]==day,"FROZEN_HISTORY_MISSING:"+code)
             inputs[code]=(dates,numeric(frozen[code]["price"]))
-        def qjob(code):
-            try:
-                return actual_quotes(code,inputs[code][0]),None
-            except Exception as e:
-                return {},str(e)[:500]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-            qs=dict(zip(codes,ex.map(qjob,codes)))
+        qs = collect_exact_quotes(codes, inputs)
         attempts=[]
         chosen=None
         for provider in PROVIDERS:
@@ -272,7 +308,7 @@ def build(root, admission, prior=None):
                 dates,price=inputs[code]
                 quotes,error=qs[code]
                 try:
-                    require(not error,"EXACT_QUOTE_UNAVAILABLE:"+str(error))
+                    require(not error,"EXACT_QUOTE_UNAVAILABLE: fund endpoint not called; "+str(error))
                     return collect_stock(code,dates,price,provider,quotes),None
                 except Exception as e:
                     return None,str(e)[:600]
