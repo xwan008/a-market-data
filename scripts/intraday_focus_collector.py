@@ -397,13 +397,8 @@ def market_breadth():
         raise ValueError("BREADTH_EMPTY")
     return {"source":"eastmoney","scope":"provider_index_market_counts_not_all_A_verified","received_at":received.isoformat(),"rows":out}
 
-# Public provider code/name seeds, verified against live identity before use.
-# Seeds verified against the existing Eastmoney quote/member endpoints. All
-# other names are discovered only when needed; these are proxies, not SW indices.
-# SW2021 classification codes and published index identities; quote data is fetched
-# only for the current targets. Catalogue: SW2021_industry_L2.csv (Data-Copilot,
-# 80d6583c17bddad5d413e5da724cca8cd34889b1); parent names/codes cross-checked
-# with the repository's public company_industry_index and SW index catalogue.
+# SW2021 classification codes mapped to index identities. Every requested
+# quote must pass the current code, name, level, time and turnover checks.
 SW1_INDEX={
     "S11":("801010","农林牧渔"),
     "S22":("801030","基础化工"),
@@ -627,7 +622,7 @@ def parse_tencent_board_quotes(raw,received,wanted,today):
 def tencent_board_quotes(wanted,today):
     if not wanted:
         return {}
-    # One bounded request; only unresolved targets, never the entire industry universe.
+    # One bounded request for the relevant target indices.
     if len(wanted)>10:
         raise ValueError("TENCENT_BOARD_LIMIT")
     raw,received=p.get("https://qt.gtimg.cn/q="+",".join("pt01"+code for code,_,_ in sorted(wanted)),"gb18030")
