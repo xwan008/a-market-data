@@ -38,6 +38,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Read-only Tencent SW3 quote capability probe
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/intraday-no-chart-sw3-probe'
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, re, urllib.request
+          tz=dt.timezone(dt.timedelta(hours=8))
+          samples=[("851543","线下药店",3),("852111","人工景区",3),("852112","自然景区",3),("852131","旅游综合",3),("859822","品牌化妆品",3),("850552","铜",3),("801154","医药商业",2),("801993","旅游及景区",2),("801982","化妆品",2),("801055","工业金属",2)]
+          url="https://qt.gtimg.cn/q="+",".join("pt01"+c for c,_,_ in samples)
+          try:
+              req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Referer":"https://gu.qq.com/"})
+              with urllib.request.urlopen(req,timeout=12) as resp:
+                  raw=resp.read().decode("gb18030",errors="replace")
+              now=dt.datetime.now(tz)
+              live_window=now.weekday()<5 and (dt.time(9,30)<=now.time()<dt.time(11,30) or dt.time(13)<=now.time()<dt.time(15))
+              for code,name,level in samples:
+                  symbol="pt01"+code
+                  m=re.search(r'v_'+symbol+r'="([^"]*)"',raw)
+                  fields=m.group(1).split("~") if m else []
+                  row={"code":code,"expected_name":name,"level":level,"received_at":now.isoformat(),"live_window":live_window,"field_count":len(fields),"valid_identity":False,"valid_price_volume":False,"live":False}
+                  if len(fields)>=38:
+                      row.update(name=fields[1],returned_code=fields[2],provider_time=fields[30],level_markers=[x for x in fields if "BK-HY" in x],price=fields[3],previous_close=fields[4],pct=fields[32],volume=fields[36],amount=fields[37])
+                      try:
+                          price,prev,pct,high,low,vol,amt=map(float,(fields[3],fields[4],fields[32],fields[33],fields[34],fields[36],fields[37]))
+                          stamp=dt.datetime.strptime(fields[30],"%Y%m%d%H%M%S").replace(tzinfo=tz)
+                          row["valid_identity"]=fields[1]==name and fields[2]==symbol[2:] and "BK-HY-"+str(level) in fields
+                          row["valid_price_volume"]=min(price,prev,high,low,vol,amt)>0 and low<=price<=high and abs((price/prev-1)*100-pct)<=.015
+                          row["age_seconds"]=(now-stamp).total_seconds()
+                          row["live"]=live_window and stamp.date()==now.date() and 0<=row["age_seconds"]<=60 and row["valid_identity"] and row["valid_price_volume"]
+                      except (ValueError,ZeroDivisionError):
+                          pass
+                  print("TENCENT_SW_PROBE "+json.dumps(row,ensure_ascii=False))
+          except Exception as e:
+              print("TENCENT_SW_PROBE_ERROR "+str(type(e).__name__)+": "+str(e))
+          PY
       - name: Verify single formal entry and absence of retired path references
         run: |
           python - <<'PY'
