@@ -19,6 +19,7 @@ on:
       - 'scripts/global_digest_session_review.py'
       - 'scripts/global_digest_model_handoff.py'
       - 'scripts/global_digest_research_material.py'
+      - 'scripts/global_digest_research_budget.py'
       - 'tests/test_global_digest_research_material.py'
       - 'docs/global_digest_hybrid_research.md'
       - 'cloudflare/a-share-scheduler.js'
@@ -261,6 +262,17 @@ jobs:
           assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
           assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
           assert d['material_coverage']['candidate_count']==len(rows)
+          budget=d['research_budget']; view=d['research_view']
+          assert budget['status']=='OK', budget
+          assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=42000
+          assert budget['view_chars']+budget['reference_budget']==50000
+          feed=[r for group in view['feed'].values() for r in group]
+          hot=[r for group in view['hot'].values() for r in group]
+          assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
+          assert sorted(i for r in hot for i in r[0])==sorted(f'H{i}' for i in range(1,len(d['domestic_topic_candidates'])+1))
+          assert all(len(r[5])<=100 for r in feed)
+          assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
+          print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
           with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])
           print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'hotlist':len(d['domestic_topic_candidates']),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
