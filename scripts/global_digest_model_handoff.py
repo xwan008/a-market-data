@@ -8,6 +8,24 @@ from global_digest_source_probe import YAHOO, ASIA_INDEX
 from global_digest_snapshot_research import stamp
 from global_digest_research_material import compact_candidate, metadata_candidate
 
+def prepare_batches(feeds, domestic):
+    """Index every candidate exactly once; preserve original evidence and order."""
+    batches=[]
+    for kind, rows, keys in (
+        ("feed", feeds, ("discovery_scope", "source_id")),
+        ("hot", domestic, ("platform",)),
+    ):
+        groups={}
+        for i, row in enumerate(rows):
+            group=tuple(row.get(k) or "unknown" for k in keys)
+            groups.setdefault(group, []).append(i)
+        for group, indices in groups.items():
+            for start in range(0, len(indices), 25):
+                part=indices[start:start+25]
+                batches.append({"id":len(batches)+1,"kind":kind,
+                                "group":list(group),"indices":part,"count":len(part)})
+    return batches
+
 def build(snapshot):
     markets={}; gaps=[]
     attempts={x["name"]:x for x in snapshot.get("source_attempts",[])}
@@ -75,6 +93,7 @@ def build(snapshot):
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
                               "by_kind":dict(counts)}
+    out["research_batches"]=prepare_batches(published, domestic)
     return out
 
 def self_test():
@@ -85,6 +104,14 @@ def self_test():
     out=build(s)
     assert out["markets"]["gold"]["price"]==3753.46 and len(out["gaps"])==13
     assert out["markets"]["gold"]["trade_date"] is None
+    assert out["research_batches"] == []
+    feeds=[{"source_id":"a","discovery_scope":"tech_cn"} for _ in range(51)]
+    feeds.append({"source_id":"b","discovery_scope":"macro_cn"})
+    hot=[{"platform":"weibo"},{"platform":"zhihu"}]
+    batches=prepare_batches(feeds,hot)
+    assert [b["count"] for b in batches]==[25,25,1,1,1,1]
+    for kind, rows in (("feed",feeds),("hot",hot)):
+        assert sorted(i for b in batches if b["kind"]==kind for i in b["indices"])==list(range(len(rows)))
     print("Partial market collection and timestamped spot quote passed")
 
 def main():
