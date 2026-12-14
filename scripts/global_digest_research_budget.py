@@ -110,6 +110,7 @@ def make_view(snapshot):
         "source_status": [[x.get(k) for k in ("name", "scope", "status")]
                           for x in snapshot["discovery_sources"]],
         "material_coverage": snapshot["material_coverage"],
+        "source_selection": snapshot.get("source_selection", {}),
         "feed_counts": dict(feed_counts),
         "hot_counts": dict(hot_counts),
         "undated_clues": len(snapshot["unverified_feed_clues"]),
