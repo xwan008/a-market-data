@@ -68,7 +68,7 @@ class ResearchMaterialTests(unittest.TestCase):
         groups=[r for rows in view["feed"].values() for r in rows]
         self.assertEqual(groups[0][0],["F1","F2"])
         self.assertEqual(groups[1][1],"Another topic")
-        self.assertEqual(len(groups[0][5]),100)
+        self.assertEqual(len(groups[0][2][1:]),100)
         self.assertEqual(set(references(out,["F1","F2"])),{"F1","F2"})
 
     def test_adaptive_budget_keeps_titles_and_reference_ids(self):
@@ -85,7 +85,7 @@ class ResearchMaterialTests(unittest.TestCase):
         rows=[r for batch in view["feed"].values() for r in batch]
         self.assertEqual(len(rows),400)
         self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
-        self.assertTrue(all(len(r[5])<=100 for r in rows))
+        self.assertTrue(all(len(r[2][1:])<=100 for r in rows))
         self.assertLess(budget["description_limit"],100)
         for kind in ("feed","hot"):
             for group, ranges in view["batch_manifest"][kind].items():
