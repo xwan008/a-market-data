@@ -294,7 +294,7 @@ jobs:
           hot=[r for group in view['hot'].values() for r in group]
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
           assert sorted(i for r in hot for i in r[0])==sorted(f'H{i}' for i in range(1,len(d['domestic_topic_candidates'])+1))
-          assert all(len(r[5])<=100 for r in feed)
+          assert all(len(r[2][1:])<=100 for r in feed)
           assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
           print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
