@@ -142,16 +142,6 @@ class FocusTests(unittest.TestCase):
 
     def test_no_live_quote(self):
         self.assertEqual(f.stock_gate({"components":{}},"2026-11-27"),"QUOTE_UNAVAILABLE")
-    def test_board_normalized_provider_and_bank_fallback(self):
-        rows={"sh601328":{"components":{"east_quote":{"data":{"provider_industry":"银行Ⅱ","quality":"LIVE"}}}}}
-        indexes={"sz399986":{"status":"ok","data":{"name":"中证银行","quality":"LIVE"}}}
-        with patch.object(f,"target_industries",return_value={}), patch.object(f,"discover_board_code",return_value="BK0475"), patch.object(f,"direct_board_quotes",return_value={"银行":{"name":"银行","board_code":"BK0475","quality":"LIVE"}}):
-            result=f.resolve_board_context(rows,{}, {},indexes,"2026-11-30")
-        self.assertEqual(result["related"]["sh601328"]["taxonomy"],"eastmoney_normalized_name_proxy_not_SW3")
-        with patch.object(f,"target_industries",return_value={}), patch.object(f,"discover_board_code",return_value=None), patch.object(f,"direct_board_quotes",return_value={}):
-            result=f.resolve_board_context(rows,{}, {},indexes,"2026-11-30")
-        self.assertEqual(result["related"]["sh601328"]["status"],"PROXY_ONLY")
-
     def test_airtable_is_read_only(self):
         import json
         from unittest.mock import MagicMock
@@ -358,85 +348,6 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         flow["missing_minutes"]=["0940"]
         self.assertEqual(f.context_quality.flow_evidence(minute,flow,anchor,True)["status"],"UNVERIFIED")
 
-    def test_direct_board_checks_code_name_numeric_and_live_time(self):
-        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
-        data={"diff":[{"f12":"BK0448","f14":"通信设备","f3":5.0,"f124":20261130131745},
-                      {"f12":"BK0459","f14":"其他行业","f3":5.0,"f124":20261130131745},
-                      {"f12":"BK1340","f14":"印制电路板","f3":5.0,"f124":20261130131545},
-                      {"f12":"BK1592","f14":"通信线缆及配套","f3":"-","f124":20261130131745}]}
-        with patch.object(f,"east_request",return_value=(data,received)) as request:
-            actual=f.direct_board_quotes({"通信设备":"BK0448","元件":"BK0459","印制电路板":"BK1340","通信线缆及配套":"BK1592"})
-        self.assertEqual(set(actual),{"通信设备"})
-        self.assertEqual(actual["通信设备"]["board_code"],"BK0448")
-        self.assertEqual(request.call_count,1)
-
-    def test_targeted_search_rejects_stock_fuzzy_and_ambiguous(self):
-        import json
-        def item(code,name,kind="BK",market="90"):
-            return {"Code":code,"Name":name,"Classify":kind,"MktNum":market,"QuoteID":market+"."+code}
-        def body(items):
-            return json.dumps({"QuotationCodeTable":{"Data":items}}),None
-        good=item("BK1615","铜")
-        with patch.object(f.p,"get",return_value=body([good,item("600237","铜","AStock","1"),item("BK9999","铜概念")])):
-            self.assertEqual(f.discover_board_code("铜"),"BK1615")
-        with patch.object(f.p,"get",return_value=body([good,item("BK9999","铜")])):
-            with self.assertRaisesRegex(ValueError,"AMBIGUOUS"):
-                f.discover_board_code("铜")
-        with patch.object(f.p,"get",return_value=body([item("BK9999","铜概念")])):
-            self.assertIsNone(f.discover_board_code("铜"))
-
-    def test_member_pagination_and_incomplete_rejection(self):
-        pages=[({"total":2,"diff":[{"f12":code,"f13":market}]},None)
-               for code,market in (("600105",1),("002815",0))]
-        with patch.object(f,"east_request",side_effect=pages) as request:
-            self.assertEqual(f.board_members("BK1340"),["sh600105","sz002815"])
-        self.assertEqual(request.call_count,2)
-        with patch.object(f,"east_request",side_effect=[pages[0],pages[0]]):
-            with self.assertRaisesRegex(ValueError,"INCOMPLETE"):
-                f.board_members("BK1340")
-
-    def test_unknown_industry_discovery_then_cache_reuse(self):
-        sym="sh601899"
-        rows={sym:{"components":{"east_quote":{"data":{"provider_industry":"工业金属","quality":"LIVE"}}}}}
-        def quotes(wanted):
-            return {n:{"name":n,"board_code":c,"quality":"LIVE","change_pct_candidate":2.0} for n,c in wanted.items()}
-        with patch.object(f,"target_industries",return_value={sym:"铜"}), patch.object(f,"discover_board_code",return_value="BK1615") as search, patch.object(f,"board_members",return_value=[sym,"sz000630"]) as member, patch.object(f,"direct_board_quotes",side_effect=quotes) as batch:
-            first=f.resolve_board_context(rows,{}, {},{},"2026-11-30")
-            self.assertEqual(first["related"][sym]["data"]["board_code"],"BK1615")
-            self.assertEqual(first["related"][sym]["taxonomy"],"eastmoney_fine_member_verified_proxy_not_SW3")
-            self.assertEqual(search.call_count,1)
-            self.assertEqual(member.call_count,1)
-            again=f.resolve_board_context(rows,{}, {"board_mapping_cache":first["cache"]},{},"2026-12-01")
-            self.assertEqual(again["related"][sym]["data"]["board_code"],"BK1615")
-            self.assertEqual(search.call_count,1)
-            self.assertEqual(member.call_count,1)
-            self.assertEqual(batch.call_count,2)
-
-    def test_fine_mismatch_and_search_failure_degrade_to_wide(self):
-        sym="sz002815"
-        rows={sym:{"components":{"east_quote":{"data":{"provider_industry":"元件","quality":"LIVE"}}}}}
-        def quotes(wanted):
-            return {n:{"name":n,"board_code":c,"quality":"LIVE","change_pct_candidate":2.0} for n,c in wanted.items()}
-        with patch.object(f,"target_industries",return_value={sym:"印制电路板"}), patch.object(f,"board_members",return_value=["sz002913"]), patch.object(f,"direct_board_quotes",side_effect=quotes):
-            x=f.resolve_board_context(rows,{}, {},{},"2026-11-30")
-        self.assertEqual(x["related"][sym]["data"]["board_code"],"BK0459")
-        self.assertNotIn("印制电路板",x["cache"])
-        with patch.object(f,"target_industries",return_value={sym:"新行业"}), patch.object(f,"discover_board_code",side_effect=OSError), patch.object(f,"direct_board_quotes",side_effect=quotes):
-            x=f.resolve_board_context(rows,{}, {},{},"2026-11-30")
-        self.assertEqual(x["related"][sym]["data"]["board_code"],"BK0459")
-
-    def test_mapping_cache_never_reuses_old_quotes_or_expired_members(self):
-        sym="sz002815"
-        rows={sym:{"components":{}}}
-        entry={"name":"印制电路板","board_code":"BK1340","kind":"member_verified","verified_on":"2026-10-01","members":[sym]}
-        previous={"board_mapping_cache":{"印制电路板":entry},"related_boards":{sym:{"data":{"quality":"LIVE","name":"旧报价"}}}}
-        self.assertEqual(f.checked_board_cache(previous,"2026-11-30"),{})
-        entry["verified_on"]="2026-11-29"
-        with patch.object(f,"target_industries",return_value={sym:"印制电路板"}), patch.object(f,"direct_board_quotes",side_effect=OSError), patch.object(f,"tencent_board_quotes",return_value={}):
-            x=f.resolve_board_context(rows,{},previous,{},"2026-11-30")
-        self.assertEqual(x["related"][sym]["status"],"UNRESOLVED")
-        self.assertIn("印制电路板",x["cache"])
-
     def test_tencent_parent_quote_checks_identity_level_time_and_nonzero(self):
         stamp=dt.datetime(2026,12,1,11,25,44,tzinfo=f.p.TZ)
         wanted={("801083","元件",2),("801080","电子",1)}
@@ -454,28 +365,51 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
             self.assertEqual(f.parse_tencent_board_quotes(bad,stamp,wanted,"2026-12-01"),{})
         self.assertEqual(f.parse_tencent_board_quotes(valid,stamp,wanted,"2026-11-30"),{})
 
-    def test_tencent_parent_fallback_only_unresolved_and_no_false_fine(self):
-        rel={"a":{"status":"UNRESOLVED","data":None},"b":{"status":"ok","data":{"source":"eastmoney"}},
-             "c":{"status":"UNRESOLVED","data":None},"d":{"status":"UNRESOLVED","data":None}}
-        industries={"a":"印制电路板","b":"印制电路板","c":"未验收行业","d":"分立器件"}
-        q={"801083":{"quality":"LIVE","name":"元件","sw_level":2},"801080":{"quality":"LIVE","name":"电子","sw_level":1}}
-        with patch.object(f,"tencent_board_quotes",return_value=q) as m:
-            x=f.fill_tencent_board_fallback(rel,industries,"2026-12-01")
-        self.assertEqual(x["resolved"],2)
-        self.assertEqual(rel["a"]["taxonomy"],"tencent_SW2_parent_proxy_not_SW3")
-        self.assertEqual(rel["d"]["taxonomy"],"tencent_SW1_parent_proxy_not_SW3")
-        self.assertEqual(rel["a"]["status"],"PROXY_ONLY")
-        self.assertEqual(rel["b"]["data"]["source"],"eastmoney")
-        self.assertEqual(rel["c"]["status"],"UNRESOLVED")
-        m.assert_called_once()
-        self.assertEqual(len(m.call_args.args[0]),3)
+    def test_sw_catalogue_and_current_targets(self):
+        self.assertEqual(len(f.SW1_INDEX),31)
+        self.assertEqual(len(f.SW2_INDEX),134)
+        self.assertEqual(len({x[0] for x in f.SW2_INDEX.values()}),134)
+        self.assertTrue(all(x[2] in f.SW1_INDEX for x in f.SW2_INDEX.values()))
+        rows={s:{} for s in ("sh603233","sh600706","sz000888","sz002627","sh600315","sh601899")}
+        formal={"sh603233":"线下药店","sh600706":"人工景区","sz000888":"自然景区",
+                "sz002627":"旅游综合","sh600315":"品牌化妆品"}
+        targets=f.target_board_indexes(rows,formal)
+        self.assertEqual(len(targets),6)
+        self.assertEqual({x[0][0] for x in targets.values()},{"801154","801993","801982","801055"})
+        self.assertNotIn("sh603233",f.target_board_indexes(rows,{"sh603233":"错误行业"}))
+        self.assertEqual(f.target_board_indexes({"sh000000":{}},{}),{})
 
-    def test_tencent_parent_failure_isolated(self):
-        rel={"a":{"status":"UNRESOLVED","data":None}}
+    def test_sw2_primary_and_targeted_sw1_downgrade(self):
+        rows={s:{} for s in ("sh603233","sh600706","sz000888","sz002627","sh600315","sh601899")}
+        def quotes(wanted,today):
+            return {code:{"board_code":code,"name":name,"sw_level":level,"quality":"LIVE"}
+                    for code,name,level in wanted if code not in ("801993","801982","801980")}
+        with patch.object(f,"tencent_board_quotes",side_effect=quotes) as req:
+            result=f.resolve_board_context(rows,{},"2026-12-14")
+        self.assertEqual(req.call_count,2)
+        self.assertEqual({x[0] for x in req.call_args_list[0].args[0]},{"801154","801993","801982","801055"})
+        self.assertEqual({x[0] for x in req.call_args_list[1].args[0]},{"801210","801980"})
+        self.assertEqual(result["coverage"],{"targets":6,"mapped":6,"sw2_requested":4,"sw2_resolved":2,"sw1_requested":2,"sw1_resolved":3})
+        self.assertEqual(result["related"]["sh603233"]["status"],"ok")
+        self.assertEqual(result["related"]["sh600706"]["status"],"PROXY_ONLY")
+        self.assertEqual(result["related"]["sh600315"]["status"],"UNRESOLVED")
+        self.assertEqual(result["status"],"partial")
+
+    def test_sw2_all_valid_and_failure_isolated(self):
+        rows={"sh601899":{}}
+        with patch.object(f,"tencent_board_quotes",return_value={"801055":{"board_code":"801055","name":"工业金属","sw_level":2,"quality":"LIVE"}}) as req:
+            result=f.resolve_board_context(rows,{},"2026-12-14")
+        req.assert_called_once()
+        self.assertEqual(result["status"],"ok")
         with patch.object(f,"tencent_board_quotes",side_effect=OSError):
-            out=f.fill_tencent_board_fallback(rel,{"a":"铜"},"2026-12-01")
-        self.assertEqual(out["status"],"failed")
-        self.assertEqual(rel["a"]["status"],"UNRESOLVED")
+            result=f.resolve_board_context(rows,{},"2026-12-14")
+        self.assertEqual(result["status"],"failed")
+        self.assertEqual(result["related"]["sh601899"]["status"],"UNRESOLVED")
+        self.assertIsNotNone(result["error"])
+        with patch.object(f,"tencent_board_quotes") as req:
+            result=f.resolve_board_context({},{},"2026-12-14")
+        req.assert_not_called()
+        self.assertEqual(result["status"],"not_needed")
 
     def test_activity_scope_and_timestamp(self):
         html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>

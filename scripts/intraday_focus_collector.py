@@ -23,7 +23,7 @@ from trend_buy_handoff import monitoring_items
 from validate_trend_publication_pair import validate as validate_pair
 
 ROOT=Path(__file__).resolve().parents[1]
-INDEXES={"sh000001":"上证指数","sz399001":"深证成指","sz399006":"创业板指","sz399986":"中证银行指数（板块代理）"}
+INDEXES={"sh000001":"上证指数","sz399001":"深证成指","sz399006":"创业板指"}
 FIELDS=("股票代码","持仓股数","数据状态","持仓状态")
 EAST_LOCK=threading.BoundedSemaphore(2)
 UT="bd1d9ddb04089700cf9c27f6f7426281"
@@ -147,20 +147,6 @@ def east_request(path,params):
         raise ValueError("EAST_RESPONSE_DATA_MISSING")
     return body["data"],received
 
-def east_quote(sym):
-    market="1" if sym.startswith("sh") else "0"
-    fields="f57,f58,f43,f44,f45,f46,f60,f47,f48,f50,f168,f86,f127"
-    d,received=east_request("stock/get",{"secid":market+"."+sym[2:],"fields":fields,"fltt":"2","invt":"2"})
-    if str(d.get("f57"))!=sym[2:]:
-        raise ValueError("EAST_QUOTE_ID")
-    stamp=provider_stamp(d.get("f86"))
-    def optional(key):
-        return None if d.get(key) in (None,"-","") else p.number(d[key])
-    return {"source":"eastmoney","quote_at":stamp.isoformat(),"received_at":received.isoformat(),"quality":p.classify(stamp,received),
-            "price":optional("f43"),"prev_close":optional("f60"),"volume_lots_candidate":optional("f47"),
-            "amount_cny_candidate":optional("f48"),"volume_ratio_candidate":optional("f50"),
-            "turnover_pct_candidate":optional("f168"),"provider_industry":d.get("f127")}
-
 def locked_flow(sym):
     with EAST_LOCK:
         return p.eastmoney_flow(sym)
@@ -168,7 +154,7 @@ def locked_flow(sym):
 def component_calls(sym):
     return {"tencent_quote":lambda:p.quote("tencent",sym),"sina_quote":lambda:p.quote("sina",sym),
             "minute":lambda:p.minute(sym),"daily":lambda:p.daily(sym),"fund_flow":lambda:tencent_fund.fetch(sym),
-            "same_time_history":lambda:p.five_day_history(sym),"east_quote":lambda:east_quote(sym)}
+            "same_time_history":lambda:p.five_day_history(sym)}
 
 def data(c,key):
     return c.get(key,{}).get("data") or {}
@@ -411,143 +397,203 @@ def market_breadth():
         raise ValueError("BREADTH_EMPTY")
     return {"source":"eastmoney","scope":"provider_index_market_counts_not_all_A_verified","received_at":received.isoformat(),"rows":out}
 
-# Public provider code/name seeds, verified against live identity before use.
-# Seeds verified against the existing Eastmoney quote/member endpoints. All
-# other names are discovered only when needed; these are proxies, not SW indices.
-BOARD_SEEDS={"通信设备":"BK0448","元件":"BK0459","工业金属":"BK1287","炼化及贸易":"BK1274"}
-FINE_BOARD_SEEDS={"印制电路板":"BK1340","通信线缆及配套":"BK1592"}
-BOARD_CACHE_DAYS=30
-BOARD_CACHE_LIMIT=64
-BOARD_MEMBER_LIMIT=500
-
-def direct_board_quotes(wanted):
-    if not wanted:
-        return {}
-    d,received=east_request("ulist.np/get",{"secids":",".join("90."+code for code in sorted(set(wanted.values()))),
-                              "fltt":2,"fields":"f12,f14,f3,f6,f62,f104,f105,f124"})
-    items=d.get("diff") or []
-    if isinstance(items,dict):
-        items=list(items.values())
-    out={}
-    for x in items:
-        name=x.get("f14"); code=x.get("f12")
-        if wanted.get(name)!=code or not name:
-            continue
-        try:
-            stamp=provider_stamp(x.get("f124"))
-            if p.classify(stamp,received)!="LIVE":
-                continue
-            change=p.number(x["f3"])
-        except (ValueError,KeyError,TypeError,OverflowError,OSError):
-            continue
-        out[name]={"source":"eastmoney","board_code":code,"name":name,
-                   "change_pct_candidate":change,"amount_candidate":x.get("f6"),
-                   "main_flow_candidate":x.get("f62"),"up":x.get("f104"),"down":x.get("f105"),
-                   "quote_at":stamp.isoformat(),"quality":"LIVE","lookup":"direct_code_identity_checked"}
-    return out
-
-def discover_board_code(name):
-    """Exact-name Eastmoney security search; reject stock, fuzzy and ambiguous matches."""
-    if not isinstance(name,str) or not name or len(name)>64:
-        raise ValueError("BOARD_NAME")
-    url="https://searchapi.eastmoney.com/api/suggest/get?"+urllib.parse.urlencode(
-        {"input":name,"type":"14","count":10,"token":"D43BF722C8E33BDC906FB84D85E326E8"})
-    with EAST_LOCK:
-        raw,_=p.get(url,referer="https://quote.eastmoney.com/")
-    d=json.loads(raw).get("QuotationCodeTable",{}).get("Data")
-    if d is None:
-        return None
-    if not isinstance(d,list):
-        raise ValueError("BOARD_SEARCH_SCHEMA")
-    candidates=set()
-    for x in d:
-        code=x.get("Code")
-        if (x.get("Name")==name and isinstance(code,str) and re.fullmatch(r"BK\d{4}",code)
-                and x.get("Classify")=="BK" and str(x.get("MktNum"))=="90"
-                and x.get("QuoteID")=="90."+code):
-            candidates.add(code)
-    if len(candidates)>1:
-        raise ValueError("BOARD_SEARCH_AMBIGUOUS")
-    return next(iter(candidates),None)
-
-def board_members(code):
-    """Public constituent identity only. No constituent prices or index calculation."""
-    if not re.fullmatch(r"BK\d{4}",code):
-        raise ValueError("BOARD_CODE")
-    members=set(); total=None
-    for page in range(1,6):
-        d,_=east_request("clist/get",{"pn":page,"pz":100,"po":1,"np":1,"fltt":2,
-                                     "fid":"f12","fs":"b:"+code,"fields":"f12,f13,f14"})
-        n=d.get("total")
-        if type(n) is not int or not 0<n<=BOARD_MEMBER_LIMIT or (total is not None and total!=n):
-            raise ValueError("BOARD_MEMBER_TOTAL")
-        total=n
-        items=d.get("diff")
-        if isinstance(items,dict):
-            items=list(items.values())
-        if not isinstance(items,list) or not items:
-            raise ValueError("BOARD_MEMBER_SCHEMA")
-        before=len(members)
-        for x in items:
-            c=str(x.get("f12","")); market=str(x.get("f13",""))
-            if not re.fullmatch(r"\d{6}",c) or market not in ("0","1"):
-                raise ValueError("BOARD_MEMBER_ID")
-            members.add(("sh" if market=="1" else "sz")+c)
-        if len(members)==total:
-            return sorted(members)
-        if len(members)>total or len(members)==before:
-            break
-    raise ValueError("BOARD_MEMBER_INCOMPLETE")
-
-def target_industries(rows,formal):
-    """Formal candidate classification takes precedence; use existing public index for holdings."""
-    out={sym:name for sym,name in formal.items() if sym in rows and isinstance(name,str) and name}
-    try:
-        index=json.loads((ROOT/"data/research/company_industry_index.json").read_text(encoding="utf-8"))
-        companies=index["companies"]
-        for sym in rows:
-            item=companies.get(sym[2:],{})
-            name=item.get("sw_level3_name")
-            if sym not in out and item.get("mapping_status")=="mapped" and isinstance(name,str) and name:
-                out[sym]=name
-    except (OSError,ValueError,TypeError,KeyError,AttributeError):
-        pass
-    return out
-
-def checked_board_cache(previous,today):
-    """Reuse classification only, never the previous board quote or its live timestamp."""
-    out={}
-    try:
-        day=dt.date.fromisoformat(today)
-        for name,item in previous.get("board_mapping_cache",{}).items():
-            if len(out)>=BOARD_CACHE_LIMIT:
-                break
-            try:
-                code=item["board_code"]; verified=dt.date.fromisoformat(item["verified_on"])
-                members=item.get("members",[])
-                if (not isinstance(name,str) or not name or item["name"]!=name or
-                        not re.fullmatch(r"BK\d{4}",code) or not 0<=(day-verified).days<=BOARD_CACHE_DAYS or
-                        not isinstance(members,list) or len(members)>BOARD_MEMBER_LIMIT or
-                        len(set(members))!=len(members) or any(not re.fullmatch(r"(sh|sz)\d{6}",x) for x in members)):
-                    continue
-                if item.get("kind") not in ("member_verified","provider_name") or (item["kind"]=="member_verified" and not members):
-                    continue
-                out[name]={"name":name,"board_code":code,"verified_on":verified.isoformat(),"kind":item["kind"],"members":members}
-            except (ValueError,KeyError,TypeError,AttributeError):
-                continue
-    except (ValueError,TypeError,AttributeError):
-        pass
-    return out
-
-# Reviewed SW2021 exact-name parent mappings, restricted to real-probed groups.
-# Code/name/level are also validated at every quote request. Unknown groups stay missing.
-SW_PARENT_QUOTES={
-    "印制电路板":(("801083","元件",2),("801080","电子",1)),
-    "通信线缆及配套":(("801102","通信设备",2),("801770","通信",1)),
-    "铜":(("801055","工业金属",2),("801050","有色金属",1)),
-    "炼油化工":(("801963","炼化及贸易",2),("801960","石油石化",1)),
-    "分立器件":(("801081","半导体",2),("801080","电子",1)),
+# SW2021 classification codes mapped to index identities. Every requested
+# quote must pass the current code, name, level, time and turnover checks.
+SW1_INDEX={
+    "S11":("801010","农林牧渔"),
+    "S22":("801030","基础化工"),
+    "S23":("801040","钢铁"),
+    "S24":("801050","有色金属"),
+    "S27":("801080","电子"),
+    "S28":("801880","汽车"),
+    "S33":("801110","家用电器"),
+    "S34":("801120","食品饮料"),
+    "S35":("801130","纺织服饰"),
+    "S36":("801140","轻工制造"),
+    "S37":("801150","医药生物"),
+    "S41":("801160","公用事业"),
+    "S42":("801170","交通运输"),
+    "S43":("801180","房地产"),
+    "S45":("801200","商贸零售"),
+    "S46":("801210","社会服务"),
+    "S48":("801780","银行"),
+    "S49":("801790","非银金融"),
+    "S51":("801230","综合"),
+    "S61":("801710","建筑材料"),
+    "S62":("801720","建筑装饰"),
+    "S63":("801730","电力设备"),
+    "S64":("801890","机械设备"),
+    "S65":("801740","国防军工"),
+    "S71":("801750","计算机"),
+    "S72":("801760","传媒"),
+    "S73":("801770","通信"),
+    "S74":("801950","煤炭"),
+    "S75":("801960","石油石化"),
+    "S76":("801970","环保"),
+    "S77":("801980","美容护理"),
 }
+SW2_INDEX={
+    "S1101":("801016","种植业","S11"),
+    "S1102":("801015","渔业","S11"),
+    "S1103":("801011","林业Ⅱ","S11"),
+    "S1104":("801014","饲料","S11"),
+    "S1105":("801012","农产品加工","S11"),
+    "S1107":("801017","养殖业","S11"),
+    "S1108":("801018","动物保健Ⅱ","S11"),
+    "S1109":("801019","农业综合Ⅱ","S11"),
+    "S2202":("801033","化学原料","S22"),
+    "S2203":("801034","化学制品","S22"),
+    "S2204":("801032","化学纤维","S22"),
+    "S2205":("801036","塑料","S22"),
+    "S2206":("801037","橡胶","S22"),
+    "S2208":("801038","农化制品","S22"),
+    "S2209":("801039","非金属材料Ⅱ","S22"),
+    "S2303":("801043","冶钢原料","S23"),
+    "S2304":("801044","普钢","S23"),
+    "S2305":("801045","特钢Ⅱ","S23"),
+    "S2402":("801051","金属新材料","S24"),
+    "S2403":("801055","工业金属","S24"),
+    "S2404":("801053","贵金属","S24"),
+    "S2405":("801054","小金属","S24"),
+    "S2406":("801056","能源金属","S24"),
+    "S2701":("801081","半导体","S27"),
+    "S2702":("801083","元件","S27"),
+    "S2703":("801084","光学光电子","S27"),
+    "S2704":("801082","其他电子Ⅱ","S27"),
+    "S2705":("801085","消费电子","S27"),
+    "S2706":("801086","电子化学品Ⅱ","S27"),
+    "S2802":("801093","汽车零部件","S28"),
+    "S2803":("801092","汽车服务","S28"),
+    "S2804":("801881","摩托车及其他","S28"),
+    "S2805":("801095","乘用车","S28"),
+    "S2806":("801096","商用车","S28"),
+    "S3301":("801111","白色家电","S33"),
+    "S3302":("801112","黑色家电","S33"),
+    "S3303":("801113","小家电","S33"),
+    "S3304":("801114","厨卫电器","S33"),
+    "S3305":("801115","照明设备Ⅱ","S33"),
+    "S3306":("801116","家电零部件Ⅱ","S33"),
+    "S3307":("801117","其他家电Ⅱ","S33"),
+    "S3404":("801124","食品加工","S34"),
+    "S3405":("801125","白酒Ⅱ","S34"),
+    "S3406":("801126","非白酒","S34"),
+    "S3407":("801127","饮料乳品","S34"),
+    "S3408":("801128","休闲食品","S34"),
+    "S3409":("801129","调味发酵品Ⅱ","S34"),
+    "S3501":("801131","纺织制造","S35"),
+    "S3502":("801132","服装家纺","S35"),
+    "S3503":("801133","饰品","S35"),
+    "S3601":("801143","造纸","S36"),
+    "S3602":("801141","包装印刷","S36"),
+    "S3603":("801142","家居用品","S36"),
+    "S3605":("801145","文娱用品","S36"),
+    "S3701":("801151","化学制药","S37"),
+    "S3702":("801155","中药Ⅱ","S37"),
+    "S3703":("801152","生物制品","S37"),
+    "S3704":("801154","医药商业","S37"),
+    "S3705":("801153","医疗器械","S37"),
+    "S3706":("801156","医疗服务","S37"),
+    "S4101":("801161","电力","S41"),
+    "S4103":("801163","燃气Ⅱ","S41"),
+    "S4208":("801178","物流","S42"),
+    "S4209":("801179","铁路公路","S42"),
+    "S4210":("801991","航空机场","S42"),
+    "S4211":("801992","航运港口","S42"),
+    "S4301":("801181","房地产开发","S43"),
+    "S4303":("801183","房地产服务","S43"),
+    "S4502":("801202","贸易Ⅱ","S45"),
+    "S4503":("801203","一般零售","S45"),
+    "S4504":("801204","专业连锁Ⅱ","S45"),
+    "S4506":("801206","互联网电商","S45"),
+    "S4507":("801207","旅游零售Ⅱ","S45"),
+    "S4606":("801216","体育Ⅱ","S46"),
+    "S4607":("801217","本地生活服务Ⅱ","S46"),
+    "S4608":("801218","专业服务","S46"),
+    "S4609":("801219","酒店餐饮","S46"),
+    "S4610":("801993","旅游及景区","S46"),
+    "S4611":("801994","教育","S46"),
+    "S4802":("801782","国有大型银行Ⅱ","S48"),
+    "S4803":("801783","股份制银行Ⅱ","S48"),
+    "S4804":("801784","城商行Ⅱ","S48"),
+    "S4805":("801785","农商行Ⅱ","S48"),
+    "S4806":("801786","其他银行Ⅱ","S48"),
+    "S4901":("801193","证券Ⅱ","S49"),
+    "S4902":("801194","保险Ⅱ","S49"),
+    "S4903":("801191","多元金融","S49"),
+    "S5101":("801231","综合Ⅱ","S51"),
+    "S6101":("801711","水泥","S61"),
+    "S6102":("801712","玻璃玻纤","S61"),
+    "S6103":("801713","装修建材","S61"),
+    "S6201":("801721","房屋建设Ⅱ","S62"),
+    "S6202":("801722","装修装饰Ⅱ","S62"),
+    "S6203":("801723","基础建设","S62"),
+    "S6204":("801724","专业工程","S62"),
+    "S6206":("801726","工程咨询服务Ⅱ","S62"),
+    "S6301":("801731","电机Ⅱ","S63"),
+    "S6303":("801733","其他电源设备Ⅱ","S63"),
+    "S6305":("801735","光伏设备","S63"),
+    "S6306":("801736","风电设备","S63"),
+    "S6307":("801737","电池","S63"),
+    "S6308":("801738","电网设备","S63"),
+    "S6401":("801072","通用设备","S64"),
+    "S6402":("801074","专用设备","S64"),
+    "S6405":("801076","轨交设备Ⅱ","S64"),
+    "S6406":("801077","工程机械","S64"),
+    "S6407":("801078","自动化设备","S64"),
+    "S6501":("801741","航天装备Ⅱ","S65"),
+    "S6502":("801742","航空装备Ⅱ","S65"),
+    "S6503":("801743","地面兵装Ⅱ","S65"),
+    "S6504":("801744","航海装备Ⅱ","S65"),
+    "S6505":("801745","军工电子Ⅱ","S65"),
+    "S7101":("801101","计算机设备","S71"),
+    "S7103":("801103","IT服务Ⅱ","S71"),
+    "S7104":("801104","软件开发","S71"),
+    "S7204":("801764","游戏Ⅱ","S72"),
+    "S7205":("801765","广告营销","S72"),
+    "S7206":("801766","影视院线","S72"),
+    "S7207":("801767","数字媒体","S72"),
+    "S7208":("801768","社交Ⅱ","S72"),
+    "S7209":("801769","出版","S72"),
+    "S7210":("801995","电视广播Ⅱ","S72"),
+    "S7301":("801223","通信服务","S73"),
+    "S7302":("801102","通信设备","S73"),
+    "S7401":("801951","煤炭开采","S74"),
+    "S7402":("801952","焦炭Ⅱ","S74"),
+    "S7501":("801961","油气开采Ⅱ","S75"),
+    "S7502":("801962","油服工程","S75"),
+    "S7503":("801963","炼化及贸易","S75"),
+    "S7601":("801971","环境治理","S76"),
+    "S7602":("801972","环保设备Ⅱ","S76"),
+    "S7701":("801981","个护用品","S77"),
+    "S7702":("801982","化妆品","S77"),
+    "S7703":("801983","医疗美容","S77"),
+}
+
+def board_name(name):
+    # Vendors may omit the terminal level marker, but never fuzzy-match names.
+    return re.sub(r"Ⅱ$","",name) if isinstance(name,str) else None
+
+def target_board_indexes(rows,formal):
+    """Derive target parents from the existing public SW classification only."""
+    try:
+        companies=json.loads((ROOT/"data/research/company_industry_index.json").read_text(encoding="utf-8"))["companies"]
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return {}
+    out={}
+    for sym in rows:
+        item=companies.get(sym[2:],{})
+        if item.get("mapping_status")!="mapped":
+            continue
+        fine=item.get("sw_level3_name")
+        if sym in formal and formal[sym]!=fine:
+            continue
+        l1=item.get("sw_level1_code"); l2=item.get("sw_level2_code"); l3=item.get("sw_level3_code")
+        if not isinstance(l3,str) or not isinstance(l2,str) or not isinstance(l1,str) or not l3.startswith(l2) or not l2.startswith(l1):
+            continue
+        primary=SW2_INDEX.get(l2); parent=SW1_INDEX.get(l1)
+        if primary and primary[1]==item.get("sw_level2_name") and primary[2]==l1 and parent and parent[1]==item.get("sw_level1_name"):
+            out[sym]=((primary[0],primary[1],2),(parent[0],parent[1],1))
+    return out
 
 def parse_tencent_board_quotes(raw,received,wanted,today):
     out={}
@@ -558,10 +604,10 @@ def parse_tencent_board_quotes(raw,received,wanted,today):
             continue
         fields=matches[0].split("~")
         try:
-            if len(fields)<38 or fields[1]!=name or fields[2]!=sym[2:] or "BK-HY-"+str(level) not in fields:
+            if len(fields)<38 or board_name(fields[1])!=board_name(name) or fields[2]!=sym[2:] or "BK-HY-"+str(level) not in fields:
                 continue
             stamp=dt.datetime.strptime(fields[30],"%Y%m%d%H%M%S").replace(tzinfo=p.TZ)
-            if received.date().isoformat()!=today or p.classify(stamp,received)!="LIVE":
+            if received.date().isoformat()!=today or stamp.date().isoformat()!=today or p.classify(stamp,received)!="LIVE":
                 continue
             price,prev,pct,high,low,volume,amount=map(p.number,(fields[3],fields[4],fields[32],fields[33],fields[34],fields[36],fields[37]))
             if min(price,prev,high,low,volume,amount)<=0 or not low<=price<=high or abs((price/prev-1)*100-pct)>.015:
@@ -576,121 +622,42 @@ def parse_tencent_board_quotes(raw,received,wanted,today):
 def tencent_board_quotes(wanted,today):
     if not wanted:
         return {}
-    # One bounded request; only unresolved targets, never the entire industry universe.
+    # One bounded request for the relevant target indices.
     if len(wanted)>10:
         raise ValueError("TENCENT_BOARD_LIMIT")
     raw,received=p.get("https://qt.gtimg.cn/q="+",".join("pt01"+code for code,_,_ in sorted(wanted)),"gb18030")
     return parse_tencent_board_quotes(raw,received,wanted,today)
 
-def fill_tencent_board_fallback(related,industries,today):
-    pending={sym:SW_PARENT_QUOTES[industries[sym]] for sym,row in related.items()
-             if row["status"]=="UNRESOLVED" and industries.get(sym) in SW_PARENT_QUOTES}
-    if not pending:
-        return {"status":"not_needed","requested":0,"resolved":0}
-    wanted={entry for entries in pending.values() for entry in entries}
-    result=wrapped(lambda:tencent_board_quotes(wanted,today))
-    quotes=result.get("data",{})
-    resolved=0
-    for sym,entries in pending.items():
-        for code,name,level in entries:
+def resolve_board_context(rows,formal,today):
+    targets=target_board_indexes(rows,formal)
+    related={sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows}
+    errors=[]
+    requested={1:0,2:0}; resolved={1:0,2:0}
+    for level in (2,1):
+        pending={sym:entries[0 if level==2 else 1] for sym,entries in targets.items()
+                 if related[sym]["status"]=="UNRESOLVED"}
+        wanted=sorted(set(pending.values()))
+        requested[level]=len(wanted)
+        quotes={}
+        # Bounded batches only; failure of one batch does not discard others.
+        for i in range(0,len(wanted),10):
+            result=wrapped(lambda:tencent_board_quotes(set(wanted[i:i+10]),today))
+            if result["status"]=="ok":
+                quotes.update(result.get("data",{}))
+            else:
+                errors.append(result.get("error","TENCENT_BOARD_UNAVAILABLE"))
+        for sym,(code,name,lev) in pending.items():
             q=quotes.get(code)
-            if q and q.get("quality")=="LIVE" and q.get("name")==name and q.get("sw_level")==level:
-                related[sym]={"taxonomy":"tencent_SW"+str(level)+"_parent_proxy_not_SW3",
-                              "data":q,"status":"PROXY_ONLY"}
-                resolved+=1
-                break
-    return {"status":result["status"],"requested":len(pending),"resolved":resolved,
-            "error":result.get("error")}
+            if q and q.get("quality")=="LIVE" and q.get("board_code")==code and q.get("name")==name and q.get("sw_level")==lev:
+                related[sym]={"taxonomy":"tencent_SW2_parent_proxy_not_SW3" if level==2 else "tencent_SW1_parent_proxy_not_SW3",
+                              "data":q,"status":"ok" if level==2 else "PROXY_ONLY"}
+                resolved[level]+=1
+    count=resolved[1]+resolved[2]
+    status="not_needed" if not rows else ("ok" if resolved[2]==len(rows) else ("partial" if count else "failed"))
+    return {"related":related,"status":status,"error":";".join(errors) or None,
+            "coverage":{"targets":len(rows),"mapped":len(targets),"sw2_requested":requested[2],
+                        "sw2_resolved":resolved[2],"sw1_requested":requested[1],"sw1_resolved":resolved[1]}}
 
-def resolve_board_context(rows,formal,previous,indexes,today):
-    industries=target_industries(rows,formal)
-    provider={}
-    for sym,row in rows.items():
-        q=data(row["components"],"east_quote")
-        name=q.get("provider_industry")
-        if q.get("quality")=="LIVE" and isinstance(name,str) and name:
-            provider[sym]=name
-    cache=checked_board_cache(previous,today)
-    fine=set(industries.values())
-    # The broad fallback is the vendor's own live industry name. Normalize only
-    # terminal Roman levels for this fallback, never for SW3 fine matching.
-    broad={re.sub(r"[ⅠⅡⅢⅣⅤ]+$","",n).strip() for n in provider.values()}
-    seeds={**BOARD_SEEDS,**FINE_BOARD_SEEDS}
-    wanted={name:seeds.get(name) or cache.get(name,{}).get("board_code")
-            for name in sorted(fine|broad) if name}
-    unknown=[name for name in wanted if not wanted[name]]
-    discovery={"status":"not_needed","attempted":0,"matched":0}
-    # No full directory scan on each round. Discover only a bounded number of
-    # new names (fine first), then query the resulting codes in a single batch.
-    # A provider search failure never blocks the already known mappings.
-    unknown=sorted(unknown,key=lambda n:(n not in fine,n))[:4]
-    if unknown:
-        with cf.ThreadPoolExecutor(max_workers=2) as pool:
-            found=dict(zip(unknown,pool.map(lambda n:wrapped(lambda:discover_board_code(n)),unknown)))
-        for name,result in found.items():
-            if result.get("data"):
-                wanted[name]=result["data"]
-        discovery={"status":"ok" if all(x["status"]=="ok" for x in found.values()) else "partial",
-                   "attempted":len(unknown),"matched":sum(bool(x.get("data")) for x in found.values())}
-    wanted={name:code for name,code in wanted.items() if code}
-    checks=[]
-    for name in sorted(fine,key=lambda n:(n not in FINE_BOARD_SEEDS,n)):
-        code=wanted.get(name)
-        if not code:
-            continue
-        targets={sym for sym,n in industries.items() if n==name}
-        old=cache.get(name,{})
-        if old.get("board_code")==code and old.get("kind")=="member_verified" and targets.issubset(old.get("members",[])):
-            continue
-        if len(checks)<4:
-            checks.append((name,code,targets))
-    # Only fetch public member identities for uncached/new/expired classifications.
-    # No whole-industry quote scan and no member-price queries.
-    member_results={}
-    if checks:
-        with cf.ThreadPoolExecutor(max_workers=2) as pool:
-            found=pool.map(lambda item:wrapped(lambda:board_members(item[1])),checks)
-            member_results={item[0]:(item,result) for item,result in zip(checks,found)}
-    # Quote request is last so the board timestamp is as fresh as possible.
-    direct=wrapped(lambda:direct_board_quotes(wanted))
-    quotes=direct.get("data",{})
-    for name,(item,result) in member_results.items():
-        _,code,targets=item
-        if result["status"]!="ok":
-            continue
-        members=result.get("data",[])
-        if not targets.intersection(members):
-            # A successful current member list disproves an obsolete cached match.
-            cache.pop(name,None)
-        elif name in quotes and quotes[name]["board_code"]==code:
-            cache[name]={"name":name,"board_code":code,"verified_on":today,"kind":"member_verified","members":members}
-    for name in broad:
-        if name in quotes and (name not in cache or cache[name]["board_code"]!=quotes[name]["board_code"]):
-            cache[name]={"name":name,"board_code":quotes[name]["board_code"],"verified_on":today,"kind":"provider_name","members":[]}
-    related={}
-    for sym in rows:
-        n=industries.get(sym); record=cache.get(n,{})
-        quote=quotes.get(n)
-        if (quote and record.get("kind")=="member_verified" and record.get("board_code")==quote["board_code"]
-                and sym in record.get("members",[])):
-            related[sym]={"taxonomy":"eastmoney_fine_member_verified_proxy_not_SW3","data":quote,"status":"ok"}
-            continue
-        original=provider.get(sym)
-        name=re.sub(r"[ⅠⅡⅢⅣⅤ]+$","",original).strip() if original else None
-        if name in quotes:
-            related[sym]={"taxonomy":"eastmoney_proxy_not_SW3" if name==original else "eastmoney_normalized_name_proxy_not_SW3",
-                          "data":quotes[name],"status":"ok"}
-            continue
-        bank=indexes.get("sz399986",{})
-        if ("银行" in (name or "") or "银行" in (n or "")) and bank.get("status")=="ok" and bank.get("data",{}).get("quality")=="LIVE":
-            related[sym]={"taxonomy":"CSI_BANK_PROXY_NOT_SW3","data":bank["data"],"status":"PROXY_ONLY"}
-        else:
-            related[sym]={"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"}
-    fallback=fill_tencent_board_fallback(related,industries,today)
-    cache={name:item for name,item in sorted(cache.items(),key=lambda x:(x[1]["verified_on"],x[0]),reverse=True)[:BOARD_CACHE_LIMIT]}
-    return {"related":related,"tencent_fallback":fallback,"cache":cache,"direct_status":direct["status"],"discovery":discovery,
-            "member_checks":{"attempted":len(checks),"successful":sum(r["status"]=="ok" for _,r in member_results.values())},
-            "direct_error":direct.get("error")}
 
 def parse_flow_anchor(x,received,fields,stamp_field,source):
     stamp=provider_stamp(x[stamp_field])
@@ -827,7 +794,7 @@ def main():
         rows=collect(targets)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         indexes={sym:f.result() for sym,f in idxf.items()}
-        boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),previous,indexes,today))
+        boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
         activity=activityf.result()
         anchors=anchorf.result()
         breadth=breadthf.result()
@@ -887,14 +854,11 @@ def main():
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
-            "market_activity_candidate":activity,"board_source_status":board_data.get("direct_status","failed"),
-            "board_mapping_cache":board_data.get("cache",checked_board_cache(previous,today)),
-            "board_discovery":board_data.get("discovery",{"status":"failed"}),
-            "board_tencent_fallback":board_data.get("tencent_fallback",{"status":"failed"}),
-            "board_member_checks":board_data.get("member_checks",{}),
+            "market_activity_candidate":activity,"board_source_status":board_data.get("status","failed"),
+            "board_coverage":board_data.get("coverage",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
-            "board_source_error":board.get("error") or board_data.get("direct_error"),
+            "board_source_error":board.get("error") or board_data.get("error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
             "crossday_archive_status":archive_status,
             "publication_prepared_at":p.now().isoformat(),"research_only":True}
