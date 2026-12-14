@@ -113,10 +113,66 @@ class FundFlowTest(TestCase):
         def collect(code,dates,frozen,provider,quotes):
             if provider=="tencent" and code==CODES[0]:raise ValueError("network")
             return stock(code,provider)
-        with mock.patch.object(f.dt,"datetime",Clock),mock.patch.object(f,"read",return_value={"trade_date":DAY}),mock.patch.object(f.pre,"frozen_industry_rows",return_value=[{"code":c,"price":10} for c in CODES]),mock.patch.object(f.pre,"history_for",return_value={"history":[{"date":d} for d in DATES]}),mock.patch.object(f,"actual_quotes",return_value={}),mock.patch.object(f,"collect_stock",side_effect=collect):
+        with mock.patch.object(f.dt,"datetime",Clock),mock.patch.object(f,"read",return_value={"trade_date":DAY}),mock.patch.object(f.pre,"frozen_industry_rows",return_value=[{"code":c,"price":10} for c in CODES]),mock.patch.object(f.pre,"history_for",return_value={"history":[{"date":d} for d in DATES]}),mock.patch.object(f,"actual_quotes",return_value={d:{"close":10,"amount":100} for d in DATES}),mock.patch.object(f,"collect_stock",side_effect=collect):
             result=f.build(Path("."),A)
         g=result["groups"][0]
         self.assertEqual(g["provider"],"eastmoney")
         self.assertTrue(all(s["provider"]=="eastmoney" for s in g["stocks"].values()))
         self.assertEqual(g["attempts"][0]["errors"],{CODES[0]:"network"})
 
+
+    def test_shared_quote_timeout_recovers_before_fund_fallback(self):
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls,tz=None):return cls(2026,11,25,19,0,tzinfo=tz)
+        quotes={d:{"close":10,"amount":100} for d in DATES}
+        calls=[]
+        def quote(code,dates):
+            calls.append(code)
+            if code==CODES[0] and calls.count(code)==1:
+                raise f.subprocess.TimeoutExpired("quote",40)
+            return quotes
+        def collect(code,dates,frozen,provider,actual):
+            self.assertEqual(actual,quotes)
+            return stock(code,provider)
+        with mock.patch.object(f.dt,"datetime",Clock),mock.patch.object(f,"read",return_value={"trade_date":DAY}),mock.patch.object(f.pre,"frozen_industry_rows",return_value=[{"code":c,"price":10} for c in CODES]),mock.patch.object(f.pre,"history_for",return_value={"history":[{"date":d} for d in DATES]}),mock.patch.object(f,"actual_quotes",side_effect=quote),mock.patch.object(f.time,"sleep"),mock.patch.object(f,"collect_stock",side_effect=collect) as fund:
+            result=f.build(Path("."),A)
+        g=result["groups"][0]
+        self.assertEqual(g["provider"],"tencent")
+        self.assertEqual(g["status"],"VERIFIED")
+        self.assertEqual(calls.count(CODES[0]),2)
+        self.assertEqual(calls.count(CODES[1]),1)
+        self.assertEqual(calls[-1],CODES[0])
+        self.assertEqual(fund.call_count,len(CODES))
+        self.assertTrue(all(x.args[3]=="tencent" for x in fund.call_args_list))
+
+    def test_persistent_shared_quote_timeout_never_calls_fund_for_failed_stock(self):
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls,tz=None):return cls(2026,11,25,19,0,tzinfo=tz)
+        def quote(code,dates):
+            if code==CODES[0]:raise f.subprocess.TimeoutExpired("quote",40)
+            return {d:{"close":10,"amount":100} for d in dates}
+        with mock.patch.object(f.dt,"datetime",Clock),mock.patch.object(f,"read",return_value={"trade_date":DAY}),mock.patch.object(f.pre,"frozen_industry_rows",return_value=[{"code":c,"price":10} for c in CODES]),mock.patch.object(f.pre,"history_for",return_value={"history":[{"date":d} for d in DATES]}),mock.patch.object(f,"actual_quotes",side_effect=quote) as aq,mock.patch.object(f.time,"sleep"),mock.patch.object(f,"collect_stock",side_effect=lambda c,d,p,provider,q:stock(c,provider)) as fund:
+            result=f.build(Path("."),A)
+        g=result["groups"][0]
+        self.assertEqual(g["status"],"INCOMPLETE")
+        self.assertEqual(g["stocks"],{})
+        self.assertEqual(sum(x.args[0]==CODES[0] for x in aq.call_args_list),2)
+        self.assertTrue(all(x.args[0]==CODES[1] for x in fund.call_args_list))
+        self.assertEqual([a["provider"] for a in g["attempts"]],list(f.PROVIDERS))
+        for a in g["attempts"]:
+            self.assertIn("fund endpoint not called",a["errors"][CODES[0]])
+            self.assertIn("2 attempts exhausted",a["errors"][CODES[0]])
+
+    def test_incomplete_core_quotes_retry_and_older_gap_remains_allowed(self):
+        dates=["2026-11-18"]+DATES
+        inputs={CODES[0]:(dates,10)}
+        incomplete={d:{"close":10,"amount":100} for d in DATES[1:]}
+        recovered={d:{"close":10,"amount":100} for d in DATES}
+        with mock.patch.object(f,"actual_quotes",side_effect=[incomplete,recovered]) as aq,mock.patch.object(f.time,"sleep"):
+            quotes,error=f.collect_exact_quotes([CODES[0]],inputs)[CODES[0]]
+        self.assertEqual(aq.call_count,2)
+        self.assertIsNone(error)
+        self.assertEqual(quotes,recovered)
+        self.assertNotIn(dates[0],quotes)
