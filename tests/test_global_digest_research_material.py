@@ -117,6 +117,36 @@ class ResearchMaterialTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"REFERENCE_BUDGET_EXCEEDED"):
             references(out,[f"F{i}" for i in range(1,401)])
 
+    def test_calendar_precision_survives_budgeted_handoff(self):
+        s=fixture()
+        shared={"source_url":"https://example.test/calendar","observed_by_cutoff":True,
+                "adjustments_verified":False}
+        timed=dict(shared,title="Timed release",region="China",
+                   schedule_kind="published_preliminary_plan",beijing_at="2026-12-15T10:00:00+08:00")
+        dated=dict(shared,title="Customs release",region="China",
+                   schedule_kind="reprinted_annual_calendar",beijing_date="2026-12-16",
+                   time_precision="date",official_announcement_url="https://example.test/official")
+        ranged=dict(shared,title="Fed meeting",region="US",schedule_kind="official_meeting_calendar",
+                    local_start_date="2026-12-15",local_end_date="2026-12-16",
+                    timezone="America/New_York",time_precision="local_date_range",projection=False)
+        s["upcoming_schedule_candidates"]=[timed]
+        s["date_only_schedule_candidates"]=[dated,ranged,dict(dated,observed_by_cutoff=False)]
+        out=build(s)
+        rows=out["research_view"]["calendar"]
+        self.assertEqual(len(rows),3)
+        self.assertEqual(rows[0],["Timed release","2026-12-15T10:00:00+08:00","China",
+                                  "published_preliminary_plan",shared["source_url"],False])
+        self.assertIsNone(rows[1][1])
+        self.assertEqual(rows[1][6],{"beijing_date":"2026-12-16","time_precision":"date",
+                                      "official_announcement_url":"https://example.test/official"})
+        self.assertIsNone(rows[2][1])
+        self.assertEqual(rows[2][6],{"local_start_date":"2026-12-15","local_end_date":"2026-12-16",
+                                      "timezone":"America/New_York","time_precision":"local_date_range",
+                                      "projection":False})
+        self.assertEqual(out["research_budget"]["view_chars"],len(compact_json(out["research_view"])))
+        self.assertEqual(out["research_budget"]["view_chars"]+out["research_budget"]["reference_budget"]+
+                         out["research_budget"]["receipt_reserve"],HARD_LIMIT)
+
     def test_title_overflow_is_explicit_and_raw_data_survives(self):
         s=fixture()
         row=s["rss_candidates"][0]
