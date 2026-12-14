@@ -286,6 +286,52 @@ class FormalTop1Tests(unittest.TestCase):
             self.run_formal()
 
 
+    def test_review_source_preflight_and_final_share_same_contract(self):
+        f = self.f
+        valid = {"category":"B", "asof":f.day, "published_at":f.day,
+                 "url":"https://example.com/synthetic"}
+        row = self.evidence["reviews"][0]
+        row["source_materials"] = [valid.copy()]
+        code = row["code"]
+        self.assertEqual(formal.validate_review_records(
+            self.evidence, f.day, f.codes), self.evidence["reviews"])
+        self.run_formal()
+        for fields, reason in (
+            ({"published_at":None}, "published_at_missing"),
+            ({"published_at":""}, "published_at_missing"),
+            ({"published_at":"2026-12-31"}, "published_at_future"),
+            ({"asof":"2026-01-01"}, "asof_mismatch"),
+            ({"url":"http://example.com"}, "url_not_https"),
+        ):
+            with self.subTest(reason=reason):
+                row["source_materials"] = [{**valid, **fields}]
+                pattern = "INVALID_REVIEW_SOURCE:" + code + ":B:0:" + reason
+                with self.assertRaisesRegex(ValueError, pattern):
+                    formal.validate_review_records(self.evidence, f.day, f.codes)
+                with patch.object(formal.model, "price_only_decision") as evaluate:
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        self.run_formal()
+                    evaluate.assert_not_called()
+        row["source_materials"] = [valid.copy()]
+        del row["source_materials"][0]["published_at"]
+        with self.assertRaisesRegex(ValueError, "published_at_missing"):
+            formal.validate_review_records(self.evidence, f.day, f.codes)
+
+    def test_query_only_log_is_not_a_dated_source_material(self):
+        f = self.f
+        row = self.evidence["reviews"][0]
+        row["source_materials"] = [{"category":"B", "asof":f.day,
+                                    "published_at":f.day,
+                                    "url":"https://example.com/announcement"}]
+        self.f.pick["research_matrix"][row["code"]]["B"]["search_log"] = {
+            "urls":["https://example.com/directory"],
+            "window_end":f.day}
+        before = copy.deepcopy(self.evidence)
+        formal.validate_review_records(self.evidence, f.day, f.codes)
+        self.run_formal()
+        self.assertEqual(self.evidence, before)
+
+
 class PricePredictionTests(unittest.TestCase):
     def test_invalid_price_and_features_are_unavailable(self):
         from scripts import trend_buy_price_prediction as prediction
