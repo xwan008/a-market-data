@@ -96,13 +96,18 @@ def make_view(snapshot):
     # Source failures are statuses, not research items; no verbose raw errors.
     common = {
         "cutoff_at": snapshot["cutoff_at"],
-        "markets": snapshot["markets"],
-        "market_gaps": [{k: x.get(k) for k in ("key", "reason")}
-                        for x in snapshot["gaps"]],
+        "markets": {key: [row.get(k) for k in (
+            "price", "change_pct", "unit", "trade_date", "quote_at",
+            "quote_type", "provider_symbol", "provider_name", "contract_month",
+            "prior_reference_type", "source_url")]
+            for key, row in snapshot["markets"].items()},
+        "market_gaps": [[x.get("key"), x.get("reason")] for x in snapshot["gaps"]],
         "required_markets": snapshot["required_markets"],
-        "calendar": snapshot["calendar_candidates"],
+        "calendar": [[row.get(k) for k in (
+            "title", "beijing_at", "region", "schedule_kind", "source_url",
+            "adjustments_verified")] for row in snapshot["calendar_candidates"]],
         "calendar_status": snapshot["calendar_source_status"],
-        "source_status": [{k: x.get(k) for k in ("name", "scope", "status")}
+        "source_status": [[x.get(k) for k in ("name", "scope", "status")]
                           for x in snapshot["discovery_sources"]],
         "material_coverage": snapshot["material_coverage"],
         "feed_counts": dict(feed_counts),
@@ -112,18 +117,26 @@ def make_view(snapshot):
 
     def pack(limit):
         # Full titles and all original IDs survive; group labels are shared.
-        # Row: IDs, title, optional other origins, material source ID,
-        #      kind (D=description, E=excerpt, T=title only), text, related title IDs.
+        # Avoid serializing empty fields on hundreds of individual rows.
         def feed_row(item):
             m = item["material"]
             original = m.get("text") or ""
             short = shorten(original, limit)
             kind = "T" if not short else "E" if m.get("truncated") or len(short) < len(original) else "D"
-            return [item["ids"], item["title"], item["origins"][1:],
-                    item["material_id"] if short else None, kind, short, item["related"]]
+            row = [item["ids"], item["title"], kind + short]
+            extra = {}
+            if len(item["origins"]) > 1:
+                extra["o"] = item["origins"][1:]
+            if short and item["material_id"] != item["ids"][0]:
+                extra["m"] = item["material_id"]
+            if item["related"]:
+                extra["r"] = item["related"]
+            if extra:
+                row.append(extra)
+            return row
         f = {key: [feed_row(x) for x in rows] for key, rows in feed.items()}
-        h = {key: [[x["ids"], x["title"], x["origins"][1:]] for x in rows]
-             for key, rows in hot.items()}
+        h = {key: [[x["ids"], x["title"]] + ([x["origins"][1:]] if len(x["origins"]) > 1 else [])
+                   for x in rows] for key, rows in hot.items()}
         return {**common, "description_limit": limit, "feed": f, "hot": h,
                 "batch_manifest": {"feed": batch_manifest(f), "hot": batch_manifest(h)}}
 
