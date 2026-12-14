@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from global_digest_research_material import MAX_CHARS, material
 from global_digest_source_probe import parse_rss_candidates
 from global_digest_model_handoff import build
+from global_digest_research_budget import compact_json, references, attach_view, HARD_LIMIT, MAX_VIEW
 
 CUT = "2026-12-12T11:41:00+00:00"
 
@@ -62,6 +63,41 @@ class ResearchMaterialTests(unittest.TestCase):
         rows=out["current_window_feed_candidates"]
         self.assertEqual([x["source_id"] for x in rows],["fixture","second","fixture"])
         self.assertEqual([x["title"] for x in rows],["fixture title","fixture title","Another topic"])
+        self.assertEqual(out["research_budget"]["feed_unique"],2)
+        view=out["research_view"]
+        groups=[r for rows in view["feed"].values() for r in rows]
+        self.assertEqual(groups[0][0],["F1","F2"])
+        self.assertEqual(groups[1][1],"Another topic")
+        self.assertEqual(len(groups[0][5]),100)
+        self.assertEqual(set(references(out,["F1","F2"])),{"F1","F2"})
+
+    def test_adaptive_budget_keeps_titles_and_reference_ids(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        s["rss_candidates"]=[dict(row,title=f"Unique {i}",url=f"https://example.test/{i}") for i in range(400)]
+        out=build(s)
+        view=out["research_view"]
+        budget=out["research_budget"]
+        self.assertEqual(budget["status"],"OK")
+        self.assertLessEqual(budget["view_chars"],MAX_VIEW)
+        self.assertEqual(budget["view_chars"],len(compact_json(view)))
+        self.assertEqual(budget["view_chars"]+budget["reference_budget"],HARD_LIMIT)
+        rows=[r for batch in view["feed"].values() for r in batch]
+        self.assertEqual(len(rows),400)
+        self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
+        self.assertTrue(all(len(r[5])<=100 for r in rows))
+        self.assertLess(budget["description_limit"],100)
+        with self.assertRaisesRegex(ValueError,"REFERENCE_BUDGET_EXCEEDED"):
+            references(out,[f"F{i}" for i in range(1,401)])
+
+    def test_title_overflow_is_explicit_and_raw_data_survives(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        s["rss_candidates"]=[dict(row,title=f"{i}"+("完整标题"*50),url=f"https://example.test/{i}") for i in range(300)]
+        out=build(s)
+        self.assertEqual(out["research_budget"]["status"],"TITLE_BUDGET_EXCEEDED")
+        self.assertIsNone(out["research_view"])
+        self.assertEqual(len(out["current_window_feed_candidates"]),300)
 
 if __name__=="__main__":
     unittest.main()
