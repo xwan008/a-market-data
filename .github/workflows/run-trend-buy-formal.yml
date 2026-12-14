@@ -37,6 +37,7 @@ jobs:
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request
           from research_model_top1 import normalize_evidence, validate_pick
+          from run_model_top1_formal import validate_review_records
           from freeze_trend_buy_fund_flow import validate_selections
           read=lambda p:json.loads(Path(p).read_bytes())
           registry=read('research/trend_registry.json')
@@ -67,6 +68,7 @@ jobs:
                   assert 'fund_flow' in admission, 'NEW_FORMAL_RUN_REQUIRES_FROZEN_FUND_SNAPSHOT'
                   selections=evidence['top1_selection']
                   roster={g['industry_code']:g['selected_codes'] for g in admission['industries']}
+                  validate_review_records(evidence,day,(code for codes in roster.values() for code in codes))
                   picks={p['industry_code']:p for p in selections['items']}
                   assert len(picks)==len(selections['items']) and set(picks)==set(roster), 'SELECTION_GROUP_MISMATCH'
                   for industry,codes in roster.items():

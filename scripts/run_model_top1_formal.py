@@ -12,25 +12,43 @@ except ImportError:
 
 POLICY = handoff.TOP1_POLICY
 
-def generate(admission_raw, research, structure, evidence, run_id, *, protected_decisions=None):
-    evidence = model.normalize_evidence(admission_raw, evidence)
-    day = research["trade_date"]
+def validate_review_records(evidence, day, expected_codes):
+    """Validate the existing review/source contract before technical computation.
+
+    Keep the same fail-closed requirements at the final publication adapter.
+    Query-only directory records belong in research-matrix search logs, not
+    in dated source_materials. Never synthesize a missing publication date.
+    """
     model.require(evidence.get("as_of_date") == day and
                   evidence.get("explicit_no_prior_formal_or_archive_input") is True,
                   "FRESH_EVIDENCE_REQUIRED")
     reviews = evidence["reviews"]
-    expected = {c["code"] for c in research["companies"]}
+    expected = set(expected_codes)
     model.require(len(reviews) == len(expected) and {c["code"] for c in reviews} == expected,
                   "FRESH_REVIEW_SCOPE_MISMATCH")
     for review in reviews:
+        code = review["code"]
         model.require(review.get("review_evidence_date") == day and
                       review.get("transmission") in model.TRANSMISSION and
                       model.nonempty(review.get("source_review")) and
-                      model.nonempty(review.get("review_basis")), "INVALID_COMPANY_REVIEW")
-        for s in review.get("source_materials", []):
-            model.require(s.get("asof") == day and model.nonempty(s.get("published_at")) and
-                          s["published_at"][:10] <= day and str(s.get("url", "")).startswith("https://"),
-                          "INVALID_REVIEW_SOURCE")
+                      model.nonempty(review.get("review_basis")),
+                      "INVALID_COMPANY_REVIEW:" + code)
+        for i, s in enumerate(review.get("source_materials", [])):
+            context = ("INVALID_REVIEW_SOURCE:" + code + ":" +
+                       str(s.get("category", "UNKNOWN")) + ":" + str(i) + ":")
+            model.require(s.get("asof") == day, context + "asof_mismatch")
+            model.require(model.nonempty(s.get("published_at")),
+                          context + "published_at_missing")
+            model.require(s["published_at"][:10] <= day, context + "published_at_future")
+            model.require(str(s.get("url", "")).startswith("https://"),
+                          context + "url_not_https")
+    return reviews
+
+
+def generate(admission_raw, research, structure, evidence, run_id, *, protected_decisions=None):
+    evidence = model.normalize_evidence(admission_raw, evidence)
+    day = research["trade_date"]
+    reviews = validate_review_records(evidence, day, (c["code"] for c in research["companies"]))
     selections = evidence["top1_selection"]
     admission = json.loads(admission_raw)
     funds.validate_selections(admission, selections)
