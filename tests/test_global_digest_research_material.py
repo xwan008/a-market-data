@@ -8,7 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from global_digest_research_material import MAX_CHARS, material
 from global_digest_source_probe import parse_rss_candidates
-from global_digest_model_handoff import build
+from global_digest_model_handoff import build, limit_huxiu
+from global_digest_research_budget import compact_json, references, attach_view, HARD_LIMIT, MAX_VIEW
 
 CUT = "2026-12-12T11:41:00+00:00"
 
@@ -49,6 +50,28 @@ class ResearchMaterialTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"INVALID_RESEARCH_MATERIAL_LENGTH"):
             build(s)
 
+    def test_huxiu_latest_twenty_and_other_sources_unchanged(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        h=[dict(row,source_id="huxiu_rss",title=f"Huxiu {i}",url=f"https://example.test/h{i}",
+                published_at=f"2026-12-12T{(i//60)+1:02d}:{i%60:02d}:00+00:00") for i in range(30)]
+        other=[dict(row,source_id="ithome_rss",title=f"Other {i}",url=f"https://example.test/o{i}") for i in range(25)]
+        s["rss_candidates"]=h[:15]+other+h[15:]+[dict(h[-1],within_window_candidate=False)]
+        out=build(s)
+        rows=out["current_window_feed_candidates"]
+        self.assertEqual([x["title"] for x in rows if x["source_id"]=="huxiu_rss"],[f"Huxiu {i}" for i in range(10,30)])
+        self.assertEqual([x["title"] for x in rows if x["source_id"]=="ithome_rss"],[x["title"] for x in other])
+        self.assertEqual(out["source_selection"]["huxiu_rss"],{"eligible":30,"retained":20,"excluded_by_limit":10,"limit":20})
+        self.assertEqual(out["research_view"]["source_selection"],out["source_selection"])
+        self.assertEqual(limit_huxiu(h[:5])[0],h[:5])
+        # Rank by absolute publication time, not the feed's ordering or offset.
+        a=dict(h[0],published_at="2026-12-12T09:00:00+08:00")
+        b=dict(h[1],published_at="2026-12-12T01:01:00+00:00")
+        rows,stats=limit_huxiu([b,a]+h[2:])
+        self.assertEqual(stats["retained"],20)
+        self.assertNotIn(a,rows)
+        self.assertNotIn(b,rows)
+
     def test_no_full_content_fallback(self):
         item=ET.fromstring('<item xmlns:content="http://purl.org/rss/1.0/modules/content/"><content:encoded>FULL_BODY</content:encoded></item>')
         self.assertEqual(material(item,"title")["kind"],"TITLE_ONLY")
@@ -62,6 +85,76 @@ class ResearchMaterialTests(unittest.TestCase):
         rows=out["current_window_feed_candidates"]
         self.assertEqual([x["source_id"] for x in rows],["fixture","second","fixture"])
         self.assertEqual([x["title"] for x in rows],["fixture title","fixture title","Another topic"])
+        self.assertEqual(out["research_budget"]["feed_unique"],2)
+        view=out["research_view"]
+        groups=[r for rows in view["feed"].values() for r in rows]
+        self.assertEqual(groups[0][0],["F1","F2"])
+        self.assertEqual(groups[1][1],"Another topic")
+        self.assertEqual(len(groups[0][2][1:]),100)
+        self.assertEqual(set(references(out,["F1","F2"])),{"F1","F2"})
+
+    def test_adaptive_budget_keeps_titles_and_reference_ids(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        s["rss_candidates"]=[dict(row,title=f"Unique {i}",url=f"https://example.test/{i}") for i in range(400)]
+        out=build(s)
+        view=out["research_view"]
+        budget=out["research_budget"]
+        self.assertEqual(budget["status"],"OK")
+        self.assertLessEqual(budget["view_chars"],MAX_VIEW)
+        self.assertEqual(budget["view_chars"],len(compact_json(view)))
+        self.assertEqual(budget["view_chars"]+budget["reference_budget"]+budget["receipt_reserve"],HARD_LIMIT)
+        rows=[r for batch in view["feed"].values() for r in batch]
+        self.assertEqual(len(rows),400)
+        self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
+        self.assertTrue(all(len(r[2][1:])<=100 for r in rows))
+        self.assertLess(budget["description_limit"],100)
+        for kind in ("feed","hot"):
+            for group, ranges in view["batch_manifest"][kind].items():
+                source=view[kind][group]
+                self.assertEqual([i for start,end,_ in ranges for i in range(start,end)],list(range(len(source))))
+                self.assertTrue(all(end-start<=20 and size==len(compact_json(source[start:end])) for start,end,size in ranges))
+        with self.assertRaisesRegex(ValueError,"REFERENCE_BUDGET_EXCEEDED"):
+            references(out,[f"F{i}" for i in range(1,401)])
+
+    def test_calendar_precision_survives_budgeted_handoff(self):
+        s=fixture()
+        shared={"source_url":"https://example.test/calendar","observed_by_cutoff":True,
+                "adjustments_verified":False}
+        timed=dict(shared,title="Timed release",region="China",
+                   schedule_kind="published_preliminary_plan",beijing_at="2026-12-15T10:00:00+08:00")
+        dated=dict(shared,title="Customs release",region="China",
+                   schedule_kind="reprinted_annual_calendar",beijing_date="2026-12-16",
+                   time_precision="date",official_announcement_url="https://example.test/official")
+        ranged=dict(shared,title="Fed meeting",region="US",schedule_kind="official_meeting_calendar",
+                    local_start_date="2026-12-15",local_end_date="2026-12-16",
+                    timezone="America/New_York",time_precision="local_date_range",projection=False)
+        s["upcoming_schedule_candidates"]=[timed]
+        s["date_only_schedule_candidates"]=[dated,ranged,dict(dated,observed_by_cutoff=False)]
+        out=build(s)
+        rows=out["research_view"]["calendar"]
+        self.assertEqual(len(rows),3)
+        self.assertEqual(rows[0],["Timed release","2026-12-15T10:00:00+08:00","China",
+                                  "published_preliminary_plan",shared["source_url"],False])
+        self.assertIsNone(rows[1][1])
+        self.assertEqual(rows[1][6],{"beijing_date":"2026-12-16","time_precision":"date",
+                                      "official_announcement_url":"https://example.test/official"})
+        self.assertIsNone(rows[2][1])
+        self.assertEqual(rows[2][6],{"local_start_date":"2026-12-15","local_end_date":"2026-12-16",
+                                      "timezone":"America/New_York","time_precision":"local_date_range",
+                                      "projection":False})
+        self.assertEqual(out["research_budget"]["view_chars"],len(compact_json(out["research_view"])))
+        self.assertEqual(out["research_budget"]["view_chars"]+out["research_budget"]["reference_budget"]+
+                         out["research_budget"]["receipt_reserve"],HARD_LIMIT)
+
+    def test_title_overflow_is_explicit_and_raw_data_survives(self):
+        s=fixture()
+        row=s["rss_candidates"][0]
+        s["rss_candidates"]=[dict(row,title=f"{i}"+("完整标题"*50),url=f"https://example.test/{i}") for i in range(300)]
+        out=build(s)
+        self.assertEqual(out["research_budget"]["status"],"TITLE_BUDGET_EXCEEDED")
+        self.assertIsNone(out["research_view"])
+        self.assertEqual(len(out["current_window_feed_candidates"]),300)
 
 if __name__=="__main__":
     unittest.main()

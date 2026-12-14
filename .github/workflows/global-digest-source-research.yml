@@ -19,6 +19,7 @@ on:
       - 'scripts/global_digest_session_review.py'
       - 'scripts/global_digest_model_handoff.py'
       - 'scripts/global_digest_research_material.py'
+      - 'scripts/global_digest_research_budget.py'
       - 'tests/test_global_digest_research_material.py'
       - 'docs/global_digest_hybrid_research.md'
       - 'cloudflare/a-share-scheduler.js'
@@ -147,6 +148,46 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
+          if test -s research/global_digest_latest.json; then
+            PYTHONPATH=scripts python - <<'PY'
+          import json
+          from pathlib import Path
+          from global_digest_research_budget import attach_view, compact_json, references
+          from global_digest_model_handoff import limit_huxiu
+          from collections import Counter
+          d=json.loads(Path('research/global_digest_latest.json').read_text(encoding='utf-8'))
+          rows,selection=limit_huxiu(d['current_window_feed_candidates'])
+          d['current_window_feed_candidates']=rows
+          d['source_selection']=d.get('source_selection') or {'huxiu_rss':selection}
+          d['material_coverage']={'candidate_count':len(rows),'with_text':sum(bool(r['research_material']['text']) for r in rows),'by_kind':dict(Counter(r['research_material']['kind'] for r in rows))}
+          d=attach_view(d)
+          assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
+          print('SAVED_SNAPSHOT_SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
+          b=d['research_budget']; v=d['research_view']
+          assert b['status']=='OK', b
+          assert len(compact_json(v))==b['view_chars']<=42000
+          for kind, prefix, original in [('feed','F',d['current_window_feed_candidates']),('hot','H',d['domestic_topic_candidates'])]:
+              all_ids=[]
+              for key, ranges in v['batch_manifest'][kind].items():
+                  rows=v[kind][key]
+                  assert [i for a,z,_ in ranges for i in range(a,z)]==list(range(len(rows)))
+                  assert all(z-a<=20 and len(compact_json(rows[a:z]))==n for a,z,n in ranges)
+                  for row in rows:
+                      all_ids.extend(row[0])
+                      assert all(row[1]==original[int(i[1:])-1]['title' if kind=='feed' else 'title_raw'] for i in row[0])
+              assert sorted(all_ids)==sorted(prefix+str(i) for i in range(1,len(original)+1))
+          ids=[r[0][0] for rows in v['feed'].values() for r in rows][:10]
+          assert len(references(d,ids))==len(ids)
+          assert len(v['calendar'])==len(d['calendar_candidates'])
+          for packed, original in zip(v['calendar'], d['calendar_candidates']):
+              assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
+              extra=packed[6] if len(packed)>6 else {}
+              for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
+                  assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
+          print('CALENDAR_PRECISION_OK',len(v['calendar']),sum(r[1] is None for r in v['calendar']))
+          print('SAVED_SNAPSHOT_BUDGET',json.dumps(b,sort_keys=True))
+          PY
+          fi
       - name: Install existing repository requirements
         if: github.event_name == 'workflow_dispatch'
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
@@ -251,7 +292,13 @@ jobs:
           d=json.loads((root/'global_digest_handoff.json').read_text())
           s=json.loads((root/'global_digest_snapshot.json').read_text())
           rows=d['current_window_feed_candidates']
-          expected=[r for r in s['rss_candidates'] if r.get('within_window_candidate')]
+          import sys
+          sys.path.insert(0,'scripts')
+          from global_digest_model_handoff import limit_huxiu
+          expected,selection=limit_huxiu([r for r in s['rss_candidates'] if r.get('within_window_candidate')])
+          assert d['source_selection']['huxiu_rss']==selection
+          assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
+          print('SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
           assert d['schema_version']==3
           assert len(rows)==len(expected)
           assert d['cutoff_at']==s['cutoff_at']
@@ -261,6 +308,24 @@ jobs:
           assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
           assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
           assert d['material_coverage']['candidate_count']==len(rows)
+          budget=d['research_budget']; view=d['research_view']
+          assert budget['status']=='OK', budget
+          assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=42000
+          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']==50000
+          feed=[r for group in view['feed'].values() for r in group]
+          hot=[r for group in view['hot'].values() for r in group]
+          assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
+          assert sorted(i for r in hot for i in r[0])==sorted(f'H{i}' for i in range(1,len(d['domestic_topic_candidates'])+1))
+          assert all(len(r[2][1:])<=100 for r in feed)
+          assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
+          assert len(view['calendar'])==len(d['calendar_candidates'])
+          for packed, original in zip(view['calendar'], d['calendar_candidates']):
+              assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
+              extra=packed[6] if len(packed)>6 else {}
+              for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
+                  assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
+          print('CALENDAR_PRECISION_OK',len(view['calendar']),sum(r[1] is None for r in view['calendar']))
+          print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
           with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])
           print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'hotlist':len(d['domestic_topic_candidates']),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
