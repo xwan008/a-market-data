@@ -148,6 +148,30 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
+          if test -s research/global_digest_latest.json; then
+            PYTHONPATH=scripts python - <<'PY'
+          import json
+          from pathlib import Path
+          from global_digest_research_budget import attach_view, compact_json, references
+          d=attach_view(json.loads(Path('research/global_digest_latest.json').read_text(encoding='utf-8')))
+          b=d['research_budget']; v=d['research_view']
+          assert b['status']=='OK', b
+          assert len(compact_json(v))==b['view_chars']<=42000
+          for kind, prefix, original in [('feed','F',d['current_window_feed_candidates']),('hot','H',d['domestic_topic_candidates'])]:
+              all_ids=[]
+              for key, ranges in v['batch_manifest'][kind].items():
+                  rows=v[kind][key]
+                  assert [i for a,z,_ in ranges for i in range(a,z)]==list(range(len(rows)))
+                  assert all(z-a<=20 and len(compact_json(rows[a:z]))==n for a,z,n in ranges)
+                  for row in rows:
+                      all_ids.extend(row[0])
+                      assert all(row[1]==original[int(i[1:])-1]['title' if kind=='feed' else 'title_raw'] for i in row[0])
+              assert sorted(all_ids)==sorted(prefix+str(i) for i in range(1,len(original)+1))
+          ids=[r[0][0] for rows in v['feed'].values() for r in rows][:10]
+          assert len(references(d,ids))==len(ids)
+          print('SAVED_SNAPSHOT_BUDGET',json.dumps(b,sort_keys=True))
+          PY
+          fi
       - name: Install existing repository requirements
         if: github.event_name == 'workflow_dispatch'
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
@@ -265,7 +289,7 @@ jobs:
           budget=d['research_budget']; view=d['research_view']
           assert budget['status']=='OK', budget
           assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=42000
-          assert budget['view_chars']+budget['reference_budget']==50000
+          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']==50000
           feed=[r for group in view['feed'].values() for r in group]
           hot=[r for group in view['hot'].values() for r in group]
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
