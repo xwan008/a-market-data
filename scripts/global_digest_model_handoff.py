@@ -9,6 +9,18 @@ from global_digest_snapshot_research import stamp
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
 
+HUXIU_MAX_PER_EDITION = 20
+
+
+def limit_huxiu(eligible):
+    """Keep the latest eligible Huxiu rows, without changing other sources."""
+    huxiu = [(i, row) for i, row in enumerate(eligible) if row.get('source_id') == 'huxiu_rss']
+    ranked = sorted(huxiu, key=lambda pair: (-stamp(pair[1]['published_at']).timestamp(), pair[0]))
+    keep = {i for i, _ in ranked[:HUXIU_MAX_PER_EDITION]}
+    selected = [row for i, row in enumerate(eligible) if row.get('source_id') != 'huxiu_rss' or i in keep]
+    return selected, {'eligible': len(huxiu), 'retained': len(keep),
+                      'excluded_by_limit': len(huxiu) - len(keep), 'limit': HUXIU_MAX_PER_EDITION}
+
 def build(snapshot):
     markets={}; gaps=[]
     attempts={x["name"]:x for x in snapshot.get("source_attempts",[])}
@@ -61,7 +73,7 @@ def build(snapshot):
         elif extra["name"]=="baidu_hot_fallback":
             domestic.extend({"platform":"baidu",**x,"source":extra["source"],"observed_at":extra["observed_at"]} for x in extra["data"].get("items",[]))
     feeds=snapshot.get("rss_candidates",[])
-    eligible=[x for x in feeds if x.get("within_window_candidate")]
+    eligible,huxiu_selection=limit_huxiu([x for x in feeds if x.get("within_window_candidate")])
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
     published=[compact_candidate(x) for x in eligible]
@@ -71,7 +83,8 @@ def build(snapshot):
             "current_window_feed_candidates":published,
             "unverified_feed_clues":[metadata_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
-            "discovery_sources":snapshot.get("discovery_source_status",[])}
+            "discovery_sources":snapshot.get("discovery_source_status",[]),
+            "source_selection":{"huxiu_rss":huxiu_selection}}
     counts=Counter(x["research_material"]["kind"] for x in published)
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
