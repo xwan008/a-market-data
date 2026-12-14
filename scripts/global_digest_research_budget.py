@@ -1,0 +1,162 @@
+"""Deterministic, bounded model-facing view; source records stay in the same snapshot."""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from global_digest_research_material import BOUNDARY
+
+HARD_LIMIT = 50_000
+TARGET_VIEW = 40_000
+MAX_VIEW = 42_000
+MAX_DESCRIPTION = 100
+
+
+def compact_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def shorten(text, limit):
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    ends = [m.end() for m in BOUNDARY.finditer(cut)]
+    if ends and ends[-1] >= limit * .6:
+        cut = cut[:ends[-1]]
+    return cut.rstrip()
+
+
+def group_rows(rows, hot=False):
+    """Only merge exact title+URL matches, preserving every original ID and origin."""
+    groups = {}
+    seen = {}
+    counts = Counter()
+    for i, row in enumerate(rows, 1):
+        ref = ("H" if hot else "F") + str(i)
+        title = row.get("title_raw" if hot else "title") or ""
+        url = row.get("url")
+        group = (row.get("platform") or "unknown") if hot else (
+            (row.get("discovery_scope") or "unknown") + "/" +
+            (row.get("source_id") or "unknown"))
+        counts[group] += 1
+        # No URL means no safe exact duplicate identity.
+        key = (title, url) if title and url else (ref, None)
+        if key in seen:
+            item = seen[key]
+            item["ids"].append(ref)
+            if group not in item["origins"]:
+                item["origins"].append(group)
+            if not hot:
+                material = row.get("research_material") or {}
+                if len(material.get("text") or "") > len(item["material"].get("text") or ""):
+                    item["material"] = material
+                    item["material_id"] = ref
+                for k, rel in enumerate(row.get("related_news") or [], 1):
+                    entry = [ref + "." + str(k), rel["title"]]
+                    if entry not in item["related"]:
+                        item["related"].append(entry)
+            continue
+        item = {"ids": [ref], "title": title, "origins": [group]}
+        if not hot:
+            item.update(material=row.get("research_material") or {}, material_id=ref,
+                        related=[[ref + "." + str(k), rel["title"]]
+                                 for k, rel in enumerate(row.get("related_news") or [], 1)])
+        seen[key] = item
+        groups.setdefault(group, []).append(item)
+    return groups, counts
+
+
+def make_view(snapshot):
+    feed, feed_counts = group_rows(snapshot["current_window_feed_candidates"])
+    hot, hot_counts = group_rows(snapshot["domestic_topic_candidates"], hot=True)
+    feed_total = sum(feed_counts.values())
+    hot_total = sum(hot_counts.values())
+    unique_feed = sum(map(len, feed.values()))
+    unique_hot = sum(map(len, hot.values()))
+    # Market and calendar rows already carry the data needed for correct reporting.
+    # Source failures are statuses, not research items; no verbose raw errors.
+    common = {
+        "cutoff_at": snapshot["cutoff_at"],
+        "markets": snapshot["markets"],
+        "market_gaps": [{k: x.get(k) for k in ("key", "reason")}
+                        for x in snapshot["gaps"]],
+        "required_markets": snapshot["required_markets"],
+        "calendar": snapshot["calendar_candidates"],
+        "calendar_status": snapshot["calendar_source_status"],
+        "source_status": [{k: x.get(k) for k in ("name", "scope", "status")}
+                          for x in snapshot["discovery_sources"]],
+        "material_coverage": snapshot["material_coverage"],
+        "feed_counts": dict(feed_counts),
+        "hot_counts": dict(hot_counts),
+        "undated_clues": len(snapshot["unverified_feed_clues"]),
+    }
+
+    def pack(limit):
+        # Full titles and all original IDs survive; group labels are shared.
+        # Row: IDs, title, optional other origins, material source ID,
+        #      kind (D=description, E=excerpt, T=title only), text, related title IDs.
+        def feed_row(item):
+            m = item["material"]
+            original = m.get("text") or ""
+            short = shorten(original, limit)
+            kind = "T" if not short else "E" if m.get("truncated") or len(short) < len(original) else "D"
+            return [item["ids"], item["title"], item["origins"][1:],
+                    item["material_id"] if short else None, kind, short, item["related"]]
+        return {**common, "description_limit": limit,
+                "feed": {key: [feed_row(x) for x in rows] for key, rows in feed.items()},
+                "hot": {key: [[x["ids"], x["title"], x["origins"][1:]] for x in rows]
+                        for key, rows in hot.items()}}
+
+    # Find the largest cap that fits the target. Never delete a title to fit.
+    baseline = pack(0)
+    baseline_chars = len(compact_json(baseline))
+    stats = {"version": 1, "hard_limit": HARD_LIMIT, "target_view": TARGET_VIEW,
+             "max_view": MAX_VIEW, "feed_raw": feed_total, "feed_unique": unique_feed,
+             "hot_raw": hot_total, "hot_unique": unique_hot, "title_only_chars": baseline_chars}
+    if baseline_chars > MAX_VIEW:
+        return None, {**stats, "status": "TITLE_BUDGET_EXCEEDED", "view_chars": 0,
+                      "reference_budget": 0, "description_limit": 0}
+    view = baseline
+    lo, hi = 1, MAX_DESCRIPTION
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        candidate = pack(mid)
+        if len(compact_json(candidate)) <= TARGET_VIEW:
+            view = candidate
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    # Sentence-aware shortening is not strictly monotone at boundaries; the
+    # final measured size is authoritative even if another cap might fit.
+    size = len(compact_json(view))
+    assert size <= MAX_VIEW
+    return view, {**stats, "status": "OK", "view_chars": size,
+                  "reference_budget": HARD_LIMIT - size,
+                  "description_limit": view["description_limit"]}
+
+
+def attach_view(snapshot):
+    snapshot["research_view"], snapshot["research_budget"] = make_view(snapshot)
+    return snapshot
+
+
+def references(snapshot, ids):
+    """Compact selected references; IDs index original records, not dedup order."""
+    result = {}
+    for ref in dict.fromkeys(ids):
+        prefix, number = ref[0], ref[1:].split(".")
+        if prefix not in ("F", "H") or len(number) > 2 or not all(x.isdigit() and int(x) > 0 for x in number):
+            raise ValueError("INVALID_REFERENCE_ID")
+        rows = snapshot["current_window_feed_candidates" if prefix == "F" else "domestic_topic_candidates"]
+        row = rows[int(number[0])-1]
+        if len(number) == 2:
+            if prefix != "F":
+                raise ValueError("INVALID_RELATED_REFERENCE")
+            rel = row["related_news"][int(number[1])-1]
+            result[ref] = [row.get("source"), rel["url"], row.get("published_at")]
+        else:
+            result[ref] = [row.get("source"), row.get("url"),
+                           row.get("published_at") if prefix == "F" else row.get("observed_at")]
+    budget = snapshot["research_budget"]
+    if budget["status"] != "OK" or len(compact_json(result)) > budget["reference_budget"]:
+        raise ValueError("REFERENCE_BUDGET_EXCEEDED")
+    return result
