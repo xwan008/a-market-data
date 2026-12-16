@@ -19,11 +19,12 @@ except ModuleNotFoundError:
 SW3_CONTRACT = "SW3_V1"
 
 
+def blob(raw):
+    return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+
+
 def verify_close_input(registry, root):
     """Bind a new close to the exact model input or its raw audit fallback."""
-    def blob(raw):
-        return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
-
     data = root / "data/research"
     expected = registry["scan_audit"].get("source_latest_blob_sha")
     audit = (data / "sector_discovery_audit.json").read_bytes()
@@ -230,11 +231,14 @@ def main():
     parser.add_argument("--health", type=Path)
     parser.add_argument("--close-input-root", type=Path)
     args = parser.parse_args()
+    receipt = {}
     try:
-        a = json.loads(Path(args.registry).read_text(encoding="utf-8"))
-        b = json.loads(Path(args.handoff).read_text(encoding="utf-8"))
+        raw = {"registry": Path(args.registry).read_bytes(), "handoff": Path(args.handoff).read_bytes()}
+        a = json.loads(raw["registry"].decode("utf-8"))
+        b = json.loads(raw["handoff"].decode("utf-8"))
         if args.health:
-            health = json.loads(args.health.read_bytes())
+            raw["health"] = args.health.read_bytes()
+            health = json.loads(raw["health"].decode("utf-8"))
             if not isinstance(health, dict):
                 raise ValueError("INVALID_HEALTH_FILE")
         else:
@@ -244,11 +248,14 @@ def main():
             if health is None:
                 raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
             verify_close_input(a, args.close_input_root)
+            # Hash exactly the validated bytes, before transport or any re-read.
+            receipt = {f"proposed_{name}_blob_sha": blob(data) for name, data in raw.items()}
+            receipt["trade_date"] = a["trade_date"]
     except (OSError, ValueError, TypeError, KeyError) as exc:
         errors = ["input_error:" + str(exc)]
     print(json.dumps({"status": "PASS" if not errors else "BLOCKED",
                       "checks": "PREPUBLICATION",
-                      "errors": errors}, ensure_ascii=False))
+                      "errors": errors, **receipt}, ensure_ascii=False))
     return 1 if errors else 0
 
 

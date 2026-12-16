@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/validate-trend-state.yml'
+      - 'scripts/cleanup_trend_stage.py'
+      - 'tests/test_trend_stage_cleanup.py'
       - 'research/trend_handoff.json'
       - 'research/trend_health.json'
       - 'research/trend_registry.json'
@@ -30,6 +32,8 @@ on:
       - 'research/.trend-publish/draft_registry.json'
       - 'research/.trend-publish/source.json'
       - '.github/workflows/validate-trend-state.yml'
+      - 'scripts/cleanup_trend_stage.py'
+      - 'tests/test_trend_stage_cleanup.py'
       - 'scripts/industry_lifecycle.py'
       - 'scripts/render_trend_report.py'
       - 'scripts/trend_registry.py'
@@ -71,6 +75,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_trend_industry_report.py' -v
           python -m unittest discover -s tests -p 'test_trend_discovery_checkpoint.py' -v
           python -m unittest discover -s tests -p 'test_trend_publication_pair.py' -v
+          python -m unittest discover -s tests -p 'test_trend_stage_cleanup.py' -v
           python -m unittest discover -s validation -p 'test_*.py' -v
       - name: Validate source compiles
         run: python -m py_compile scripts/industry_lifecycle.py scripts/render_trend_report.py scripts/trend_registry.py scripts/trend_research_boundary.py scripts/validate_trend_state_migrations.py scripts/validate_trend_publication_pair.py scripts/validate_trend_discovery_checkpoint.py
@@ -140,6 +145,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Verify draft, compute health and assemble formal publication
+        shell: bash
         run: |
           python - <<'PY'
           import json, subprocess
@@ -172,19 +178,18 @@ jobs:
           cp /tmp/proposed-registry.json research/trend_registry.json
           cp /tmp/proposed-health.json research/trend_health.json
           cp /tmp/proposed-handoff.json research/trend_handoff.json
-          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json --close-input-root .
+          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json --close-input-root . | tee /tmp/verified-close.json
           python - <<'PY'
-          import json, subprocess
+          import json, os, subprocess
           from pathlib import Path
           d = Path("research/.trend-publish")
           source = json.loads((d / "source.json").read_text())
           def git(*args):
               return subprocess.check_output(["git", *args], text=True).strip()
-          result = dict(source, status="PASS", draft_commit=git("rev-parse", "HEAD"),
-                        trade_date=json.loads(Path("research/trend_registry.json").read_text())["trade_date"],
-                        proposed_registry_blob_sha=git("hash-object", "research/trend_registry.json"),
-                        proposed_health_blob_sha=git("hash-object", "research/trend_health.json"),
-                        proposed_handoff_blob_sha=git("hash-object", "research/trend_handoff.json"))
+          verified = json.loads(Path("/tmp/verified-close.json").read_text())
+          assert verified["status"] == "PASS"
+          result = dict(source, stage_ref=os.environ["GITHUB_REF"], draft_commit=git("rev-parse", "HEAD"))
+          result.update(verified)
           (d / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
       - name: Stage registry, health and handoff atomically and read back
