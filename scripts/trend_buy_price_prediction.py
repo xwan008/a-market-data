@@ -39,8 +39,11 @@ def predict(code, as_of_date, close, atr, features):
     if (not isinstance(features, (list, tuple)) or len(features) != len(FEATURES)
             or not all(finite(v) for v in features)):
         return dict(result, prediction_status="UNAVAILABLE", reason="INCOMPLETE_FEATURES")
-    center = clip(BETA[0] + sum(b * clip((v-m)/s, -3, 3)
-                    for v,m,s,b in zip(features, MU, SD, BETA[1:])), -2, .5)
+    # Preserve the producer's left-to-right float accumulation on every Python version.
+    adjustment = 0.0
+    for v, m, s, b in zip(features, MU, SD, BETA[1:]):
+        adjustment += b * clip((v-m)/s, -3, 3)
+    center = clip(BETA[0] + adjustment, -2, .5)
     lo,hi = close+(center-.375)*atr, close+(center+.375)*atr
     if not (finite(lo) and finite(hi) and 0 < lo < hi):
         return dict(result, prediction_status="UNAVAILABLE", reason="INVALID_PRICE_INTERVAL")

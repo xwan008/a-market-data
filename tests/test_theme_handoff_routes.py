@@ -217,12 +217,17 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertIn("if: steps.report_view.outcome == 'success'", report)
         self.assertNotIn("git push", report)
         self.assertNotIn("git add", report)
-        # All post-admission steps remain gated; result + handoff are now
-        # produced and committed as a single validated pair, not two pushes.
-        self.assertIn("run_model_top1_formal.py", formal)
-        self.assertIn("git add research/trend_buy_formal_result.json research/trend_buy_handoff.json", formal)
-        self.assertIn("TOP1_HANDOFF_SCOPE_VERIFIED", formal)
-        self.assertEqual(formal.count("git push origin HEAD:main"), 1)
+        # The validated pair has one publication entry point. Git race and
+        # exact two-file commit behavior are exercised in test_trend_buy_publication.
+        self.assertIn("run_model_top1_formal.py", production)
+        self.assertIn("from scripts.trend_buy_publication import publish_pair", production)
+        self.assertEqual(formal.count("publish_pair("), 1)
+        publish = production.index("publish_pair(")
+        self.assertLess(production.index("TOP1_HANDOFF_SCOPE_VERIFIED"), publish)
+        self.assertLess(production.index("validate_published_priority(f,e)"), publish)
+        self.assertLess(publish, production.index("FINAL_MAIN_HANDOFF_READBACK_OK"))
+        self.assertIn("for p in research/trend_buy_formal_result.json research/trend_buy_handoff.json", production)
+        self.assertNotIn("git push", formal)
         self.assertIn("validate_live_input(ROOT)", direct)
         self.assertLess(direct.index("validate_live_input(ROOT)"), direct.index("out=build("))
         self.assertIn("validate_recovery_source(previous,day,manual)", formal)
