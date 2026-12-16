@@ -48,14 +48,33 @@ jobs:
           git -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Local read-only fixture code'
           git update-ref refs/remotes/origin/main HEAD
           mkdir -p "$work/trend_buy_candidates"
-          python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"
-          test -s "$work/objective.json"
           historical_run=$(python -c 'import json; print(json.load(open("research/trend_buy_formal_result.json"))["fresh_mainline_provenance"]["github_actions_run_id"])')
           GITHUB_RUN_ID="$historical_run" python scripts/trend_buy_token_views.py --report-readback --output "$work/report.json"
           # Validate a newly frozen admission independently of the immutable
           # report pair. Only this disposable checkout receives new bytes.
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.trend_health import health_one, observation_file
+          from scripts.validate_trend_publication_pair import build_handoff, validate
+          registry=json.loads(Path('research/trend_registry.json').read_bytes())
+          path=Path('research/trend_handoff.json')
+          original=json.loads(path.read_bytes())
+          rows=[health_one(t,[]) for t in registry['trends'] if t['market_state']=='趋势确认']
+          health=observation_file(registry,{},[],rows)
+          proposed=build_handoff(registry,health)
+          assert not validate(registry,proposed,health)
+          assert [(s['trend_name'],s['industry_codes']) for s in original['signals']]==[
+              (s['trend_name'],s['industry_codes']) for s in proposed['signals']]
+          path.write_text(json.dumps(proposed,ensure_ascii=False))
+          PY
+          git add research/trend_handoff.json
+          git -c user.name=fixture -c user.email=fixture@example.invalid commit -m 'Isolated pending health input'
+          git update-ref refs/remotes/origin/main HEAD
+          python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"
+          test -s "$work/objective.json"
           python - "$work" <<'PY'
-          import copy,json,sys
+          import copy,hashlib,json,sys
           from pathlib import Path
           from scripts import trend_buy_token_views as v
           work=Path(sys.argv[1])
@@ -64,6 +83,7 @@ jobs:
           expected=copy.deepcopy(old)
           funds=expected.pop('fund_flow')
           assert expected['checks'].pop('ready_wait_unmodified') is True
+          expected['source']['confirmed_handoff_sha256']=hashlib.sha256(Path('research/trend_handoff.json').read_bytes()).hexdigest()
           assert current==expected
           current['fund_flow']=funds
           Path(v.ADMISSION).write_text(json.dumps(current,ensure_ascii=False,allow_nan=False),encoding='utf-8')
@@ -82,6 +102,8 @@ jobs:
           admission=Path(v.ADMISSION).read_bytes()
           assert v.canonical(v.restore_admission(c))==v.canonical(json.loads(admission))
           assert c['source_admission_blob']==v.blob(admission)
+          assert set(c['industry_health'])=={g['industry_code'] for g in c['admission']['industries']}
+          assert all(h['protection_status']=='待评估' for h in c['industry_health'].values())
           assert c['live_readback_verified'] and r['live_readback_verified']
           assert r['source_blobs']['formal']==v.blob(Path(v.FORMAL).read_bytes())
           for group in c['objective_groups']:

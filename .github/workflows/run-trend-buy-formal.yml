@@ -35,7 +35,7 @@ jobs:
           from validate_trend_publication_pair import validate
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
-          from trend_buy_revision import same_session_result,validate_revision,active_manual_request
+          from trend_buy_revision import same_session_result,validate_revision,active_manual_request,validate_recovery_source
           from research_model_top1 import VERSION, normalize_evidence, validate_pick, validate_priority_assessment
           from run_model_top1_formal import validate_review_records
           from freeze_trend_buy_fund_flow import validate_selections
@@ -62,7 +62,9 @@ jobs:
               assert evidence['explicit_no_prior_formal_or_archive_input'] is True
               assert evidence['top1_selection']['prompt_version']==VERSION
               previous=read('research/trend_buy_formal_result.json')
-              if same_session_result(previous,day) and previous['model_top1_selection']==evidence['top1_selection']:
+              manual=active_manual_request(previous,day)
+              validate_recovery_source(previous,day,manual)
+              if not manual and same_session_result(previous,day) and previous['model_top1_selection']==evidence['top1_selection']:
                   run='false'
                   print('EXACT_EXISTING_RESULT_NO_REPUBLICATION')
               else:
@@ -76,7 +78,6 @@ jobs:
                       validate_pick(picks[industry],codes)
                   validate_selections(admission,selections)
                   validate_priority_assessment(evidence)
-                  manual=active_manual_request(previous,day)
                   validate_revision(previous,admission,evidence,manual_request=manual)
                   run='true'
                   print('PREOPEN_FORMAL_GATE_PASSED',day,'recovery' if same_session_result(previous,day) else 'initial')

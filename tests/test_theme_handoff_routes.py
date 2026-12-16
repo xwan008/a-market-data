@@ -14,6 +14,7 @@ import intraday_focus_collector as focus
 
 def independent_route(registry, handoff):
     from scripts.industry_lifecycle import industry_route_lifecycle
+    from scripts.trend_health import health_one, observation_file, handoff_observation
     day = registry["trade_date"]
     registry["schema_version"] = 2
     registry["scan_audit"].update(sw3_lifecycle_contract="SW3_V1", active_research_contract="ACTIVE_ONLY_V1")
@@ -35,7 +36,9 @@ def independent_route(registry, handoff):
                 "d123_decision_trade_date": day if row["market_state"] == "趋势确认" else None}]}
     for signal in handoff["signals"]:
         t = next(t for t in registry["trends"] if t["trend_name"] == signal["trend_name"])
-        signal.update(market_state="趋势确认", theme_market_state=t["market_state"],
+        health = observation_file(registry, {}, [], [health_one(t, [])])
+        signal.update(theme_health=handoff_observation(t, health),
+                      market_state="趋势确认", theme_market_state=t["market_state"],
                       industry_display_names=[t["trend_name"] + " - " + n for n in signal["industry_names"]],
                       industry_lifecycles=[industry_route_lifecycle(a) for a in t["industry_assessments"] if a["industry_code"] in signal["industry_codes"]])
     return handoff, registry
@@ -80,6 +83,23 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertEqual(result["unique_industry_count"], 2)
         self.assertEqual(result["status"], "ROUTING_IDENTITY_VALIDATED")
         self.assertTrue(result["identity_only"])
+
+    def test_prescreen_rejects_missing_observation_but_accepts_pending(self):
+        from prepare_trend_buy_candidates import validate_live_input
+        h, index, registry = fixtures()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "research").mkdir()
+            (root / "data/low_risk").mkdir(parents=True)
+            (root / "research/trend_registry.json").write_text(json.dumps(registry))
+            (root / "data/low_risk/index.json").write_text(json.dumps(index))
+            path = root / "research/trend_handoff.json"
+            path.write_text(json.dumps(h))
+            self.assertEqual(validate_live_input(root)["unique_industry_count"], 2)
+            del h["signals"][0]["theme_health"]
+            path.write_text(json.dumps(h))
+            with self.assertRaisesRegex(ValueError, "incomplete_health_handoff"):
+                validate_live_input(root)
 
     def test_cross_industry_expansion_not_limited_to_initial_seed(self):
         handoff, index, registry = fixtures()
@@ -203,7 +223,9 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertIn("git add research/trend_buy_formal_result.json research/trend_buy_handoff.json", formal)
         self.assertIn("TOP1_HANDOFF_SCOPE_VERIFIED", formal)
         self.assertEqual(formal.count("git push origin HEAD:main"), 1)
-        self.assertIn("check_theme_routes(trend,index,registry)", direct)
+        self.assertIn("validate_live_input(ROOT)", direct)
+        self.assertLess(direct.index("validate_live_input(ROOT)"), direct.index("out=build("))
+        self.assertIn("validate_recovery_source(previous,day,manual)", formal)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", direct)
         # The sole collector enforces the slot gate and emits the formal research envelope itself.
         # Keep deployment boundary and readback checks; runtime behavior is tested below.

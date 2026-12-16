@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
+from scripts.validate_theme_handoff_routes import routes_by_industry
 from scripts.research_model_top1 import industry_health, normalize_evidence, validate_published_priority
 
 ADMISSION = "research/trend_buy_candidates/latest.json"
@@ -134,8 +135,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     require(len(reviews) == len(f["company_reviews"]) == len(selected)
             and set(reviews) == set(selected), "REVIEW_SCOPE_MISMATCH")
     reports = []
-    routes = {code: signal for signal in json.loads(upstream_raw)["signals"]
-              for code in signal["industry_codes"]}
+    routes = routes_by_industry(json.loads(upstream_raw)["signals"])
     for group, selection, decision in zip(groups, items, decisions):
         industry, codes = group["industry_code"], group["selected_codes"]
         require(industry == selection["industry_code"] == decision["industry_code"]
@@ -155,7 +155,9 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
         gaps = {code: cells for code, cells in gaps.items() if cells}
         candidate = decision.get("candidate")
         reports.append({
-            "industry_code": industry, "trend_name": routes[industry]["trend_name"],
+            "industry_code": industry, "trend_name": routes[industry][0]["trend_name"],
+            **({"source_themes": [s["trend_name"] for s in routes[industry]]}
+               if len(routes[industry]) > 1 else {}),
             "python_top5": group, "selection_status": selection["status"],
             "top1_code": selection["top1_code"], "selection_reason": selection["reason"],
             "candidate_status": decision.get("candidate_status"),

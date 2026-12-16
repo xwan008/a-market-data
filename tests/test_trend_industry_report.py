@@ -262,11 +262,13 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             output = Path(temp) / "assembled.json"
             handoff_output = Path(temp) / "handoff.json"
             health_output = Path(temp) / "health.json"
+            seed = Path(temp) / "previous-health.json"
+            seed.write_text(json.dumps(pending_health(previous)))
             draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
             command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
                        "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),
                        "--previous-blob-sha", sha, "--draft", str(draft_path),
-                       "--previous-health", str(Path(temp)/"absent-seed.json"),
+                       "--previous-health", str(seed),
                        "--health-output", str(health_output),
                        "--output", str(output), "--handoff-output", str(handoff_output)]
             result = subprocess.run(command, cwd=root, capture_output=True, text=True)
@@ -317,6 +319,13 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             output.unlink()
             handoff_output.unlink()
             health_output.unlink()
+            original_seed = seed.read_bytes()
+            seed.unlink()
+            blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("PREVIOUS_HEALTH_UNAVAILABLE", blocked.stdout)
+            self.assertFalse(any(path.exists() for path in (output, handoff_output, health_output)))
+            seed.write_bytes(original_seed)
             command[command.index("--previous-blob-sha") + 1] = "0" * 40
             blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertNotEqual(blocked.returncode, 0)

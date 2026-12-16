@@ -1,4 +1,5 @@
 import copy
+from scripts.research_model_top1 import git_blob_sha
 import datetime as dt
 import unittest
 from unittest.mock import patch
@@ -10,10 +11,15 @@ def pick(ind,status="INCOMPLETE",code=None):
     return {"industry_code":ind,"candidate_codes":[ind+"01"],"status":status,"top1_code":code}
 class RevisionTest(unittest.TestCase):
     def setUp(self):
+        stub = patch.object(r, "HANDOFF_PATH")
+        handoff = stub.start()
+        self.addCleanup(stub.stop)
+        handoff.read_bytes.return_value = b"frozen handoff"
         self.old=[pick("S1"),pick("S2","COMPLETE","S201")]
         self.roster=[{"industry_code":p["industry_code"],"selected_codes":p["candidate_codes"]} for p in self.old]
         self.previous={"trade_date":DAY,"model_top1_selection":{"items":self.old},"python_top5_by_industry":self.roster,
                        "company_reviews":[{"code":"S201","fact":"protected"}],"top1_decisions":[{"industry_code":"S2","top1_code":"S201"}]}
+        self.previous["fresh_mainline_provenance"]={"industry_handoff_sha":git_blob_sha(b"frozen handoff")}
         self.admission={"trade_date":DAY,"industries":self.roster,"fund_flow":{}}
         self.new={"top1_selection":{"items":[pick("S1","COMPLETE","S101"),copy.deepcopy(self.old[1])]},
                   "reviews":[{"code":"S201","fact":"protected"}]}
@@ -33,6 +39,15 @@ class RevisionTest(unittest.TestCase):
         now=t("2026-11-25T20:00:00")
         self.assertEqual(r.retryable_groups(self.previous,DAY,now),{"S1"})
         r.validate_revision(self.previous,self.admission,self.new,now)
+    def test_all_unfinished_groups_still_require_original_handoff(self):
+        self.old[1]=pick("S2")
+        now=t("2026-11-25T20:00:00")
+        self.assertEqual(r.retryable_groups(self.previous,DAY,now),{"S1","S2"})
+        for source in (None, git_blob_sha(b"revised handoff")):
+            self.previous["fresh_mainline_provenance"]["industry_handoff_sha"]=source
+            with self.assertRaisesRegex(ValueError,"REVISION_INDUSTRY_HANDOFF_CHANGED"):
+                r.validate_revision(self.previous,self.admission,self.new,now)
+
     def test_shared_source_reference_preserves_locked_group(self):
         now=t("2026-11-25T20:00:00")
         material={"category":"B","url":"https://example.com/locked"}

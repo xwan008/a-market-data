@@ -273,7 +273,7 @@ def main():
             return 1
         # Industry selection is fixed. Compute once, then project the same observations.
         health = trend_health.prepare(proposed, args.sector_audit or trend_health.AUDIT_PATH,
-                                      args.previous_health)
+                                      args.previous_health, previous_day=previous["trade_date"])
         handoff_raw = publication_handoff_bytes(build_handoff(proposed, health), previous_handoff_raw)
         errors = validate_pair(proposed, json.loads(handoff_raw), health)
         if errors:

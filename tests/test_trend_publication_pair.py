@@ -180,6 +180,55 @@ class HealthPublicationTests(unittest.TestCase):
         self.assertEqual(rows["B"]["protection_status"], "待评估")
         self.assertEqual(rows["B"]["protection_change_vs_previous_observation"], "NOT_COMPARABLE")
 
+    def test_live_route_rejects_absent_health_before_company_data(self):
+        from scripts.validate_theme_handoff_routes import check_theme_routes
+        for signal in self.handoff["signals"]:
+            del signal["theme_health"]
+        with self.assertRaisesRegex(ValueError, "incomplete_health_handoff"):
+            check_theme_routes(self.handoff, {}, self.registry)
+
+    def test_overlapping_themes_keep_sources_and_one_protection_observation(self):
+        from itertools import permutations
+        from scripts.validate_theme_handoff_routes import routes_by_industry
+        from scripts.research_model_top1 import industry_health
+        def signal(name, protection, change, core=True):
+            return {"trend_name": name, "industry_codes": ["S123456"], "theme_health": {
+                "confirmed_core_industry_codes": ["S123456"] if core else ["S234567"],
+                "episode_id": name + "#2026-12-08", "reason": name + " evidence",
+                "status": "ASSESSED" if protection != "待评估" else "INCOMPLETE_CORE_COVERAGE",
+                "protection_status": protection, "protection_change_vs_previous_observation": change}}
+        shared = [signal("C", "待评估", "NOT_COMPARABLE"), signal("A", "持有", "IMPROVED"),
+                  signal("B", "防御", "WORSENED"), signal("D", "退出", "WORSENED", False)]
+        expected = industry_health({"signals": shared})
+        for order in permutations(shared):
+            self.assertEqual(industry_health({"signals": order}), expected)
+            self.assertEqual(routes_by_industry(order)["S123456"][0]["trend_name"], "A")
+        item = expected["S123456"]
+        self.assertEqual([s["trend_name"] for s in item["sources"]], ["A","B","C","D"])
+        self.assertEqual(item["sources"][-1]["status"], "OUTSIDE_CONFIRMED_CORE")
+        self.assertEqual((item["primary_trend_name"], item["trend_name"], item["protection_status"],
+                          item["protection_change_vs_previous_observation"], item["reason"]),
+                         ("A", "B", "防御", "WORSENED", "B evidence"))
+        shared[2]["theme_health"]["protection_status"] = "持有"
+        self.assertEqual(industry_health({"signals": shared[::-1]})["S123456"]["trend_name"], "A")
+        self.assertEqual(industry_health({"signals": shared[::3]})["S123456"]["protection_status"], "待评估")
+
+    def test_invalid_or_misaligned_history_cannot_be_reset(self):
+        from scripts import trend_health
+        from pathlib import Path
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            prior = Path(d) / "prior.json"
+            baseline = trend_health.observation_file({"trade_date": "2026-12-07"}, {}, [], [])
+            for bad in ({}, dict(baseline, daily_observations=[]), dict(baseline, latest=[{}]),
+                        dict(baseline, sector_history=None), dict(baseline, trade_date="2026-12-08")):
+                prior.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, "INVALID_PREVIOUS_HEALTH"):
+                    trend_health.prepare(self.registry, Path(d)/"missing", prior, previous_day="2026-12-07")
+            prior.write_text("{")
+            with self.assertRaisesRegex(ValueError, "PREVIOUS_HEALTH_UNAVAILABLE"):
+                trend_health.prepare(self.registry, Path(d)/"missing", prior)
+
     def test_missing_auxiliary_market_data_preserves_frozen_history(self):
         from scripts import trend_health
         from pathlib import Path
@@ -187,8 +236,8 @@ class HealthPublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             previous = Path(d) / "seed.json"
             history = [{"trade_date": "2026-12-07", "industries": {}}]
-            previous.write_text(json.dumps({"schema_version": trend_health.SCHEMA,
-                                 "trade_date": "2026-12-07", "sector_history": history}))
+            baseline = trend_health.observation_file({"trade_date": "2026-12-07"}, {}, history, [])
+            previous.write_text(json.dumps(baseline))
             output = trend_health.prepare(self.registry, Path(d) / "missing.json", previous)
             self.assertEqual(output["sector_history"], history)
             proposed = build_handoff(self.registry, output)
