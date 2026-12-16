@@ -6,7 +6,7 @@
 
 | 模块 | 唯一来源 | 说明 |
 | --- | --- | --- |
-| 趋势池 | `research/trend_registry.json` | 状态、证据、失效条件与状态历史 |
+| 趋势池 | `research/trend_registry.json` | 产业阶段、市场状态、正反证据与状态历史 |
 | 优先趋势 | `research/trend_handoff.json` | 原始已发布 rank |
 | 趋势买点 | `research/trend_buy_handoff.json` | 正式 TOP1、预测买入区间及独立研究依据 |
 | 盘中监测 | `research/intraday_focus_snapshot.json` | 文件缺失或无效时显示“尚无有效监测记录”，**不会推断信号** |

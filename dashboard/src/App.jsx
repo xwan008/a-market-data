@@ -56,7 +56,7 @@ function HistoryStrip({events}){
  </div>;
 }
 function TrendInspector({item,view='all'}) {
- if(!item) return <Empty title="选择一个板块" detail="查看产业状态、支持证据与失效条件"/>;
+ if(!item) return <Empty title="选择一个板块" detail="查看产业状态、支持证据与反向证据"/>;
  const evidence=asArray(item.supporting_evidence).slice(-2).reverse();
  const contrary=asArray(item.contrary_evidence).slice(-2).reverse();
  return <div className="detail-content sector-detail-content">
@@ -65,7 +65,6 @@ function TrendInspector({item,view='all'}) {
    {view==='all'&&<div className="detail-hero"><h2>{item.trend_name}</h2><div className="detail-badges"><ResearchState value={item.market_state}/><Badge>{item.lifecycle_status}</Badge></div></div>}
    <div className="data-pair"><div><span>产业阶段</span><strong>{stageLabel(item.trend_state)}</strong></div><div><span>最近核验</span><strong>{safeText(item.last_verified_trade_date)}</strong></div></div>
    {item.trend_basis==='COMMODITY'&&item.commodity_anchor&&<div className="invalidation"><span>商品价格趋势依据 · 与观察/候选/确认同榜</span><p>{safeText(item.commodity_anchor.trend_reason)} · 报价参考 {safeText(item.commodity_anchor.trade_date)} · {safeText(item.commodity_anchor.price_basis)}</p>{String(item.commodity_anchor.source||'').startsWith('https://')&&<a href={item.commodity_anchor.source} target="_blank" rel="noopener noreferrer">查看原始来源 <ExternalLink size={12}/></a>}</div>}
-    <div className="invalidation"><span>失效观察条件</span><p>{safeText(item.invalidation_condition)}</p></div>
   </>}
   {(view==='all'||view==='history')&&<div className="detail-section"><div className="small-heading"><GitBranch size={15}/> 状态演变</div><HistoryStrip events={item.state_history}/></div>}
   {(view==='all'||view==='evidence')&&<>
