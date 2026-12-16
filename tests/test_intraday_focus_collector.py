@@ -547,3 +547,38 @@ class CompletedDailySuspensionTests(unittest.TestCase):
         self.assertEqual(self.gate(evidence),"CORE_VALID")
         self.assertEqual(self.row["daily_gap_validation"]["evidence"]["announcement_id"],"2026-048")
         self.assertEqual(len(self.row["components"]["daily"]["data"]["bars"]),30)
+
+@unittest.skipUnless(f.os.getenv("GITHUB_HEAD_REF")=="codex/intraday-minute-fallback", "temporary read-only live check")
+class MinuteLiveCheck(unittest.TestCase):
+    def test_public_endpoints(self):
+        import json, urllib.parse
+        def sample(sym,src):
+            if src.startswith("push"):
+                url="https://"+src+".eastmoney.com/api/qt/stock/trends2/get?"+urllib.parse.urlencode(dict(
+                    secid=("1." if sym.startswith("sh") else "0.")+sym[2:],ndays=1,iscr=0,ut=f.UT,
+                    fields1="f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",fields2="f51,f52,f53,f54,f55,f56,f57,f58"),safe=",")
+                raw,at=f.p.get(url,referer="https://quote.eastmoney.com/")
+                b=json.loads(raw)["data"]
+                rows=b["trends"]
+                return [at.isoformat(),b.get("code"),b.get("market"),len(rows),rows[:2],rows[119:123],rows[-2:]]
+            if src=="sina":
+                raw,at=f.p.get("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="+sym+"&scale=1&ma=no&datalen=242",referer="https://finance.sina.com.cn/")
+                rows=json.loads(raw)
+                return [at.isoformat(),len(rows),rows[-1]]
+            if src=="day":
+                raw,at=f.p.get("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+sym)
+                days=json.loads(raw)["data"][sym]["data"]
+                day=next((x for x in days if x["date"].replace("-","")==at.strftime("%Y%m%d")),None)
+                if not day: return ["NO_TODAY", [x["date"] for x in days]]
+                rows=day["data"]
+                return [at.isoformat(),len(rows),rows[:2],rows[119:123],rows[-2:]]
+            m=f.p.minute(sym)
+            return [m["received_at"],len(m["points"]),m["points"][-1]]
+        def check(src):
+            for sym in ("sh601288","sz000001"):
+                result=f.wrapped(lambda:sample(sym,src))
+                print("MIN_DATA",src,sym,result,flush=True)
+                if any(code in result.get("error","") for code in (":401",":403",":429")):
+                    break
+        with f.cf.ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(check,["push2","day","sina","tencent","push2his"]))
