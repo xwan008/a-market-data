@@ -63,7 +63,7 @@ def build_handoff(registry, health):
     }
 
 
-def validate(registry, handoff, health=None):
+def validate(registry, handoff, health=None, *, require_health=False):
     errors = []
     if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
         errors.append("schema_version_mismatch")
@@ -88,7 +88,10 @@ def validate(registry, handoff, health=None):
         return errors + ["trends_or_signals_not_list"]
     if not all(isinstance(x, dict) for x in trends + signals):
         return errors + ["trends_or_signals_invalid_items"]
-    if any("theme_health" in s for s in signals) and not all("theme_health" in s for s in signals):
+    # A frozen baseline can predate health observations. New publications and
+    # formal buy runs require one explicit observation per routed theme.
+    if ((require_health or health is not None or any("theme_health" in s for s in signals))
+            and not all("theme_health" in s for s in signals)):
         errors.append("incomplete_health_handoff")
     names = [t.get("trend_name") for t in trends]
     if len(set(names)) != len(names):
@@ -130,7 +133,7 @@ def validate(registry, handoff, health=None):
                 not isinstance(theme.get("priority_exclusion_reason"), str)
                 or len(theme["priority_exclusion_reason"].strip()) < 12):
             errors.append(f"{theme.get('trend_name')}:industry_priority_exclusion_unexplained")
-    # Eligible != selected: preserve the original 0-3 theme priority research.
+    expected_health = {}
     if health is not None:
         try:
             expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
@@ -140,8 +143,8 @@ def validate(registry, handoff, health=None):
                     or health["daily_observations"][-1] != {"trade_date": registry["trade_date"], "trends": health["latest"]}):
                 errors.append("health_publication_mismatch")
             for theme in trends:
-                if theme["market_state"] == "趋势确认":
-                    trend_health.handoff_observation(theme, health)
+                if theme["market_state"] == "趋势确认" or theme.get("in_new_position_priority") is True:
+                    expected_health[theme["trend_name"]] = trend_health.handoff_observation(theme, health)
         except (KeyError, TypeError, AttributeError, ValueError, IndexError):
             errors.append("health_publication_invalid")
     priority = [t for t in trends if t.get("in_new_position_priority") is True]
@@ -160,7 +163,7 @@ def validate(registry, handoff, health=None):
         if source is None:
             continue
         try:
-            if health is not None and signal.get("theme_health") != trend_health.handoff_observation(source, health):
+            if health is not None and signal.get("theme_health") != expected_health[name]:
                 errors.append(f"{name}:health_handoff_mismatch")
             if "theme_health" in signal:
                 trend_health.validate_observation(source, signal["theme_health"])

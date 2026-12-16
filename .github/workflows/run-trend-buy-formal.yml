@@ -43,7 +43,7 @@ jobs:
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
           day=handoff['trade_date']
-          errors=validate(registry,handoff)
+          errors=validate(registry,handoff,require_health=True)
           assert not errors,errors
           if not handoff['signals']:
               run='false'

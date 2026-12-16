@@ -98,8 +98,15 @@ def main():
     model.require(out.name not in ("trend_buy_formal_result.json","trend_buy_handoff.json"),
                   "COMPUTATION_MUST_NOT_PUBLISH")
     raw=Path(a.admission).read_bytes()
-    evidence=model.normalize_evidence(raw,read(a.evidence),
-                                      handoff=read(Path(__file__).resolve().parents[1]/"research/trend_handoff.json"))
+    if __package__:
+        from .validate_trend_publication_pair import validate
+    else:
+        from validate_trend_publication_pair import validate
+    research=Path(__file__).resolve().parents[1]/"research"
+    upstream=read(research/"trend_handoff.json")
+    errors=validate(read(research/"trend_registry.json"),upstream,require_health=True)
+    model.require(not errors,"INVALID_TREND_HANDOFF:" + ",".join(errors))
+    evidence=model.normalize_evidence(raw,read(a.evidence),handoff=upstream)
     protected={}
     if a.previous:
         try:

@@ -38,7 +38,7 @@ class PublicationPairTests(unittest.TestCase):
             theme["priority_exclusion_reason"] = "本轮模型选择不交接，保留已确认行业继续研究"
         h = build_handoff(r, pending_health(r))
         self.assertEqual(h["signals"], [])
-        self.assertEqual(validate(r, h), [])
+        self.assertEqual(validate(r, h, require_health=True), [])
         pending = r["trends"][2]
         pending["in_new_position_priority"] = True
         h = build_handoff(r, pending_health(r))
@@ -112,6 +112,14 @@ class HealthPublicationTests(unittest.TestCase):
         self.registry, _ = published()
         self.health = pending_health(self.registry)
         self.handoff = build_handoff(self.registry, self.health)
+
+    def test_buy_requires_explicit_health_even_when_all_observations_are_pending(self):
+        self.assertFalse(validate(self.registry, self.handoff, require_health=True))
+        for signal in self.handoff["signals"]:
+            del signal["theme_health"]
+        self.assertFalse(validate(self.registry, self.handoff))
+        self.assertIn("incomplete_health_handoff", validate(self.registry, self.handoff, require_health=True))
+        self.assertTrue(validate(self.registry, self.handoff, self.health))
 
     def test_mismatch_rejected_but_pending_is_valid(self):
         self.assertFalse(validate(self.registry, self.handoff, self.health))

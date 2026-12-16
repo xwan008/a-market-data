@@ -142,7 +142,8 @@ def bind_priority_health(evidence, handoff):
     for row in assessment["items"]:
         item = observations.get(by_code.get(row["code"]))
         if item is None:
-            require("theme_health" not in row and "protection_status" not in row, "PRIORITY_HEALTH_UNBOUND")
+            require(not observations and "theme_health" not in row and "protection_status" not in row,
+                    "PRIORITY_HEALTH_UNBOUND")
             continue
         require("theme_health" not in row and row.pop("protection_status", None) == item["protection_status"],
                 "PRIORITY_HEALTH_MISMATCH:" + row["code"])

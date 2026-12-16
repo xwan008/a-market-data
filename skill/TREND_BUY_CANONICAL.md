@@ -6,7 +6,7 @@
 权威职责：本文件定义执行链、程序预筛、资金采集、价格预测、跨行业优先级、发布、异常恢复和报告验证；[行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md) 唯一定义行业准入与身份映射；[模型研究协议](TREND_BUY_MODEL_TOP1_RESEARCH.md) 唯一定义研究证据、选择门槛、行业内决策优先级和模型交接格式。每轮从 main 实时读取本文件及全部引用的生效协议、程序契约、安全与发布规则；程序负责确定性计算和校验，契约冲突则阻断。
 
 ## 2. 唯一执行链
-1. 核验北京时间参考日为合法交易日；读取同一完整交易日且通过正式配对Gate的 `research/trend_handoff.json`，完整执行 [行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md)。不合格路由停止发布。
+1. 核验北京时间参考日为合法交易日；读取同一完整交易日且通过正式配对Gate的 `research/trend_handoff.json`，完整执行 [行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md)。每条信号必须携带第3.3节的 `theme_health`。路由不合格、字段缺失或身份错配时停止发布。有明确原因的待评估可正常交接。
 2. **零合格趋势可无新榜**：若本轮已完整发布且配对Gate通过的 `research/trend_handoff.json#signals=[]`，这是合法的 `NO_ELIGIBLE_CONFIRMED_TREND`，当天不启动Top5个股深研、不生成或覆盖新的 `research/trend_buy_formal_result.json` / `research/trend_buy_handoff.json`，并在19:00报告明确注明“无合格确认行业／未发布当日新买点榜”；不得重用前一日股票、伪造空公司工作集来凑TOP1或把正常空信号当成失败。若存在合格信号但数据不齐或映射不合格，则仍BLOCK，不得以空榜掩盖数据质量错误。
 3. 校验 data/low_risk/index.json、manifest和全部part，读取一次并Freeze公司working set；不得用旧行情、缺失部分或未来证据。
 4. 按第5节唯一程序预筛，由 `scripts/prepare_trend_buy_candidates.py` 生成 `research/trend_buy_candidates/latest.json`，核验 main 中同日真实Python冻结结果、`CANONICAL`预筛标识、源数据与财务SHA、原始顺序及每SW3最多五席。
