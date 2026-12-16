@@ -548,37 +548,54 @@ class CompletedDailySuspensionTests(unittest.TestCase):
         self.assertEqual(self.row["daily_gap_validation"]["evidence"]["announcement_id"],"2026-048")
         self.assertEqual(len(self.row["components"]["daily"]["data"]["bars"]),30)
 
-@unittest.skipUnless(f.os.getenv("GITHUB_HEAD_REF")=="codex/intraday-minute-fallback", "temporary read-only live check")
+@unittest.skipUnless(f.os.getenv("GITHUB_HEAD_REF")=="codex/intraday-minute-fallback", "temporary public validation")
 class MinuteLiveCheck(unittest.TestCase):
-    def test_public_endpoints(self):
-        import json, urllib.parse
+    def test_public_alignment(self):
+        import json
         def sample(sym,src):
-            if src.startswith("push"):
-                url="https://"+src+".eastmoney.com/api/qt/stock/trends2/get?"+urllib.parse.urlencode(dict(
-                    secid=("1." if sym.startswith("sh") else "0.")+sym[2:],ndays=1,iscr=0,ut=f.UT,
-                    fields1="f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",fields2="f51,f52,f53,f54,f55,f56,f57,f58"),safe=",")
-                raw,at=f.p.get(url,referer="https://quote.eastmoney.com/")
-                b=json.loads(raw)["data"]
-                rows=b["trends"]
-                return [at.isoformat(),b.get("code"),b.get("market"),len(rows),rows[:2],rows[119:123],rows[-2:]]
-            if src=="sina":
-                raw,at=f.p.get("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="+sym+"&scale=1&ma=no&datalen=242",referer="https://finance.sina.com.cn/")
-                rows=json.loads(raw)
-                return [at.isoformat(),len(rows),rows[-1]]
+            if src=="primary":
+                return f.p.minute(sym)
             if src=="day":
                 raw,at=f.p.get("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+sym)
                 days=json.loads(raw)["data"][sym]["data"]
-                day=next((x for x in days if x["date"].replace("-","")==at.strftime("%Y%m%d")),None)
-                if not day: return ["NO_TODAY", [x["date"] for x in days]]
-                rows=day["data"]
-                return [at.isoformat(),len(rows),rows[:2],rows[119:123],rows[-2:]]
-            m=f.p.minute(sym)
-            return [m["received_at"],len(m["points"]),m["points"][-1]]
-        def check(src):
-            for sym in ("sh601288","sz000001"):
-                result=f.wrapped(lambda:sample(sym,src))
-                print("MIN_DATA",src,sym,result,flush=True)
-                if any(code in result.get("error","") for code in (":401",":403",":429")):
-                    break
-        with f.cf.ThreadPoolExecutor(max_workers=3) as pool:
-            list(pool.map(check,["push2","day","sina","tencent","push2his"]))
+                day,=[x for x in days if x["date"].replace("-","")==at.strftime("%Y%m%d")]
+                block=day
+            else:
+                if src=="sina":
+                    raw,at=f.p.get("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="+sym+"&scale=1&ma=no&datalen=242",referer="https://finance.sina.com.cn/")
+                    records=[(x["day"][:16],x["close"],float(x["volume"])/100,x["amount"]) for x in json.loads(raw) if x["day"][:10]==str(at.date())]
+                else:
+                    with f.EAST_LOCK:
+                        b,at=f.east_request("stock/trends2/get",dict(secid=("1." if sym.startswith("sh") else "0.")+sym[2:],ndays=1,iscr=0,
+                            fields1="f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",fields2="f51,f52,f53,f54,f55,f56,f57,f58"))
+                    assert b["code"]==sym[2:] and b["market"]==int(sym[:2]=="sh")
+                    records=[(x[0],x[2],x[5],x[6]) for x in (row.split(",") for row in b["trends"])]
+                rows=[]
+                v=a=0
+                for stamp,price,vol,amt in records:
+                    assert stamp[:10]==str(at.date())
+                    v+=float(vol)
+                    a+=float(amt)
+                    rows.append(f"{stamp[11:].replace(':','')} {price} {v} {a:.4f}")
+                block={"date":str(at.date()),"data":rows}
+            return f.p.parse_minute(json.dumps({"data":{sym:{"data":block}}}),at,sym)
+        def check(sym):
+            with f.cf.ThreadPoolExecutor(max_workers=4) as pool:
+                tasks={src:pool.submit(f.wrapped,lambda s=src:sample(sym,s)) for src in ("primary","day","east","sina")}
+                samples={src:job.result() for src,job in tasks.items()}
+            q=f.wrapped(lambda:f.p.quote("tencent",sym))
+            def pts(k):
+                return {x["time"]:(x["price"],x["cumulative_volume_raw"],x["cumulative_amount_raw"]) for x in samples[k].get("data",{}).get("points",[])}
+            ref=pts("primary") or pts("day")
+            for src,raw in samples.items():
+                if "error" in raw:
+                    print("MIN_TEST",sym,src,raw["error"],flush=True)
+                    continue
+                m=raw["data"]
+                al=f.turnover_alignment({"minute":raw,"tencent_quote":q})
+                ps=pts(src)
+                common=ps.keys() & ref.keys()
+                diff=[round(max(abs(ps[t][i]-ref[t][i]) for t in common),4) for i in range(3)] if common else None
+                print("MIN_TEST",sym,src,m["quality"],al["reason"] or al["status"],len(ps),len(m["missing_minutes"]),min(ps),max(ps),diff, "end",ps[max(ps)],flush=True)
+        with f.cf.ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(check,["sh600066","sz002727","sh601899","sz002979","sh603025","sh603728","sh601288","sz000001"]))
