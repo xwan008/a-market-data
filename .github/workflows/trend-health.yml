@@ -1,10 +1,12 @@
-name: Refresh trend health
+name: Validate trend health and export read-only research input
 on:
   push:
     branches: [main]
     paths:
       - 'research/trend_registry.json'
       - 'research/trend_handoff.json'
+      - 'research/trend_health.json'
+      - 'scripts/render_trend_report.py'
       - 'scripts/trend_research_boundary.py'
       - 'scripts/validate_trend_publication_pair.py'
       - 'scripts/trend_health.py'
@@ -58,7 +60,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Export validated research input (independent of health)
+      - name: Verify the three files on a new close or revision
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          git fetch --depth=1 --filter=blob:none origin "$BASE_SHA"
+          if ! git diff --quiet "$BASE_SHA" HEAD -- research/trend_registry.json research/trend_handoff.json research/trend_health.json; then
+            python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json
+          fi
+      - name: Export validated research input
         run: python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-bundle /tmp/trend-active-readback
       - uses: actions/upload-artifact@v4
         with:
@@ -66,54 +77,3 @@ jobs:
           path: /tmp/trend-active-readback/
           retention-days: 14
           if-no-files-found: error
-  refresh:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-          filter: blob:none
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python -m pip install 'requests>=2.31,<3'
-      - name: Verify already published formal pair
-        run: python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json
-      - name: Rebuild objective snapshots and evaluate current close only
-        run: |
-          python scripts/trend_health.py
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          p=json.loads(Path("research/trend_health.json").read_text())
-          print("Snapshot dates:", [x["trade_date"] for x in p["sector_history"]])
-          print("Current results:", json.dumps(p["latest"], ensure_ascii=False))
-          PY
-      - name: Publish trend health file only
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/trend_health.json
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "data: refresh trend health"
-          # Never overwrite a newer formal or health input.
-          for attempt in 1 2 3; do
-            git fetch origin main --quiet
-            if ! git diff --quiet HEAD^ origin/main -- research/trend_registry.json research/trend_handoff.json data/research/sector_discovery_audit.json research/trend_health.json scripts/trend_health.py; then
-              echo "TREND_HEALTH_INPUT_CHANGED; refusing stale publish"
-              exit 1
-            fi
-            git rebase origin/main
-            if git push origin HEAD:main; then
-              git fetch origin main --quiet
-              git merge-base --is-ancestor HEAD origin/main
-              git diff --quiet HEAD origin/main -- research/trend_health.json
-              exit 0
-            fi
-          done
-          exit 1

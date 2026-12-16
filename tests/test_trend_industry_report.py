@@ -12,7 +12,7 @@ from scripts.trend_research_boundary import active_baseline, assemble, publicati
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts import trend_registry as registry_engine
 from scripts.trend_registry import validate as migration_gate
-from scripts.trend_health import health_one
+from scripts.trend_health import health_one, observation_file
 from scripts.validate_trend_publication_pair import validate as pair_gate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +39,11 @@ def published(day="2026-12-08"):
     path = ARCHIVE / day
     return (independent_snapshot(json.loads((path / "trend_registry.json").read_text("utf-8"))),
             json.loads((path / "trend_handoff.json").read_text("utf-8")))
+
+
+def pending_health(registry):
+    rows = [health_one(t, []) for t in registry["trends"] if t["market_state"] == "趋势确认"]
+    return observation_file(registry, {}, [], rows)
 
 
 def without_empty_audits(record):
@@ -70,7 +75,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(previous, untouched)
         self.assertEqual(pair_gate(previous, handoff), [])
         self.assertEqual(pair_gate(clean, handoff), [])
-        self.assertEqual(build_handoff(clean), build_handoff(previous))
+        self.assertEqual(build_handoff(clean, health), build_handoff(previous, health))
         self.assertEqual(research_input(previous, handoff), research_input(clean, handoff))
         self.assertEqual(render_report(previous, handoff, health, True),
                          render_report(clean, handoff, health, True))
@@ -97,7 +102,8 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
     def test_same_day_revision_does_not_count_empty_fields_as_changes(self):
         path = ARCHIVE / "2026-12-11"
         previous = json.loads((path / "trend_registry.json").read_text("utf-8"))
-        handoff_raw = (path / "trend_handoff.json").read_bytes()
+        health = pending_health(previous)
+        handoff_raw = json.dumps(build_handoff(previous, health), ensure_ascii=False).encode()
         revised = copy.deepcopy(previous)
         day = previous["trade_date"]
         stamp = (datetime.fromisoformat(previous["generated_at"]) + timedelta(minutes=5)).isoformat()
@@ -121,25 +127,25 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
             self.assertEqual(migration_gate(previous, revised, sha), [])
             self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
-        self.assertEqual(publication_handoff_bytes(canonical_registry(revised), handoff_raw, build_handoff),
+        self.assertEqual(publication_handoff_bytes(build_handoff(canonical_registry(revised), health), handoff_raw),
                          handoff_raw)
 
     def test_same_day_unchanged_handoff_retains_exact_bytes(self):
         registry, _ = published()
-        prior = build_handoff(registry)
+        prior = build_handoff(registry, pending_health(registry))
         raw = json.dumps(prior, ensure_ascii=False).encode("utf-8")
         revised = copy.deepcopy(registry)
         revised["generated_at"] = "2026-12-08T21:00:00+08:00"
-        self.assertEqual(publication_handoff_bytes(revised, raw, build_handoff), raw)
+        self.assertEqual(publication_handoff_bytes(build_handoff(revised, pending_health(revised)), raw), raw)
         self.assertEqual(pair_gate(revised, json.loads(raw)), [])
         # Changed priorities must generate new handoff bytes, including a legitimate empty route.
         for trend in revised["trends"]:
             trend["in_new_position_priority"] = False
-        changed = publication_handoff_bytes(revised, raw, build_handoff)
+        changed = publication_handoff_bytes(build_handoff(revised, pending_health(revised)), raw)
         self.assertNotEqual(changed, raw)
         self.assertEqual(json.loads(changed)["signals"], [])
         revised["trade_date"] = "2026-12-09"
-        self.assertNotEqual(publication_handoff_bytes(revised, raw, build_handoff), raw)
+        self.assertNotEqual(publication_handoff_bytes(build_handoff(revised, pending_health(revised)), raw), raw)
 
     def test_real_snapshot_preserves_exact_active_industry_rows(self):
         previous, handoff = published()
@@ -255,17 +261,25 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             draft_path = Path(temp) / "draft.json"
             output = Path(temp) / "assembled.json"
             handoff_output = Path(temp) / "handoff.json"
+            health_output = Path(temp) / "health.json"
             draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
             command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
                        "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),
                        "--previous-blob-sha", sha, "--draft", str(draft_path),
+                       "--previous-health", str(Path(temp)/"absent-seed.json"),
+                       "--health-output", str(health_output),
                        "--output", str(output), "--handoff-output", str(handoff_output)]
             result = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout), {"status": "PASS"})
             assembled = json.loads(output.read_text("utf-8"))
             generated_handoff = json.loads(handoff_output.read_text("utf-8"))
-            self.assertEqual(generated_handoff, handoff)
+            health = json.loads(health_output.read_bytes())
+            self.assertEqual(pair_gate(assembled, generated_handoff, health), [])
+            routes = copy.deepcopy(generated_handoff)
+            for signal in routes["signals"]:
+                self.assertEqual(signal.pop("theme_health")["protection_status"], "待评估")
+            self.assertEqual(routes, handoff)
             self.assertEqual(pair_gate(assembled, generated_handoff), [])
             self.assertEqual(render_report(assembled, generated_handoff),
                              render_report(original, handoff))
@@ -302,11 +316,13 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             self.assertIn("active_research_contract_required", pair_gate(wrong, handoff))
             output.unlink()
             handoff_output.unlink()
+            health_output.unlink()
             command[command.index("--previous-blob-sha") + 1] = "0" * 40
             blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertFalse(output.exists())
             self.assertFalse(handoff_output.exists())
+            self.assertFalse(health_output.exists())
         print("ACTIVE_ASSEMBLY_CLI_REPLAY_OK: 2026-12-07 -> 2026-12-08")
 
 

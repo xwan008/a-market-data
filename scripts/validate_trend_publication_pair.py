@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Read-only pre-publication consistency gate for complete registry + handoff.
+"""Validate published routes and the registry, health and handoff before a new publication.
 
-Invoke on both PROPOSED files before any production write. The real GitHub
+The publishing adapter always supplies all three documents. The real GitHub
 branch-update/readback stage is separate; a PASS here is not proof of a publish.
 """
 import argparse
@@ -9,8 +9,10 @@ import json
 from pathlib import Path
 
 try:
+    from scripts import trend_health
     from scripts.industry_lifecycle import industry_route_confirmed, industry_route_lifecycle, industry_review_phase
 except ModuleNotFoundError:
+    import trend_health
     from industry_lifecycle import industry_route_confirmed, industry_route_lifecycle, industry_review_phase
 
 SW3_CONTRACT = "SW3_V1"
@@ -22,8 +24,10 @@ def eligible_industries(theme):
             if industry_route_confirmed(row)]
 
 
-def build_handoff(registry):
+def build_handoff(registry, health):
     """Serialize the model's ordered priority decisions; never rank or research."""
+    if registry["trade_date"] != health["trade_date"]:
+        raise ValueError("HEALTH_HANDOFF_DATE_MISMATCH")
     signals = []
     for theme in registry["trends"]:
         if theme.get("in_new_position_priority") is not True:
@@ -47,6 +51,7 @@ def build_handoff(registry):
             "theme_market_state": theme["market_state"],
             "industry_display_names": [name + " - " + label for label in names],
             "industry_lifecycles": lifecycles,
+            "theme_health": trend_health.handoff_observation(theme, health),
         })
     return {
         "schema_version": 1,
@@ -58,7 +63,7 @@ def build_handoff(registry):
     }
 
 
-def validate(registry, handoff):
+def validate(registry, handoff, health=None):
     errors = []
     if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
         errors.append("schema_version_mismatch")
@@ -83,6 +88,8 @@ def validate(registry, handoff):
         return errors + ["trends_or_signals_not_list"]
     if not all(isinstance(x, dict) for x in trends + signals):
         return errors + ["trends_or_signals_invalid_items"]
+    if any("theme_health" in s for s in signals) and not all("theme_health" in s for s in signals):
+        errors.append("incomplete_health_handoff")
     names = [t.get("trend_name") for t in trends]
     if len(set(names)) != len(names):
         errors.append("duplicate_registry_trend")
@@ -124,6 +131,19 @@ def validate(registry, handoff):
                 or len(theme["priority_exclusion_reason"].strip()) < 12):
             errors.append(f"{theme.get('trend_name')}:industry_priority_exclusion_unexplained")
     # Eligible != selected: preserve the original 0-3 theme priority research.
+    if health is not None:
+        try:
+            expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
+            if (health["trade_date"] != registry["trade_date"] or health["schema_version"] != trend_health.SCHEMA
+                    or health["status"] != "FORMAL_AUXILIARY_NON_BINDING"
+                    or [r["episode_id"] for r in health["latest"]] != expected_ids
+                    or health["daily_observations"][-1] != {"trade_date": registry["trade_date"], "trends": health["latest"]}):
+                errors.append("health_publication_mismatch")
+            for theme in trends:
+                if theme["market_state"] == "趋势确认":
+                    trend_health.handoff_observation(theme, health)
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError):
+            errors.append("health_publication_invalid")
     priority = [t for t in trends if t.get("in_new_position_priority") is True]
     actual = [s.get("trend_name") for s in signals]
     expected = [t.get("trend_name") for t in priority]
@@ -139,6 +159,13 @@ def validate(registry, handoff):
             errors.append(f"{name}:nonsequential_rank")
         if source is None:
             continue
+        try:
+            if health is not None and signal.get("theme_health") != trend_health.handoff_observation(source, health):
+                errors.append(f"{name}:health_handoff_mismatch")
+            if "theme_health" in signal:
+                trend_health.validate_observation(source, signal["theme_health"])
+        except (KeyError, TypeError, AttributeError, ValueError):
+            errors.append(f"{name}:invalid_health_handoff")
         if signal.get("theme_market_state") != source.get("market_state"):
             errors.append(f"{name}:theme_market_state_mismatch")
         if signal.get("market_state") != "趋势确认":
@@ -175,11 +202,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", required=True)
     parser.add_argument("--handoff", required=True)
+    parser.add_argument("--health", type=Path)
     args = parser.parse_args()
     try:
         a = json.loads(Path(args.registry).read_text(encoding="utf-8"))
         b = json.loads(Path(args.handoff).read_text(encoding="utf-8"))
-        errors = validate(a, b)
+        if args.health:
+            health = json.loads(args.health.read_bytes())
+            if not isinstance(health, dict):
+                raise ValueError("INVALID_HEALTH_FILE")
+        else:
+            health = None
+        errors = validate(a, b, health)
     except (OSError, ValueError, TypeError) as exc:
         errors = ["input_error:" + str(exc)]
     print(json.dumps({"status": "PASS" if not errors else "BLOCKED",

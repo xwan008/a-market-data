@@ -98,7 +98,8 @@ def main():
     model.require(out.name not in ("trend_buy_formal_result.json","trend_buy_handoff.json"),
                   "COMPUTATION_MUST_NOT_PUBLISH")
     raw=Path(a.admission).read_bytes()
-    evidence=model.normalize_evidence(raw,read(a.evidence))
+    evidence=model.normalize_evidence(raw,read(a.evidence),
+                                      handoff=read(Path(__file__).resolve().parents[1]/"research/trend_handoff.json"))
     protected={}
     if a.previous:
         try:

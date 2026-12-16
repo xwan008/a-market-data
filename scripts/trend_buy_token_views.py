@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
-from scripts.research_model_top1 import normalize_evidence, validate_published_priority
+from scripts.research_model_top1 import industry_health, normalize_evidence, validate_published_priority
 
 ADMISSION = "research/trend_buy_candidates/latest.json"
 EVIDENCE = "research/trend_buy_company_reviews/latest.json"
@@ -101,7 +101,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     Production would call it only after existing successful byte-wise readback.
     """
     f, h, a, e = map(json.loads, (formal_raw, handoff_raw, admission_raw, evidence_raw))
-    e = normalize_evidence(admission_raw, e)
+    e = normalize_evidence(admission_raw, e, handoff=json.loads(upstream_raw))
     sha = blob(formal_raw)
     require(canonical(handoff.project(f, sha)) == canonical(h), "HANDOFF_PROJECTION_MISMATCH")
     provenance = f["fresh_mainline_provenance"]
@@ -250,7 +250,8 @@ def checked_main_bytes(paths):
 
 
 def candidate_readback(snapshot, run_id):
-    published, observed, raw = checked_main_bytes([ADMISSION])
+    upstream = "research/trend_handoff.json"
+    published, observed, raw = checked_main_bytes([ADMISSION, upstream])
     admission = json.loads(raw[ADMISSION])
     groups = validate_objective(snapshot, admission)
     # Refuse a rebased view if its underlying objective inputs changed.
@@ -258,7 +259,10 @@ def candidate_readback(snapshot, run_id):
                            "data/shards","data/history_shards","data/low_risk",
                            "data/research/core_profit_refresh_latest.json",
                            "research/trend_handoff.json","scripts"],cwd=ROOT)
+    require(admission["source"]["confirmed_handoff_sha256"] == hashlib.sha256(raw[upstream]).hexdigest(),
+            "HEALTH_HANDOFF_SOURCE_MISMATCH")
     return {**fund_view(raw[ADMISSION]), "objective_groups":groups,
+            "industry_health":industry_health(json.loads(raw[upstream])),
             "input_commit":snapshot["input_commit"],"published_commit":published,
             "readback_commit":observed,"actions_run_id":str(run_id),
             "trade_date":admission["trade_date"],"live_readback_verified":True}

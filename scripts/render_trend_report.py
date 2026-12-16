@@ -100,7 +100,7 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
                  and ((row.get("status") == "ASSESSED" and status != "待评估"
                        and bool(names) and bool(row.get("protection_reason")))
                       or (row.get("status") in {"NO_CONFIRMED_CORE_SW3", "INSUFFICIENT_HISTORY",
-                                                "INCOMPLETE_CORE_COVERAGE"}
+                                                "INCOMPLETE_CORE_COVERAGE", "TREND_HEALTH_UNAVAILABLE"}
                           and status == "待评估" and bool(row.get("reason")))))
         if not valid:
             missing = True
@@ -181,7 +181,7 @@ def export_research_bundle(registry_path, handoff_path, destination):
     (runtime / "trend_registry.json").write_bytes(registry_raw)
     (runtime / "trend_handoff.json").write_bytes(handoff_raw)
     for name in ("render_trend_report.py", "industry_lifecycle.py",
-                 "trend_research_boundary.py", "trend_registry.py",
+                 "trend_research_boundary.py", "trend_registry.py", "trend_health.py",
                  "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
         shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
     (destination / "active_industry_input.json").write_text(
@@ -200,8 +200,8 @@ def main():
     parser.add_argument("--handoff", required=True, type=Path)
     parser.add_argument("--research-input", action="store_true")
     parser.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
-    parser.add_argument("--health", type=Path, help="Read-only auxiliary file after formal pair publication")
-    parser.add_argument("--health-verified", action="store_true", help="Caller verified workflow success and exact input revision")
+    parser.add_argument("--health", type=Path, help="Health from the same verified publication")
+    parser.add_argument("--health-verified", action="store_true", help="Caller verified the published files and exact input revision")
     parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
     args = parser.parse_args()
     if args.research_bundle:
@@ -217,6 +217,9 @@ def main():
         if args.health and args.health_verified:
             try:
                 health = json.loads(args.health.read_text("utf-8"))
+                if not isinstance(health, dict) or validate(registry, handoff, health):
+                    health = None
+                    reason = "健康度与正式交接不匹配"
             except (OSError, ValueError) as exc:
                 reason = f"保护文件读取失败：{exc}"
         print(render_report(registry, handoff, health,

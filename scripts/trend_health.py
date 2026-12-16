@@ -1,16 +1,10 @@
-#!/usr/bin/env python3
-"""Read-only, formal auxiliary trend-health observations for *confirmed* A-share themes.
-
-This is NOT trend discovery, formal state migration or a trading signal.
-Inputs must be a published, matching-date registry + sector audit. Historical metrics use frozen as-of audits and isolated historical snapshots.
+"""Compute one close's trend health from locked themes and completed observations.
+No publication, industry selection or trade decisions.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import math
-import os
-import tempfile
 import subprocess
 import sys
 from datetime import date
@@ -183,6 +177,13 @@ def recover_history(day):
     return sorted(recovered, key=lambda x: x["trade_date"])
 
 
+def confirmed_core_codes(theme):
+    confirmed = {x.get("industry_code") for x in theme.get("industry_assessments", [])
+                 if x.get("market_state") == "趋势确认"}
+    core = theme.get("confirmation_audit", {}).get("core_industry_codes") or theme.get("industry_codes") or []
+    return sorted(set(core) & confirmed)
+
+
 def health_one(theme, snapshots, required_dates=None):
     """At least 4 ordered as-of trading-day observations, same confirmed core set."""
     name = theme.get("trend_name") or theme.get("episode_id")
@@ -195,10 +196,7 @@ def health_one(theme, snapshots, required_dates=None):
     if theme.get("trend_basis", "A_SHARE") != "A_SHARE":
         return {**base, "health": "未评估", "status": "COMMODITY_FIRST_ANCHOR",
                 "reason": "商品第一锚需要自身多日价格和供需证据；A股扩散不得替代商品趋势健康度。"}
-    confirmed = {x.get("industry_code") for x in theme.get("industry_assessments", [])
-                 if x.get("market_state") == "趋势确认"}
-    core = theme.get("confirmation_audit", {}).get("core_industry_codes") or theme.get("industry_codes") or []
-    codes = sorted(set(core) & confirmed)
+    codes = confirmed_core_codes(theme)
     base["confirmed_core_industry_codes"] = codes
     if not codes:
         return {**base, "health": "未评估", "status": "NO_CONFIRMED_CORE_SW3",
@@ -297,6 +295,11 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     for t in registry["trends"]:
         if t.get("market_state") == "趋势确认":
             observations.append(health_one(t, history, required_dates))
+    return observation_file(registry, previous, history, observations)
+
+
+def observation_file(registry, previous, history, observations):
+    day = registry["trade_date"]
     prev_observations = [x for x in previous.get("daily_observations", [])
                          if x.get("trade_date") != day and x.get("trade_date") < day]
     prev_by_episode = {}
@@ -320,7 +323,7 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     return {
         "schema_version": SCHEMA, "trade_date": day,
         "status": "FORMAL_AUXILIARY_NON_BINDING",
-        "disclaimer": "正式辅助研究指标；无趋势确认/降级/退出及个股买卖权限，不参与正式Gate与handoff。",
+        "disclaimer": "正式辅助研究指标；无趋势确认/降级/退出及个股买卖权限，不改变行业资格，仅供保护提示和跨行业比较。",
         "input_sources": {"formal_registry": "research/trend_registry.json",
                           "sector_audit": "data/research/sector_discovery_audit.json"},
         "parameters": {"relative_recent_max_pp": 0.75, "relative_deterioration_min_pp": 1.5,
@@ -332,34 +335,93 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", default="research/trend_registry.json")
-    parser.add_argument("--sector", default="data/research/sector_discovery_audit.json")
-    parser.add_argument("--output", default="research/trend_health.json")
-    parser.add_argument("--dry-run", action="store_true", help="print results, write nothing")
-    args = parser.parse_args()
-    destination = Path(args.output)
-    previous = read(destination) if destination.exists() else None
-    registry, sector = read(args.registry), read(args.sector)
-    recovered = recover_history(registry["trade_date"])
-    result = build(registry, sector, previous, recovered, require_sessions=True)
-    if args.dry_run:
-        print(json.dumps({"trade_date": result["trade_date"], "latest": result["latest"]}, ensure_ascii=False, indent=2))
-        return
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=destination.parent,
-                                     prefix=".trend-health-", suffix=".tmp", delete=False) as out:
-        temp_name = out.name
-        json.dump(result, out, ensure_ascii=False, indent=2)
-        out.write("\n")
+def prepare(registry, sector_path, previous_path):
+    """Compute from the locked registry before assembling any downstream route."""
+    day = registry["trade_date"]
+    previous = read(previous_path) if Path(previous_path).exists() else {}
+    # Bad history must not be silently overwritten or let a future session leak in.
+    if (not isinstance(previous, dict) or (previous and previous.get("schema_version") != SCHEMA)
+            or previous.get("trade_date", day) > day):
+        raise ValueError("INVALID_PREVIOUS_HEALTH")
     try:
-        os.replace(temp_name, destination)
-    finally:
-        if os.path.exists(temp_name):
-            os.unlink(temp_name)
-    print("TREND_HEALTH_OK", result["trade_date"], len(result["latest"]))
+        sector = read(sector_path)
+        if not isinstance(sector, dict) or sector.get("trade_date") != day:
+            raise ValueError("HEALTH_DATE_MISMATCH")
+        required = expected_sessions(sector)[-4:]
+        if not fresh_snapshot(sector)["industries"]:
+            raise ValueError("HEALTH_METRICS_UNAVAILABLE")
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        print("TREND_HEALTH_UNAVAILABLE", type(exc).__name__, file=sys.stderr)
+        history = [x for x in previous.get("sector_history", []) if x["trade_date"] < day]
+        rows = []
+        for theme in registry["trends"]:
+            if theme["market_state"] != "趋势确认":
+                continue
+            row = health_one(theme, [])
+            if row["status"] == "INSUFFICIENT_HISTORY":
+                row.update(status="TREND_HEALTH_UNAVAILABLE", health="未评估",
+                           reason="当日行业行情缺失、日期不符或指标无法核验。")
+            rows.append(row)
+        return observation_file(registry, previous, history, rows)
+    # Reuse already frozen sessions. Only try to recover gaps from earlier commits.
+    available = {x["trade_date"] for x in previous.get("sector_history", [])}
+    recovered = None
+    if set(required[:-1]) - available:
+        try:
+            recovered = recover_history(day)
+        except (OSError, ValueError, KeyError, TypeError, ImportError, subprocess.CalledProcessError) as exc:
+            print("TREND_HEALTH_HISTORY_GAP", type(exc).__name__, file=sys.stderr)
+    return build(registry, sector, previous, recovered, require_sessions=True)
 
 
-if __name__ == "__main__":
-    main()
+def handoff_observation(theme, health):
+    """A theme observation has an explicit scope. Never apply it to other industries."""
+    episode = theme["episode_id"]
+    if theme["market_state"] != "趋势确认":
+        return {"episode_id": episode, "confirmed_core_industry_codes": [],
+                "status": "THEME_NOT_CONFIRMED", "health": "未评估",
+                "protection_status": "待评估", "protection_change_vs_previous_observation": "NOT_COMPARABLE",
+                "reason": "主题尚未确认，已确认的子行业单独比较。"}
+    rows = [x for x in health["latest"] if x["episode_id"] == episode]
+    if len(rows) != 1 or rows[0]["trend_name"] != theme["trend_name"]:
+        raise ValueError("HEALTH_THEME_MISMATCH")
+    row = rows[0]
+    codes = confirmed_core_codes(theme) if theme.get("trend_basis", "A_SHARE") == "A_SHARE" else []
+    if (row.get("confirmed_core_industry_codes", []) != codes
+            or row.get("formal_market_state") != "趋势确认"
+            or row.get("role") != "NON_BINDING_RESEARCH"
+            or any(row.get(k) is not False for k in ("market_invalidation",
+                   "new_position_eligibility_changed", "protection_is_trade_instruction"))):
+        raise ValueError("HEALTH_SCOPE_MISMATCH")
+    item = {k: row[k] for k in ("episode_id", "status", "health", "protection_status",
+                                "protection_change_vs_previous_observation")}
+    item["confirmed_core_industry_codes"] = codes
+    item["reason"] = row.get("protection_reason") or row.get("reason")
+    validate_observation(theme, item)
+    return item
+
+
+def validate_observation(theme, item):
+    confirmed = theme["market_state"] == "趋势确认"
+    stock_theme = theme.get("trend_basis", "A_SHARE") == "A_SHARE"
+    codes = confirmed_core_codes(theme) if confirmed and stock_theme else []
+    if (not isinstance(item, dict) or item.get("episode_id") != theme["episode_id"]
+            or item.get("confirmed_core_industry_codes") != codes
+            or not isinstance(item.get("reason"), str) or not item["reason"].strip()):
+        raise ValueError("HEALTH_OBSERVATION_IDENTITY")
+    status = item.get("status")
+    change = item.get("protection_change_vs_previous_observation")
+    if status == "ASSESSED":
+        if (not codes or item.get("health") not in LABELS.values()
+                or item.get("protection_status") not in PROTECTION_RANK
+                or change not in ("IMPROVED", "UNCHANGED", "WORSENED", "NOT_COMPARABLE")):
+            raise ValueError("INVALID_ASSESSED_HEALTH")
+        return
+    allowed = (("THEME_NOT_CONFIRMED",) if not confirmed else
+               ("COMMODITY_FIRST_ANCHOR",) if not stock_theme else
+               ("NO_CONFIRMED_CORE_SW3",) if not codes else
+               ("INSUFFICIENT_HISTORY", "INCOMPLETE_CORE_COVERAGE", "TREND_HEALTH_UNAVAILABLE"))
+    if (status not in allowed or item.get("protection_status") != "待评估"
+            or item.get("health") != ("待积累" if status == "INSUFFICIENT_HISTORY" else "未评估")
+            or change != "NOT_COMPARABLE"):
+        raise ValueError("INVALID_PENDING_HEALTH")
