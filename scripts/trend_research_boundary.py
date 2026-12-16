@@ -20,22 +20,8 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
-# Shared schema for the active research view and the assembled theme records.
-# Keep the complete nested evidence and audit structures for validation.
-THEME_FIELDS = frozenset({
-    "episode_id", "trend_name", "first_seen_trade_date", "last_verified_trade_date",
-    "trend_state", "market_state", "trend_basis", "commodity_anchor", "lifecycle_status",
-    "industry_codes", "industry_names", "industry_assessments",
-    "supporting_evidence", "contrary_evidence", "confirmation_audit", "change_reason",
-    "initial_discovery_basis", "discovery_source", "d123_trigger_evidence",
-    "d123_trigger_trade_date", "d123_stage", "d123_decision", "d123_decision_trade_date",
-    "surge_followup", "state_history", "in_new_position_priority", "priority_rank",
-    "priority_exclusion_reason", "backfill_audit", "d123_backfill_audit",
-})
-
-
 def canonical_registry(registry):
-    """Project the formal theme schema on a copy of the source ledger."""
+    """Copy the ledger, omitting only empty audit slots."""
     result = copy.deepcopy(registry)
 
     def omit_empty(record):
@@ -49,8 +35,6 @@ def canonical_registry(registry):
     for theme in result["trends"]:
         if not isinstance(theme, dict):
             continue
-        for field in theme.keys() - THEME_FIELDS:
-            del theme[field]
         omit_empty(theme)
         rows = theme.get("industry_assessments")
         if not isinstance(rows, list):
