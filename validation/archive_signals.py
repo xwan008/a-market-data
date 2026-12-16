@@ -8,11 +8,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from validate_trend_publication_pair import validate, verify_close_input
+
 SOURCE = {
     "trend_registry.json": "research/trend_registry.json",
     "trend_handoff.json": "research/trend_handoff.json",
@@ -74,7 +78,8 @@ def archive(requested_date: str | None = None) -> str:
     originals = {}
     for name, relpath in SOURCE.items():
         path = ROOT / relpath
-        originals[name] = (path.read_bytes(), load(path))
+        raw = path.read_bytes()
+        originals[name] = (raw, json.loads(raw))
         if originals[name][1].get("trade_date") != trade_date:
             print("VALIDATION_WAIT_FOR_SAME_DAY_RESEARCH", name, trade_date)
             return "waiting"
@@ -90,18 +95,22 @@ def archive(requested_date: str | None = None) -> str:
     if trend_handoff.get("result_kind") != "a_share_trend_handoff":
         raise ValueError("TREND_HANDOFF_KIND_MISMATCH")
 
-    import sys
-    sys.path.insert(0,str(ROOT/"scripts"))
-    from validate_trend_publication_pair import validate
-    errors = validate(registry, trend_handoff)
+    health_path = "research/trend_health.json"
+    health_raw = (ROOT / health_path).read_bytes()
+    health = json.loads(health_raw)
+    if not isinstance(health, dict):
+        raise ValueError("INVALID_HEALTH_FILE")
+    errors = validate(registry, trend_handoff, health, require_health=True)
     if errors:
         raise ValueError("VALIDATION_SECTOR_PAIR_MISMATCH:" + ",".join(errors))
+    verify_close_input(registry, ROOT)
     universe = frozen_universe(registry, trade_date)
     metadata = {
         "schema_version": 1,
         "trade_date": trade_date,
         "archived_at": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
         "archive_policy": "immutable_point_in_time_after_close",
+        "verified_health_blob_sha": sha_blob(health_raw),
         "constituents_frozen_at_archive": True,
         "sources": {
             name: {"path": rel, "git_blob_sha": sha_blob(originals[name][0])}
