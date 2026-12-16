@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
-from scripts.research_model_top1 import normalize_evidence
+from scripts.research_model_top1 import normalize_evidence, validate_published_priority
 
 ADMISSION = "research/trend_buy_candidates/latest.json"
 EVIDENCE = "research/trend_buy_company_reviews/latest.json"
@@ -177,7 +177,10 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
         })
     require(f["publication_audit"] and all(v is True for v in f["publication_audit"].values()),
             "PUBLICATION_AUDIT_NOT_PASSED")
-    return {"format": "trend_buy_report_view_v1",
+    # Historical pairs without a comparison are read as published, never backfilled.
+    if "priority_assessment" in e or "cross_industry_priority" in f:
+        validate_published_priority(f, e)
+    view = {"format": "trend_buy_report_view_v1",
             "trade_date": day, "run_id": f["run_id"], "selection_policy": f["selection_policy"],
             "actions_run_id": provenance["github_actions_run_id"],
             "source_blobs": {"formal": sha, "handoff": blob(handoff_raw), **sources},
@@ -186,6 +189,9 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
             "publication_audit": f["publication_audit"],
             "groups": reports, "monitoring_codes": [x["code"] for x in h["items"]],
             "revision": {k: f[k] for k in ("manual_full_rerun", "preopen_recovery") if k in f}}
+    if "cross_industry_priority" in f:
+        view["cross_industry_priority"] = f["cross_industry_priority"]
+    return view
 
 
 def replay(ref, mode):

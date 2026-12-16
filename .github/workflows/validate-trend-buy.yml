@@ -43,6 +43,8 @@ on:
       - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
+      - 'tests/trend_buy_priority_fixture.py'
+      - 'scripts/trend_buy_token_views.py'
   push:
     branches: [main]
     paths:
@@ -79,6 +81,8 @@ on:
       - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
+      - 'tests/trend_buy_priority_fixture.py'
+      - 'scripts/trend_buy_token_views.py'
   workflow_dispatch:
 
 permissions:
@@ -125,6 +129,7 @@ jobs:
           git worktree add --detach "$replay_dir" FETCH_HEAD
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$replay_dir"' EXIT
           cp -a scripts/. "$replay_dir/scripts/"
+          cp tests/trend_buy_priority_fixture.py "$replay_dir/"
           cd "$replay_dir"
           python - <<'PY'
           import copy, json, sys, tempfile
@@ -175,8 +180,10 @@ jobs:
           current["fund_flow"] = funds
           intake.validate_admission(root, current)
           new_raw = json.dumps(current, ensure_ascii=False, allow_nan=False).encode()
+          from trend_buy_priority_fixture import add_priority
           current_evidence = copy.deepcopy(evidence)
           current_evidence["top1_selection"]["source_blob"] = blob(new_raw)
+          add_priority(current_evidence)
           new_evidence_raw = json.dumps(current_evidence, ensure_ascii=False, allow_nan=False).encode()
           # Frozen research facts are identical; only the new admission blob
           # binding changes. No new model calls and no publication.
@@ -192,6 +199,11 @@ jobs:
               expected.pop("focus_watchlist")
               provenance = expected.pop("fresh_mainline_provenance")
               expected["model_top1_selection"]["source_blob"] = blob(new_raw)
+              priority = result["cross_industry_priority"]
+              assert priority["status"] == "RANKED"
+              assert [(r["code"], r["rank"]) for r in priority["items"]] == [
+                  ("600315", 1), ("002627", 2), ("000888", 3), ("600706", 4), ("603233", 5)]
+              expected["cross_industry_priority"] = priority
               assert result == expected, "CURRENT_FORMAL_RESULT_CHANGED"
               validate_protected_outputs(published_result, result)
               assert "focus_watchlist" not in result
@@ -209,6 +221,8 @@ jobs:
               h_raw = json.dumps(h, ensure_ascii=False).encode()
               report_after = views.publication_view(f, h_raw, new_raw, new_evidence_raw,
                   upstream_raw=upstream_raw, index_raw=index_raw)
+              assert "cross_industry_priority" not in report_before
+              assert report_after["cross_industry_priority"] == priority
               for key in ("groups", "monitoring_codes", "coverage", "summary", "publication_audit"):
                   assert report_after[key] == report_before[key], "REPORT_CONTENT_CHANGED:" + key
               # Only the detached fixture is written; preserve production bytes.

@@ -159,6 +159,15 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertNotIn("entry_zone",h["items"][0])
         self.assertNotIn("status",h["items"][0])
 
+    def test_read_only_metadata_and_wrong_priority_scope_cannot_be_published(self):
+        result = self.run_formal()
+        archived = {**result, "focus_watchlist": []}
+        self.assertEqual(handoff.project(archived, "blob"), handoff.project(result, "blob"))
+        with self.assertRaisesRegex(ValueError, "unexpected_formal_result_fields"):
+            handoff.project(archived, "blob", for_publication=True)
+        with self.assertRaisesRegex(ValueError, "PRIORITY_SCOPE_MISMATCH"):
+            handoff.project({**result, "cross_industry_priority": {}}, "blob", for_publication=True)
+
     def test_empty_peer_group_does_not_block_other_groups(self):
         f=self.f
         sector="S421001"
@@ -366,6 +375,86 @@ class PricePredictionTests(unittest.TestCase):
         self.assertEqual(prediction.market_features(market, day), [.5, 1.5])
         self.assertIsNone(prediction.market_features(market, "2099-01-01"))
         self.assertIsNone(prediction.market_features(dict(market, industry_count=3), day))
+
+
+class PriorityTests(unittest.TestCase):
+    def setUp(self):
+        from trend_buy_priority_fixture import add_priority
+        self.eligible = [{"code": c} for c in ("000001", "000002", "000003", "000004")]
+        self.evidence = {"as_of_date": "2026-12-15", "top1_selection": {
+            "trade_date": "2026-12-15", "source_blob": "frozen",
+            "items": [{"top1_code": x["code"]} for x in self.eligible] + [{"top1_code": None}]}}
+        add_priority(self.evidence)
+        self.rows = self.evidence["priority_assessment"]["items"]
+
+    def project(self, eligible=None):
+        return formal.model.project_priority(self.evidence, self.eligible if eligible is None else eligible)
+
+    def test_scope_and_missing_prediction(self):
+        self.eligible[0]["prediction"] = {"prediction_status": "UNAVAILABLE"}
+        before = copy.deepcopy(self.evidence)
+        self.assertIsNone(self.project([]))
+        self.assertIsNone(self.project(self.eligible[:1]))
+        kept = self.project(self.eligible[::2])
+        self.assertEqual([(r["code"], r["rank"]) for r in kept["items"]], [("000003", 1), ("000001", 2)])
+        self.assertEqual(before, self.evidence)
+        for bad in ([self.eligible[0]] * 2, self.eligible + [{"code": "999999"}]):
+            with self.assertRaisesRegex(ValueError, "PRIORITY_SCOPE"):
+                self.project(bad)
+
+    def test_observation_ties_and_insufficient(self):
+        for r, tier in zip(self.rows, (1, 1, 2, None)):
+            r.update(tier=tier, watch_only=True)
+        result = self.project()
+        self.assertEqual(result["status"], "OBSERVE_ONLY")
+        self.assertEqual([(r["code"], r["rank"]) for r in result["items"]],
+                         [("000003", 1), ("000004", 1), ("000002", 2), ("000001", None)])
+        result = self.project(self.eligible[:2])
+        self.assertEqual(result["status"], "INSUFFICIENT")
+        self.assertTrue(all(r["rank"] is None for r in result["items"]))
+        self.assertEqual([r["comparable"] for r in result["items"]], [True, False])
+
+    def test_invalid_payloads(self):
+        for change in ({"tier": True}, {"tier": None}, {"tier": 5}, {"watch_only": True},
+                       {"watch_only": 1}, {"code": "000003"}, {"risk": " "}, {"prediction": 1}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "PRIORITY"):
+                evidence = copy.deepcopy(self.evidence)
+                evidence["priority_assessment"]["items"][0].update(change)
+                formal.model.project_priority(evidence, self.eligible)
+        for key in ("trade_date", "source_blob", "items"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "PRIORITY"):
+                evidence = copy.deepcopy(self.evidence)
+                evidence["priority_assessment"][key] = [] if key == "items" else "stale"
+                formal.model.project_priority(evidence, self.eligible)
+        del self.evidence["priority_assessment"]
+        with self.assertRaisesRegex(ValueError, "PRIORITY"):
+            self.project()
+
+    def test_recovery_insertion_keeps_previous_relative_order_and_facts(self):
+        original = self.eligible[::2]
+        prior = {"eligible": original, "cross_industry_priority": self.project(original)}
+        self.assertEqual(self.project()["status"], "RANKED")
+        formal.model.validate_published_priority(prior, self.evidence)
+        self.rows[1]["tier"], self.rows[3]["tier"] = 4, 2
+        with self.assertRaisesRegex(ValueError, "PRIORITY_RESULT_MISMATCH"):
+            formal.model.validate_published_priority(prior, self.evidence)
+        self.rows[1]["tier"], self.rows[3]["tier"] = 2, 4
+        self.rows[3]["reason"] = "changed"
+        with self.assertRaisesRegex(ValueError, "PRIORITY_RESULT_MISMATCH"):
+            formal.model.validate_published_priority(prior, self.evidence)
+
+    def test_missing_extra_and_mistyped_publication(self):
+        result = {"eligible": self.eligible}
+        with self.assertRaisesRegex(ValueError, "PRIORITY_RESULT_MISMATCH"):
+            formal.model.validate_published_priority(result, self.evidence)
+        result["cross_industry_priority"] = self.project()
+        result["cross_industry_priority"]["items"][0]["rank"] = True
+        with self.assertRaisesRegex(ValueError, "PRIORITY_RESULT_MISMATCH"):
+            formal.model.validate_published_priority(result, self.evidence)
+        result["eligible"] = []
+        with self.assertRaisesRegex(ValueError, "PRIORITY_RESULT_MISMATCH"):
+            formal.model.validate_published_priority(result, self.evidence)
+
 
 if __name__=="__main__":
     unittest.main()

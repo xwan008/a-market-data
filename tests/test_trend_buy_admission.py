@@ -13,6 +13,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 import prepare_trend_buy_candidates as intake
+from freeze_trend_buy_fund_flow import same_frozen_admission
 import build_trend_buy_manual_research as builder
 
 class CanonicalAdmissionTests(unittest.TestCase):
@@ -261,22 +262,21 @@ class CanonicalAdmissionTests(unittest.TestCase):
             "selected_codes":["600519"]}],"source":{"source_hash":"bound"},
             "checks":{"financial_hard_filter_policy":builder.FINANCIAL_HARD_FILTER_POLICY,
                       "model_invocations":0}}
-        frozen=deepcopy(current)
-        frozen["checks"]["ready_wait_unmodified"]=True
-        prior={**frozen,"fund_flow":{"groups":[]}}
+        prior={**deepcopy(current),"fund_flow":{"groups":[]}}
         original=deepcopy(prior)
-        self.assertEqual(intake.preserve_frozen_admission(current,prior),frozen)
+        self.assertTrue(same_frozen_admission(current,prior))
         self.assertEqual(prior,original)
-        self.assertEqual(intake.preserve_frozen_admission(current,current),current)
+        self.assertTrue(same_frozen_admission(current,current))
         for key in ("trade_date","source","industries"):
             bad=deepcopy(prior)
             bad[key]=None
-            self.assertIsNone(intake.preserve_frozen_admission(current,bad))
-        for key,value in (("ready_wait_unmodified",False),("model_invocations",1),
+            self.assertFalse(same_frozen_admission(current,bad))
+        for key,value in (("ready_wait_unmodified",True),("model_invocations",1),
+                          ("model_invocations",False),
                           ("unexpected_check",True)):
             bad=deepcopy(prior)
             bad["checks"][key]=value
-            self.assertIsNone(intake.preserve_frozen_admission(current,bad))
+            self.assertFalse(same_frozen_admission(current,bad))
         self.assertNotIn("ready_wait_unmodified",current["checks"])
 
     def test_admission_mutation_fails_closed(self):
@@ -307,24 +307,21 @@ class CanonicalAdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ADMISSION"):
             intake.validate_admission(ROOT,tampered)
 
-    def test_current_reviews_do_not_cover_new_canonical_companies(self):
-        self.require_current_paired_working_set()
-        if self.require_current_paired_working_set()!="2026-11-05":
-            self.skipTest("historical_original_16_reviews_only_relevant_to_nov05")
+    def test_unrelated_review_cannot_complete_selected_companies(self):
+        day=self.require_current_paired_working_set()
         a=intake.prepare(ROOT)
+        if not a["selected_company_count"]:
+            self.skipTest("no_current_selected_company")
         with tempfile.TemporaryDirectory() as d:
             candidate=Path(d)/"trend_buy_research_admission.json"
             candidate.write_text(json.dumps(a,ensure_ascii=False))
-            # The pipeline must NOT silently reuse the prior 16 reviews to
-            # forge a current formal COMPLETE result.
-            old=builder.build(ROOT/"research/trend_buy_company_reviews/latest.json",
-                              admission_path=candidate)
-            self.assertEqual(old["prescreen_version"],"CANONICAL")
-            self.assertEqual(old["screen_audit"]["financial_scoring_mode"],"VERIFIED_CORE")
-            self.assertEqual(old["mode"],"RESEARCH_PENDING")
-            self.assertGreater(old["screen_audit"]["source_review_pending_count"],0)
-            self.assertFalse(old["publication_audit"]["fresh_company_research"])
-            self.assertEqual(old["selected_company_count"],a["selected_company_count"])
+            reviews=Path(d)/"reviews.json"
+            reviews.write_text(json.dumps({"as_of_date":day,"reviews":[{"code":"999999"}]}))
+            research=builder.build(reviews,admission_path=candidate)
+            self.assertEqual(research["mode"],"RESEARCH_PENDING")
+            self.assertEqual(research["screen_audit"]["source_review_pending_count"],a["selected_company_count"])
+            self.assertFalse(research["publication_audit"]["fresh_company_research"])
+            self.assertEqual(research["selected_company_count"],a["selected_company_count"])
 
     def test_formal_research_requires_frozen_admission(self):
         with self.assertRaisesRegex(ValueError,"ADMISSION_REQUIRED"):

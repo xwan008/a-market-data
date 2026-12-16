@@ -6,15 +6,20 @@ import json
 from pathlib import Path
 
 TOP1_POLICY="MODEL_TOP1_V1_6_R1"
+RESULT_SCHEMA="trend_buy_result_v3"
+HANDOFF_SCHEMA="trend_buy_handoff_v3"
 
 FORMAL_RESULT_FIELDS = {
     "schema_version", "result_kind", "status", "mode", "production_eligible",
     "selection_policy", "prescreen_version", "run_id", "trade_date",
     "structure_trade_date", "structure_contract", "publication_audit", "coverage",
-    "summary", "python_top5_by_industry", "model_top1_selection", "top1_decisions",
-    "company_reviews", "top1_by_industry", "focus_watchlist", "eligible", "excluded",
+    "summary", "cross_industry_priority", "python_top5_by_industry", "model_top1_selection", "top1_decisions",
+    "company_reviews", "top1_by_industry", "eligible", "excluded",
     "unverified", "fresh_mainline_provenance", "manual_full_rerun", "preopen_recovery",
 }
+
+# Previously published snapshots are read-only. Their extra metadata cannot be republished.
+READABLE_RESULT_FIELDS = FORMAL_RESULT_FIELDS | {"focus_watchlist"}
 
 HANDOFF_ITEM_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
            "market_state","trend_state","current_price","trend_phase","transmission",
@@ -26,6 +31,10 @@ PREDICTION_FIELDS={"code","as_of_date","method","prediction_status","prediction_
 
 def _validate_handoff(h):
     import math
+    try:
+        from . import trend_buy_price_prediction as predictor
+    except ImportError:
+        import trend_buy_price_prediction as predictor
     if (h.get("status")!="COMPLETE" or h.get("selection_policy")!=TOP1_POLICY
         or h.get("shadow") is not False or not isinstance(h.get("items"),list)
         or not h.get("source_run_id") or not h.get("source_formal_blob_sha")):
@@ -43,7 +52,7 @@ def _validate_handoff(h):
         p=item.get("prediction")
         if (not isinstance(p,dict) or not set(p)<=PREDICTION_FIELDS
             or p.get("code")!=code or p.get("as_of_date")!=h.get("trade_date")
-            or p.get("method")!="AD_MID_075_ATR_V1" or p.get("not_buy_order") is not True):
+            or p.get("method")!=predictor.VERSION or p.get("not_buy_order") is not True):
             raise ValueError("invalid_price_prediction")
         z=p.get("prediction_zone")
         if p.get("prediction_status")=="UNAVAILABLE":
@@ -53,10 +62,6 @@ def _validate_handoff(h):
             if (not isinstance(z,list) or len(z)!=2 or not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in z)
                 or z[0]>=z[1] or p.get("width_atr")!=.75):
                 raise ValueError("invalid_prediction_zone")
-            try:
-                from . import trend_buy_price_prediction as predictor
-            except ImportError:
-                import trend_buy_price_prediction as predictor
             if (p.get("model_source_blob")!=predictor.SOURCE_MODEL_BLOB
                 or not all(isinstance(p.get(k),str) and len(p[k])==40 for k in ("market_source_blob","history_source_blob"))):
                 raise ValueError("invalid_prediction_provenance")
@@ -109,21 +114,25 @@ def _top1_rows(result, *, identity_only=False):
         raise ValueError("top1_handoff_scope_mismatch")
     return rows
 
-def project(result, formal_sha):
-    if (result.get("schema_version")!="trend_buy_result_v3"
+def project(result, formal_sha, *, for_publication=False):
+    """Project an existing pair or enforce the current contract for a new publication."""
+    if (result.get("schema_version")!=RESULT_SCHEMA
             or result.get("result_kind")!="a_share_trend_buy_result"
             or result.get("mode")!="FORMAL" or result.get("status")!="COMPLETE"
             or result.get("production_eligible") is not True):
         raise ValueError("not_completed_trend_result")
     if result.get("selection_policy")!=TOP1_POLICY:
         raise ValueError("invalid_selection_policy")
-    if not set(result) <= FORMAL_RESULT_FIELDS:
+    allowed = FORMAL_RESULT_FIELDS if for_publication else READABLE_RESULT_FIELDS
+    if not set(result) <= allowed:
         raise ValueError("unexpected_formal_result_fields")
     if not isinstance(formal_sha,str) or not formal_sha:
         raise ValueError("source_blob_sha_required")
     rows=[{**candidate,"rank":rank,"trade_date":result["trade_date"]}
           for rank,candidate in enumerate(_top1_rows(result),1)]
-    payload={"schema_version":"trend_buy_handoff_v3","status":"COMPLETE","trade_date":result["trade_date"],
+    if for_publication and ("cross_industry_priority" in result) != (len(rows) >= 2):
+        raise ValueError("PRIORITY_SCOPE_MISMATCH")
+    payload={"schema_version":HANDOFF_SCHEMA,"status":"COMPLETE","trade_date":result["trade_date"],
              "source_run_id":result.get("run_id"),"source_formal_blob_sha":formal_sha,
              "shadow":False,"selection_policy":TOP1_POLICY,"items":rows}
     _validate_handoff(payload)
@@ -131,12 +140,12 @@ def project(result, formal_sha):
 
 def monitoring_items(result, formal_sha, handoff):
     """Verify the formal TOP1 roster without inspecting its forecasts."""
-    if (result.get("schema_version")!="trend_buy_result_v3"
+    if (result.get("schema_version")!=RESULT_SCHEMA
             or result.get("result_kind")!="a_share_trend_buy_result"
             or result.get("status")!="COMPLETE" or result.get("mode")!="FORMAL"
             or result.get("production_eligible") is not True or result.get("selection_policy")!=TOP1_POLICY
-            or not set(result) <= FORMAL_RESULT_FIELDS
-            or handoff.get("schema_version")!="trend_buy_handoff_v3" or handoff.get("status")!="COMPLETE"
+            or not set(result) <= READABLE_RESULT_FIELDS
+            or handoff.get("schema_version")!=HANDOFF_SCHEMA or handoff.get("status")!="COMPLETE"
             or handoff.get("shadow") is not False or handoff.get("selection_policy")!=TOP1_POLICY
             or not isinstance(formal_sha,str) or not formal_sha or handoff.get("source_formal_blob_sha")!=formal_sha
             or not result.get("run_id") or handoff.get("source_run_id")!=result["run_id"]
@@ -158,7 +167,7 @@ def monitoring_items(result, formal_sha, handoff):
             for identity,row in zip(identities,rows)]
 
 def validate_items(handoff):
-    if handoff.get("schema_version")!="trend_buy_handoff_v3" or handoff.get("shadow") is not False:
+    if handoff.get("schema_version")!=HANDOFF_SCHEMA or handoff.get("shadow") is not False:
         raise ValueError("trend_handoff_invalid_envelope")
     return _validate_handoff(handoff)
 
@@ -175,7 +184,7 @@ def main():
     if out.name!="trend_buy_handoff.json":
         raise ValueError("formal handoff filename mismatch")
     result=json.loads(inp.read_text(encoding="utf-8"))
-    data=project(result,args.result_blob_sha)
+    data=project(result,args.result_blob_sha,for_publication=True)
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({"trade_date":data["trade_date"],"count":len(data["items"])}))
