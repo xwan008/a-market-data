@@ -150,8 +150,9 @@ class ProtectionReportTest(unittest.TestCase):
     def test_full_report_always_appends_protection_without_changing_formal_tables(self):
         from unittest.mock import patch
         from scripts.render_trend_report import render_report
-        formal = "### 完整趋势池\n\n原有正式表格\n\n### 新仓优先方向"
-        with patch("scripts.render_trend_report.render", return_value=formal) as render_formal:
+        formal = "### 完整趋势池\n\n原有正式表格\n\n### 当期新仓优先榜"
+        with patch("scripts.render_trend_report.validate", return_value=[]), \
+                patch("scripts.render_trend_report.render", return_value=formal) as render_formal:
             for health, verified in [(self.health, True), (None, False)]:
                 with self.subTest(verified=verified):
                     result = render_report(self.registry, {}, health, verified)

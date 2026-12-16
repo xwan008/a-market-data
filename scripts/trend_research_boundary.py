@@ -21,10 +21,9 @@ ARCHIVE_FIELD = "active_baseline_archive"
 
 
 def canonical_registry(registry):
-    """Copy current records, omitting only empty, non-evidence audit placeholders.
+    """Project research records without trading commentary or empty audit slots.
 
-    Preserve every substantive field and leave any nonempty value visible to
-    the publication validators. The source ledger and its blob are immutable.
+    Preserve the source ledger, structured evidence and all nonempty audits.
     """
     result = copy.deepcopy(registry)
 
@@ -39,6 +38,8 @@ def canonical_registry(registry):
     for theme in result["trends"]:
         if not isinstance(theme, dict):
             continue
+        for field in ("etf_tools", "participation_timing", "invalidation_conditions"):
+            theme.pop(field, None)
         omit_empty(theme)
         rows = theme.get("industry_assessments")
         if not isinstance(rows, list):

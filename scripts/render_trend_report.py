@@ -121,7 +121,24 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
     return "\n\n".join(parts)
 
 
-def render(registry, handoff):
+def _priority_health(signal):
+    """Show theme health only for covered routes, never infer it from protection."""
+    row = signal.get("theme_health") or {}
+    if row.get("status") != "ASSESSED":
+        return "待评估"
+    core = set(row["confirmed_core_industry_codes"])
+    covered = [name for code, name in zip(signal["industry_codes"], signal["industry_names"])
+               if code in core]
+    if not covered:
+        return "待评估"
+    label = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓", "衰减": "🟠 衰减",
+             "高风险": "🔴 高风险"}[row["health"]]
+    if len(covered) != len(signal["industry_codes"]):
+        label += "（仅" + "、".join(covered) + "，其余待评估）"
+    return label
+
+
+def render(registry, handoff, *, health_verified=False):
     """Render the formal industry pool, terminal decisions and priority routes."""
     errors = validate(registry, handoff)
     if errors:
@@ -144,16 +161,20 @@ def render(registry, handoff):
              _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
     if expired:
         parts += ["### 验证期限退出", _table(["主题－三级行业", "D阶段结论", "依据"], expired)]
-    priority = [(signal["rank"], name) for signal in handoff["signals"]
-                for name in signal["industry_display_names"]]
-    parts += ["### 新仓优先方向",
-              _table(["排名", "主题－三级行业"], priority) if priority else "本轮无合格确认行业。"]
+    priority = [(signal["rank"], signal["trend_name"],
+                 _priority_health(signal) if health_verified else "待评估",
+                 "、".join(signal["industry_names"])) for signal in handoff["signals"]]
+    parts += ["### 当期新仓优先榜",
+              _table(["排名", "方向", "健康度", "交接行业"], priority) if priority else "本轮无合格确认行业。"]
     return "\n\n".join(parts)
 
 
 def render_report(registry, handoff, health=None, health_verified=False, unavailable_reason=None):
     """Every user-facing report includes the independent protection section."""
-    return render(registry, handoff) + "\n\n" + render_protection(
+    if health_verified and (not isinstance(health, dict) or validate(registry, handoff, health)):
+        health_verified = False
+        unavailable_reason = "健康度与正式交接不匹配"
+    return render(registry, handoff, health_verified=health_verified) + "\n\n" + render_protection(
         registry, health, health_verified, unavailable_reason)
 
 
@@ -217,9 +238,6 @@ def main():
         if args.health and args.health_verified:
             try:
                 health = json.loads(args.health.read_text("utf-8"))
-                if not isinstance(health, dict) or validate(registry, handoff, health):
-                    health = None
-                    reason = "健康度与正式交接不匹配"
             except (OSError, ValueError) as exc:
                 reason = f"保护文件读取失败：{exc}"
         print(render_report(registry, handoff, health,

@@ -63,14 +63,96 @@ def without_empty_audits(record):
     return result
 
 
+def expected_registry(registry):
+    result = without_empty_audits(registry)
+    for theme in result["trends"]:
+        for field in ("etf_tools", "participation_timing", "invalidation_conditions"):
+            theme.pop(field, None)
+    return result
+
+
+class PriorityReportTests(unittest.TestCase):
+    def setUp(self):
+        self.registry, _ = published()
+        self.health = pending_health(self.registry)
+        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发",
+                                        protection_status="警戒", protection_reason="核验承接")
+        self.handoff = build_handoff(self.registry, self.health)
+        self.assertEqual(pair_gate(self.registry, self.handoff, self.health), [])
+
+    def test_health_is_not_protection_and_pending_is_not_normal(self):
+        report = render_report(self.registry, self.handoff, self.health, True)
+        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势保护状态")
+        self.assertIn("| 排名 | 方向 | 健康度 | 交接行业 |", priority)
+        self.assertIn("| 1 | 白酒消费修复 | 🟢 正常 | 白酒Ⅲ |", priority)
+        self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 线下药店 |", priority)
+        self.assertNotIn("未触发", priority)
+        self.assertNotIn("警戒", priority)
+        self.assertIn("🟡 警戒", protection)
+        self.assertNotIn("健康度辅助检查", report)
+        self.assertNotIn("ETF", report)
+
+    def test_all_assessed_labels_preserve_handoff_order(self):
+        for value, display in (("正常/未触发", "🟢 正常"), ("放缓", "🟡 放缓"),
+                               ("衰减", "🟠 衰减"), ("高风险", "🔴 高风险")):
+            with self.subTest(health=value):
+                self.health["latest"][0]["health"] = value
+                handoff = build_handoff(self.registry, self.health)
+                report = render_report(self.registry, handoff, self.health, True)
+                self.assertIn(f"| 1 | 白酒消费修复 | {display} | 白酒Ⅲ |", report)
+                self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 线下药店 |", report)
+
+    def test_unverified_or_mismatched_health_falls_back_in_both_tables(self):
+        other = copy.deepcopy(self.health)
+        other["latest"][0]["health"] = "高风险"
+        for health, verified in [(self.health, False), (None, True), (other, True)]:
+            with self.subTest(verified=verified, missing=health is None):
+                report = render_report(self.registry, self.handoff, health, verified)
+                self.assertIn("| 1 | 白酒消费修复 | 待评估 | 白酒Ⅲ |", report)
+                self.assertNotIn("🟡 警戒", report)
+                self.assertIn("TREND_HEALTH_UNAVAILABLE", report)
+
+    def test_one_row_per_direction_and_only_covered_industries(self):
+        first, second = self.registry["trends"][:2]
+        for field in ("industry_codes", "industry_names", "industry_assessments"):
+            first[field].extend(copy.deepcopy(second[field]))
+        second["in_new_position_priority"] = False
+        second["priority_exclusion_reason"] = "本轮未入新仓优先榜，仍保留保护观察。"
+        handoff = build_handoff(self.registry, self.health)
+        report = render_report(self.registry, handoff, self.health, True)
+        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势保护状态")
+        self.assertEqual(priority.count("| 1 |"), 1)
+        self.assertIn("🟢 正常（仅白酒Ⅲ，其余待评估） | 白酒Ⅲ、线下药店 |", priority)
+        self.assertIn(second["trend_name"], protection)
+        first["in_new_position_priority"] = False
+        first["priority_exclusion_reason"] = second["priority_exclusion_reason"]
+        empty = build_handoff(self.registry, self.health)
+        report = render_report(self.registry, empty, self.health, True)
+        self.assertIn("本轮无合格确认行业。", report)
+        self.assertIn("🟡 警戒", report)
+
+
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_research_input_drops_only_theme_commentary_without_mutating_history(self):
+        previous, handoff = published()
+        commentary = dict(etf_tools=["ETF"], participation_timing="回踩",
+                          invalidation_conditions=["模板条件"])
+        previous["trends"][0].update(commentary)
+        original = copy.deepcopy(previous)
+        view = research_input(previous, handoff)
+        self.assertTrue(view["active_themes"])
+        for theme in view["active_themes"]:
+            self.assertFalse(commentary.keys() & theme.keys())
+        self.assertEqual(canonical_registry(previous), expected_registry(previous))
+        self.assertEqual(previous, original)
+
     def test_current_pair_and_health_are_invariant(self):
         previous = json.loads((ROOT / "research/trend_registry.json").read_text("utf-8"))
         handoff = json.loads((ROOT / "research/trend_handoff.json").read_text("utf-8"))
         health = json.loads((ROOT / "research/trend_health.json").read_text("utf-8"))
         untouched = copy.deepcopy(previous)
         clean = canonical_registry(previous)
-        self.assertEqual(clean, without_empty_audits(previous))
+        self.assertEqual(clean, expected_registry(previous))
         self.assertEqual(canonical_registry(clean), clean)
         self.assertEqual(previous, untouched)
         self.assertEqual(pair_gate(previous, handoff), [])
@@ -94,7 +176,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             else:
                 theme["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["backfill_audit"] = {"unverified": True}
             clean = canonical_registry(invalid)
-            self.assertEqual(clean, without_empty_audits(invalid))
+            self.assertEqual(clean, expected_registry(invalid))
             self.assertTrue(pair_gate(clean, handoff))
             with self.assertRaises(ValueError):
                 research_input(clean, handoff)
@@ -298,7 +380,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             # The pre-cutover replay keeps the prior valid scope; the real
             # December 8 research projection applies the authorized cleanup.
             self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
-            self.assertEqual(assembled["trends"], without_empty_audits(original["trends"]))
+            self.assertEqual(assembled["trends"], expected_registry(original)["trends"])
             self.assertTrue(render(assembled, handoff))
             self.assertEqual(migration_gate(previous, assembled, sha), [])
             # Current independent gate must reject silent active-theme removal,
