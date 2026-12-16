@@ -23,7 +23,8 @@ class FocusTests(unittest.TestCase):
         self.assertIsNone(f.metrics({})["same_time_volume_ratio"])
     def test_collection_isolates(self):
         def bad(): raise ValueError("SOURCE_FAILED")
-        with patch.object(f,"component_calls",lambda s:{"good":lambda:{"symbol":s},"bad":bad}):
+        with (patch.object(f,"component_calls",lambda s:{"good":lambda:{"symbol":s},"bad":bad}),
+              patch.object(f,"locked_flow",side_effect=ValueError("SOURCE_FAILED"))):
             rows=f.collect(["sh601328","sz000001"])
         self.assertEqual(len(rows),2)
         self.assertEqual(rows["sh601328"]["components"]["bad"]["status"],"failed")
@@ -548,26 +549,133 @@ class CompletedDailySuspensionTests(unittest.TestCase):
         self.assertEqual(self.row["daily_gap_validation"]["evidence"]["announcement_id"],"2026-048")
         self.assertEqual(len(self.row["components"]["daily"]["data"]["bars"]),30)
 
-@unittest.skipUnless(f.os.getenv("GITHUB_HEAD_REF")=="codex/intraday-minute-fallback", "temporary public validation")
-class MinuteLiveCheck(unittest.TestCase):
-    def test_forced_outage_in_memory(self):
-        def check(sym):
-            with f.cf.ThreadPoolExecutor(max_workers=4) as pool:
-                tasks={k:pool.submit(f.wrapped,fn) for k,fn in {
-                    "tencent_quote":lambda:f.p.quote("tencent",sym),
-                    "minute":lambda:f.p.minute(sym),
-                    "daily":lambda:f.p.daily(sym),
-                    "day_sessions":lambda:f.p.fetch_day_sessions(sym)}.items()}
-                raw={k:j.result() for k,j in tasks.items()}
-            reference={p["time"]:p["price"] for p in raw["minute"].get("data",{}).get("points",[])}
-            outage={"status":"failed","error":"HTTP_FAILED:HTTPError:501,HTTPError:501"}
-            for case in ("day","east"):
-                cs={**raw,"minute":outage}
-                if case=="east": cs["day_sessions"]=outage
-                row=f.aligned_components(sym,cs)
-                m=f.data(row["components"],"minute")
-                pts=m.get("points",[])
-                diff=[abs(x["price"]-reference[x["time"]]) for x in pts if x["time"] in reference]
-                print("MIN_TEST",sym,case,f.stock_gate(row,"2026-12-15"),row.get("minute_provider_selection"),len(pts),max(diff,default=None),row["metrics"]["turnover_alignment"]["status"],row["metrics"]["window_volume_lots"],flush=True)
-        with f.cf.ThreadPoolExecutor(max_workers=2) as pool:
-            list(pool.map(check,["sz002979","sh600066","sh601899","sz002727","sh603025","sh603728","sh601288","sz000001"]))
+
+class MinuteFallbackTests(unittest.TestCase):
+    sym="sz000001"
+    at=dt.datetime(2026,12,16,9,37,30,tzinfo=f.p.TZ)
+    failure={"status":"failed","error":"HTTP_FAILED:HTTPError:501,HTTPError:501"}
+
+    def setUp(self):
+        self.day={"date":"20261216","data":[f"093{i} 10 {100*(i+1)} {100000*(i+1)}" for i in range(8)]}
+        self.east={"code":"000001","market":0,"trends":[
+            f"2026-12-16 09:3{i},10,10,10,10,100,100000.00,10" for i in range(8)]}
+        self.q={"source":"tencent","quality":"LIVE","quote_at":self.at.isoformat(),
+                "volume_raw":"850","amount_raw":"85","low":9.9,"high":10.1}
+        self.cs={"tencent_quote":{"data":self.q},"minute":self.failure,
+                 "day_sessions":{"status":"ok","data":([self.day],self.at)},
+                 "daily":{"data":{"bars":[{"date":"2026-12-15","volume_raw":1000}]*30}}}
+
+    def gate(self,row):
+        return f.stock_gate(row,"2026-12-15")
+
+    def test_primary_wins_and_raw_sessions_never_published(self):
+        primary={"data":f.p.minute_block(self.day,self.at,"tencent")}
+        with patch.object(f.p,"day_minute") as day,patch.object(f,"east_minute") as east:
+            row=f.aligned_components(self.sym,{**self.cs,"minute":primary})
+        day.assert_not_called()
+        east.assert_not_called()
+        self.assertIs(row["components"]["minute"],primary)
+        self.assertNotIn("day_sessions",row["components"])
+        self.assertNotIn("minute_provider_selection",row)
+
+    def test_day_uses_same_response_and_excludes_today_from_history(self):
+        block=self.cs["day_sessions"]["data"][0]
+        block.extend({**self.day,"date":d} for d in ("20261211","20261214","20261215"))
+        with patch.object(f.p,"get") as network:
+            row=f.aligned_components(self.sym,self.cs)
+        network.assert_not_called()
+        self.assertEqual(self.gate(row),"CORE_VALID")
+        self.assertEqual(row["minute_provider_selection"]["selected"],"day/query")
+        self.assertEqual(row["minute_provider_selection"]["rejected"]["minute/query"],self.failure["error"])
+        self.assertEqual(len(f.data(row["components"],"same_time_history")["sessions"]),3)
+        self.assertEqual(row["metrics"]["window_volume_lots"],{"5":500,"15":None})
+        self.assertEqual(row["metrics"]["vwap_candidate"],10)
+
+    def test_day_and_history_fail_independently(self):
+        with patch.object(f,"east_minute") as east:
+            row=f.aligned_components(self.sym,self.cs)
+        east.assert_not_called()
+        self.assertEqual(self.gate(row),"CORE_VALID")
+        self.assertEqual(row["components"]["same_time_history"]["status"],"failed")
+
+    def test_east_uses_whole_series_and_excludes_unfinished_tail(self):
+        self.day["data"].pop(4)
+        self.east["trends"].append("2026-12-16 09:38,10,10,10,10,50,50000,10")
+        with patch.object(f,"east_request",return_value=(self.east,self.at)) as req:
+            row=f.aligned_components(self.sym,self.cs)
+        self.assertEqual(req.call_args.args[1]["secid"],"0.000001")
+        self.assertEqual(self.gate(row),"CORE_VALID")
+        minute=f.data(row["components"],"minute")
+        self.assertEqual(minute["source"],"eastmoney")
+        self.assertEqual(minute["excluded_future_times"],["0938"])
+        self.assertEqual(len(minute["points"]),8)
+        self.assertEqual(minute["points"][-1]["cumulative_amount_raw"],800000)
+        self.assertEqual(row["metrics"]["window_volume_lots"]["5"],500)
+
+    def test_no_splicing_on_gaps_wrong_identity_invalid_units_or_date(self):
+        self.day["data"].pop(3)
+        lines=self.east["trends"]
+        for override in ({"market":1},{"code":"000002"},{"trends":lines[1:]},
+                         {"trends":lines[:5]+lines[6:]},{"trends":lines[::-1]},
+                         {"trends":[s.replace("100000.00","1000") for s in lines]},
+                         {"trends":[s.replace("100000.00","NaN") for s in lines]},
+                         {"trends":[lines[0].replace("12-16","12-15")]+lines[1:]},
+                         {"trends":lines[:-1]}):
+            with self.subTest(case=override),patch.object(f,"east_request",return_value=({**self.east,**override},self.at)):
+                row=f.aligned_components(self.sym,dict(self.cs))
+                self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
+                self.assertIsNone(row["minute_provider_selection"]["selected"])
+                self.assertIsNone(row["metrics"]["vwap_candidate"])
+
+    def test_no_old_or_duplicate_day_no_fake_action_on_outage(self):
+        for block in ([{**self.day,"date":"20261215"}],[self.day,self.day]):
+            cs={**self.cs,"day_sessions":{"data":(block,self.at)}}
+            with patch.object(f,"east_minute",side_effect=RuntimeError("HTTP_FAILED:HTTPError:502")):
+                row=f.aligned_components(self.sym,cs)
+            self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
+            self.assertEqual(len(row["minute_provider_selection"]["rejected"]),3)
+
+    def test_bad_intermediate_amount_or_quote_alignment_cannot_pass(self):
+        self.day["data"][2]="0932 10 300 395000"
+        self.east["trends"][2]=self.east["trends"][2].replace("100000.00","1000000")
+        with patch.object(f,"east_request",return_value=(self.east,self.at)):
+            row=f.aligned_components(self.sym,self.cs)
+        self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
+        self.assertIn("MINUTE_PRICE_BOUND_FAILED",row["minute_provider_selection"]["rejected"]["day/query"])
+
+    def test_one_quote_refresh_across_sources_and_no_backup_without_live_quote(self):
+        self.q["quote_at"]=self.at.replace(minute=36).isoformat()
+        with patch.object(f.p,"quote",return_value=self.q) as refresh,patch.object(f,"east_request",return_value=(self.east,self.at)):
+            row=f.aligned_components(self.sym,dict(self.cs))
+        refresh.assert_called_once_with("tencent",self.sym)
+        self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
+        self.q["quality"]="SUSPENDED"
+        with patch.object(f,"east_minute") as east:
+            self.assertEqual(self.gate(f.aligned_components(self.sym,self.cs)),"SUSPENDED")
+        east.assert_not_called()
+
+    def test_collect_uses_one_day_request_and_retains_independent_fund_failure(self):
+        with (patch.object(f.p,"quote",return_value=self.q),
+              patch.object(f.p,"daily",return_value=self.cs["daily"]["data"]),
+              patch.object(f.p,"minute",side_effect=RuntimeError(self.failure["error"])),
+              patch.object(f.p,"fetch_day_sessions",return_value=([self.day],self.at)) as days,
+              patch.object(f.tencent_fund,"fetch",side_effect=ValueError("UNAVAILABLE")),
+              patch.object(f,"locked_flow",side_effect=ValueError("UNAVAILABLE")),
+              patch.object(f,"east_minute") as east):
+            row=f.collect([self.sym])[self.sym]
+        days.assert_called_once_with(self.sym)
+        east.assert_not_called()
+        self.assertEqual(self.gate(row),"CORE_VALID")
+        self.assertEqual(row["components"]["fund_flow"]["status"],"failed")
+        self.assertEqual(row["components"]["minute"]["data"]["endpoint"],"day/query")
+        f.json.dumps(row,allow_nan=False)
+
+    def test_partial_primary_remains_ineligible_when_backups_fail(self):
+        self.day["data"].pop(2)
+        partial=f.p.minute_block(self.day,self.at,"tencent")
+        self.cs["minute"]={"status":"ok","data":partial}
+        with patch.object(f,"east_minute",side_effect=ValueError("UNAVAILABLE")):
+            row=f.aligned_components(self.sym,self.cs)
+        self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
+        self.assertIs(f.data(row["components"],"minute"),partial)
+        self.assertEqual(partial["missing_minutes"],["0932"])
