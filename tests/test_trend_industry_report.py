@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
-from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD, THEME_FIELDS,
+from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
                                              active_baseline, assemble, canonical_registry,
                                              publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
@@ -62,13 +62,6 @@ def without_empty_audits(record):
             for item in value:
                 visit(item)
     visit(result)
-    return result
-
-
-def expected_registry(registry):
-    result = without_empty_audits(registry)
-    result["trends"] = [{k: v for k, v in t.items() if k in THEME_FIELDS}
-                        for t in result["trends"]]
     return result
 
 
@@ -133,25 +126,20 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
-    def test_theme_schema_preserves_nested_evidence_and_source(self):
+    def test_additional_theme_fields_survive_research_projection(self):
         previous, handoff = published()
         source = previous["trends"][0]
-        source["display_note"] = "展示备注"
+        source["research_context"] = {"sources": ["A", "B"], "verified": False}
         source["confirmation_audit"]["source_detail"] = {"date": previous["trade_date"]}
         original = copy.deepcopy(previous)
         clean = canonical_registry(previous)
         view = research_input(previous, handoff)
         self.assertTrue(view["active_themes"])
         for themes in (clean["trends"], view["active_themes"]):
-            self.assertTrue(all(set(t) <= THEME_FIELDS for t in themes))
-            self.assertNotIn("display_note", themes[0])
+            self.assertEqual(themes[0]["research_context"], source["research_context"])
             self.assertEqual(themes[0]["confirmation_audit"]["source_detail"],
                              source["confirmation_audit"]["source_detail"])
-        for key in ("episode_id", "trend_name", "trend_basis", "trend_state", "market_state",
-                    "industry_assessments", "supporting_evidence", "contrary_evidence",
-                    "confirmation_audit", "d123_trigger_evidence", "state_history",
-                    "in_new_position_priority", "priority_rank"):
-            self.assertEqual(clean["trends"][0][key], without_empty_audits(source[key]))
+        self.assertEqual(clean, without_empty_audits(previous))
         self.assertEqual(previous, original)
 
     def test_current_pair_and_health_are_invariant(self):
@@ -160,7 +148,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         health = json.loads((ROOT / "research/trend_health.json").read_text("utf-8"))
         untouched = copy.deepcopy(previous)
         clean = canonical_registry(previous)
-        self.assertEqual(clean, expected_registry(previous))
+        self.assertEqual(clean, without_empty_audits(previous))
         self.assertEqual(canonical_registry(clean), clean)
         self.assertEqual(previous, untouched)
         self.assertEqual(pair_gate(previous, handoff), [])
@@ -184,7 +172,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             else:
                 theme["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["backfill_audit"] = {"unverified": True}
             clean = canonical_registry(invalid)
-            self.assertEqual(clean, expected_registry(invalid))
+            self.assertEqual(clean, without_empty_audits(invalid))
             self.assertTrue(pair_gate(clean, handoff))
             with self.assertRaises(ValueError):
                 research_input(clean, handoff)
@@ -310,6 +298,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         base, receipt = active_baseline(previous)
         prior = {t["episode_id"]: t for t in base["trends"]}
         retired = set(receipt["themes"])
+        original["trends"][0]["additional_research"] = {"confidence": 0, "notes": []}
         draft = copy.deepcopy(original)
         draft["trends"] = [t for t in draft["trends"] if t["episode_id"] not in retired]
         gate = draft["scan_audit"]["state_migration_gate"]
@@ -388,7 +377,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             # The pre-cutover replay keeps the prior valid scope; the real
             # December 8 research projection applies the authorized cleanup.
             self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
-            self.assertEqual(assembled["trends"], expected_registry(original)["trends"])
+            self.assertEqual(assembled["trends"], without_empty_audits(original)["trends"])
             self.assertTrue(render(assembled, handoff))
             self.assertEqual(migration_gate(previous, assembled, sha), [])
             # Current independent gate must reject silent active-theme removal,

@@ -200,7 +200,7 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）。连续复核输入与正式账本的主题字段由 `scripts/trend_research_boundary.py` 的 `THEME_FIELDS` 统一定义；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。以下为暂存作业在绑定本轮源提交、同日行情和已冻结健康度历史的仓库中执行的组装命令示例。本地试算不得替代远端暂存核验。
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。以下为暂存作业在绑定本轮源提交、同日行情和已冻结健康度历史的仓库中执行的组装命令示例。本地试算不得替代远端暂存核验。
 
 ~~~bash
 python scripts/trend_research_boundary.py \
