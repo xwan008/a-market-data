@@ -279,5 +279,6 @@ jobs:
               print('ROUTE_SMOKE_DEFERRED_UNTIL_SAME_DAY_DATA_AND_TREND',
                     h['trade_date'], idx.get('trade_date'))
           else:
-              print('ROUTE_SMOKE_RESULT',check_theme_routes(h,idx,r)['status'])
+              # Inspect the frozen publication without opening a live candidate run.
+              print('ROUTE_SMOKE_RESULT',check_theme_routes(h,idx,r,require_health=False)['status'])
           PY
