@@ -154,7 +154,7 @@ def locked_flow(sym):
 def component_calls(sym):
     return {"tencent_quote":lambda:p.quote("tencent",sym),"sina_quote":lambda:p.quote("sina",sym),
             "minute":lambda:p.minute(sym),"daily":lambda:p.daily(sym),"fund_flow":lambda:tencent_fund.fetch(sym),
-            "same_time_history":lambda:p.five_day_history(sym)}
+            "day_sessions":lambda:p.fetch_day_sessions(sym)}
 
 def data(c,key):
     return c.get(key,{}).get("data") or {}
@@ -231,6 +231,85 @@ def metrics(c):
         result["same_time_volume_ratio"]=last["cumulative_volume_raw"]/statistics.median(samples)
     return result
 
+def east_minute(sym):
+    body,received=east_request("stock/trends2/get",{
+        "secid":("1." if sym.startswith("sh") else "0.")+sym[2:],"ndays":1,"iscr":0,
+        "fields1":"f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",
+        "fields2":"f51,f52,f53,f54,f55,f56,f57,f58"})
+    return p.parse_east_minute(body,received,sym)
+
+
+def complete_minute(m):
+    return m.get("quality")=="LIVE" and not m.get("missing_minutes") and bool(m.get("points"))
+
+
+def check_backup_bounds(m,q):
+    # In addition to normal endpoint alignment, reject impossible intraday jumps.
+    low,high=p.number(q["low"]),p.number(q["high"])
+    v=a=0
+    for point in m["points"]:
+        shares=p.number(point["cumulative_volume_raw"])*100
+        amount=p.number(point["cumulative_amount_raw"])
+        dv,da=shares-v,amount-a
+        # A difference of two rounded cumulative lots can be off by up to one lot.
+        if not (low<=point["price"]<=high and max(0,dv-100)*low-2<=da<=(dv+100)*high+2):
+            raise ValueError("MINUTE_PRICE_BOUND_FAILED")
+        v,a=shares,amount
+    return True
+
+
+def aligned_components(sym,c):
+    # Extract historical and current sessions independently from the same HTTP response.
+    days=c.pop("day_sessions",None)
+    if days is not None:
+        c["same_time_history"]=wrapped(lambda:p.parse_day_history(*days["data"])) if "data" in days else days
+    key=next((k for k in ("tencent_quote","sina_quote") if data(c,k).get("quality")=="LIVE"),None)
+    refreshed=False
+
+    def aligned(candidate):
+        nonlocal refreshed
+        metric=metrics(candidate)
+        if key and not refreshed and metric.get("turnover_alignment",{}).get("reason")=="ENDPOINT_TIME_MISMATCH":
+            refreshed=True
+            new=wrapped(lambda:p.quote(key.split("_")[0],sym))
+            if new.get("data",{}).get("quality")=="LIVE":
+                candidate[key]=new
+                metric=metrics(candidate)
+        return metric
+
+    row={"components":c,"metrics":aligned(c)}
+    if not key or "minute" not in c or complete_minute(data(c,"minute")):
+        return row
+    # Never splice sources. A failed backup leaves the original data and gate intact.
+    attempts={"minute/query":c["minute"].get("error") or "INCOMPLETE_OR_STALE"}
+    row["minute_provider_selection"]={"selected":None,"rejected":attempts}
+    for endpoint in ("day/query","stock/trends2/get"):
+        if endpoint=="day/query":
+            if not days or "data" not in days:
+                attempts[endpoint]=(days or {}).get("error") or "UNAVAILABLE"
+                continue
+            backup=wrapped(lambda:p.day_minute(*days["data"]))
+        else:
+            backup=wrapped(lambda:east_minute(sym))
+        m=backup.get("data",{})
+        if not complete_minute(m):
+            attempts[endpoint]=backup.get("error") or "INCOMPLETE_OR_STALE"
+            continue
+        candidate={**c,"minute":backup}
+        metric=aligned(candidate)
+        if not metric["volume_units_crosschecked"]:
+            attempts[endpoint]=metric["turnover_alignment"]["reason"]
+            continue
+        check=wrapped(lambda:check_backup_bounds(m,data(candidate,key)))
+        if check["status"]!="ok":
+            attempts[endpoint]=check["error"]
+            continue
+        row.update(components=candidate,metrics=metric)
+        row["minute_provider_selection"]["selected"]=endpoint
+        break
+    return row
+
+
 def collect(symbols):
     out={sym:{} for sym in symbols}
     calls={sym:component_calls(sym) for sym in symbols}
@@ -257,19 +336,8 @@ def collect(symbols):
         tasks={pool.submit(wrapped,fn):(sym,k) for sym in symbols for k,fn in calls[sym].items()}
         for future in cf.as_completed(tasks):
             sym,k=tasks[future]; out[sym][k]=future.result()
-    # A new minute can arrive after the initial quote; retry only its chosen source once.
-    def align(sym,c):
-        metric=metrics(c)
-        if metric.get("turnover_alignment",{}).get("reason")=="ENDPOINT_TIME_MISMATCH":
-            key=next((k for k in ("tencent_quote","sina_quote") if data(c,k).get("quality")=="LIVE"),None)
-            if key:
-                new=wrapped(lambda:p.quote(key.split("_")[0],sym))
-                if new.get("data",{}).get("quality")=="LIVE":
-                    c[key]=new
-                    metric=metrics(c)
-        return {"components":c,"metrics":metric}
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        futures={sym:pool.submit(align,sym,c) for sym,c in out.items()}
+        futures={sym:pool.submit(aligned_components,sym,c) for sym,c in out.items()}
         rows={sym:job.result() for sym,job in futures.items()}
     # Validate primary against independently collected current quotes and turnover.
     # Only a rejected primary requests Eastmoney; never splice providers.
@@ -364,7 +432,7 @@ def stock_gate(row,expected,sym=None,sessions=(),events=()):
         if abs(a["prev_close"]-b["prev_close"])>.005 or abs(a["price"]-b["price"])>max(.02,a["price"]*.005):
             return "QUOTE_CONFLICT"
     m=data(c,"minute")
-    if m.get("quality")!="LIVE" or m.get("missing_minutes") or not m.get("points"):
+    if not complete_minute(m):
         return "MINUTE_UNAVAILABLE"
     bars=data(c,"daily").get("bars") or []
     if len(bars)<30:

@@ -123,8 +123,10 @@ def completed_minute_labels(received):
 
 
 def parse_minute(text, received, symbol):
-    body=json.loads(text)
-    block=body["data"][symbol]["data"]
+    return minute_block(json.loads(text)["data"][symbol]["data"], received, "tencent")
+
+
+def minute_block(block, received, source):
     date=dt.datetime.strptime(str(block["date"]).replace("-",""),"%Y%m%d").date()
     if date!=received.date():
         raise ValueError(f"MINUTE_DATE_MISMATCH:date={date},received={received.isoformat()}")
@@ -168,11 +170,43 @@ def parse_minute(text, received, symbol):
     present={r["time"] for r in rows}
     # Invalid completed points remain explicit gaps; never invent a point or fill with zero.
     missing=sorted(set(t for t in expected if t not in present) | set(excluded_invalid))
-    return {"source":"tencent","trade_date":str(date),"received_at":received.isoformat(),"last_minute_at":stamp.isoformat(),
+    return {"source":source,"trade_date":str(date),"received_at":received.isoformat(),"last_minute_at":stamp.isoformat(),
             "quality":classify(stamp,received),"unit_conversion_verified":False,
             "expected_completed_minutes":len(expected),"missing_minutes":missing,
             "excluded_postclose_times":excluded_postclose,"excluded_future_times":excluded_future,
             "excluded_invalid_times":excluded_invalid,"points":rows}
+
+def parse_east_minute(body, received, symbol):
+    market=1 if symbol.startswith("sh") else 0
+    if body.get("code")!=symbol[2:] or body.get("market")!=market:
+        raise ValueError("MINUTE_IDENTITY_MISMATCH")
+    # trends2 reports increments in lots and CNY, including the opening auction.
+    # Accumulate only a single session. Never carry an amount across a gap.
+    rows=[]
+    lots=cents=0
+    for line in body["trends"]:
+        fields=line.split(",")
+        if len(fields)!=8 or not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}",fields[0]):
+            raise ValueError("MINUTE_SCHEMA")
+        stamp,op,close,high,low,volume,amount,_=fields
+        if stamp[:10]!=str(received.date()):
+            raise ValueError("MINUTE_DATE_MISMATCH")
+        label=stamp[11:].replace(":","")
+        if label=="1300" or (not rows and label!="0930"):
+            raise ValueError("MINUTE_SESSION_INVALID")
+        if not re.fullmatch(r"\d+",volume) or not re.fullmatch(r"\d+(?:\.\d{1,2})?",amount):
+            raise ValueError("MINUTE_INCREMENT_INVALID")
+        o,c,h,l=map(number,(op,close,high,low))
+        if not 0<l<=min(o,c)<=max(o,c)<=h:
+            raise ValueError("MINUTE_PRICE_INVALID")
+        yuan,_,fraction=amount.partition(".")
+        cents+=int(yuan)*100+int(fraction.ljust(2,"0"))
+        lots+=int(volume)
+        rows.append(f"{label} {c} {lots} {cents//100}.{cents%100:02d}")
+    result=minute_block({"date":str(received.date()),"data":rows},received,"eastmoney")
+    result["endpoint"]="stock/trends2/get"
+    return result
+
 
 def minute(symbol):
     url="https://web.ifzq.gtimg.cn/appstock/app/minute/query?code="+symbol
@@ -316,11 +350,25 @@ def parse_eastmoney_flow(txt,received,symbol):
             "excluded_future_times":excluded_future,"excluded_invalid_times":excluded_invalid,
             "points":rows}
 
-def five_day_history(symbol):
+def fetch_day_sessions(symbol):
     txt,received=get("https://web.ifzq.gtimg.cn/appstock/app/day/query?code="+symbol)
     block=json.loads(txt)["data"][symbol]["data"]
     if not isinstance(block,list):
         raise ValueError("FIVE_DAY_SCHEMA")
+    return block,received
+
+
+def day_minute(block,received):
+    # Only the current session in this round's response, never a previous trading day.
+    today=[x for x in block if str(x["date"]).replace("-","")==received.strftime("%Y%m%d")]
+    if len(today)!=1:
+        raise ValueError("MINUTE_CURRENT_SESSION_UNAVAILABLE")
+    result=minute_block(today[0],received,"tencent")
+    result["endpoint"]="day/query"
+    return result
+
+
+def parse_day_history(block,received):
     sessions=[]
     for item in block:
         date=dt.datetime.strptime(str(item["date"]).replace("-",""),"%Y%m%d").date()
