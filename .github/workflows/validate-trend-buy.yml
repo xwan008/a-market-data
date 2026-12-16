@@ -262,13 +262,31 @@ jobs:
               out.write('ready='+('true' if ready else 'false')+'\n')
           PY
 
-      - name: Fresh company screening from frozen market inputs only
+      - name: Exercise current producer and screening CLIs in an isolated workspace
         if: steps.smoke_inputs.outputs.ready == 'true'
         run: |
+          smoke=$(mktemp -d)
+          trap 'rm -rf "$smoke"' EXIT
+          mkdir "$smoke/research"
+          cp -a scripts "$smoke/"
+          ln -s "$PWD/data" "$smoke/data"
+          cp research/trend_{registry,handoff,health}.json "$smoke/research/"
+          cd "$smoke"
           python - <<'PY'
           import json
           from pathlib import Path
-          handoff=json.loads(Path('research/trend_handoff.json').read_text(encoding='utf-8'))
+          from scripts.validate_trend_publication_pair import build_handoff, validate
+          registry=json.loads(Path('research/trend_registry.json').read_bytes())
+          health=json.loads(Path('research/trend_health.json').read_bytes())
+          path=Path('research/trend_handoff.json')
+          frozen=json.loads(path.read_bytes())
+          handoff=build_handoff(registry,health)
+          assert not validate(registry,handoff,health)
+          assert [s['industry_codes'] for s in frozen['signals']]==[s['industry_codes'] for s in handoff['signals']]
+          if any('theme_health' in s for s in frozen['signals']):
+              assert not validate(registry,frozen,health)
+          path.write_text(json.dumps(handoff,ensure_ascii=False))
+          handoff=json.loads(path.read_bytes())
           index=json.loads(Path('data/low_risk/index.json').read_text(encoding='utf-8'))
           assert index['trade_date']==handoff['trade_date']
           assert index['validation']['status']=='passed'
@@ -430,6 +448,7 @@ jobs:
           cp candidate/scripts/build_full_market_price_structure.py frozen/scripts/build_full_market_price_structure.py
           cp candidate/scripts/price_inputs.py frozen/scripts/price_inputs.py
           cp candidate/scripts/trend_buy_research_quality.py frozen/scripts/trend_buy_research_quality.py
+          cp candidate/scripts/validate_theme_handoff_routes.py frozen/scripts/validate_theme_handoff_routes.py
       - name: Run historical entry-priority, fallback and admission regressions
         working-directory: frozen
         run: |

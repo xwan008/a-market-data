@@ -114,19 +114,37 @@ def validate_pick(pick, roster):
 
 
 def industry_health(handoff):
-    """Scope a shared theme observation to covered industries only."""
+    """Scope every observation to its industry before comparing protection levels."""
+    if __package__:
+        from .validate_theme_handoff_routes import routes_by_industry
+        from .trend_health import PROTECTION_RANK
+    else:
+        from validate_theme_handoff_routes import routes_by_industry
+        from trend_health import PROTECTION_RANK
     result = {}
-    for signal in handoff["signals"]:
-        observation = signal.get("theme_health")
-        if observation is None:
-            continue
-        for industry in signal["industry_codes"]:
+    for industry, signals in routes_by_industry(handoff["signals"]).items():
+        observations = []
+        for signal in signals:
+            observation = signal.get("theme_health")
+            if observation is None:
+                continue
             item = {k: v for k, v in observation.items() if k != "confirmed_core_industry_codes"}
             if observation["status"] == "ASSESSED" and industry not in observation["confirmed_core_industry_codes"]:
                 item.update(status="OUTSIDE_CONFIRMED_CORE", health="未评估", protection_status="待评估",
                             protection_change_vs_previous_observation="NOT_COMPARABLE",
                             reason="该三级行业不在本轮健康度的核心样本内。")
-            result[industry] = item
+            observations.append(item)
+        if not observations:
+            continue
+        require(len(observations) == len(signals), "INCOMPLETE_HEALTH_HANDOFF")
+        if len(signals) == 1:
+            result[industry] = observations[0]
+            continue
+        sources = [dict(row, trend_name=signal["trend_name"])
+                   for signal, row in zip(signals, observations)]
+        # Never combine one theme's label with a different theme's change or rationale.
+        selected = max(sources, key=lambda row: PROTECTION_RANK.get(row["protection_status"], -1))
+        result[industry] = dict(selected, primary_trend_name=signals[0]["trend_name"], sources=sources)
     return result
 
 

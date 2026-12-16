@@ -60,6 +60,11 @@ jobs:
           manual=active_manual_request(previous,day,now=now)
           locked=same_session_result(previous,day) and not retryable and not manual
           window=preopen_window(day,now)
+          if window and not locked and idx.get('trade_date')==day and upstream.get('signals'):
+              from prepare_trend_buy_candidates import validate_live_input
+              from trend_buy_revision import validate_recovery_source
+              validate_live_input(Path('.'))
+              validate_recovery_source(previous,day,manual)
           # Preserve an already frozen same-source intake, including explicit
           # INCOMPLETE groups. Do not change its hash during model research.
           funded=False
@@ -183,8 +188,14 @@ jobs:
           from pathlib import Path
           import sys
           sys.path.insert(0,'scripts')
-          from prepare_trend_buy_candidates import validate_admission,read
-          validate_admission(Path('.'),read(Path('research/trend_buy_candidates/latest.json')))
+          from prepare_trend_buy_candidates import validate_admission,validate_live_input,read
+          from trend_buy_revision import active_manual_request,validate_recovery_source
+          a=read(Path('research/trend_buy_candidates/latest.json'))
+          previous=read(Path('research/trend_buy_formal_result.json'))
+          manual=active_manual_request(previous,a['trade_date']) if os.getenv('MANUAL_RERUN_ID') else None
+          validate_live_input(Path('.'))
+          validate_recovery_source(previous,a['trade_date'],manual)
+          validate_admission(Path('.'),a)
           PY
             if git push origin HEAD:main; then
               git fetch origin main --quiet

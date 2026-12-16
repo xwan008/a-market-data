@@ -14,14 +14,35 @@ from pathlib import Path
 SW_LEVEL3 = re.compile(r"^S\d{6}$")
 
 
-def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | None = None) -> dict:
+def routes_by_industry(signals):
+    """Keep every source. A single stable attribution is used for company facts."""
+    def key(code, signal):
+        health = signal.get("theme_health") or {}
+        return (code not in (health.get("confirmed_core_industry_codes") or []),
+                health.get("episode_id", ""), signal.get("trend_name", ""))
+
+    routes = {}
+    for signal in signals:
+        for code in signal["industry_codes"]:
+            routes.setdefault(code, []).append(signal)
+    for code, sources in routes.items():
+        sources.sort(key=lambda signal: key(code, signal))
+    return routes
+
+
+def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | None = None,
+                       *, require_health=True) -> dict:
     if handoff.get("schema_version") != 1 or handoff.get("result_kind") != "a_share_trend_handoff":
         raise ValueError("invalid_original_handoff_contract")
     day = handoff.get("trade_date")
-    from validate_trend_publication_pair import validate as pair_validate
+    if __package__:
+        from .validate_trend_publication_pair import validate as pair_validate
+    else:
+        from validate_trend_publication_pair import validate as pair_validate
     if registry is None:
         raise ValueError("registry_required_for_verified_handoff")
-    problems = pair_validate(registry, handoff)
+    problems = (pair_validate(registry, handoff, require_health=True) if require_health
+                else pair_validate(registry, handoff))
     if problems:
         raise ValueError("publication_pair_invalid:" + ";".join(problems))
     if handoff.get("signals") == []:

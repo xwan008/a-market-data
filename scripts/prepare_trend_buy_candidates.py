@@ -18,6 +18,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 import build_trend_buy_manual_research as scanner
 import trend_buy_prescreen_core as prescreen
+from validate_theme_handoff_routes import check_theme_routes, routes_by_industry
 
 
 def read(path):
@@ -61,6 +62,13 @@ def validate_financial_source(finance, day):
     if not 0<=delta<=14:
         raise ValueError("ADMISSION_F10_SOURCE_DATE_NOT_VALID_FOR_CURRENT_SIGNAL")
     return stamp
+
+def validate_live_input(root):
+    """Gate new work before any candidate or fund data can be collected or reused."""
+    return check_theme_routes(read(root/"research/trend_handoff.json"),
+                              read(root/"data/low_risk/index.json"),
+                              read(root/"research/trend_registry.json"))
+
 
 def prepare(root=ROOT, *, objective_groups=None):
     """One frozen deterministic prescreen before model research."""
@@ -131,8 +139,7 @@ def prepare(root=ROOT, *, objective_groups=None):
     prescreen_output=prescreen.run(root,scan,industry_index=index,
                      financial_overlay=validated_overlay)
     groups=[]
-    routes={code:signal["trend_name"] for signal in trend["signals"]
-            for code in signal["industry_codes"]}
+    routes=routes_by_industry(trend["signals"])
     results={g["industry_code"]:g for g in prescreen_output["industry_groups"]}
     if len(results)!=len(prescreen_output["industry_groups"]) or set(results)!=set(industries) or not set(results)<=set(routes):
         raise ValueError("ADMISSION_ALL_CONFIRMED_SW3_COVERAGE_REQUIRED")
@@ -148,7 +155,7 @@ def prepare(root=ROOT, *, objective_groups=None):
             peers=details.get("peers",0)
             if reason not in ("NO_FULLY_VERIFIED_CANDIDATES","INSUFFICIENT_SAME_DAY_PEERS") or type(peers) is not int or not 0<=peers<3:
                 raise ValueError("ADMISSION_UNEXPECTED_EMPTY_ROSTER:"+industry+":"+str(reason))
-            groups.append({"industry_code":industry,"trend_name":routes[industry],
+            groups.append({"industry_code":industry,"trend_name":routes[industry][0]["trend_name"],
                 "selected_codes":[],"source_hard_eligible_count":g["hard_eligible_count"],
                 "source_financial_provenance_verified_count":evidence_counts.get(industry,0),
                 "reason":"INSUFFICIENT_QUALIFIED_PEERS","selection_policy":"ENTRY_FIRST_NO_QUOTAS",
@@ -235,9 +242,7 @@ def validate_admission(root,admission):
         raise ValueError("ADMISSION_SOURCE_STALE_OR_UNVERIFIED")
     finance=read(root/"data/research/core_profit_refresh_latest.json")
     validate_financial_source(finance,day)
-    routes={code:signal["trend_name"]
-        for signal in read(root/"research/trend_handoff.json")["signals"]
-        for code in signal.get("industry_codes",[])}
+    routes=routes_by_industry(read(root/"research/trend_handoff.json")["signals"])
     valid_regions=set(routes)
     by_sector={}
     all_codes=[]
@@ -261,7 +266,7 @@ def validate_admission(root,admission):
                     or g.get("reason")!="INSUFFICIENT_QUALIFIED_PEERS"
                     or g.get("empty_reason") not in ("NO_FULLY_VERIFIED_CANDIDATES","INSUFFICIENT_SAME_DAY_PEERS")
                     or type(peers) is not int or not 0<=peers<3
-                    or g.get("trend_name")!=routes[sector]):
+                    or g.get("trend_name")!=routes[sector][0]["trend_name"]):
                 raise ValueError("ADMISSION_EMPTY_ROSTER_INVALID")
         by_sector[sector]=codes
         all_codes+=codes
@@ -284,6 +289,7 @@ def main():
     if output.name != "latest.json" or output.parent.name != "trend_buy_candidates":
         raise ValueError("ADMISSION_ADMISSION_WRITES_TO_ITS_OWN_RESEARCH_PATH_ONLY")
     objective=[] if args.objective_output is not None else None
+    validate_live_input(ROOT)
     result=prepare(objective_groups=objective)
     validate_admission(ROOT,result)
     output.parent.mkdir(parents=True,exist_ok=True)

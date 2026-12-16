@@ -304,14 +304,40 @@ def observation_file(registry, previous, history, observations):
     }
 
 
-def prepare(registry, sector_path, previous_path):
+def read_history(path, day, previous_day):
+    """Require a complete published baseline, including when revising the same close."""
+    try:
+        previous = read(path)
+    except (OSError, ValueError) as exc:
+        raise ValueError("PREVIOUS_HEALTH_UNAVAILABLE") from exc
+    if (not isinstance(previous, dict) or previous.get("schema_version") != SCHEMA
+            or previous.get("status") != "FORMAL_AUXILIARY_NON_BINDING"
+            or not valid_day(previous.get("trade_date")) or previous["trade_date"] > day
+            or (previous_day is not None and previous["trade_date"] != previous_day)
+            or not isinstance(previous.get("latest"), list)):
+        raise ValueError("INVALID_PREVIOUS_HEALTH")
+    for key, field, kind in (("daily_observations", "trends", list),
+                             ("sector_history", "industries", dict)):
+        records = previous.get(key)
+        if not isinstance(records, list):
+            raise ValueError("INVALID_PREVIOUS_HEALTH")
+        last = ""
+        for row in records:
+            if (not isinstance(row, dict) or not valid_day(row.get("trade_date"))
+                    or not last < row["trade_date"] <= previous["trade_date"]
+                    or not isinstance(row.get(field), kind)):
+                raise ValueError("INVALID_PREVIOUS_HEALTH")
+            last = row["trade_date"]
+    daily = previous["daily_observations"]
+    if not daily or daily[-1] != {"trade_date": previous["trade_date"], "trends": previous["latest"]}:
+        raise ValueError("INVALID_PREVIOUS_HEALTH")
+    return previous
+
+
+def prepare(registry, sector_path, previous_path, *, previous_day=None):
     """Compute from the locked registry before assembling any downstream route."""
     day = registry["trade_date"]
-    previous = read(previous_path) if Path(previous_path).exists() else {}
-    # Bad history must not be silently overwritten or let a future session leak in.
-    if (not isinstance(previous, dict) or (previous and previous.get("schema_version") != SCHEMA)
-            or previous.get("trade_date", day) > day):
-        raise ValueError("INVALID_PREVIOUS_HEALTH")
+    previous = read_history(previous_path, day, previous_day)
     try:
         sector = read(sector_path)
         if not isinstance(sector, dict) or sector.get("trade_date") != day:

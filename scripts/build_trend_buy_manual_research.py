@@ -210,9 +210,12 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     structure=read(Path(structure_path)) if structure_path else None
     day=trend.get("trade_date")
     # Every research run uses the same authoritative upstream pair and route gate.
-    from validate_theme_handoff_routes import check_theme_routes
+    from validate_theme_handoff_routes import check_theme_routes, routes_by_industry
     registry=read(ROOT/"research/trend_registry.json")
-    check_theme_routes(trend,index,registry)
+    # This pure computation also reproduces immutable research snapshots.
+    # Both live entry points validate the full handoff before calling it.
+    check_theme_routes(trend,index,registry,require_health=False)
+    routes=routes_by_industry(trend["signals"])
     if not trend.get("signals"):
         raise ValueError("NO_ELIGIBLE_CONFIRMED_TREND: skip company screening")
     if structure is not None and (structure.get('reference_trade_date')!=day or structure.get('contract_id')!='a-share-low-risk-price-structure'):
@@ -228,7 +231,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         raise ValueError("asof_date_mismatch")
     if (index.get("validation") or {}).get("status")!="passed":
         raise ValueError("materialized_index_not_valid")
-    industries=sorted({str(code) for sig in trend.get("signals",[]) for code in sig.get("industry_codes",[])})
+    industries=sorted(routes)
     if not industries:
         raise ValueError("trend_has_no_routed_industries")
     audit={"universe":0,"hard_eligible":0,"hard_filtered":[],
@@ -376,7 +379,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             raise ValueError("source_outside_asof:"+c["code"])
         if status=="UNCERTAIN" and not sources:
             no_source.append(c["code"])
-        signal=next((z for z in trend["signals"] if c["industry_code"] in z["industry_codes"]),None)
+        signal=routes[c["industry_code"]][0]
         trend_name=(signal or {}).get("trend_name") or ""
         if not trend_name or not signal.get("market_state") or not signal.get("trend_state"):
             raise ValueError("unrouted_or_unreviewed_sector:"+c["code"])
@@ -479,6 +482,8 @@ def main():
     for target in (a.output,a.structure_output):
         if target and any(Path(target).resolve().is_relative_to(ROOT / k) for k in ("research","data","automation")):
             raise ValueError("MODEL_TOP1_RESEARCH_OUTPUT_PATH_FORBIDDEN")
+    from prepare_trend_buy_candidates import validate_live_input
+    validate_live_input(ROOT)
     out=build(Path(a.evidence),a.structure,a.structure_output,a.admission)
     path=Path(a.output)
     path.parent.mkdir(parents=True,exist_ok=True)

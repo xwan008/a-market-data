@@ -32,8 +32,9 @@ def verified_quality_for_selected(selected,finance,trade_date,signals,root):
     and final ties. No use of today's later bars or any formal-result JSON.
     """
     root=Path(root)
-    theme_by_industry={code:s["trend_name"] for s in signals
-                       for code in s["industry_codes"]}
+    from validate_theme_handoff_routes import routes_by_industry
+    theme_by_industry={code: sources[0]["trend_name"]
+                       for code, sources in routes_by_industry(signals).items()}
     by_theme=defaultdict(list)
     output={}
     history_cache={}

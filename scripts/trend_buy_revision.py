@@ -61,6 +61,22 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+HANDOFF_PATH = Path(__file__).resolve().parents[1] / "research/trend_handoff.json"
+
+
+def validate_recovery_source(previous, day, manual_request=None):
+    """Only an authorized full rerun can switch a published result's upstream."""
+    if not same_session_result(previous, day) or manual_request is not None:
+        return
+    if __package__:
+        from .research_model_top1 import git_blob_sha
+    else:
+        from research_model_top1 import git_blob_sha
+    source = (previous.get("fresh_mainline_provenance") or {}).get("industry_handoff_sha")
+    require(source and source == git_blob_sha(HANDOFF_PATH.read_bytes()),
+            "REVISION_INDUSTRY_HANDOFF_CHANGED")
+
+
 MANUAL_REQUEST_PATH = "research/trend_buy_manual_rerun_request.json"
 
 def authorize_manual_request(previous, request, formal_blob, handoff_blob, now=None):
@@ -125,6 +141,7 @@ def validate_revision(previous, admission, evidence, now=None, manual_request=No
         # Full program admission and model evidence are validated independently
         # by the production gate; no protected group is reused for this mode.
         return
+    validate_recovery_source(previous, day)
     allowed=retryable_groups(previous,day,now)
     require(allowed,"NO_RETRYABLE_INCOMPLETE_GROUP")
     try:
