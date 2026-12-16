@@ -190,7 +190,7 @@
 
 ## 4. 正式发布、校验与报告
 
-**有效研究输入**：06:30直接、18:30独立发现冻结后，下载`.github/workflows/trend-health.yml`独立`research-input`作业的最新匹配产物`active-trend-research-readback`至执行环境（仅验证和导出，只读）。用上一正式配对的Registry/Handoff blob SHA及交易日核对`source.json`；程序执行使用经核验的现行main脚本，正式收盘发布统一使用第4节暂存作业。只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
+**有效研究输入**：06:30直接、18:30独立发现冻结后，下载`.github/workflows/trend-health.yml`独立`research-input`作业的最新匹配产物`active-trend-research-readback`至执行环境（仅验证和导出，只读）。用上一正式配对的Registry/Handoff blob SHA及交易日核对`source.json`；程序执行使用经核验的现行main脚本，收盘及同日修订按第4节直接发布。只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
 
 ~~~bash
 python scripts/render_trend_report.py \
@@ -200,26 +200,34 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。以下为暂存作业在绑定本轮源提交、同日行情和已冻结健康度历史的仓库中执行的组装命令示例。本地试算不得替代远端暂存核验。
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。在仓库根目录执行，草案及输出使用本轮独立的临时目录。
 
 ~~~bash
+set -eu
 python scripts/trend_research_boundary.py \
-  --previous /tmp/previous_registry.json \
-  --previous-handoff /tmp/previous_handoff.json \
-  --previous-blob-sha <真实上一版blob SHA> \
+  --previous research/trend_registry.json \
+  --previous-handoff research/trend_handoff.json \
+  --previous-blob-sha "$REGISTRY_BLOB_SHA" \
   --previous-health research/trend_health.json \
-  --health-output /tmp/proposed_health.json \
-  --draft /tmp/draft_registry.json \
-  --output /tmp/proposed_registry.json \
-  --handoff-output /tmp/proposed_handoff.json
+  --health-output "$RUN_DIR/proposed_health.json" \
+  --draft "$RUN_DIR/draft_registry.json" \
+  --output "$RUN_DIR/proposed_registry.json" \
+  --handoff-output "$RUN_DIR/proposed_handoff.json"
+python scripts/validate_trend_publication_pair.py \
+  --registry "$RUN_DIR/proposed_registry.json" \
+  --handoff "$RUN_DIR/proposed_handoff.json" \
+  --health "$RUN_DIR/proposed_health.json" --close-input-root .
 ~~~
 
 **文件传递与正式提交**（收盘及同日修订共用）
 
-1. 从已核验的 main 提交创建唯一的 `trend-publish/<本轮唯一标识>` 分支。在分支建立后，一次提交 `research/.trend-publish/` 下的 `draft_registry.json` 和 `source.json`，触发 `.github/workflows/validate-trend-state.yml` 的 `stage-publication`。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。回执输入 `source.json` 必填 `source_commit`、`registry_blob_sha`、`handoff_blob_sha`、`health_blob_sha`、`sector_audit_blob_sha` 和传输前按草案原始字节计算的 `draft_blob_sha`（`git hash-object draft_registry.json`）。禁止按接收后的字节反填。
-2. 作业在隔离分支核对源文件及草案，组装并联合校验三份正式文件和行情来源，提交后从远端回读。只认本轮草案提交对应的成功作业和 `STAGED_PUBLICATION_READBACK_PASS` 指定的提交。核对该提交的 `result.json`，逐项核验源提交、草案提交、输入哈希、交易日及三个 `proposed_*_blob_sha`。任一失败停止，禁止直接上传正式文件正文、Base64 或从日志拼接正式文件。
-3. 发布前比较源提交与最新 main 的三份源文件、行业行情及模型输入、组装、计算、校验程序和本协议。相关内容变化须基于最新源重新核验和暂存。以最新 main 为唯一父提交和基础树，通过 Git tree/commit **只引用**三枚已核验 blob 的 `sha`，路径仅限 `research/trend_registry.json`、`research/trend_health.json`、`research/trend_handoff.json`。不得合并暂存分支、写入草案或回执、回显原始账本。
-4. **更新 main 前**按候选提交 SHA 回读三个路径的 Git blob SHA（可仅取首行和完整文件的 SHA），须与暂存回执逐项相同，核对父提交、实际变更路径和交易日。非强制、指定预期父 SHA 更新 main。遇到 SHA 竞争先检查是否已发布同一组三文件，已发布只做回读；否则重新执行第3、4步，至多重试两次，仍冲突则报告阻断。禁止强推或发布后单独补写。更新后核验 main 已包含本轮提交、三份 blob 仍完全一致及同轮校验结果，全部通过才报告 READBACK_PASS。
+1. **默认直接发布，不建分支**。上面 `REGISTRY_BLOB_SHA` 取源提交的账本 blob SHA，`RUN_DIR` 为本轮目录。两条命令均成功且状态为 PASS 后，以第二条命令返回的交易日和三枚 `proposed_*_blob_sha` 为传输前凭据。程序直接按原始字节创建 Git blob，逐一比对返回的 SHA，未变化的文件可复用同 SHA 对象。禁止手抄、重新序列化、从日志拼接或回显正式文件。全部匹配直接执行第3步。
+2. **仅技术条件不足时暂存**。仅在不能取得同版执行环境或工具无法完整传输已核验的正式文件时，记录具体原因，使用以下备用作业。数据缺失或损坏、迁移或联合校验未通过、行情来源不符、SHA 不匹配均立即停止并报告出错环节和原因，不转暂存、不跳过校验。main 竞争或写入回执不明按第4步处理。
+   - 从已核验的源提交创建唯一分支 `trend-publish/<32位小写十六进制随机串>`，一次提交 `research/.trend-publish/` 下的 `draft_registry.json` 和 `source.json`，触发 `.github/workflows/validate-trend-state.yml` 的 `stage-publication`。其中 `source.json` 必填 `source_commit`、`registry_blob_sha`、`handoff_blob_sha`、`health_blob_sha`、`sector_audit_blob_sha` 及传输前按原始草案计算的 `draft_blob_sha`（`git hash-object draft_registry.json`）。禁止按接收后的字节反填。
+   - 只认本轮草案对应的成功作业及 `STAGED_PUBLICATION_READBACK_PASS` 指定的提交。核对 `result.json` 的 PASS、分支、源提交、草案提交、输入哈希、交易日及三枚输出 SHA 和远端文件。已有本地输出凭据时必须与其一致。失败停止，保留分支排查。
+3. **原子提交**。比较源提交与最新 main 的三份源文件、行业行情及模型输入、组装、计算、校验程序和本协议。相关内容变化须基于最新源重新核验。以最新 main 为唯一父提交和基础树，仅引用三枚已核验 blob 的 SHA，路径仅限 `research/trend_registry.json`、`research/trend_health.json`、`research/trend_handoff.json`。仅备用作业发布在提交消息末尾单列 `Trend-Stage: trend-publish/<本轮随机串> <暂存结果提交的40位SHA>`。不合并暂存分支，不提交草案或回执。
+4. **更新 main 前**按候选提交 SHA 回读三文件的 Git blob SHA，须与传输前凭据或暂存回执逐项相同，核对父提交、实际变更路径和交易日。非强制、指定预期父 SHA 更新 main。遇到 SHA 竞争或回执不明，先核查远端是否已发布同一组三文件，已发布只做回读。确认未发布才重新执行第3、4步，至多重试两次，仍冲突或状态不明则报告阻断。禁止强推或发布后单独补写。更新后核验 main 已包含本轮发布、三份 blob 仍完全一致及同轮校验结果，全部通过才报告 READBACK_PASS。
+5. **备用分支清理**。`trend-health.yml` 在 main 校验成功后按本轮提交标记回读远端，仅在三文件、暂存回执和分支头全部匹配时删除本轮分支。清理失败保留分支并告警，不改变已核验的发布结果。
 
 仅完整覆盖方可填`scan_audit.full_market_scan_completed=true`并说明范围。结构退出缺反证、期限退出缺终局审计、漏审、数据不足或任一Gate失败均不得发布；正式配对须交易日、资格、排名、映射一致，失败如实报告。
 

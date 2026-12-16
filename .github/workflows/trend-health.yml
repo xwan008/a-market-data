@@ -66,7 +66,7 @@ jobs:
         run: |
           git fetch --depth=1 --filter=blob:none origin "$BASE_SHA"
           if ! git diff --quiet "$BASE_SHA" HEAD -- research/trend_registry.json research/trend_handoff.json research/trend_health.json; then
-            python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json
+            python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json --close-input-root .
           fi
       - name: Export validated research input
         run: python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-bundle /tmp/trend-active-readback
@@ -76,3 +76,21 @@ jobs:
           path: /tmp/trend-active-readback/
           retention-days: 14
           if-no-files-found: error
+
+  cleanup-stage:
+    needs: research-input
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Trend-Stage:')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          filter: blob:none
+      - name: Remove only the verified fallback branch
+        run: python3 scripts/cleanup_trend_stage.py
+      - if: failure()
+        run: echo "::warning::Trend stage cleanup incomplete. Check the branch before retrying."

@@ -1,10 +1,48 @@
 import copy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from scripts.validate_trend_publication_pair import build_handoff, validate
 from test_trend_industry_report import published, pending_health
 
 
 class PublicationPairTests(unittest.TestCase):
+    def test_close_receipt_identifies_only_validated_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry, _ = published()
+            audit = root / "data/research/sector_discovery_audit.json"
+            audit.parent.mkdir(parents=True)
+            audit.write_text(json.dumps({"trade_date": registry["trade_date"]}))
+
+            def sha(path):
+                return subprocess.check_output(["git", "hash-object", str(path)], text=True).strip()
+
+            registry["scan_audit"]["source_latest_blob_sha"] = sha(audit)
+            health = pending_health(registry)
+            documents = dict(registry=registry, handoff=build_handoff(registry, health), health=health)
+            cmd = [sys.executable, "scripts/validate_trend_publication_pair.py", "--close-input-root", tmp]
+            for name, value in documents.items():
+                path = root / name
+                path.write_bytes((json.dumps(value, ensure_ascii=False) + "\r\n").encode())
+                cmd.extend(["--" + name, str(path)])
+            receipt = json.loads(subprocess.check_output(cmd))
+            self.assertEqual(receipt["trade_date"], registry["trade_date"])
+            for name in documents:
+                self.assertEqual(receipt["proposed_" + name + "_blob_sha"], sha(root / name))
+            for path in (audit, root / "health"):
+                original = path.read_bytes()
+                path.write_bytes(original + (b" " if path == audit else b"\xdf"))
+                failed = subprocess.run(cmd, stdout=subprocess.PIPE)
+                self.assertNotEqual(failed.returncode, 0)
+                result = json.loads(failed.stdout)
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertFalse(any(key.startswith("proposed_") for key in result))
+                path.write_bytes(original)
+
     def test_valid_pair(self):
         self.assertEqual(validate(*published()), [])
 
