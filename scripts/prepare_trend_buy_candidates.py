@@ -79,7 +79,6 @@ def prepare(root=ROOT, *, objective_groups=None):
     with tempfile.TemporaryDirectory(prefix="trend-prescreen-") as work:
         empty=Path(work)/"empty_reviews.json"
         empty.write_text(json.dumps({
-            "schema_version":"trend_buy_company_reviews_v2",
             "as_of_date":day,
             "reviews":[],
         },ensure_ascii=False),encoding="utf-8")
@@ -216,26 +215,6 @@ def prepare(root=ROOT, *, objective_groups=None):
             "new_same_day_model_review_required":True,
         },
     }
-
-
-def preserve_frozen_admission(current, prior):
-    """Retain the exact frozen input metadata when retrying its fund collection.
-
-    All current facts, scope and checks must match. The sole retired constant
-    is not evidence and may remain in a previously frozen input until that
-    session finishes. Never rewrite or relax a substantive frozen field.
-    """
-    from copy import deepcopy
-    frozen = {k:v for k,v in prior.items() if k != "fund_flow"}
-    if frozen == current:
-        return deepcopy(frozen)
-    comparison = deepcopy(frozen)
-    checks = comparison.get("checks")
-    if isinstance(checks, dict) and checks.get("ready_wait_unmodified") is True:
-        del checks["ready_wait_unmodified"]
-        if comparison == current:
-            return deepcopy(frozen)
-    return None
 
 
 def validate_admission(root,admission):

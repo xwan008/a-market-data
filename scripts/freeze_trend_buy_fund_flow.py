@@ -271,6 +271,14 @@ def collect_stock(code, dates, frozen, provider, quotes):
             "turnover_amount_source":"sina_unadjusted_daily_exact_cny; tencent close quote crosscheck when applicable"}
 
 
+def same_frozen_admission(current, prior):
+    """Only fund collection may differ when reusing a frozen selection."""
+    def facts(record):
+        return json.dumps({k: v for k, v in record.items() if k != "fund_flow"},
+                          sort_keys=True, allow_nan=False)
+    return facts(current) == facts(prior)
+
+
 def build(root, admission, prior=None):
     day=admission["trade_date"]
     now=dt.datetime.now(TZ)
@@ -279,7 +287,7 @@ def build(root, admission, prior=None):
     require(index.get("trade_date")==day,"FROZEN_INDEX_DATE_MISMATCH")
     all_groups=[]
     preserved={}
-    if prior and prior.get("fund_flow") and {k:v for k,v in prior.items() if k!="fund_flow"}=={k:v for k,v in admission.items() if k!="fund_flow"}:
+    if prior and prior.get("fund_flow") and same_frozen_admission(admission, prior):
         validate_frozen(root,prior)
         preserved={g["industry_code"]:g for g in prior["fund_flow"]["groups"] if g["status"]=="VERIFIED"}
     cache={}

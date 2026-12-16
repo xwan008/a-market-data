@@ -111,10 +111,8 @@ def metrics(rows):
     }
 
 
-def select_company_rows(rows, audit_rows, date, root, history_cache,
-                        known_unsupported=None):
+def select_company_rows(rows, audit_rows, date, root, history_cache):
     """Return evidence-complete members and diagnostics, not a model result."""
-    known_unsupported=set(known_unsupported or [])
     audit={r["code"]:r for r in audit_rows}
     if len(audit)!=len(audit_rows):
         raise ValueError("duplicate_frozen_lightweight_screen")
@@ -132,9 +130,6 @@ def select_company_rows(rows, audit_rows, date, root, history_cache,
         entry_observation=previous.get("opportunity") or {}
         entry_eligible=(previous.get("excluded_reason") is None
                         and number(entry_observation.get("price_structure_score")))
-        if code in known_unsupported:
-            excluded.append({"code":code,"reason":"PREVIOUSLY_VERIFIED_NOT_SUPPORTED"})
-            continue
         if not positive(row.get("price")):
             excluded.append({"code":code,"reason":"FROZEN_PRICE_MISSING"})
             continue

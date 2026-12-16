@@ -36,7 +36,7 @@ jobs:
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request
-          from research_model_top1 import normalize_evidence, validate_pick, validate_priority_assessment
+          from research_model_top1 import VERSION, normalize_evidence, validate_pick, validate_priority_assessment
           from run_model_top1_formal import validate_review_records
           from freeze_trend_buy_fund_flow import validate_selections
           read=lambda p:json.loads(Path(p).read_bytes())
@@ -59,7 +59,7 @@ jobs:
               evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'))
               assert evidence['as_of_date']==day
               assert evidence['explicit_no_prior_formal_or_archive_input'] is True
-              assert evidence['top1_selection']['prompt_version']=='V1.6-R1'
+              assert evidence['top1_selection']['prompt_version']==VERSION
               previous=read('research/trend_buy_formal_result.json')
               if same_session_result(previous,day) and previous['model_top1_selection']==evidence['top1_selection']:
                   run='false'
@@ -95,7 +95,7 @@ jobs:
             --admission research/trend_buy_candidates/latest.json \
             --structure-output /tmp/mainline-scoped-structure.json \
             --output /tmp/mainline-fresh-research.json
-      - name: Predict only selected TOP1 and stage sole formal result
+      - name: Verify locked TOP1, predict prices and finalize cross-industry priority
         if: steps.admission.outputs.should_run == 'true'
         run: |
           python scripts/run_model_top1_formal.py \
@@ -113,6 +113,7 @@ jobs:
           sys.path.insert(0,'scripts')
           from trend_buy_revision import same_session_result,validate_protected_outputs,validate_revision,active_manual_request
           from research_model_top1 import normalize_evidence
+          from run_model_top1_formal import POLICY
           read=lambda p:json.loads(Path(p).read_bytes())
           res=read('/tmp/mainline-fresh-result.json')
           research=read('/tmp/mainline-fresh-research.json')
@@ -125,7 +126,7 @@ jobs:
           assert audit['source_review_pending_count']==0
           assert res['coverage']['selected']==research['selected_company_count']==len(audit['pre_screen_selected'])
           assert res['coverage']['judged']==sum(res['summary'].values())
-          assert res['production_eligible'] and res['selection_policy']=='MODEL_TOP1_V1_6_R1'
+          assert res['production_eligible'] and res['selection_policy']==POLICY
           res['fresh_mainline_provenance']={
               'source_trade_date':res['trade_date'],
               'run':'frozen_top5_locked_model_top1_unified_prediction',

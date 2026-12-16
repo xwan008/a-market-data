@@ -12,10 +12,10 @@
 4. 按第5节唯一程序预筛，由 `scripts/prepare_trend_buy_candidates.py` 生成 `research/trend_buy_candidates/latest.json`，核验 main 中同日真实Python冻结结果、`CANONICAL`预筛标识、源数据与财务SHA、原始顺序及每SW3最多五席。
 5. 技术输入由行情分片及冻结历史工作集生成；全行业计算轻量指标和截至当日完整65根以上日K，数据门槛见第5节；仅对被筛入的5家公司构造完整近端结构与120～180日阻力。拒绝未来价格、虚构预期、因涨得多机械排后或因价格低机械排前。
 6. **先Python后模型**：按第6节核验资金冻结；首次研究或人工全量重跑研究全部冻结候选，自动恢复仅研究INCOMPLETE组的全部冻结候选，遵守 [模型研究协议](TREND_BUY_MODEL_TOP1_RESEARCH.md)。不得以模型重建程序名单或资金。优先读取候选工作流的 `program-candidate-model-view`（`scripts/trend_buy_token_views.py`）；核验实际Actions成功、trade_date、原始admission Git blob SHA与main READBACK、完整名单及原序。附件无法解压时，从同次成功视图步骤的 TREND_BUY_VIEW_BEGIN/CHUNK/END 日志按连续序号拼接 text，核验块数和 SHA256 后解析 JSON；只传入精简 JSON，不载入完整日志。视图不替代原始冻结产物；不可用、缺字段或绑定不符时回到同轮原始数据核验，不放宽门槛。
-7. 按第3.1节保留原个股阶段、结构及重大风险事实；不新增交易形态、失效位或交易准入判定。
+7. 按第3.1节记录个股阶段、结构及重大风险事实，不设交易形态、失效位或交易准入判定。
 8. **行业内唯一正式TOP1决策**由 [模型研究协议](TREND_BUY_MODEL_TOP1_RESEARCH.md) 定义。完成全部冻结候选研究并锁定选择，允许有效弃权或证据不足；程序按第3.1节核验资格，不因预测价格或是否确认突破回踩改选，不递补。
 9. 各行业独立锁定后，模型按第3.3节准备跨行业比较依据，与逐股研究一次交接。此时尚未核定最终有效名单，禁止据此改选。
-10. 提交唯一当日 `research/trend_buy_company_reviews/latest.json`：原公司reviews字段、真实来源及日期完整覆盖程序候选，`as_of_date` 为参考交易日，`explicit_no_prior_formal_or_archive_input=true`；同文件 `top1_selection` 及按需提交的 `priority_assessment` 完整符合模型研究协议机器交接格式与当前 main 的 `scripts/research_model_top1.py` 契约，绑定实际冻结admission Git blob SHA。提交前逐条核对公司 `source_materials` 的真实公告/研报发布日期 `published_at`、参考日 `asof` 和HTTPS原文URL；无独立发布日期的目录、搜索入口及检索范围仅在对应研究矩阵的检索记录（如 `search_log`）中保留，不伪填发布日期、不作为有日期事实来源。程序复用 `scripts/run_model_top1_formal.py#validate_review_records` 在正式技术计算前及最终生成时检查既有公司研究与来源契约，并在失败时指出股票、类别、来源序号和缺失字段。程序在正式技术计算前规范化机器引用并核验交接结构、资金及名单；仅补齐可确定性生成且证据已核验的缺失资金引用，错误引用或研究证据缺失仍拒绝。
+10. 提交唯一当日 `research/trend_buy_company_reviews/latest.json`，其中公司 `reviews`、真实来源及日期完整覆盖程序候选，`as_of_date` 为参考交易日，`explicit_no_prior_formal_or_archive_input=true`；同文件 `top1_selection` 及按需提交的 `priority_assessment` 完整符合模型研究协议机器交接格式与当前 main 的 `scripts/research_model_top1.py` 契约，绑定实际冻结admission Git blob SHA。提交前逐条核对公司 `source_materials` 的真实公告/研报发布日期 `published_at`、参考日 `asof` 和HTTPS原文URL；无独立发布日期的目录、搜索入口及检索范围仅在对应研究矩阵的检索记录（如 `search_log`）中保留，不伪填发布日期、不作为有日期事实来源。程序复用 `scripts/run_model_top1_formal.py#validate_review_records` 在正式技术计算前及最终生成时检查既有公司研究与来源契约，并在失败时指出股票、类别、来源序号和缺失字段。程序在正式技术计算前规范化机器引用并核验交接结构、资金及名单；仅补齐可确定性生成且证据已核验的缺失资金引用，错误引用或研究证据缺失仍拒绝。
 11. Python 重放 admission，核验研究范围和锁定选择，按第3.1节核验硬资格，按第3.2节仅为有效 TOP1 计算唯一 T+1 预测买入区间，再按第3.3节确定跨行业正式排序。仅预测缺失仍保留排序和监测资格。自动恢复遵守第4节。
 12. 执行第7节唯一正式发布及回读核验。成功后按第8节报告，盘中不重新选股。
 
@@ -43,7 +43,7 @@
 
 #### 比较依据
 
-只用本轮截至参考日已核验的证据，沿用未来 1–3 个交易日的研究视角，回答次日新开仓先看谁、等待什么、何时放弃。复用模型研究协议第4.1节的逐股动态比较，精简视图不足时回读同轮原始记录。
+只用本轮截至参考日已核验的证据，考察未来 1–3 个交易日，回答次日新开仓先看谁、等待什么、何时放弃。复用模型研究协议第4.1节的逐股动态比较，精简视图不足时回读同轮原始记录。
 
 1. **板块环境**。按主题和行业代码核对同轮 `research/trend_registry.json` 的 `industry_assessments` 与 `research/trend_handoff.json`。比较三级行业相对市场强弱、近3/5日延续、上涨广度、样本数和量能变化。只读同参考日 `research/trend_health.json` 的 `latest[]`，按注册表主题的 `episode_id`、`trend_name` 唯一匹配，并核对行业在 `confirmed_core_industry_codes` 内。仅 `status=ASSESSED` 时采用已评估状态，分别看 `health`、`protection_status` 和 `protection_change_vs_previous_observation`。主题健康度只作共同背景，不能替代细分行业证据或重复计入。
    - 持有正常比较。警戒降低新仓优先级，需更明确的个股承接和资金支持，区分恶化至警戒与改善至警戒。防御原则上仅观察，例外须说明持续跑赢行业、量价承接和独立驱动的证据及反证。退出仅列观察风险。以上均为研究提示，不发出交易指令。
@@ -62,11 +62,11 @@
 ## 4. 交易时间与异常
 北京时间工作日19:00执行完整研究，使用当天已完成行情发布；非正式交易日不把过期数值当新信号。全局输入、数据日期、名单/来源契约、代码审计、GitHub提交或READBACK任何一项关键失败均BLOCKED，不写新正式结果或handoff。单个SW3研究证据不足按INCOMPLETE如实记录，不产出该组TOP1；全部组弃权时可发布完整审计及空handoff（不同于上游signals=[]时不发布）。
 
-同日趋势修订改变正式handoff SHA且已有同日买点榜时，不将旧结果冒充当前交接版本，不自动重选或覆盖锁定结果；报告上游版本失配。若仍在开盘前且用户明确授权，按第4.1节全量重跑；否则保留历史结果，盘中按其协议停止旧候选研判、持仓继续。合法零信号仍按第2节处理。仅Registry变更且handoff字节不变不触发此边界。
+已有同日买点榜且趋势修订改变正式 handoff SHA 时，报告上游交接 SHA 失配，不自动重选或覆盖锁定结果。若仍在开盘前且用户明确授权，按第4.1节全量重跑；否则保留历史结果，盘中按其协议停止旧候选研判、持仓继续。合法零信号仍按第2节处理。仅Registry变更且handoff字节不变不触发此边界。
 
 **开盘前故障恢复：** `INCOMPLETE` 属于流程或证据未完成，不是有效弃权。允许参考交易日收盘后至下一实际交易日北京时间09:30前补齐原始冻结TOP5同口径资金及研究证据，重试该组并正式成对发布。
 
-保持原名单、顺序、参考交易日和已有效完成的COMPLETE/NO_SELECTION组的原始证据、选择、原预测不变；仅重试未完成组。新增有效标的可插入排序，只看原有效名单时，结果必须与已发布的比较依据、相对次序、并列及可比状态一致。不得读取下一交易日行情或收益，不因偏好或未来走势改选。
+仅重试未完成组。复用已核验资金前，除资金快照外的冻结候选内容须完全一致。保持名单、顺序、参考交易日和已完成的 COMPLETE/NO_SELECTION 组的证据、选择、预测不变。新增有效标的可插入排序，只看原有效名单时，结果必须与已发布的比较依据、相对次序、并列及可比状态一致。不得读取下一交易日行情或收益，不因偏好或未来走势改选。
 
 新结果记录被替代的正式结果/handoff Git blob SHA、run_id、原因及恢复组，旧记录保留在Git历史。
 

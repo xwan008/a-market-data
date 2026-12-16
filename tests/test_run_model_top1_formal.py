@@ -159,6 +159,15 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertNotIn("entry_zone",h["items"][0])
         self.assertNotIn("status",h["items"][0])
 
+    def test_read_only_metadata_and_wrong_priority_scope_cannot_be_published(self):
+        result = self.run_formal()
+        archived = {**result, "focus_watchlist": []}
+        self.assertEqual(handoff.project(archived, "blob"), handoff.project(result, "blob"))
+        with self.assertRaisesRegex(ValueError, "unexpected_formal_result_fields"):
+            handoff.project(archived, "blob", for_publication=True)
+        with self.assertRaisesRegex(ValueError, "PRIORITY_SCOPE_MISMATCH"):
+            handoff.project({**result, "cross_industry_priority": {}}, "blob", for_publication=True)
+
     def test_empty_peer_group_does_not_block_other_groups(self):
         f=self.f
         sector="S421001"

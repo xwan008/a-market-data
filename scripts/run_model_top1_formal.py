@@ -69,7 +69,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
             if item["monitoring_eligible"]:
                 group["items"].append(row)
         groups.append(group)
-    out={"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
+    out={"schema_version":handoff.RESULT_SCHEMA,"result_kind":"a_share_trend_buy_result",
          "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
          "selection_policy":POLICY,"prescreen_version":"CANONICAL","run_id":run_id,
          "trade_date":day,"structure_trade_date":day,"structure_contract":structure["contract_id"],
@@ -82,7 +82,7 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
     priority = model.project_priority(evidence, out["eligible"])
     if priority is not None:
         out["cross_industry_priority"] = priority
-    projected=handoff.project(out,"prepublish-validation")
+    projected=handoff.project(out,"prepublish-validation",for_publication=True)
     wanted=[x["top1_code"] for x in result["items"] if x["monitoring_eligible"]]
     model.require([x["code"] for x in projected["items"]]==wanted,"TOP1_HANDOFF_SCOPE_MISMATCH")
     return out
@@ -112,7 +112,7 @@ def main():
             manual=active_manual_request(previous,day)
             validate_revision(previous,admission,evidence,manual_request=manual)
             if manual is None:
-                model.require(previous.get("schema_version")=="trend_buy_result_v3",
+                model.require(previous.get("schema_version")==handoff.RESULT_SCHEMA,
                               "SAME_SESSION_CONTRACT_REQUIRES_AUTHORIZED_RERUN")
                 retry=retryable_groups(previous,day)
                 protected={d["industry_code"]:d for d in previous["top1_decisions"]
