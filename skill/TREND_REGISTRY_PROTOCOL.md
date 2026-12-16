@@ -190,7 +190,7 @@
 
 ## 4. 正式发布、校验与报告
 
-**有效研究输入**：06:30直接、18:30独立发现冻结后，下载`.github/workflows/trend-health.yml`独立`research-input`作业的最新匹配产物`active-trend-research-readback`至执行环境（仅验证和导出，只读）。用上一正式配对的Registry/Handoff blob SHA及交易日核对`source.json`；程序执行使用经核验的现行main脚本，必要时使用第4节暂存发布作业。只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
+**有效研究输入**：06:30直接、18:30独立发现冻结后，下载`.github/workflows/trend-health.yml`独立`research-input`作业的最新匹配产物`active-trend-research-readback`至执行环境（仅验证和导出，只读）。用上一正式配对的Registry/Handoff blob SHA及交易日核对`source.json`；程序执行使用经核验的现行main脚本，正式收盘发布统一使用第4节暂存作业。只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。可直接取得同版文件时，等价执行：
 
 ~~~bash
 python scripts/render_trend_report.py \
@@ -200,7 +200,7 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。在绑定本轮源提交、具有同日行情和已冻结健康度历史的仓库根目录执行以下命令。缺少运行环境时使用下述暂存作业。
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。以下为暂存作业在绑定本轮源提交、同日行情和已冻结健康度历史的仓库中执行的组装命令示例。本地试算不得替代远端暂存核验。
 
 ~~~bash
 python scripts/trend_research_boundary.py \
@@ -214,9 +214,13 @@ python scripts/trend_research_boundary.py \
   --handoff-output /tmp/proposed_handoff.json
 ~~~
 
-**文件传递与正式提交**：无法直接将程序生成文件提交GitHub时，复用 `.github/workflows/validate-trend-state.yml` 的 `stage-publication` 作业。以本轮核验过的main源提交创建独立 `trend-publish/<本轮唯一标识>` 分支；一次性原子提交 `research/.trend-publish/` 下的 `draft_registry.json` 及 `source.json`（`source_commit`、`registry_blob_sha`、`handoff_blob_sha`、`health_blob_sha`、`sector_audit_blob_sha`）。作业核验源提交、三份文件及行业行情的 Git blob，执行同一组装和联合校验，仅在隔离分支提交三份正式文件和 `result.json`，回读后报告PASS，不写main。
+**文件传递与正式提交**（收盘及同日修订共用）
 
-核验草案提交实际工作流、`stage-publication`作业成功，回读与`result.json`源提交/草案提交/交易日/三份输出的 Git blob SHA一致。正式提交用GitHub tree/commit/ref：main 最新父提交的源账本、交接、健康度历史、行业行情及组装、计算、校验代码须与本轮一致；仅替换 `research/trend_registry.json`、`research/trend_health.json` 和 `research/trend_handoff.json` 为已校验 blob，单提交、非强制且预期父SHA更新main。回读同一提交与三个 blob 一致才算成功；源配对或程序发生变化时须重新核验，以最新main为准。不合并暂存分支、不提交草案/回执到main、不回显原始账本。直接提交遵守相同的三文件原子提交及回读要求。禁止发布后单独补写。
+1. 从已核验的 main 提交创建唯一的 `trend-publish/<本轮唯一标识>` 分支。在分支建立后，一次提交 `research/.trend-publish/` 下的 `draft_registry.json` 和 `source.json`，触发 `.github/workflows/validate-trend-state.yml` 的 `stage-publication`。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。回执输入 `source.json` 必填 `source_commit`、`registry_blob_sha`、`handoff_blob_sha`、`health_blob_sha`、`sector_audit_blob_sha` 和传输前按草案原始字节计算的 `draft_blob_sha`（`git hash-object draft_registry.json`）。禁止按接收后的字节反填。
+2. 作业在隔离分支核对源文件及草案，组装并联合校验三份正式文件和行情来源，提交后从远端回读。只认本轮草案提交对应的成功作业和 `STAGED_PUBLICATION_READBACK_PASS` 指定的提交。核对该提交的 `result.json`，逐项核验源提交、草案提交、输入哈希、交易日及三个 `proposed_*_blob_sha`。任一失败停止，禁止直接上传正式文件正文、Base64 或从日志拼接正式文件。
+3. 发布前比较源提交与最新 main 的三份源文件、行业行情及模型输入、组装、计算、校验程序和本协议。相关内容变化须基于最新源重新核验和暂存。以最新 main 为唯一父提交和基础树，通过 Git tree/commit **只引用**三枚已核验 blob 的 `sha`，路径仅限 `research/trend_registry.json`、`research/trend_health.json`、`research/trend_handoff.json`。不得合并暂存分支、写入草案或回执、回显原始账本。
+4. **更新 main 前**按候选提交 SHA 回读三个路径的 Git blob SHA（可仅取首行和完整文件的 SHA），须与暂存回执逐项相同，核对父提交、实际变更路径和交易日。非强制、指定预期父 SHA 更新 main。遇到 SHA 竞争先检查是否已发布同一组三文件，已发布只做回读；否则重新执行第3、4步，至多重试两次，仍冲突则报告阻断。禁止强推或发布后单独补写。更新后核验 main 已包含本轮提交、三份 blob 仍完全一致及同轮校验结果，全部通过才报告 READBACK_PASS。
+
 仅完整覆盖方可填`scan_audit.full_market_scan_completed=true`并说明范围。结构退出缺反证、期限退出缺终局审计、漏审、数据不足或任一Gate失败均不得发布；正式配对须交易日、资格、排名、映射一致，失败如实报告。
 
 **空交接**：有效`trend_handoff.json#signals=[]`是成功的无合格确认行业，报告`NO_ELIGIBLE_CONFIRMED_TREND`；当天不启动正式Top5研究，不写新`trend_buy_formal_result.json`或`trend_buy_handoff.json`，不以旧名单/观察/候选凑榜。与有合格信号但公司数据质量错误的阻断区别处理。

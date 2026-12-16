@@ -150,6 +150,8 @@ jobs:
           source = json.loads((d / "source.json").read_text())
           parent = git("rev-parse", "HEAD^")
           assert source["source_commit"] == parent
+          assert source["draft_blob_sha"] == git("hash-object", str(d / "draft_registry.json")), "DRAFT_TRANSFER_MISMATCH"
+          assert source["draft_blob_sha"] == git("rev-parse", "HEAD:research/.trend-publish/draft_registry.json")
           assert set(git("diff", "--name-only", parent, "HEAD").splitlines()) == {
               str(d / "source.json"), str(d / "draft_registry.json")}
           for name in ("registry", "handoff", "health"):
@@ -170,7 +172,7 @@ jobs:
           cp /tmp/proposed-registry.json research/trend_registry.json
           cp /tmp/proposed-health.json research/trend_health.json
           cp /tmp/proposed-handoff.json research/trend_handoff.json
-          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json
+          python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json --close-input-root .
           python - <<'PY'
           import json, subprocess
           from pathlib import Path
@@ -195,5 +197,18 @@ jobs:
           git push origin "HEAD:$GITHUB_REF"
           git fetch origin "$GITHUB_REF"
           test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
-          git diff --quiet HEAD FETCH_HEAD -- research/trend_registry.json research/trend_handoff.json research/trend_health.json research/.trend-publish/result.json
+          python - <<'PY'
+          import json, subprocess
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          receipt = json.loads(git("show", "FETCH_HEAD:research/.trend-publish/result.json"))
+          assert receipt["status"] == "PASS"
+          assert receipt["draft_commit"] == git("rev-parse", "FETCH_HEAD^")
+          assert receipt["source_commit"] == git("rev-parse", "FETCH_HEAD^^")
+          for name in ("registry", "health", "handoff"):
+              path = f"research/trend_{name}.json"
+              expected = receipt[f"proposed_{name}_blob_sha"]
+              if git("rev-parse", "FETCH_HEAD:" + path) != expected or git("hash-object", path) != expected:
+                  raise SystemExit("STAGED_BLOB_MISMATCH:" + name)
+          PY
           echo "STAGED_PUBLICATION_READBACK_PASS $(git rev-parse HEAD)"

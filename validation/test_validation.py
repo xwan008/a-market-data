@@ -3,7 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import archive_signals as signals
 from analyze import compile_results, future_result, basket_result
 
 
@@ -13,6 +15,56 @@ def save(path, payload):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_archive_requires_complete_close_before_first_write(self):
+        day = "2026-12-16"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "archive"
+            source = root / "data/research/sector_discovery_audit.json"
+            save(source, {"trade_date": day})
+            raw_sha = signals.sha_blob(source.read_bytes())
+            view = source.with_name("sector_discovery_model_input.jsonl")
+            save(view, {"trade_date": day, "source_blob": raw_sha})
+            view_sha = signals.sha_blob(view.read_bytes())
+            scan = dict(full_market_scan_completed=True, sw3_lifecycle_contract="SW3_V1",
+                        active_research_contract="ACTIVE_ONLY_V1", source_latest_blob_sha=view_sha,
+                        state_migration_gate=dict(mode="full_close", current_trade_date=day))
+            registry = dict(schema_version=2, result_kind="a_share_trend_registry",
+                            status="COMPLETE", trade_date=day, generated_at=day, trends=[], scan_audit=scan)
+            book = root / "research/trend_registry.json"
+            save(book, registry)
+            save(book.with_name("trend_handoff.json"), dict(schema_version=1, trade_date=day,
+                 result_kind="a_share_trend_handoff", signals=[]))
+            path = book.with_name("trend_health.json")
+            health = dict(trade_date=day, schema_version="trend_health_v1",
+                          status="FORMAL_AUXILIARY_NON_BINDING", latest=[],
+                          daily_observations=[dict(trade_date=day, trends=[])])
+            with patch.object(signals, "ROOT", root), patch.object(signals, "ARCHIVE_ROOT", archive):
+                for bad in (b"\xdf", b"null", b"{}", b'{"latest":'):
+                    path.write_bytes(bad)
+                    with self.assertRaises(ValueError):
+                        signals.archive(day)
+                    self.assertFalse(archive.exists())
+                save(path, health)
+                for bad in (view_sha[:-5], "0" * 40):
+                    scan["source_latest_blob_sha"] = bad
+                    save(book, registry)
+                    with self.assertRaisesRegex(ValueError, "TREND_CLOSE_INPUT_SHA_MISMATCH"):
+                        signals.archive(day)
+                    self.assertFalse(archive.exists())
+                scan["source_latest_blob_sha"] = view_sha
+                save(book, registry)
+                self.assertEqual(signals.archive(day), "created")
+                manifest = archive / day / "manifest.json"
+                before = manifest.read_bytes()
+                self.assertEqual(json.loads(before)["verified_health_blob_sha"], signals.sha_blob(path.read_bytes()))
+                path.unlink()
+                self.assertEqual(signals.archive(day), "existing")
+                self.assertEqual(manifest.read_bytes(), before)
+                view.unlink()
+                scan["source_latest_blob_sha"] = raw_sha
+                signals.verify_close_input(registry, root)
+
     def test_future_is_pending_before_horizon_matures(self):
         prices = {"2026-10-13": {"stocks": {"000001": {"close": 10, "history_basis": "qfq"}}}}
         calendar = ["2026-10-13", "2026-10-14"]

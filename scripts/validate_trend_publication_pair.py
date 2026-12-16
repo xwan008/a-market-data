@@ -5,6 +5,7 @@ The publishing adapter always supplies all three documents. The real GitHub
 branch-update/readback stage is separate; a PASS here is not proof of a publish.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -16,6 +17,27 @@ except ModuleNotFoundError:
     from industry_lifecycle import industry_route_confirmed, industry_route_lifecycle, industry_review_phase
 
 SW3_CONTRACT = "SW3_V1"
+
+
+def verify_close_input(registry, root):
+    """Bind a new close to the exact model input or its raw audit fallback."""
+    def blob(raw):
+        return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
+
+    data = root / "data/research"
+    expected = registry["scan_audit"].get("source_latest_blob_sha")
+    audit = (data / "sector_discovery_audit.json").read_bytes()
+    audit_sha = blob(audit)
+    if json.loads(audit)["trade_date"] != registry["trade_date"]:
+        raise ValueError("TREND_AUDIT_DATE_MISMATCH")
+    if expected == audit_sha:
+        return
+    view = (data / "sector_discovery_model_input.jsonl").read_bytes()
+    if expected != blob(view):
+        raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
+    meta = json.loads(view.partition(b"\n")[0])
+    if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
+        raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
 
 
 def eligible_industries(theme):
@@ -206,6 +228,7 @@ def main():
     parser.add_argument("--registry", required=True)
     parser.add_argument("--handoff", required=True)
     parser.add_argument("--health", type=Path)
+    parser.add_argument("--close-input-root", type=Path)
     args = parser.parse_args()
     try:
         a = json.loads(Path(args.registry).read_text(encoding="utf-8"))
@@ -217,7 +240,11 @@ def main():
         else:
             health = None
         errors = validate(a, b, health)
-    except (OSError, ValueError, TypeError) as exc:
+        if not errors and args.close_input_root:
+            if health is None:
+                raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
+            verify_close_input(a, args.close_input_root)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
         errors = ["input_error:" + str(exc)]
     print(json.dumps({"status": "PASS" if not errors else "BLOCKED",
                       "checks": "PREPUBLICATION",
