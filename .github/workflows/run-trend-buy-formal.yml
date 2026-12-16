@@ -36,7 +36,7 @@ jobs:
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request
-          from research_model_top1 import normalize_evidence, validate_pick
+          from research_model_top1 import normalize_evidence, validate_pick, validate_priority_assessment
           from run_model_top1_formal import validate_review_records
           from freeze_trend_buy_fund_flow import validate_selections
           read=lambda p:json.loads(Path(p).read_bytes())
@@ -74,6 +74,7 @@ jobs:
                   for industry,codes in roster.items():
                       validate_pick(picks[industry],codes)
                   validate_selections(admission,selections)
+                  validate_priority_assessment(evidence)
                   manual=active_manual_request(previous,day)
                   validate_revision(previous,admission,evidence,manual_request=manual)
                   run='true'
@@ -179,7 +180,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0,'scripts')
           from trend_buy_revision import validate_revision,validate_protected_outputs,active_manual_request
-          from research_model_top1 import normalize_evidence
+          from research_model_top1 import normalize_evidence, validate_published_priority
           old=json.loads(subprocess.check_output(['git','show','HEAD:research/trend_buy_formal_result.json']))
           admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
           a=json.loads(admission_raw)
@@ -188,6 +189,7 @@ jobs:
           manual=active_manual_request(old,f['trade_date'])
           validate_revision(old,a,e,manual_request=manual)
           validate_protected_outputs(old,f,manual_request=manual)
+          validate_published_priority(f,e)
           if manual:
               assert all(f['manual_full_rerun'].get(k)==value for k,value in manual.items()),'MANUAL_RERUN_AUDIT_MISMATCH'
           PY

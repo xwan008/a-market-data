@@ -1,4 +1,4 @@
-"""Sole production adapter: locked TOP1 and one price prediction, no trade plan."""
+"""Sole production adapter: locked TOP1, one price prediction and cross-industry priority, no trade plan."""
 from __future__ import annotations
 import argparse
 import json
@@ -79,6 +79,9 @@ def generate(admission_raw, research, structure, evidence, run_id, *, protected_
          "python_top5_by_industry":admission["industries"],"model_top1_selection":selections,
          "top1_decisions":result["items"],"company_reviews":reviews,
          "top1_by_industry":groups,**states}
+    priority = model.project_priority(evidence, out["eligible"])
+    if priority is not None:
+        out["cross_industry_priority"] = priority
     projected=handoff.project(out,"prepublish-validation")
     wanted=[x["top1_code"] for x in result["items"] if x["monitoring_eligible"]]
     model.require([x["code"] for x in projected["items"]]==wanted,"TOP1_HANDOFF_SCOPE_MISMATCH")

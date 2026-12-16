@@ -88,6 +88,8 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
         ev={"as_of_date":d,"reviews":reviews,"explicit_no_prior_formal_or_archive_input":True,
             "top1_selection":{"trade_date":d,"source_blob":model.git_blob_sha(raw),
                               "prompt_version":model.VERSION,"items":picks}}
+        from trend_buy_priority_fixture import add_priority
+        add_priority(ev)
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             admission=root/"admission.json"

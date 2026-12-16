@@ -166,6 +166,74 @@ def normalize_evidence(admission_raw, evidence):
     funds.validate_selections(admission, selections)
     return result
 
+PRIORITY_TEXT = {"sector", "structure", "funds", "reason", "risk", "condition"}
+
+
+def validate_priority_assessment(evidence):
+    """Validate the comparison of locked picks, independently of their later eligibility."""
+    selection = evidence["top1_selection"]
+    picks = [p["top1_code"] for p in selection["items"] if p["top1_code"] is not None]
+    codes = set(picks)
+    require(len(codes) == len(picks), "PRIORITY_DUPLICATE_PICK")
+    if len(codes) < 2:
+        require("priority_assessment" not in evidence, "PRIORITY_UNEXPECTED")
+        return {}
+    assessment = evidence.get("priority_assessment")
+    require(isinstance(assessment, dict) and set(assessment) == {"trade_date", "source_blob", "items"}
+            and assessment["trade_date"] == selection["trade_date"] == evidence["as_of_date"]
+            and assessment["source_blob"] == selection["source_blob"]
+            and isinstance(assessment["items"], list), "PRIORITY_BINDING_MISMATCH")
+    rows, active, watch = {}, set(), set()
+    for row in assessment["items"]:
+        require(isinstance(row, dict) and set(row) == PRIORITY_TEXT | {"code", "tier", "watch_only"}
+                and all(nonempty(row[k]) for k in PRIORITY_TEXT)
+                and type(row["watch_only"]) is bool, "PRIORITY_INVALID_EVIDENCE")
+        code, tier = row["code"], row["tier"]
+        require(nonempty(code) and code in codes and code not in rows, "PRIORITY_SCOPE_MISMATCH")
+        require((tier is None and row["watch_only"]) or (type(tier) is int and tier > 0),
+                "PRIORITY_INVALID_TIER")
+        if tier is not None:
+            (watch if row["watch_only"] else active).add(tier)
+        rows[code] = row
+    require(rows.keys() == codes, "PRIORITY_SCOPE_MISMATCH")
+    tiers = active | watch
+    require(tiers == set(range(1, len(tiers) + 1))
+            and (not watch or max(active, default=0) < min(watch)), "PRIORITY_INVALID_ORDER")
+    return rows
+
+
+def project_priority(evidence, eligible):
+    """Keep only verified identities. Compact tiers and preserve industry order within ties."""
+    rows = validate_priority_assessment(evidence)
+    codes = [item["code"] for item in eligible]
+    if len(codes) < 2:
+        return None
+    require(len(set(codes)) == len(codes) and set(codes) <= rows.keys(), "PRIORITY_SCOPE_MISMATCH")
+    selected = [rows[code] for code in codes]
+    comparable = [r["tier"] for r in selected if r["tier"] is not None]
+    ranks = {}
+    if len(comparable) < 2:
+        status = "INSUFFICIENT"
+    else:
+        status = "OBSERVE_ONLY" if all(r["watch_only"] for r in selected) else "RANKED"
+        ranks = {tier: n for n, tier in enumerate(sorted(set(comparable)), 1)}
+    items = []
+    for row in sorted(selected, key=lambda r: r["tier"] or len(rows) + 1):
+        item = row.copy()
+        tier = item.pop("tier")
+        item.update(rank=ranks.get(tier), comparable=tier is not None)
+        items.append(item)
+    return {"status": status, "items": items}
+
+
+def validate_published_priority(result, evidence):
+    expected = project_priority(evidence, result["eligible"])
+    key = "cross_industry_priority"
+    require((key in result) == (expected is not None)
+            and json.dumps(result.get(key), sort_keys=True, allow_nan=False)
+            == json.dumps(expected, sort_keys=True, allow_nan=False), "PRIORITY_RESULT_MISMATCH")
+
+
 def price_only_decision(c, s, day, packet, pick):
     """Retain only research eligibility/data gates; never assess trade admission."""
     try:

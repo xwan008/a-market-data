@@ -11,7 +11,7 @@ FORMAL_RESULT_FIELDS = {
     "schema_version", "result_kind", "status", "mode", "production_eligible",
     "selection_policy", "prescreen_version", "run_id", "trade_date",
     "structure_trade_date", "structure_contract", "publication_audit", "coverage",
-    "summary", "python_top5_by_industry", "model_top1_selection", "top1_decisions",
+    "summary", "cross_industry_priority", "python_top5_by_industry", "model_top1_selection", "top1_decisions",
     "company_reviews", "top1_by_industry", "focus_watchlist", "eligible", "excluded",
     "unverified", "fresh_mainline_provenance", "manual_full_rerun", "preopen_recovery",
 }

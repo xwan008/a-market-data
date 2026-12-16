@@ -128,10 +128,14 @@ def validate_revision(previous, admission, evidence, now=None, manual_request=No
     allowed=retryable_groups(previous,day,now)
     require(allowed,"NO_RETRYABLE_INCOMPLETE_GROUP")
     try:
-        from .research_model_top1 import expand_evidence_sources
+        from .research_model_top1 import expand_evidence_sources, validate_published_priority
     except ImportError:
-        from research_model_top1 import expand_evidence_sources
+        from research_model_top1 import expand_evidence_sources, validate_published_priority
     evidence=expand_evidence_sources(evidence)
+    # Restrict the expanded comparison to the original eligible set. New picks may
+    # insert tiers, but cannot change published facts, ties or relative preference.
+    if "cross_industry_priority" in previous:
+        validate_published_priority(previous, evidence)
     old=previous["model_top1_selection"]["items"]
     new=evidence["top1_selection"]["items"]
     require([(p["industry_code"],p["candidate_codes"]) for p in old]
