@@ -159,6 +159,7 @@ def validate(registry, handoff, health=None, *, require_health=False):
     expected_health = {}
     if health is not None:
         try:
+            trend_health.comparison_history(health)
             expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
             if (health["trade_date"] != registry["trade_date"] or health["schema_version"] != trend_health.SCHEMA
                     or health["status"] != "FORMAL_AUXILIARY_NON_BINDING"

@@ -186,7 +186,8 @@
 2. 使用当轮已核验的 Registry、同日 `data/research/sector_discovery_audit.json` 和截至参考日的历史记录。最近四个实际交易日按本轮已确认的核心行业集合比较。正式健康度历史必须与上一正式账本同日，文件缺失、损坏、日期错配或末次观察与最新结果不一致均停止发布，禁止重置历史。历史文件完整时，窗口中缺失的行情日只从对应交易日已冻结的同口径申万三级行业快照恢复。同日修订替换当日观察，仅与同一趋势周期的上一次观察比较，任一端待评估则变化不可比较。不重复累计，不回填历史判断。
 3. 仅评估已确认且以 A 股为第一锚的主题。历史不足标待积累，核心覆盖不全、商品第一锚、主题未确认或当期辅助行情不可用标未评估。上述情形均为待评估，变化不可比较，须写明原因。子行业独立确认仍可交接，不借用其他主题、外围行业或旧状态。上游正式数据质量及迁移校验照常执行。
 4. **指标及四档状态**：由`scripts/trend_health.py`计算最近/此前各2日相对强弱、3日动能变化、3/5日广度收缩和当日强分歧。`health`/`health_rank`用于保护状态计算及前次观察比较；新仓优先榜展示`health`，独立保护表展示`protection_status`、`protection_color`、`protection_reason`。持有：无触发，保持原风险计划；警戒：单维衰减或相对弱势伴广度收缩，核验承接；防御：多维衰减或结构弱化，停止追高、复核保护位；退出：仅核心三级3/5日中位收益均负、当日相对市场负且当日广度≤25%、3日≤35%，优先核查既定退出条件。高风险不直接映射退出；缺完整支撑位及个人计划，不作个股卖出指令。脚本1.5、2百分点、25个百分点、35%等阈值未样本外验证，谨慎解释误报、普通回调和共振。
-5. `research/trend_health.json` 保存全量观察及连续记录。对每个交接主题，`research/trend_handoff.json` 的 `signals[].theme_health` 直接携带同一结果的 `episode_id`、`confirmed_core_industry_codes`、`status`、`health`、`protection_status`、`protection_change_vs_previous_observation` 和 `reason`。主题未确认时附待评估原因。只有已评估且在确认核心范围内的行业可用主题保护状态。未知状态如实交接，日期、主题、样本或结果错配则阻断发布。
+5. `research/trend_health.json` 滚动保留最近4个交易日的行业行情和最近5个交易日的完整观察，均含当日。对仍在跟踪的趋势周期，若当日之前的最近一次观察已移出完整窗口且已评估，`comparison_by_episode` 按 `episode_id` 仅保存该次日期、健康度等级和保护等级，用于跨日比较和同日修订。上次观察为待评估时，不沿用更早的等级。周期结束后清除对应的补充记录，新周期独立比较。
+6. 对每个交接主题，`research/trend_handoff.json` 的 `signals[].theme_health` 直接携带同一结果的 `episode_id`、`confirmed_core_industry_codes`、`status`、`health`、`protection_status`、`protection_change_vs_previous_observation` 和 `reason`。主题未确认时附待评估原因。只有已评估且在确认核心范围内的行业可用主题保护状态。未知状态如实交接，日期、主题、样本或结果错配则阻断发布。
 
 ## 4. 正式发布、校验与报告
 

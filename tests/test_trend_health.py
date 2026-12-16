@@ -1,6 +1,8 @@
 """Regression tests: formal auxiliary health must never become a trend admission or trade gate."""
 import importlib.util
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 S = Path(__file__).resolve().parents[1] / "scripts" / "trend_health.py"
@@ -81,7 +83,6 @@ class HealthTest(unittest.TestCase):
         self.assertEqual(mod.health_one(theme(), days, expected)["status"], "ASSESSED")
 
     def test_recovery_only_reads_missing_sessions_with_matching_scope(self):
-        import json
         from unittest.mock import patch
         audit = {"scan_scope": "MAPPED_SW_LEVEL3_ONLY", "market_median_return_1d_pct": 0,
                  "sectors": [{"kind": "industry", "sample_quality": "OK", "id": "industry:S720401",
@@ -130,6 +131,76 @@ class HealthTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ASOF_DATE_MISMATCH"):
             mod.build(registry, sector, first)
 
+
+class RetentionTest(unittest.TestCase):
+    days = ["2026-12-" + d for d in ("04", "07", "08", "09", "10", "11", "14", "15", "16")]
+    episode = theme()["episode_id"]
+
+    def record(self, i, previous, rank=None, *, episode=None, pending=False):
+        day = self.days[i]
+        current = dict(theme(), episode_id=episode or self.episode)
+        rows = []
+        if rank is not None or pending:
+            row = {"episode_id": current["episode_id"]}
+            if not pending:
+                row.update(health_rank=rank, protection_rank=rank)
+            rows.append(row)
+        else:
+            current["market_state"] = "观察"
+        return mod.observation_file({"trade_date": day, "trends": [current]}, previous,
+                                    [metric(d, 1, 2) for d in self.days[:i+1]], rows)
+
+    def test_break_and_same_day_replacement(self):
+        prev = self.record(0, {}, 0)
+        for i in range(1, 7):
+            prev = self.record(i, prev)
+        self.assertEqual([d["trade_date"] for d in prev["sector_history"]], self.days[3:7])
+        self.assertEqual([d["trade_date"] for d in prev["daily_observations"]], self.days[2:7])
+        self.assertEqual(prev["comparison_by_episode"], {
+            self.episode: {"trade_date": self.days[0], "health_rank": 0, "protection_rank": 0}})
+        resumed = self.record(7, prev, 2)
+        self.assertEqual(resumed, self.record(7, resumed, 2))
+        revised = self.record(7, resumed, 1)
+        self.assertEqual(revised["latest"][0]["change_vs_previous_observation"], "WORSENED")
+        self.assertEqual(revised["latest"][0]["protection_change_vs_previous_observation"], "WORSENED")
+        following = self.record(8, revised, 0)
+        self.assertEqual(following["comparison_by_episode"], {})
+        self.assertEqual(following["latest"][0]["protection_change_vs_previous_observation"], "IMPROVED")
+
+    def test_pending_and_new_episode_do_not_reuse_old_ranks(self):
+        prev = self.record(0, {}, 2)
+        for i in range(1, 6):
+            prev = self.record(i, prev)
+        fresh = self.record(6, prev, 0, episode="游戏#2026-12-14")
+        self.assertEqual(fresh["comparison_by_episode"], {})
+        self.assertEqual(fresh["latest"][0]["change_vs_previous_observation"], "NOT_COMPARABLE")
+        pending = self.record(6, prev, pending=True)
+        resumed = self.record(7, pending, 0)
+        self.assertEqual(resumed["comparison_by_episode"], {})
+        self.assertEqual(resumed["latest"][0]["protection_change_vs_previous_observation"], "NOT_COMPARABLE")
+
+    def test_full_input_is_compacted_even_without_new_market_data(self):
+        previous = self.record(0, {}, 1)
+        previous["daily_observations"].extend({"trade_date": d, "trends": []} for d in self.days[1:7])
+        previous.update(trade_date=self.days[6], latest=[],
+                        sector_history=[metric(d, 1, 2) for d in self.days[:7]])
+        previous.pop("comparison_by_episode")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "health.json"
+            path.write_text(json.dumps(previous))
+            registry = {"trade_date": self.days[7], "trends": [theme()]}
+            result = mod.prepare(registry, Path(tmp) / "missing", path, previous_day=self.days[6])
+            self.assertEqual(len(result["sector_history"]), 4)
+            self.assertEqual(len(result["daily_observations"]), 5)
+            self.assertEqual(result["comparison_by_episode"][self.episode]["health_rank"], 1)
+            self.assertEqual(result["latest"][0]["status"], "TREND_HEALTH_UNAVAILABLE")
+            anchor = result["comparison_by_episode"][self.episode]
+            for invalid in (dict(anchor, trade_date=self.days[7]), dict(anchor, health_rank=8),
+                            dict(anchor, protection_rank=False), {}):
+                result["comparison_by_episode"][self.episode] = invalid
+                path.write_text(json.dumps(result))
+                with self.assertRaisesRegex(ValueError, "INVALID_HEALTH_COMPARISON"):
+                    mod.read_history(path, self.days[8], self.days[7])
 
 
 class ProtectionReportTest(unittest.TestCase):

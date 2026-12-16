@@ -12,8 +12,8 @@ from pathlib import Path
 from statistics import median
 
 SCHEMA = "trend_health_v1"
-HISTORY_DAYS = 20
-OBSERVATION_DAYS = 120
+HISTORY_DAYS = 4
+OBSERVATION_DAYS = 5
 LABELS = {0: "正常/未触发", 1: "放缓", 2: "衰减", 3: "高风险"}
 PROTECTION_RANK = {"持有": 0, "警戒": 1, "防御": 2, "退出": 3}
 
@@ -267,14 +267,35 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     return observation_file(registry, previous, history, observations)
 
 
+def comparison_history(health):
+    """Ranks outside the full daily window, keyed by trend episode."""
+    saved = health.get("comparison_by_episode", {})
+    if not isinstance(saved, dict):
+        raise ValueError("INVALID_HEALTH_COMPARISON")
+    if not saved:
+        return {}
+    first_day = health["daily_observations"][0]["trade_date"]
+    for episode, row in saved.items():
+        if (not isinstance(episode, str) or not episode or not isinstance(row, dict)
+                or set(row) != {"trade_date", "health_rank", "protection_rank"}
+                or not valid_day(row["trade_date"]) or row["trade_date"] >= first_day
+                or type(row["health_rank"]) is not int or row["health_rank"] not in LABELS
+                or type(row["protection_rank"]) is not int or row["protection_rank"] not in PROTECTION_RANK.values()):
+            raise ValueError("INVALID_HEALTH_COMPARISON")
+    return saved.copy()
+
+
 def observation_file(registry, previous, history, observations):
     day = registry["trade_date"]
     prev_observations = [x for x in previous.get("daily_observations", [])
-                         if x.get("trade_date") != day and x.get("trade_date") < day]
-    prev_by_episode = {}
+                         if x["trade_date"] < day]
+    prev_by_episode = comparison_history(previous)
     for o in prev_observations:
         for row in o.get("trends", []):
-            prev_by_episode[row.get("episode_id")] = row
+            # A pending observation supersedes an older assessment too.
+            prev_by_episode[row["episode_id"]] = {
+                "trade_date": o["trade_date"], "health_rank": row.get("health_rank"),
+                "protection_rank": row.get("protection_rank")}
     for row in observations:
         prev = prev_by_episode.get(row["episode_id"])
         a, b = prev.get("health_rank") if prev else None, row.get("health_rank")
@@ -287,8 +308,17 @@ def observation_file(registry, previous, history, observations):
             "WORSENED" if c is not None and d is not None and d > c
             else "IMPROVED" if c is not None and d is not None and d < c
             else "UNCHANGED" if c is not None and d is not None else "NOT_COMPARABLE")
-    prev_observations.append({"trade_date": day, "trends": observations})
-    prev_observations.sort(key=lambda x: x["trade_date"])
+    daily = prev_observations[-(OBSERVATION_DAYS - 1):] + [{"trade_date": day, "trends": observations}]
+    # A same-day revision must still see the last observation before today.
+    # Pending ranks and a missing comparison both yield NOT_COMPARABLE.
+    saved = {}
+    for theme in registry.get("trends", []):
+        episode = theme["episode_id"]
+        prior = prev_by_episode.get(episode)
+        if (theme.get("lifecycle_status") != "已失效" and prior
+                and prior["trade_date"] < daily[0]["trade_date"]
+                and prior["health_rank"] is not None and prior["protection_rank"] is not None):
+            saved[episode] = prior
     return {
         "schema_version": SCHEMA, "trade_date": day,
         "status": "FORMAL_AUXILIARY_NON_BINDING",
@@ -299,8 +329,9 @@ def observation_file(registry, previous, history, observations):
                        "momentum_drop_min_pp": 2.0, "breadth_gap_min": 0.25,
                        "required_sessions": 4, "parameter_status": "NOT_OUT_OF_SAMPLE_VALIDATED"},
         "latest": observations,
-        "daily_observations": prev_observations[-OBSERVATION_DAYS:],
-        "sector_history": history,
+        "daily_observations": daily,
+        "comparison_by_episode": saved,
+        "sector_history": history[-HISTORY_DAYS:],
     }
 
 
@@ -331,6 +362,7 @@ def read_history(path, day, previous_day):
     daily = previous["daily_observations"]
     if not daily or daily[-1] != {"trade_date": previous["trade_date"], "trends": previous["latest"]}:
         raise ValueError("INVALID_PREVIOUS_HEALTH")
+    comparison_history(previous)
     return previous
 
 
