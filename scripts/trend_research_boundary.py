@@ -216,10 +216,9 @@ def assemble(previous, draft, source_sha):
     return canonical_registry(proposed)
 
 
-def publication_handoff_bytes(proposed, previous_raw, build_handoff):
+def publication_handoff_bytes(handoff, previous_raw):
     """Retain exact upstream bytes on a same-day revision with unchanged handoff content."""
     previous = json.loads(previous_raw)
-    handoff = build_handoff(proposed)
     if (handoff["trade_date"] == previous.get("trade_date")
             and {**handoff, "generated_at": previous.get("generated_at")} == previous):
         return previous_raw
@@ -234,13 +233,17 @@ def main():
     parser.add_argument("--draft", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--handoff-output", required=True, type=Path)
+    parser.add_argument("--previous-health", required=True, type=Path)
+    parser.add_argument("--health-output", required=True, type=Path)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--sector-audit", type=Path)
     args = parser.parse_args()
     try:
+        from scripts import trend_health
         from scripts.trend_registry import validate as validate_migrations
         from scripts.validate_trend_publication_pair import build_handoff, validate as validate_pair
     except ModuleNotFoundError:
+        import trend_health
         from trend_registry import validate as validate_migrations
         from validate_trend_publication_pair import build_handoff, validate as validate_pair
 
@@ -268,19 +271,24 @@ def main():
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
-        handoff_raw = publication_handoff_bytes(proposed, previous_handoff_raw, build_handoff)
-        errors = validate_pair(proposed, json.loads(handoff_raw))
+        # Industry selection is fixed. Compute once, then project the same observations.
+        health = trend_health.prepare(proposed, args.sector_audit or trend_health.AUDIT_PATH,
+                                      args.previous_health)
+        handoff_raw = publication_handoff_bytes(build_handoff(proposed, health), previous_handoff_raw)
+        errors = validate_pair(proposed, json.loads(handoff_raw), health)
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
         # Write only after both gates pass. Do not print the assembled ledger.
         inputs = {p.resolve() for p in
-                  (args.previous, args.previous_handoff, args.draft, args.snapshot, args.sector_audit)
+                  (args.previous, args.previous_handoff, args.previous_health, args.draft, args.snapshot,
+                   args.sector_audit or Path(trend_health.AUDIT_PATH))
                   if p is not None}
-        outputs = {args.output.resolve(), args.handoff_output.resolve()}
-        if len(outputs) != 2 or outputs & inputs:
+        outputs = {args.output.resolve(), args.handoff_output.resolve(), args.health_output.resolve()}
+        if len(outputs) != 3 or outputs & inputs:
             raise ValueError("outputs must be distinct and must not overwrite inputs")
         args.output.write_text(json.dumps(proposed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.health_output.write_text(json.dumps(health, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         args.handoff_output.write_bytes(handoff_raw)
         print(json.dumps({"status": "PASS"}))
         return 0

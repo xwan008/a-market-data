@@ -6,7 +6,7 @@
 权威职责：本文件定义执行链、程序预筛、资金采集、价格预测、跨行业优先级、发布、异常恢复和报告验证；[行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md) 唯一定义行业准入与身份映射；[模型研究协议](TREND_BUY_MODEL_TOP1_RESEARCH.md) 唯一定义研究证据、选择门槛、行业内决策优先级和模型交接格式。每轮从 main 实时读取本文件及全部引用的生效协议、程序契约、安全与发布规则；程序负责确定性计算和校验，契约冲突则阻断。
 
 ## 2. 唯一执行链
-1. 核验北京时间参考日为合法交易日；读取同一完整交易日且通过正式配对Gate的 `research/trend_handoff.json`，完整执行 [行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md)。不合格路由停止发布。
+1. 核验北京时间参考日为合法交易日；读取同一完整交易日且通过正式配对Gate的 `research/trend_handoff.json`，完整执行 [行业路由协议](TREND_HANDOFF_ROUTING_OVERRIDE.md)。每条信号必须携带第3.3节的 `theme_health`。路由不合格、字段缺失或身份错配时停止发布。有明确原因的待评估可正常交接。
 2. **零合格趋势可无新榜**：若本轮已完整发布且配对Gate通过的 `research/trend_handoff.json#signals=[]`，这是合法的 `NO_ELIGIBLE_CONFIRMED_TREND`，当天不启动Top5个股深研、不生成或覆盖新的 `research/trend_buy_formal_result.json` / `research/trend_buy_handoff.json`，并在19:00报告明确注明“无合格确认行业／未发布当日新买点榜”；不得重用前一日股票、伪造空公司工作集来凑TOP1或把正常空信号当成失败。若存在合格信号但数据不齐或映射不合格，则仍BLOCK，不得以空榜掩盖数据质量错误。
 3. 校验 data/low_risk/index.json、manifest和全部part，读取一次并Freeze公司working set；不得用旧行情、缺失部分或未来证据。
 4. 按第5节唯一程序预筛，由 `scripts/prepare_trend_buy_candidates.py` 生成 `research/trend_buy_candidates/latest.json`，核验 main 中同日真实Python冻结结果、`CANONICAL`预筛标识、源数据与财务SHA、原始顺序及每SW3最多五席。
@@ -45,9 +45,9 @@
 
 只用本轮截至参考日已核验的证据，考察未来 1–3 个交易日，回答次日新开仓先看谁、等待什么、何时放弃。复用模型研究协议第4.1节的逐股动态比较，精简视图不足时回读同轮原始记录。
 
-1. **板块环境**。按主题和行业代码核对同轮 `research/trend_registry.json` 的 `industry_assessments` 与 `research/trend_handoff.json`。比较三级行业相对市场强弱、近3/5日延续、上涨广度、样本数和量能变化。只读同参考日 `research/trend_health.json` 的 `latest[]`，按注册表主题的 `episode_id`、`trend_name` 唯一匹配，并核对行业在 `confirmed_core_industry_codes` 内。仅 `status=ASSESSED` 时采用已评估状态，分别看 `health`、`protection_status` 和 `protection_change_vs_previous_observation`。主题健康度只作共同背景，不能替代细分行业证据或重复计入。
+1. **板块环境**。按主题和行业代码核对同轮 `research/trend_registry.json` 的 `industry_assessments` 与 `research/trend_handoff.json`。比较三级行业相对市场强弱、近3/5日延续、上涨广度、样本数和量能变化。健康度和保护状态统一取同轮 `research/trend_handoff.json` 的 `signals[].theme_health`。核对主题、`episode_id` 和行业范围。模型视图 `industry_health` 是该交接按三级行业代码的投影。仅 `status=ASSESSED` 且行业在 `confirmed_core_industry_codes` 内时，读 `health`、`protection_status` 和 `protection_change_vs_previous_observation`。主题健康度只作共同背景，不能替代细分行业证据或重复计入。
    - 持有正常比较。警戒降低新仓优先级，需更明确的个股承接和资金支持，区分恶化至警戒与改善至警戒。防御原则上仅观察，例外须说明持续跑赢行业、量价承接和独立驱动的证据及反证。退出仅列观察风险。以上均为研究提示，不发出交易指令。
-   - 变化不可比时不推断方向。待评估、辅助文件缺失、日期或身份不符时说明缺口，依据已核验行业事实继续比较，不借用旧状态、不把未知当弱势。辅助数据不新增发布门槛。
+   - 待评估、待积累、主题未确认或本行业未被核心样本覆盖时，披露原因，不推断保护变化，不加减分、不据此降为仅观察或排除。继续用三级行业相对强弱、广度、量能、个股结构及资金比较。仅健康度未知不等于无法排序。已评估但变化不可比时只用当期状态。禁止另读健康度文件、借用旧值或自行重算。正式交接来源、日期、身份及模型引用不一致按第4节阻断。
 2. **个股结构与新仓风险**。重点比较相对行业强弱、趋势阶段、低点抬升、突破或回踩承接、收盘位置和涨跌量能。结合上方阻力、近期回撤及波动评估追高风险。可用同口径日K的（收盘价−MA20）/ATR14 辅助跨股比较，保留偏离方向，不凭偏离小、涨幅低或单日强势直接排前。
 3. **资金验证**。使用第6节同源冻结资金，核对当日与近5日主力净额占成交额比例、正流入天数、单日集中度及价格响应。比较近5日内最近3日与此前2日的变化，各窗口按累计净额除以累计成交额。区分持续增强、脉冲和背离，不跨供应商直接比较数值，不按绝对金额排名。
 4. **基本面与反证**。复用已核实的主营受益、相邻单季盈利变化、现金流及事件风险，核查趋势的持续依据。核心优势接近时用于区分，重大反证始终披露，不用累计增速替代单季变化。
@@ -115,7 +115,7 @@
 
 ## 7. 唯一正式发布与交接
 
-唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py` 和 `run_model_top1_formal.py`；结果须符合正式生成程序的当前机器契约，`python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择、硬资格及单一预测，`top1_by_industry` 为每SW3有效TOP1研究投影。按第3.3节生成的 `cross_industry_priority` 随同一正式结果发布，保存整体状态及逐股名次、可比性、观察标记和依据。发布前按同轮研究材料核验完整性、名单、顺序及字段一致性，缺项、越界或不一致按第4节阻断。只有硬资格通过的TOP1进入正式handoff，包括仅预测缺失的有效TOP1。保留排除或弃权的审计，禁止改选或补股。无平行榜单。
+唯一生产工作流 `.github/workflows/run-trend-buy-formal.yml` 调用 `build_trend_buy_manual_research.py` 和 `run_model_top1_formal.py`；结果须符合正式生成程序的当前机器契约，`python_top5_by_industry` 保存原始名单及顺序，`model_top1_selection`保存证据，`top1_decisions`保存选择、硬资格及单一预测，`top1_by_industry` 为每SW3有效TOP1研究投影。按第3.3节生成的 `cross_industry_priority` 随同一正式结果发布，保存整体状态及逐股名次、可比性、观察标记和依据。发布前按同轮研究材料与行业交接核验保护状态、完整性、名单、顺序及字段一致性，缺项、越界或不一致按第4节阻断。只有硬资格通过的TOP1进入正式handoff，包括仅预测缺失的有效TOP1。保留排除或弃权的审计，禁止改选或补股。无平行榜单。
 
 `trend_buy_handoff.py` 按当前机器契约生成正式交接；每行含研究对象身份、行业、研究事实及单一prediction（买点榜展示，盘中仅在独立研判完成后按原值展示prediction_zone）。跨行业排序不写入 handoff，不改变交接范围和原序，handoff 的 `rank` 仍是交接序号。盘中入口只投影身份、行业及配对来源，不读取、复算、比较或校验预测字段；预测不影响监测资格、行情采集、研判、交易动作或研究归档。盘中展示复用同一已核验正式handoff，不新增上游字段或流程。结果与handoff按固定路径成对原子提交及READBACK。恢复时锁定组必须符合当前生成契约；不满足时停止自动恢复，等待下一完整研究日或依第4.1节执行用户明确授权的开盘前完整重跑。既有正式记录须通过身份、日期及配对SHA核验后只读使用，不回填或改写。
 

@@ -43,7 +43,7 @@ jobs:
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
           day=handoff['trade_date']
-          errors=validate(registry,handoff)
+          errors=validate(registry,handoff,require_health=True)
           assert not errors,errors
           if not handoff['signals']:
               run='false'
@@ -56,7 +56,8 @@ jobs:
               admission=json.loads(admission_raw)
               assert admission['trade_date']==day
               validate_admission(Path('.'),admission)
-              evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'))
+              evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'),
+                                          handoff=handoff)
               assert evidence['as_of_date']==day
               assert evidence['explicit_no_prior_formal_or_archive_input'] is True
               assert evidence['top1_selection']['prompt_version']==VERSION
@@ -141,7 +142,8 @@ jobs:
           previous=read('research/trend_buy_formal_result.json')
           manual=active_manual_request(previous,res['trade_date'])
           admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
-          evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'))
+          evidence=normalize_evidence(admission_raw,read('research/trend_buy_company_reviews/latest.json'),
+                                          handoff=read('research/trend_handoff.json'))
           validate_revision(previous,json.loads(admission_raw),evidence,manual_request=manual)
           validate_protected_outputs(previous,res,manual_request=manual)
           if manual:
@@ -185,7 +187,8 @@ jobs:
           old=json.loads(subprocess.check_output(['git','show','HEAD:research/trend_buy_formal_result.json']))
           admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
           a=json.loads(admission_raw)
-          e=normalize_evidence(admission_raw,json.loads(Path('research/trend_buy_company_reviews/latest.json').read_bytes()))
+          e=normalize_evidence(admission_raw,json.loads(Path('research/trend_buy_company_reviews/latest.json').read_bytes()),
+                               handoff=json.loads(Path('research/trend_handoff.json').read_bytes()))
           f=json.loads(Path('research/trend_buy_formal_result.json').read_bytes())
           manual=active_manual_request(old,f['trade_date'])
           validate_revision(old,a,e,manual_request=manual)

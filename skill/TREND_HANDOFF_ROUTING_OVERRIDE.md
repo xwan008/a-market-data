@@ -13,7 +13,7 @@ trend_handoff
 → 本轮 universe company codes
 ```
 
-本文件只校验和传递行业身份；公司过滤、预筛、业务证据和交易买点由后续流程承担。
+本文件只校验和传递行业身份，`theme_health` 随同一交接传递，仅在主协议第3.3节使用，不参与路由；公司过滤、预筛、业务证据和交易买点由后续流程承担。
 
 完整数据读取、run-local working set 构造与冻结由 [主协议](TREND_BUY_CANONICAL.md) 第2节第3步统一负责。
 

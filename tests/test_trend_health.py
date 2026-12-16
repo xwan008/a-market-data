@@ -80,6 +80,24 @@ class HealthTest(unittest.TestCase):
         days = [metric(d, 2, 3) for d in expected]
         self.assertEqual(mod.health_one(theme(), days, expected)["status"], "ASSESSED")
 
+    def test_recovery_only_reads_missing_sessions_with_matching_scope(self):
+        import json
+        from unittest.mock import patch
+        audit = {"scan_scope": "MAPPED_SW_LEVEL3_ONLY", "market_median_return_1d_pct": 0,
+                 "sectors": [{"kind": "industry", "sample_quality": "OK", "id": "industry:S720401",
+                              "usable_count": 14, "relative_1d_vs_market_median_pct": 1,
+                              "median_1d_pct": 1, "median_3d_pct": 2, "median_5d_pct": 3,
+                              "breadth_3d": .5, "breadth_5d": 1, "advance_ratio": .5}]}
+        def frozen(day, **kw):
+            return json.dumps(dict(audit, trade_date=day, **kw)).encode()
+        replies = ["current\nwrong\nstale\nvalid\nolder", frozen("2026-12-15"),
+                   frozen("2026-12-14", scan_scope="unknown"), frozen("2026-12-14"),
+                   frozen("2026-12-11")]
+        with patch.object(mod.subprocess, "check_output", side_effect=replies) as git:
+            rows = mod.recover_history("2026-12-15", {"2026-12-14", "2026-12-11", "2026-12-15"})
+        self.assertEqual([(r["trade_date"], r["source_commit"]) for r in rows], [("2026-12-11", "valid")])
+        self.assertEqual(git.call_count, len(replies))
+
     def test_producer_session_sequence(self):
         dates = ["2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]
         sector = {"trade_date": dates[-1], "sectors": [{"daily_structure": {

@@ -113,14 +113,55 @@ def validate_pick(pick, roster):
 
 
 
-def normalize_evidence(admission_raw, evidence):
-    """Expand sources and derive omitted mechanical fund references only.
+def industry_health(handoff):
+    """Scope a shared theme observation to covered industries only."""
+    result = {}
+    for signal in handoff["signals"]:
+        observation = signal.get("theme_health")
+        if observation is None:
+            continue
+        for industry in signal["industry_codes"]:
+            item = {k: v for k, v in observation.items() if k != "confirmed_core_industry_codes"}
+            if observation["status"] == "ASSESSED" and industry not in observation["confirmed_core_industry_codes"]:
+                item.update(status="OUTSIDE_CONFIRMED_CORE", health="未评估", protection_status="待评估",
+                            protection_change_vs_previous_observation="NOT_COMPARABLE",
+                            reason="该三级行业不在本轮健康度的核心样本内。")
+            result[industry] = item
+    return result
+
+
+def bind_priority_health(evidence, handoff):
+    """The model acknowledges one label. Resolve all facts from the frozen handoff."""
+    assessment = evidence.get("priority_assessment")
+    if not assessment:
+        return
+    require(handoff["trade_date"] == evidence["as_of_date"], "PRIORITY_HEALTH_DATE")
+    observations = industry_health(handoff)
+    by_code = {p["top1_code"]: p["industry_code"] for p in evidence["top1_selection"]["items"]
+               if p["top1_code"] is not None}
+    for row in assessment["items"]:
+        item = observations.get(by_code.get(row["code"]))
+        if item is None:
+            require(not observations and "theme_health" not in row and "protection_status" not in row,
+                    "PRIORITY_HEALTH_UNBOUND")
+            continue
+        require("theme_health" not in row and row.pop("protection_status", None) == item["protection_status"],
+                "PRIORITY_HEALTH_MISMATCH:" + row["code"])
+        require(item["protection_status"] != "退出" or row.get("watch_only") is True,
+                "PRIORITY_EXIT_OBSERVE_ONLY")
+        row["theme_health"] = item
+
+
+def normalize_evidence(admission_raw, evidence, *, handoff=None):
+    """Resolve references to frozen handoff facts, company sources and fund records.
 
     Never change a supplied reference, status, source, research claim or pick.
     Require an exact admission binding, existing verified fund evidence and
     a complete model comparison before deriving a missing reference.
     """
     result = expand_evidence_sources(evidence)
+    if handoff is not None:
+        bind_priority_health(result, handoff)
     selections = result["top1_selection"]
     missing = [(p, code, p["research_matrix"][code]["A"])
                for p in selections["items"] if p["status"] == "COMPLETE"
@@ -185,7 +226,7 @@ def validate_priority_assessment(evidence):
             and isinstance(assessment["items"], list), "PRIORITY_BINDING_MISMATCH")
     rows, active, watch = {}, set(), set()
     for row in assessment["items"]:
-        require(isinstance(row, dict) and set(row) == PRIORITY_TEXT | {"code", "tier", "watch_only"}
+        require(isinstance(row, dict) and set(row) - {"theme_health"} == PRIORITY_TEXT | {"code", "tier", "watch_only"}
                 and all(nonempty(row[k]) for k in PRIORITY_TEXT)
                 and type(row["watch_only"]) is bool, "PRIORITY_INVALID_EVIDENCE")
         code, tier = row["code"], row["tier"]
