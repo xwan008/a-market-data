@@ -108,3 +108,21 @@ class RevisionTest(unittest.TestCase):
         with patch.object(r,"next_exchange_session",side_effect=ValueError("unavailable")):
             with self.assertRaisesRegex(ValueError,"EXCHANGE_CALENDAR_UNVERIFIED"):
                 r.authorize_manual_request(self.previous,request,"f","h",t("2026-11-25T20:00:00"))
+
+    def test_candidate_workflow_python_blocks_have_independent_imports(self):
+        import builtins
+        import re
+        import symtable
+        import textwrap
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[1] / ".github/workflows/prepare-trend-buy-candidates.yml"
+        blocks = re.findall(r"python - <<'PY'\n(.*?)^ *PY *$", path.read_text(), re.M | re.S)
+        self.assertTrue(any("validate_admission(Path" in src for src in blocks))
+        for index, src in enumerate(blocks):
+            with self.subTest(block=index):
+                table = symtable.symtable(textwrap.dedent(src), str(path), "exec")
+                missing = [s.get_name() for s in table.get_symbols()
+                           if s.is_referenced() and not (s.is_assigned() or s.is_imported())
+                           and not hasattr(builtins, s.get_name())]
+                self.assertEqual(missing, [])
