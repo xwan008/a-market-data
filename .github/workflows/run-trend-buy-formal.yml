@@ -177,8 +177,6 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
           python - <<'PY'
           import json,sys,subprocess
           from pathlib import Path
@@ -197,17 +195,9 @@ jobs:
           validate_published_priority(f,e)
           if manual:
               assert all(f['manual_full_rerun'].get(k)==value for k,value in manual.items()),'MANUAL_RERUN_AUDIT_MISMATCH'
+          from scripts.trend_buy_publication import publish_pair
+          print('FORMAL_COMMIT', publish_pair(Path('.')))
           PY
-          git add research/trend_buy_formal_result.json research/trend_buy_handoff.json
-          git commit -m "research: sole formal locked TOP1 result and handoff"
-          python - <<'PY'
-          import json,sys
-          sys.path.insert(0,"scripts")
-          from trend_buy_revision import preopen_window
-          assert preopen_window(json.load(open("research/trend_buy_formal_result.json"))["trade_date"]), "NEXT_SESSION_OPEN_NO_PUBLISH"
-          PY
-          git push origin HEAD:main
-          git fetch origin main
           for p in research/trend_buy_formal_result.json research/trend_buy_handoff.json; do
             git show "origin/main:$p" | cmp - "$p"
           done
