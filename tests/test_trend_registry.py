@@ -256,7 +256,7 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(item["episode_id"] + ":funding_strength_basis_invalid", problems)
         self.assertIn(item["episode_id"] + ":breadth_sample_invalid", problems)
 
-    def test_etf_market_event_cannot_confirm_without_independent_sector_support(self):
+    def test_liquidity_shock_requires_independent_sector_support(self):
         first = theme("科技链", "观察", "2026-10-27")
         first["confirmation_audit"] = surge_audit("2026-10-27")
         first["surge_followup"] = {

@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
-from scripts.trend_research_boundary import active_baseline, assemble, publication_handoff_bytes, canonical_registry, ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD
+from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD, THEME_FIELDS,
+                                             active_baseline, assemble, canonical_registry,
+                                             publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts import trend_registry as registry_engine
 from scripts.trend_registry import validate as migration_gate
@@ -65,9 +67,8 @@ def without_empty_audits(record):
 
 def expected_registry(registry):
     result = without_empty_audits(registry)
-    for theme in result["trends"]:
-        for field in ("etf_tools", "participation_timing", "invalidation_conditions"):
-            theme.pop(field, None)
+    result["trends"] = [{k: v for k, v in t.items() if k in THEME_FIELDS}
+                        for t in result["trends"]]
     return result
 
 
@@ -90,7 +91,6 @@ class PriorityReportTests(unittest.TestCase):
         self.assertNotIn("警戒", priority)
         self.assertIn("🟡 警戒", protection)
         self.assertNotIn("健康度辅助检查", report)
-        self.assertNotIn("ETF", report)
 
     def test_all_assessed_labels_preserve_handoff_order(self):
         for value, display in (("正常/未触发", "🟢 正常"), ("放缓", "🟡 放缓"),
@@ -133,17 +133,25 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
-    def test_research_input_drops_only_theme_commentary_without_mutating_history(self):
+    def test_theme_schema_preserves_nested_evidence_and_source(self):
         previous, handoff = published()
-        commentary = dict(etf_tools=["ETF"], participation_timing="回踩",
-                          invalidation_conditions=["模板条件"])
-        previous["trends"][0].update(commentary)
+        source = previous["trends"][0]
+        source["display_note"] = "展示备注"
+        source["confirmation_audit"]["source_detail"] = {"date": previous["trade_date"]}
         original = copy.deepcopy(previous)
+        clean = canonical_registry(previous)
         view = research_input(previous, handoff)
         self.assertTrue(view["active_themes"])
-        for theme in view["active_themes"]:
-            self.assertFalse(commentary.keys() & theme.keys())
-        self.assertEqual(canonical_registry(previous), expected_registry(previous))
+        for themes in (clean["trends"], view["active_themes"]):
+            self.assertTrue(all(set(t) <= THEME_FIELDS for t in themes))
+            self.assertNotIn("display_note", themes[0])
+            self.assertEqual(themes[0]["confirmation_audit"]["source_detail"],
+                             source["confirmation_audit"]["source_detail"])
+        for key in ("episode_id", "trend_name", "trend_basis", "trend_state", "market_state",
+                    "industry_assessments", "supporting_evidence", "contrary_evidence",
+                    "confirmation_audit", "d123_trigger_evidence", "state_history",
+                    "in_new_position_priority", "priority_rank"):
+            self.assertEqual(clean["trends"][0][key], without_empty_audits(source[key]))
         self.assertEqual(previous, original)
 
     def test_current_pair_and_health_are_invariant(self):

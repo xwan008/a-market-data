@@ -749,7 +749,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
         errors.append("same_day_duplicate_changes")
     allowed_fields = {
         "market_state", "in_new_position_priority", "priority_exclusion_reason", "change_reason",
-        "invalidation_condition", "last_verified_trade_date", "contrary_evidence",
+        "last_verified_trade_date", "contrary_evidence",
         "supporting_evidence", "confirmation_audit", "industry_assessments",
         "state_history", "d123_stage", "d123_trigger_trade_date", "d123_decision",
         "d123_decision_trade_date", "d123_backfill_audit",
