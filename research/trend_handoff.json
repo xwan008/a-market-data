@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "result_kind": "a_share_trend_handoff",
-  "trade_date": "2026-12-16",
-  "generated_at": "2026-12-16T18:36:00+08:00",
+  "trade_date": "2026-12-17",
+  "generated_at": "2026-12-17T18:26:00+08:00",
   "source": {
     "task": "A股板块趋势榜",
     "logic_unchanged": true
@@ -99,7 +99,7 @@
         "status": "ASSESSED",
         "health": "正常/未触发",
         "protection_status": "持有",
-        "protection_change_vs_previous_observation": "NOT_COMPARABLE",
+        "protection_change_vs_previous_observation": "UNCHANGED",
         "confirmed_core_industry_codes": [
           "S270202"
         ],
@@ -108,51 +108,38 @@
     },
     {
       "rank": 3,
-      "trend_name": "锂电池与储能电池需求增长",
-      "trend_state": "T1",
+      "trend_name": "半导体设备与材料景气线索",
+      "trend_state": "T0",
       "market_state": "趋势确认",
       "industry_codes": [
-        "S630701",
-        "S630702"
+        "S270105"
       ],
       "industry_names": [
-        "锂电池",
-        "电池化学品"
+        "模拟芯片设计"
       ],
       "mapping_status": "resolved",
-      "mapping_note": "仅交接D2确认的锂电池、D2确认的电池化学品。",
-      "theme_market_state": "趋势确认",
+      "mapping_note": "仅交接D3确认的模拟芯片设计。",
+      "theme_market_state": "观察",
       "industry_display_names": [
-        "锂电池与储能电池需求增长 - 锂电池",
-        "锂电池与储能电池需求增长 - 电池化学品"
+        "半导体设备与材料景气线索 - 模拟芯片设计"
       ],
       "industry_lifecycles": [
         {
-          "industry_code": "S630701",
-          "episode_id": "S630701#2026-12-15",
-          "d123_stage": "D2",
+          "industry_code": "S270105",
+          "episode_id": "S270105#2026-12-15",
+          "d123_stage": "D3",
           "d123_decision": "CONFIRMED",
-          "d123_decision_trade_date": "2026-12-16"
-        },
-        {
-          "industry_code": "S630702",
-          "episode_id": "S630702#2026-12-15",
-          "d123_stage": "D2",
-          "d123_decision": "CONFIRMED",
-          "d123_decision_trade_date": "2026-12-16"
+          "d123_decision_trade_date": "2026-12-17"
         }
       ],
       "theme_health": {
-        "episode_id": "锂电池与储能电池需求增长#2026-12-15",
-        "status": "ASSESSED",
-        "health": "正常/未触发",
-        "protection_status": "持有",
+        "episode_id": "半导体设备与材料景气线索#2026-12-15",
+        "confirmed_core_industry_codes": [],
+        "status": "THEME_NOT_CONFIRMED",
+        "health": "未评估",
+        "protection_status": "待评估",
         "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-        "confirmed_core_industry_codes": [
-          "S630701",
-          "S630702"
-        ],
-        "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
+        "reason": "主题尚未确认，已确认的子行业单独比较。"
       }
     }
   ]
