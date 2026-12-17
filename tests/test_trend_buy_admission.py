@@ -158,6 +158,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
         base = {"data_status": "verified", "data_date": day,
                 "history_points": 65, "low_risk_eligible": True,
                 "current_price": 10.4, "ma20": 10.0, "ma60": 11.0,
+                "prescreen_price_quality": 1.0,
                 "higher_low": True, "phase_evidence": {"fresh_break": True}}
         for phase, q in (("TRANSITION", .42), ("REPAIRING", .80),
                          ("INITIATING", .92), ("REACCELERATING", 1.0),
@@ -189,7 +190,12 @@ class CanonicalAdmissionTests(unittest.TestCase):
         service = SelectedStockStructures.__new__(SelectedStockStructures)
         service.trade_date = "2026-12-02"
         service.market_ret20 = 0
-        service._rows_for = Mock(return_value=[{"date":service.trade_date}]*65)
+        from datetime import date, timedelta
+        end=date.fromisoformat(service.trade_date)
+        rows=[{"date":(end-timedelta(days=i)).isoformat(), "high":11, "low":9, "close":10}
+              for i in reversed(range(65))]
+        rows.append({"date":"2026-12-03","high":100,"low":80,"close":90})
+        service._rows_for = Mock(return_value=rows)
         service._base_metrics = Mock(return_value={
             "data_status":"verified","trend_phase":"TRANSITION","current_price":10})
         service._classify = Mock(side_effect=lambda base, _: dict(base))
@@ -200,8 +206,10 @@ class CanonicalAdmissionTests(unittest.TestCase):
         service._transition_quality_evidence.assert_not_called()
         enriched = service.get("600100",{},for_prescreen=True)
         service._transition_quality_evidence.assert_called_once()
-        self.assertEqual(enriched.pop("prescreen_transition_quality"),evidence)
-        self.assertEqual(enriched,plain)
+        self.assertEqual(enriched["prescreen_transition_quality"],evidence)
+        self.assertAlmostEqual(enriched["prescreen_price_quality"], (.2445+.5+.5)/3)
+        self.assertEqual(builder.shared_structure(enriched),plain)
+        self.assertNotIn("prescreen_price_quality",plain)
 
     def test_transition_quality_real_phase_and_price_boundaries(self):
         from datetime import date, timedelta

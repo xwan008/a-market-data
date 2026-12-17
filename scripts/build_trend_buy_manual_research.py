@@ -146,6 +146,11 @@ def scores(industry_rows):
     return totals
 
 
+def shared_structure(row):
+    return {k:v for k,v in row.items()
+            if k not in ("prescreen_transition_quality","prescreen_price_quality")}
+
+
 def compact_opportunity(structure, trade_date):
     """Verified entry-priority eligibility and price structure score; not a trade plan."""
     if (not isinstance(structure, dict)
@@ -163,7 +168,9 @@ def compact_opportunity(structure, trade_date):
     p,ma20,ma60=(structure.get(k) for k in ("current_price","ma20","ma60"))
     if not all(pos(z) for z in (p,ma20,ma60)):
         return None, "TECHNICAL_PRICE_MISSING"
-    context=structure.get("phase_evidence") or {}
+    quality=structure.get("prescreen_price_quality")
+    if not isnum(quality) or not 0 <= quality <= 1:
+        return None, "PRICE_STRUCTURE_UNVERIFIED"
     phase_quality={"REACCELERATING":1.0,"INITIATING":.92,"REPAIRING":.80,
                    "PULLBACK":.72,"TRANSITION":.42}[phase]
     transition = structure.get("prescreen_transition_quality")
@@ -172,11 +179,10 @@ def compact_opportunity(structure, trade_date):
                 and transition.get("kind") in ("PRICE_BREAKOUT_ADVANCE", "REPAIR_ACCEPTANCE"))
     if improved:
         phase_quality = .76
-    price_score=(.65*phase_quality
-        +.20*int(structure.get("higher_low") is True)
-        +.15*int(context.get("fresh_break") is True))
+    # The phase component is exact to four decimals. Never quantize the continuous term.
+    price_score=round(.65*phase_quality,4)+.35*quality
     return {"trend_phase":phase,
-            "price_structure_score":round(price_score,4),
+            "price_structure_score":price_score,
             "reference_is_not_buy_signal":True}, None
 
 
@@ -225,6 +231,8 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         scoped = SelectedStockStructures(day)
         technical_cache = {}
     else:
+        from build_full_market_price_structure import rows_for, transition_quality_evidence
+        from price_inputs import prescreen_price_quality
         scoped = None
         technical_cache = None
     if not day or index.get("trade_date")!=day or vault.get("as_of_date")!=day:
@@ -300,8 +308,17 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             price_structure=((structure.get("companies") or {}).get(c["code"])
                              if structure is not None else scoped.get(c["code"],c,for_prescreen=True))
             if technical_cache is not None:
-                technical_cache[c["code"]] = {k:v for k,v in price_structure.items()
-                                               if k!="prescreen_transition_quality"}
+                technical_cache[c["code"]] = shared_structure(price_structure)
+            elif price_structure and price_structure.get("data_status")=="verified":
+                # Shared technical snapshots omit private prescreen evidence.
+                bars=[r for r in rows_for(c["code"]) if r["date"]<=day][-65:]
+                if (len(bars)<65 or bars[-1]["date"]!=day or
+                    abs(bars[-1]["close"]-c["price"])>max(.011,c["price"]*.001)):
+                    raise ValueError("PRESCREEN_SNAPSHOT_HISTORY_MISMATCH:"+c["code"])
+                price_structure={**shared_structure(price_structure),
+                    "prescreen_price_quality":prescreen_price_quality(bars,day),
+                    "prescreen_transition_quality":transition_quality_evidence(
+                        bars,price_structure.get("trend_phase"))}
             opportunity,reason=compact_opportunity(price_structure,day)
             if price_structure and price_structure.get("data_status")=="verified" and (
                 not pos(c.get("price")) or
@@ -463,7 +480,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                      "prediction_inputs":prediction_inputs}
         else:
             payload={**structure,"companies":{
-                code:{k:v for k,v in row.items() if k!="prescreen_transition_quality"}
+                code:shared_structure(row)
                 for code,row in (structure.get("companies") or {}).items()}}
         target=Path(structure_output_path)
         target.parent.mkdir(parents=True,exist_ok=True)

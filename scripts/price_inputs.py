@@ -5,8 +5,9 @@ Do not persist an all-market detailed price-structure JSON.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 
 def load_momentum_shards(trade_date: str, shard_dir="data/shards") -> dict:
@@ -48,6 +49,35 @@ def load_momentum_shards(trade_date: str, shard_dir="data/shards") -> dict:
         raise ValueError(f"momentum_coverage_below_90pct:{valid}/{total}")
     return {"reference_trade_date": trade_date, "companies": companies,
             "momentum_valid": valid, "momentum_total": total}
+
+
+def prescreen_price_quality(rows, trade_date):
+    """Unrounded price-only component from completed bars, local to TOP5."""
+    bars = rows[-15:]
+    if len(bars) != 15 or bars[-1]["date"] != trade_date:
+        return None
+    if any(a["date"] >= b["date"] for a, b in zip(bars, bars[1:])):
+        return None
+    for bar in bars:
+        if not all(type(bar.get(k)) in (int, float) and math.isfinite(bar[k])
+                   and bar[k] > 0 for k in ("low", "high", "close")):
+            return None
+        if not bar["low"] <= bar["close"] <= bar["high"]:
+            return None
+    atr = mean(max(b["high"] - b["low"], abs(b["high"] - a["close"]),
+                   abs(b["low"] - a["close"])) for a, b in zip(bars, bars[1:]))
+    if atr <= 0:
+        return None
+
+    def scale(distance):
+        return max(0.0, min(1.0, (1 + distance / atr) / 2))
+
+    close = bars[-1]["close"]
+    breakout = scale(close - 1.002 * max(b["high"] for b in bars[-6:-1]))
+    momentum = scale(close - bars[-4]["close"])
+    location = mean((b["close"] - b["low"]) / (b["high"] - b["low"])
+                    if b["high"] > b["low"] else .5 for b in bars[-3:])
+    return mean((breakout, momentum, location))
 
 
 class SelectedStockStructures:
@@ -104,6 +134,7 @@ class SelectedStockStructures:
             assessed["attention_resistance"] = self._attention_resistance(
                 full_rows, assessed["current_price"], self.trade_date)
             if for_prescreen:
+                assessed["prescreen_price_quality"] = prescreen_price_quality(full_rows, self.trade_date)
                 evidence = self._transition_quality_evidence(full_rows[-65:], assessed["trend_phase"])
                 if evidence:
                     assessed["prescreen_transition_quality"] = evidence
