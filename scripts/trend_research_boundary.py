@@ -235,11 +235,11 @@ def main():
     parser.add_argument("--sector-audit", type=Path)
     args = parser.parse_args()
     try:
-        from scripts import trend_health
+        from scripts import trend_health, trend_priority
         from scripts.trend_registry import validate as validate_migrations
         from scripts.validate_trend_publication_pair import build_handoff, validate as validate_pair
     except ModuleNotFoundError:
-        import trend_health
+        import trend_health, trend_priority
         from trend_registry import validate as validate_migrations
         from validate_trend_publication_pair import build_handoff, validate as validate_pair
 
@@ -261,15 +261,17 @@ def main():
         # cross-day drafts retain the existing incremental assembly contract.
         proposed = (canonical_registry(draft) if draft.get("trade_date") == previous["trade_date"]
                     else assemble(previous, draft, sha))
+        sector = load(args.sector_audit or Path(trend_health.AUDIT_PATH))
         errors = validate_migrations(previous, proposed, sha,
                     snapshot=load(args.snapshot) if args.snapshot else None,
-                    sector_audit=load(args.sector_audit) if args.sector_audit else None)
+                    sector_audit=sector)
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
         # Industry selection is fixed. Compute once, then project the same observations.
-        health = trend_health.prepare(proposed, args.sector_audit or trend_health.AUDIT_PATH,
+        health = trend_health.prepare(proposed, sector,
                                       args.previous_health, previous_day=previous["trade_date"])
+        trend_priority.rank_selected(proposed, health, sector)
         handoff_raw = publication_handoff_bytes(build_handoff(proposed, health), previous_handoff_raw)
         errors = validate_pair(proposed, json.loads(handoff_raw), health)
         if errors:

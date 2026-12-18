@@ -822,6 +822,10 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
     changed_ids = set()
     for eid, old in prev_by_id.items():
         cur = new_by_id[eid]
+        # Scores can move an otherwise untouched theme. The publication gate
+        # checks these derived ranks independently against the bound market data.
+        old = {k: v for k, v in old.items() if k != "priority_rank"}
+        cur = {k: v for k, v in cur.items() if k != "priority_rank"}
         if old == cur:
             continue
         changed_ids.add(eid)

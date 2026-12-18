@@ -10,11 +10,11 @@ import json
 from pathlib import Path
 
 try:
-    from scripts import trend_health
-    from scripts.industry_lifecycle import industry_route_confirmed, industry_route_lifecycle, industry_review_phase
+    from scripts import trend_health, trend_priority
+    from scripts.industry_lifecycle import industry_route_lifecycle, industry_review_phase
 except ModuleNotFoundError:
-    import trend_health
-    from industry_lifecycle import industry_route_confirmed, industry_route_lifecycle, industry_review_phase
+    import trend_health, trend_priority
+    from industry_lifecycle import industry_route_lifecycle, industry_review_phase
 
 SW3_CONTRACT = "SW3_V1"
 
@@ -29,33 +29,27 @@ def verify_close_input(registry, root):
     expected = registry["scan_audit"].get("source_latest_blob_sha")
     audit = (data / "sector_discovery_audit.json").read_bytes()
     audit_sha = blob(audit)
-    if json.loads(audit)["trade_date"] != registry["trade_date"]:
+    sector = json.loads(audit)
+    if sector["trade_date"] != registry["trade_date"]:
         raise ValueError("TREND_AUDIT_DATE_MISMATCH")
     if expected == audit_sha:
-        return
+        return sector
     view = (data / "sector_discovery_model_input.jsonl").read_bytes()
     if expected != blob(view):
         raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
     meta = json.loads(view.partition(b"\n")[0])
     if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
         raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
-
-
-def eligible_industries(theme):
-    """Project the model's confirmed, directly benefiting SW3 conclusions."""
-    return [row for row in (theme.get("industry_assessments") or [])
-            if industry_route_confirmed(row)]
+    return sector
 
 
 def build_handoff(registry, health):
-    """Serialize the model's ordered priority decisions; never rank or research."""
+    """Project the verified order without changing any industry membership."""
     if registry["trade_date"] != health["trade_date"]:
         raise ValueError("HEALTH_HANDOFF_DATE_MISMATCH")
     signals = []
-    for theme in registry["trends"]:
-        if theme.get("in_new_position_priority") is not True:
-            continue
-        allowed = eligible_industries(theme)
+    for theme in trend_priority.ordered_selection(registry):
+        allowed = trend_priority.eligible_industries(theme)
         name = theme["trend_name"]
         names = [row["industry_name"] for row in allowed]
         lifecycles = [industry_route_lifecycle(row) for row in allowed]
@@ -148,7 +142,7 @@ def validate(registry, handoff, health=None, *, require_health=False):
     if not all(isinstance(x, str) and x for x in ids) or len(set(ids)) != len(ids):
         errors.append("duplicate_or_missing_episode_ids")
     for theme in trends:
-        eligible = eligible_industries(theme)
+        eligible = trend_priority.eligible_industries(theme)
         has_eligible = bool(eligible) and theme.get("lifecycle_status") != "已失效"
         if theme.get("in_new_position_priority") is True and not has_eligible:
             errors.append(f"{theme.get('trend_name')}:industry_priority_ineligible")
@@ -171,7 +165,11 @@ def validate(registry, handoff, health=None, *, require_health=False):
                     expected_health[theme["trend_name"]] = trend_health.handoff_observation(theme, health)
         except (KeyError, TypeError, AttributeError, ValueError, IndexError):
             errors.append("health_publication_invalid")
-    priority = [t for t in trends if t.get("in_new_position_priority") is True]
+    try:
+        priority = trend_priority.ordered_selection(
+            registry, {s["trend_name"]: s.get("theme_health") for s in signals})
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        return errors + ["priority_invalid:" + str(exc)]
     actual = [s.get("trend_name") for s in signals]
     expected = [t.get("trend_name") for t in priority]
     if actual != expected:
@@ -182,7 +180,7 @@ def validate(registry, handoff, health=None, *, require_health=False):
     for n, signal in enumerate(signals, start=1):
         name = signal.get("trend_name")
         source = lookup.get(name)
-        if signal.get("rank") != n:
+        if type(signal.get("rank")) is not int or signal["rank"] != n:
             errors.append(f"{name}:nonsequential_rank")
         if source is None:
             continue
@@ -199,7 +197,7 @@ def validate(registry, handoff, health=None, *, require_health=False):
             errors.append(f"{name}:route_market_state_not_confirmed")
         if signal.get("trend_state") != source.get("trend_state"):
             errors.append(f"{name}:trend_state_mismatch")
-        allowed = eligible_industries(source)
+        allowed = trend_priority.eligible_industries(source)
         expected_codes = [x.get("industry_code") for x in allowed]
         expected_names = [x.get("industry_name") for x in allowed]
         codes = signal.get("industry_codes")
@@ -248,11 +246,13 @@ def main():
         if not errors and args.close_input_root:
             if health is None:
                 raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
-            verify_close_input(a, args.close_input_root)
+            sector = verify_close_input(a, args.close_input_root)
+            if a.get("priority_scores") != trend_priority.calculate_scores(a, health, sector):
+                raise ValueError("priority_source_mismatch")
             # Hash exactly the validated bytes, before transport or any re-read.
             receipt = {f"proposed_{name}_blob_sha": blob(data) for name, data in raw.items()}
             receipt["trade_date"] = a["trade_date"]
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         errors = ["input_error:" + str(exc)]
     print(json.dumps({"status": "PASS" if not errors else "BLOCKED",
                       "checks": "PREPUBLICATION",
