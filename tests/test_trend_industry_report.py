@@ -175,6 +175,23 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_decision_reason"):
             check_research_reasons(previous, proposal)
 
+    def test_position_in_industry_reasons_is_checked_by_industry_on_revision(self):
+        previous, _ = published()
+        row = previous["trends"][0]["industry_assessments"][0]
+        row["market_reason"] = "新仓第2名（重点）。"
+        proposal = copy.deepcopy(previous)
+        current = proposal["trends"][0]["industry_assessments"][0]
+        current["benefit_reason"] = "第一季度收入增长，订单行业排名第一。"
+        check_research_reasons(previous, proposal)
+        for phrase in ("**新仓第一**", "新仓排名第 1 名。", "新仓第2名（重点）。", "新仓排在首位。"):
+            current["benefit_reason"] = phrase
+            with self.subTest(phrase=phrase), self.assertRaisesRegex(ValueError, "manual_priority_rank_in_benefit_reason"):
+                check_research_reasons(previous, proposal)
+        current["benefit_reason"] = "行业排名第一。"
+        current["industry_code"] = "S999999"
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_market_reason"):
+            check_research_reasons(previous, proposal)
+
     def test_additional_theme_fields_survive_research_projection(self):
         previous, handoff = published()
         source = previous["trends"][0]
@@ -254,6 +271,9 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
             self.assertEqual(migration_gate(previous, revised, sha), [])
             self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
+            ranked = copy.deepcopy(revised)
+            ranked["trends"][0]["industry_assessments"][0]["market_reason"] += "新仓第二。"
+            self.assertIn("manual_priority_rank_in_market_reason", str(migration_gate(previous, ranked, sha)))
             # A revision draft may omit all program-owned ranks. No extra
             # revision event is required for a theme whose only change is rank.
             unranked = copy.deepcopy(revised)

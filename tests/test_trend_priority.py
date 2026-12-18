@@ -87,6 +87,25 @@ class PriorityTests(unittest.TestCase):
                 verify.assert_called_once_with(self.registry, h, self.health)
             self.assertEqual(sort.call_count, 1)
 
+    def test_publication_and_buy_reject_the_same_route_and_score_errors(self):
+        h = self.rank()
+        for key, value, error in (("mapping_status", None, "theme_route_not_resolved"),
+                                  ("mapping_status", "unresolved", "theme_route_not_resolved"),
+                                  ("health_penalty", False, "priority_score_mismatch")):
+            with self.subTest(key=key, value=value):
+                registry, handoff = copy.deepcopy((self.registry, h))
+                if key == "health_penalty":
+                    registry["priority_scores"][self.first["episode_id"]][key] = value
+                elif value is None:
+                    handoff["signals"][0].pop(key)
+                else:
+                    handoff["signals"][0][key] = value
+                self.assertIn(error, str(validate(registry, handoff, self.health)))
+                with self.assertRaisesRegex(ValueError, error):
+                    check_theme_routes(handoff, {}, registry)
+                with self.assertRaisesRegex(ValueError, error):
+                    render_report(registry, handoff, self.health, True)
+
     def test_matching_but_forged_ranks_cannot_reverse_ties_or_scores(self):
         for breadth in (.5, .8):
             with self.subTest(breadth=breadth):

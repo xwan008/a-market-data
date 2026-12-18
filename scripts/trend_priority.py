@@ -155,5 +155,7 @@ def _verify_scores(registry, selected, scores, observations):
     if observations is not None:
         for theme in selected:
             score = scores[theme["episode_id"]]
-            if score != _score(score["factors"], observations[theme["trend_name"]]):
+            if (not isinstance(score, dict) or not isinstance(score.get("factors"), dict)
+                    or not all(trend_health.finite(score.get(k)) for k in ("base", "health_penalty", "total"))
+                    or score != _score(score["factors"], observations[theme["trend_name"]])):
                 raise ValueError("priority_score_mismatch")

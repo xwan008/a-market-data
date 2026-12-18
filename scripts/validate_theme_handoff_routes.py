@@ -8,10 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
-
-SW_LEVEL3 = re.compile(r"^S\d{6}$")
 
 
 def routes_by_industry(signals):
@@ -58,14 +55,7 @@ def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | Non
         raise ValueError("missing_low_risk_industries")
     routed, total_company_memberships = set(), 0
     for signal in signals:
-        if not signal.get("trend_name") or signal.get("mapping_status") != "resolved":
-            raise ValueError("theme_route_not_resolved")
-        codes, names = signal.get("industry_codes"), signal.get("industry_names")
-        if len(codes) != len(set(codes)):
-            raise ValueError("theme_route_identity_mismatch_or_duplicate")
-        for code, name in zip(codes, names):
-            if not isinstance(code, str) or not SW_LEVEL3.fullmatch(code):
-                raise ValueError("not_sw_level3_code:" + str(code))
+        for code, name in zip(signal["industry_codes"], signal["industry_names"]):
             entry = industries.get(code)
             if entry is None:
                 raise ValueError("no_universe_industry_code:" + code)

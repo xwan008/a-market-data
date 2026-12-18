@@ -11,7 +11,10 @@ try:
         DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
-    from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
+    from scripts.trend_research_boundary import (
+        CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
+        active_baseline, canonical_registry, check_research_reasons,
+    )
 except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import eligible_industries, selection_error
@@ -19,7 +22,10 @@ except ModuleNotFoundError:
         DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
-    from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
+    from trend_research_boundary import (
+        CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
+        active_baseline, canonical_registry, check_research_reasons,
+    )
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
           "候选趋势": 3, "趋势确认": 4}
@@ -935,6 +941,16 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
 
 def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     """Fail closed on unsupported updates or unreviewed exits."""
+    errors = _migration_errors(previous, proposed, source_sha, snapshot, sector_audit)
+    if not errors:
+        try:
+            check_research_reasons(previous, proposed)
+        except ValueError as exc:
+            errors.append(str(exc))
+    return errors
+
+
+def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
     errors = []
     before, day = previous.get("trade_date"), proposed.get("trade_date")
     for registry in (previous, proposed):
