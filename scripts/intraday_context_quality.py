@@ -6,8 +6,62 @@ from html.parser import HTMLParser
 import intraday_market_sources as p
 
 FLOW_KEYS=("main_net","small_net","mid_net","large_net","super_net")
+CUMULATIVE_ONLY="CUMULATIVE_ONLY_CANDIDATE"
 
-def flow_evidence(minute, flow, anchor, units):
+def opening_slot(slot):
+    return (slot is not None and slot.tzinfo is not None and
+            slot.astimezone(p.TZ).time()==dt.time(9,37))
+
+def opening_cumulative(slot, minute, flow, anchor, bound, out, *, provider):
+    """Only after the provider's original anchor checks. Reject the per-minute
+    interpretation even allowing the entire opening auction as unobserved flow.
+    """
+    if not opening_slot(slot) or not out["anchor_matches"] or flow.get("source")!=provider:
+        return out
+    tencent=provider=="tencent"
+    sources=("tencent",) if tencent else ("eastmoney_ulist","eastmoney_stock_get")
+    if anchor.get("source") not in sources or flow.get("excluded_invalid_times") or minute.get("excluded_invalid_times"):
+        return out
+    opening=slot.astimezone(p.TZ).replace(minute=30)
+    points=flow["points"]
+    prices=minute["points"]
+    # Require the actual auction and every completed point to a common endpoint.
+    if len(prices)!=len(points)+1 or not math.isfinite(bound):
+        return out
+    times=[opening+dt.timedelta(minutes=i) for i in range(len(prices))]
+    if (not slot<=times[-1]<=slot+dt.timedelta(minutes=5) or
+            [x["time"] for x in prices]!=[t.strftime("%H%M") for t in times] or
+            [x["time"] for x in points]!=[t.isoformat() for t in times[1:]] or
+            flow.get("last_minute_at")!=times[-1].isoformat() or
+            minute.get("trade_date")!=opening.date().isoformat()):
+        return out
+    amounts=[x["cumulative_amount_raw"] for x in prices]
+    if amounts[0]<0 or not all(map(math.isfinite,amounts)) or any(b<=a for a,b in zip(amounts,amounts[1:])):
+        return out
+    if out["delta_bound_failures"] or out["comparable_intervals"]!=len(points)-1:
+        return out
+    for i,x in enumerate(points,1):
+        if any(not math.isfinite(x[k]) or abs(x[k])>amounts[i]*1.05 for k in FLOW_KEYS):
+            return out
+        tolerance=2 if tencent else max(100,abs(x["main_net"])*.001)
+        if abs(x["main_net"]-x["large_net"]-x["super_net"])>tolerance:
+            return out
+        if tencent and abs(x["main_net"]+x["mid_net"]+x["small_net"])>2:
+            return out
+    if any(not math.isfinite(anchor[k]) for k in FLOW_KEYS):
+        return out
+    difference=abs(math.fsum(x["main_net"] for x in points)-anchor["main_net"])
+    limit=amounts[0]+bound
+    if not math.isfinite(difference) or difference<=limit:
+        return out
+    # Tencent's provisional tail is for reconciliation only, never for display.
+    point=points[-2] if tencent else points[-1]
+    return {**out,"status":CUMULATIVE_ONLY,"reason":None,"windows":{},"asof":point["time"],
+            "source":provider,"main_net_cny_candidate":point["main_net"],
+            "anchor_endpoint_asof":points[-1]["time"],"provider_timestamp_verified":not tencent,
+            "per_minute_difference_cny":difference,"per_minute_limit_cny":limit}
+
+def flow_evidence(minute, flow, anchor, units, *, slot=None):
     """Compare cumulative hypothesis against aligned turnover and same-source live totals.
     No unconditional promotion: the result remains a live candidate.
     """
@@ -42,9 +96,14 @@ def flow_evidence(minute, flow, anchor, units):
     end=labels[-1]
     out["asof"]=fp[end]["time"]
     n=out["comparable_intervals"]
-    if n==0 or out["raw_bound_failures"]<max(3,n*.1) or out["delta_bound_failures"]>max(1,n*.02):
+    insufficient=out["raw_bound_failures"]<max(3,n*.1)
+    if n==0 or out["delta_bound_failures"]>max(1,n*.02):
         return out
-    out["status"]="CUMULATIVE_SUPPORTED"
+    if insufficient:
+        if not opening_slot(slot) or out["delta_bound_failures"]:
+            return out
+    else:
+        out["status"]="CUMULATIVE_SUPPORTED"
     try:
         stamp=dt.datetime.fromisoformat(anchor["quote_at"])
         fstamp=dt.datetime.fromisoformat(fp[end]["time"])
@@ -61,6 +120,8 @@ def flow_evidence(minute, flow, anchor, units):
         pass
     if not out["anchor_matches"]:
         return out
+    if insufficient:
+        return opening_cumulative(slot,minute,flow,anchor,bound,out,provider="eastmoney")
     out["status"]="LIVE_CROSSCHECKED_CANDIDATE"
     # A live candidate does not establish completed-session reconciliation.
     for n in (5,15):

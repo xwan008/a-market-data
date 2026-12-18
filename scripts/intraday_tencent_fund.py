@@ -5,6 +5,7 @@ import json
 import re
 import freeze_trend_buy_fund_flow as frozen
 import intraday_market_sources as p
+import intraday_context_quality as context_quality
 
 MINUTE_FIELDS={"main_net":"MainNetInflow","super_net":"SuperNetInflow","large_net":"BigNetInflow","mid_net":"NormalNetInflow","small_net":"SmallNetInflow"}
 SUMMARY_FIELDS={"main_net":"mainNetIn","super_net":"superFlow","large_net":"bigFlow","mid_net":"normalFlow","small_net":"smallFlow"}
@@ -129,7 +130,7 @@ def fetch(sym):
             "unit":"CNY_candidate","cumulative_semantics_verified":False,
             "points":points,"summary_anchor":anchor,"tail_provisional":True}
 
-def evidence(minute,flow,units,tencent_quote):
+def evidence(minute,flow,units,tencent_quote,*,slot=None):
     """Require turnover reconciliation; summary arrival is NOT a vendor timestamp."""
     out={"status":"UNVERIFIED","windows":{},"asof":None,"anchor_checked":False,
          "anchor_matches":False,"provider_timestamp_verified":False,"excluded_intervals":[],
@@ -165,7 +166,8 @@ def evidence(minute,flow,units,tencent_quote):
     out["excluded_intervals"]=[list(x) for x in sorted(bad)]
     n=out["comparable_intervals"]
     out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
-    if n==0 or out["raw_bound_failures"]<max(3,n*.1) or len(bad)>max(1,n*.02):
+    insufficient=out["raw_bound_failures"]<max(3,n*.1)
+    if n==0 or len(bad)>max(1,n*.02) or (insufficient and (bad or not context_quality.opening_slot(slot))):
         return out
     out["reason"]="FLOW_MINUTE_ENDPOINT_MISMATCH"
     end=labels[-1]
@@ -197,6 +199,9 @@ def evidence(minute,flow,units,tencent_quote):
     if not out["anchor_matches"]:
         out["reason"]="ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER"
         return out
+    if insufficient:
+        out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
+        return context_quality.opening_cumulative(slot,minute,flow,anchor,extra+2,out,provider="tencent")
     out["reason"]=None
     # This is lower than LIVE_CROSSCHECKED_CANDIDATE: the anchor has no
     # provider timestamp, and the most recent completed minute can be revised.
