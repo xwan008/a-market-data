@@ -6,27 +6,23 @@ from datetime import datetime, timezone, timedelta
 
 try:
     from scripts.trend_health import AUDIT_PATH
-    from scripts.industry_lifecycle import (confirmation_market_errors, industry_route_confirmed,
-                                            industry_tracking_active, validate_industry_lifecycle)
+    from scripts.industry_lifecycle import (
+        DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
+        industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
+    )
     from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
-    from industry_lifecycle import (confirmation_market_errors, industry_route_confirmed,
-                                    industry_tracking_active, validate_industry_lifecycle)
+    from industry_lifecycle import (
+        DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
+        industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
+    )
     from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
           "候选趋势": 3, "趋势确认": 4}
 T_STATES = {"T0", "T1", "T2", "待核验"}
 T_STATE_RANK = {"待核验": 0, "T0": 1, "T1": 2, "T2": 3}
-DIMENSIONS = {"COMMODITY_ANCHOR", "INDUSTRY_FUNDAMENTALS", "MARKET_STRUCTURE",
-              "MARKET_BREADTH", "RELATIVE_STRENGTH", "SUPPLY_DEMAND",
-              "MAJOR_CATALYST"}
-SOURCE = re.compile(r"^(https?://\S+|(?:data|research)/[\w./-]+)$")
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-
 TRACK = {"趋势确认", "候选趋势", "观察"}
 MARKET = {"趋势确认", "候选趋势", "观察", "新异动", "高潮/衰退", "失效"}
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -81,20 +77,16 @@ def _positive_only_market_snapshot(finding):
 
 def _valid_evidence(e, after_day):
     """Verify provenance/shape, not the truth of external market claims."""
-    if not isinstance(e, dict):
-        return False
-    day = e.get("trade_date")
+    return (valid_evidence_fields(e) and e["trade_date"] <= after_day
+            and _review_context_valid(e, after_day))
+
+
+def _review_context_valid(e, after_day):
+    """Only evaluate the window and counter after the shared field checks."""
     window = e.get("window_trading_days")
     return (
-        e.get("dimension") in DIMENSIONS
-        and e.get("direction") in {"SUPPORT", "COUNTER"}
-        and e.get("impact") in {"NORMAL", "STRUCTURAL", "CRITICAL"}
-        and isinstance(day, str) and DAY.fullmatch(day) is not None
-        and day <= after_day
-        and isinstance(e.get("source"), str) and SOURCE.fullmatch(e["source"]) is not None
-        and isinstance(e.get("finding"), str) and len(e["finding"].strip()) >= 10
-        and not _pseudo_counter_gap(e)
-        and not (day == after_day
+        not _pseudo_counter_gap(e)
+        and not (e["trade_date"] == after_day
                  and e.get("direction") == "COUNTER"
                  and e.get("dimension") in {"MARKET_STRUCTURE", "MARKET_BREADTH",
                                            "RELATIVE_STRENGTH"}
@@ -702,20 +694,18 @@ def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
                             sector_audit = json.load(stream)
                     except (OSError, ValueError):
                         return errors + ["confirmation_sector_audit_unavailable"]
-                if not _optional_sector_audit_valid(sector_audit, day):
-                    return errors + ["confirmation_sector_audit_invalid"]
+                    if not _optional_sector_audit_valid(sector_audit, day):
+                        return errors + ["confirmation_sector_audit_invalid"]
                 sectors = {s["id"]: s for s in sector_audit["sectors"]}
-            scoped = [e for e in facts if _valid_evidence(e, day)
-                      and e["trade_date"] == day and e.get("industry_code") == code]
+            # Migration reviews already passed _valid_evidence. Only select the
+            # current industry's facts here, including previously confirmed cores.
+            scoped = [e for e in facts if e["trade_date"] == day and e.get("industry_code") == code]
             if primary and not _market_state_evidence(
                     scoped, "SUPPORT", "0000-00-00", require_confirmation=True):
                 errors.append(f"{eid}:{code}:core_confirmation_evidence_incomplete")
-            evidence = ep.get("confirmation_evidence") if fresh else scoped
-            if not isinstance(evidence, list):
-                errors.append(f"{code}:confirmation_evidence_invalid")
-                continue
-            if not all(_valid_evidence(e, day) and e["trade_date"] == day
-                       and e.get("industry_code") == code for e in evidence):
+            evidence = ep["confirmation_evidence"] if fresh else scoped
+            # The lifecycle gate checked date, industry, source and dimensions.
+            if fresh and not all(_review_context_valid(e, day) for e in evidence):
                 errors.append(f"{code}:confirmation_evidence_invalid")
                 continue
             statements = [row.get("market_reason")] + [e["finding"] for e in evidence]
@@ -763,8 +753,6 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                                  snapshot.get("point_in_time_eligible") is not True or
                                  snapshot.get("auxiliary_only") is not True):
         errors.append("snapshot_invalid")
-    if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
-        errors.append("sector_audit_invalid")
     old_scan, new_scan = previous.get("scan_audit"), proposed.get("scan_audit")
     if not isinstance(old_scan, dict) or not isinstance(new_scan, dict):
         return errors + ["same_day_scan_audit_missing"]
@@ -962,6 +950,8 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         if (scan.get(CONTRACT_FIELD) != ACTIVE_RESEARCH_CONTRACT
                 or scan.get("sw3_lifecycle_contract") != SW3_CONTRACT):
             return ["independent_active_contract_required"]
+    if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
+        return ["sector_audit_invalid"]
     if isinstance(before, str) and before == day:
         return _same_day_revision_errors(canonical_registry(previous), canonical_registry(proposed), source_sha,
                                          snapshot=snapshot, sector_audit=sector_audit)
@@ -979,8 +969,6 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
                                  snapshot.get("point_in_time_eligible") is not True or
                                  snapshot.get("auxiliary_only") is not True):
         errors.append("snapshot_invalid")
-    if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
-        errors.append("sector_audit_invalid")
     scan = proposed.get("scan_audit") or {}
     if scan.get("full_market_scan_completed") is not True:
         errors.append("full_market_scan_incomplete")

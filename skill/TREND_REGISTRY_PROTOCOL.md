@@ -178,7 +178,7 @@
 
 ### 3.4 数据校验与事实判断的责任边界
 
-**责任边界**：`scripts/trend_registry.py`和`scripts/validate_trend_publication_pair.py`强制字段、时间、三级行业身份/状态、结构反证及handoff一致性；模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
+**责任边界**：`scripts/trend_registry.py` 与 `scripts/industry_lifecycle.py` 共用证据字段校验，来源限 HTTP(S) 网址或 `data/`、`research/` 下的仓库路径。程序核对时间、行业身份与状态及结构反证，`scripts/validate_trend_publication_pair.py` 核对交接一致性。模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
 
 **首次确认的三项校验**（含当日改证，按主题与三级行业各自的确认日执行；不重审存量持有，不改变D1–D3及商品第一锚）：
 
