@@ -7,6 +7,7 @@ branch-update/readback stage is separate; a PASS here is not proof of a publish.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 try:
@@ -75,7 +76,7 @@ def build_handoff(registry, health):
         "result_kind": "a_share_trend_handoff",
         "trade_date": registry["trade_date"],
         "generated_at": registry["generated_at"],
-        "source": {"task": "A股板块趋势榜", "logic_unchanged": True},
+        "source": {"task": "A股板块趋势榜"},
         "signals": signals,
     }
 
@@ -140,14 +141,9 @@ def validate(registry, handoff, health=None, *, require_health=False):
     if not all(isinstance(x, str) and x for x in ids) or len(set(ids)) != len(ids):
         errors.append("duplicate_or_missing_episode_ids")
     for theme in trends:
-        eligible = trend_priority.eligible_industries(theme)
-        has_eligible = bool(eligible) and theme.get("lifecycle_status") != "已失效"
-        if theme.get("in_new_position_priority") is True and not has_eligible:
-            errors.append(f"{theme.get('trend_name')}:industry_priority_ineligible")
-        if has_eligible and theme.get("in_new_position_priority") is not True and (
-                not isinstance(theme.get("priority_exclusion_reason"), str)
-                or len(theme["priority_exclusion_reason"].strip()) < 12):
-            errors.append(f"{theme.get('trend_name')}:industry_priority_exclusion_unexplained")
+        issue = trend_priority.selection_error(theme)
+        if issue:
+            errors.append(f"{theme.get('trend_name')}:{issue}")
     expected_health = {}
     if health is not None:
         try:
@@ -177,6 +173,9 @@ def validate(registry, handoff, health=None, *, require_health=False):
     lookup = {t.get("trend_name"): t for t in priority}
     for n, signal in enumerate(signals, start=1):
         name = signal.get("trend_name")
+        if not isinstance(name, str) or not name.strip() or signal.get("mapping_status") != "resolved":
+            errors.append(f"{name}:theme_route_not_resolved")
+            continue
         source = lookup.get(name)
         if type(signal.get("rank")) is not int or signal["rank"] != n:
             errors.append(f"{name}:nonsequential_rank")
@@ -212,6 +211,10 @@ def validate(registry, handoff, health=None, *, require_health=False):
         if (not isinstance(codes, list) or not codes or
                 not isinstance(labels, list) or len(codes) != len(labels)):
             errors.append(f"{name}:invalid_industry_route")
+        elif not all(isinstance(code, str) and re.fullmatch(r"S\d{6}", code) for code in codes):
+            errors.append(f"{name}:not_sw_level3_code")
+        elif len(codes) != len(set(codes)):
+            errors.append(f"{name}:theme_route_identity_mismatch_or_duplicate")
         if source.get("lifecycle_status") == "已失效":
             errors.append(f"{name}:invalidated_theme_handed_off")
     return errors

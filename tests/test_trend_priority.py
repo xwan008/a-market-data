@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from subprocess import check_output
 
 from scripts.render_trend_report import export_research_bundle, render_report
@@ -77,6 +78,44 @@ class PriorityTests(unittest.TestCase):
         self.second["priority_rank"] = 1
         with self.assertRaisesRegex(ValueError, "priority_rank_mismatch"):
             check_theme_routes(h, {}, self.registry)
+
+    def test_one_sort_and_one_verified_report_check(self):
+        with patch("scripts.trend_priority.sorted", wraps=sorted, create=True) as sort:
+            h = self.rank()
+            with patch("scripts.render_trend_report.validate", wraps=validate) as verify:
+                render_report(self.registry, h, self.health, True)
+                verify.assert_called_once_with(self.registry, h, self.health)
+            self.assertEqual(sort.call_count, 1)
+
+    def test_publication_and_buy_reject_the_same_route_and_score_errors(self):
+        h = self.rank()
+        for key, value, error in (("mapping_status", None, "theme_route_not_resolved"),
+                                  ("mapping_status", "unresolved", "theme_route_not_resolved"),
+                                  ("health_penalty", False, "priority_score_mismatch")):
+            with self.subTest(key=key, value=value):
+                registry, handoff = copy.deepcopy((self.registry, h))
+                if key == "health_penalty":
+                    registry["priority_scores"][self.first["episode_id"]][key] = value
+                elif value is None:
+                    handoff["signals"][0].pop(key)
+                else:
+                    handoff["signals"][0][key] = value
+                self.assertIn(error, str(validate(registry, handoff, self.health)))
+                with self.assertRaisesRegex(ValueError, error):
+                    check_theme_routes(handoff, {}, registry)
+                with self.assertRaisesRegex(ValueError, error):
+                    render_report(registry, handoff, self.health, True)
+
+    def test_matching_but_forged_ranks_cannot_reverse_ties_or_scores(self):
+        for breadth in (.5, .8):
+            with self.subTest(breadth=breadth):
+                self.sector["sectors"][0]["breadth_3d"] = breadth
+                h = self.rank()
+                self.first["priority_rank"], self.second["priority_rank"] = 2, 1
+                h["signals"] = [dict(s, rank=i) for i, s in enumerate(reversed(h["signals"]), 1)]
+                self.assertIn("priority_invalid:priority_rank_mismatch", validate(self.registry, h))
+                with self.assertRaisesRegex(ValueError, "priority_rank_mismatch"):
+                    build_handoff(self.registry, self.health)
 
     def test_components_use_market_reference_and_confirmed_industries_only(self):
         row = self.sector["sectors"][1]

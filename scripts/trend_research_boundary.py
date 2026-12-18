@@ -8,6 +8,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 try:
@@ -97,6 +98,43 @@ def active_baseline(registry):
     return result, receipt
 
 
+_POSITION_RANK = re.compile(
+    r"(?:新开?仓(?:优先(?:榜|级|方向)?)?|新开榜|优先榜)\s*"
+    r"(?:(?:排名|排在|排|列|顺位|名次)\s*[:：]?\s*[一二三1-3１-３](?:\s*(?:顺位|名|位))?|"
+    r"(?:(?:排名|排在|排|列|顺位|名次)\s*[:：]?\s*)?"
+    r"(?:第\s*[一二三1-3１-３](?:\s*(?:顺位|名|位))?|TOP\s*[1-3１-３]|[1-3１-３]名|首位))"
+    r"(?=$|[^\w]|的)", re.I)
+
+
+def _reason_fields(theme, old=None):
+    old = old or {}
+    for key in ("change_reason", "priority_exclusion_reason"):
+        yield theme, key, old
+    audit = theme.get("confirmation_audit") or {}
+    for key in ("decision_reason", "strongest_counter", "specific_blocker"):
+        yield audit, key, old.get("confirmation_audit") or {}
+    prior_rows = {row["industry_code"]: row for row in old.get("industry_assessments") or []}
+    for row in theme.get("industry_assessments") or []:
+        for key in ("market_reason", "benefit_reason"):
+            yield row, key, prior_rows.get(row["industry_code"], {})
+    history_start = len(old.get("state_history") or [])
+    for event in (theme.get("state_history") or [])[history_start:]:
+        yield event, "reason", {}
+
+
+def check_research_reasons(previous, proposed):
+    """Check only new research. Prior observations remain immutable."""
+    prior = {t["episode_id"]: t for t in previous["trends"]}
+    revision = previous["trade_date"] == proposed["trade_date"]
+    for theme in proposed["trends"]:
+        for record, key, original in _reason_fields(theme, prior.get(theme["episode_id"])):
+            value = record.get(key)
+            if revision and value == original.get(key):
+                continue
+            if isinstance(value, str) and _POSITION_RANK.search(value):
+                raise ValueError(f"{theme['episode_id']}:manual_priority_rank_in_{key}")
+
+
 def _theme_context(theme, retired_codes):
     """Filter by structured industry identity, not names in evidence prose.
 
@@ -105,6 +143,10 @@ def _theme_context(theme, retired_codes):
     """
     context = copy.deepcopy(theme)
     context.pop("industry_assessments", None)
+    context.pop("priority_rank", None)
+    for record, key, _ in _reason_fields(context):
+        if isinstance(record.get(key), str):
+            record[key] = _POSITION_RANK.sub("新仓优先榜", record[key])
     for field in ("supporting_evidence", "contrary_evidence"):
         if isinstance(context.get(field), list):
             context[field] = [
@@ -268,7 +310,6 @@ def main():
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
-        # Industry selection is fixed. Compute once, then project the same observations.
         health = trend_health.prepare(proposed, sector,
                                       args.previous_health, previous_day=previous["trade_date"])
         trend_priority.rank_selected(proposed, health, sector)

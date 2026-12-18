@@ -264,6 +264,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                                                           "benefit_level": "CORE"}]}]}
         sector = {"schema_version": 1, "result_kind": "a_share_trend_handoff",
                   "trade_date": day, "signals": [{"rank": 1, "trend_name": "测试方向",
+                                                  "mapping_status": "resolved",
                                                   "trend_state": "T1", "market_state": "趋势确认",
                                                   "industry_codes": ["S110101"],
                                                   "industry_names": ["种子"]}]}

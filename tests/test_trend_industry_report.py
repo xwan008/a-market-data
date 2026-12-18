@@ -9,7 +9,7 @@ from unittest.mock import patch
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
-                                             active_baseline, assemble, canonical_registry,
+                                             active_baseline, assemble, canonical_registry, check_research_reasons,
                                              publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts import trend_registry as registry_engine
@@ -140,6 +140,58 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_research_view_excludes_ranks_without_mutating_records(self):
+        registry, handoff = published()
+        theme = registry["trends"][0]
+        theme["change_reason"] = "D1订单居行业第一，列新仓第二。"
+        theme["confirmation_audit"]["decision_reason"] = "第一季度交付增长，新仓优先榜第1名。"
+        theme["state_history"][-1]["reason"] = "新仓第三顺位。"
+        original = copy.deepcopy(registry)
+        view = research_input(registry, handoff)["active_themes"][0]
+        self.assertNotIn("priority_rank", view)
+        self.assertEqual(view["change_reason"], "D1订单居行业第一，列新仓优先榜。")
+        self.assertEqual(view["confirmation_audit"]["decision_reason"], "第一季度交付增长，新仓优先榜。")
+        self.assertEqual(view["state_history"][-1]["reason"], "新仓优先榜。")
+        self.assertEqual(registry, original)
+
+    def test_new_reasons_cannot_assign_positions_or_rewrite_history(self):
+        previous, _ = published()
+        theme = previous["trends"][0]
+        theme["change_reason"] = "列新仓第一。"
+        theme["state_history"][-1]["reason"] = "新仓排名第2位。"
+        proposal = copy.deepcopy(previous)
+        check_research_reasons(previous, proposal)
+        proposal["trade_date"] = "2026-12-09"
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_change_reason"):
+            check_research_reasons(previous, proposal)
+        current = proposal["trends"][0]
+        current["change_reason"] = "D2确认，第一季度订单增长，进入新仓优先榜。"
+        check_research_reasons(previous, proposal)
+        current["state_history"].append({"reason": "新仓优先级排名：1。"})
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_reason"):
+            check_research_reasons(previous, proposal)
+        current["state_history"].pop()
+        current["confirmation_audit"]["decision_reason"] = "新仓第一。"
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_decision_reason"):
+            check_research_reasons(previous, proposal)
+
+    def test_position_in_industry_reasons_is_checked_by_industry_on_revision(self):
+        previous, _ = published()
+        row = previous["trends"][0]["industry_assessments"][0]
+        row["market_reason"] = "新仓第2名（重点）。"
+        proposal = copy.deepcopy(previous)
+        current = proposal["trends"][0]["industry_assessments"][0]
+        current["benefit_reason"] = "第一季度收入增长，订单行业排名第一。"
+        check_research_reasons(previous, proposal)
+        for phrase in ("**新仓第一**", "新仓排名第 1 名。", "新仓第2名（重点）。", "新仓排在首位。"):
+            current["benefit_reason"] = phrase
+            with self.subTest(phrase=phrase), self.assertRaisesRegex(ValueError, "manual_priority_rank_in_benefit_reason"):
+                check_research_reasons(previous, proposal)
+        current["benefit_reason"] = "行业排名第一。"
+        current["industry_code"] = "S999999"
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_market_reason"):
+            check_research_reasons(previous, proposal)
+
     def test_additional_theme_fields_survive_research_projection(self):
         previous, handoff = published()
         source = previous["trends"][0]
@@ -219,6 +271,9 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
             self.assertEqual(migration_gate(previous, revised, sha), [])
             self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
+            ranked = copy.deepcopy(revised)
+            ranked["trends"][0]["industry_assessments"][0]["market_reason"] += "新仓第二。"
+            self.assertIn("manual_priority_rank_in_market_reason", str(migration_gate(previous, ranked, sha)))
             # A revision draft may omit all program-owned ranks. No extra
             # revision event is required for a theme whose only change is rank.
             unranked = copy.deepcopy(revised)
@@ -384,7 +439,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             routes = copy.deepcopy(generated_handoff)
             for signal in routes["signals"]:
                 self.assertEqual(signal.pop("theme_health")["protection_status"], "待评估")
-            self.assertEqual(routes, handoff)
+            self.assertEqual(routes, {**handoff, "source": {"task": handoff["source"]["task"]}})
             self.assertEqual(pair_gate(assembled, generated_handoff), [])
             self.assertEqual(render_report(assembled, generated_handoff),
                              render_report(original, handoff))

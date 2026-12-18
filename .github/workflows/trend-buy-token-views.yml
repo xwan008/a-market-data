@@ -29,6 +29,7 @@ jobs:
           python scripts/trend_buy_token_views.py e0073d90b20551187585d5da0914ee542c46491b
           python scripts/trend_buy_token_views.py 5522042839bb621255b0c5dc01764e6e8635ccd4
           python scripts/trend_buy_token_views.py cb375ca66bce92e6189e63f41d589e1b70caded1 --mode fund
+          python scripts/trend_buy_token_views.py 9ff5efc25caf8b1200ad0d25990734a9466714f6
       - name: Install existing quote dependencies
         run: pip install -r requirements.txt
       - name: Exercise both production view commands on an isolated frozen checkout
@@ -38,10 +39,8 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           git clone --shared --no-checkout . "$work/fixture"
-          # Pin the actual 2026-12-08 published pair, current SW3 lifecycle
-          # registry, and the original financial source bound to admission.
-          # The subsequent 2026-12-09 financial refresh is not a replay input.
-          git -C "$work/fixture" checkout --detach 9ff5efc25caf8b1200ad0d25990734a9466714f6
+          # Freeze the complete close, admission, funds and published report together.
+          git -C "$work/fixture" checkout --detach c1d6a1836731015e93ff9fe8ff8a4380a41b2b75
           cp -a scripts/. "$work/fixture/scripts/"
           cd "$work/fixture"
           git add scripts
@@ -74,15 +73,13 @@ jobs:
           python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"
           test -s "$work/objective.json"
           python - "$work" <<'PY'
-          import copy,hashlib,json,sys
+          import hashlib,json,sys
           from pathlib import Path
           from scripts import trend_buy_token_views as v
           work=Path(sys.argv[1])
-          old=json.loads(Path(v.ADMISSION).read_bytes())
+          expected=json.loads(Path(v.ADMISSION).read_bytes())
           current=json.loads((work/'trend_buy_candidates/latest.json').read_bytes())
-          expected=copy.deepcopy(old)
           funds=expected.pop('fund_flow')
-          assert expected['checks'].pop('ready_wait_unmodified') is True
           expected['source']['confirmed_handoff_sha256']=hashlib.sha256(Path('research/trend_handoff.json').read_bytes()).hexdigest()
           assert current==expected
           current['fund_flow']=funds

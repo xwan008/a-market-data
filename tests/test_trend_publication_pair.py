@@ -73,7 +73,7 @@ class PublicationPairTests(unittest.TestCase):
         self.assertEqual(validate(r, proposed, health), [])
         for signal in proposed["signals"]:
             self.assertEqual(signal.pop("theme_health")["protection_status"], "待评估")
-        self.assertEqual(proposed, h)
+        self.assertEqual(proposed, {**h, "source": {"task": h["source"]["task"]}})
         self.assertEqual(r, original)
 
     def test_generated_handoff_matches_priority_ranks_and_parent_observation(self):

@@ -19,6 +19,16 @@ def eligible_industries(theme):
     return [row for row in theme.get("industry_assessments") or [] if industry_route_confirmed(row)]
 
 
+def selection_error(theme):
+    """Apply the same eligibility and exclusion rule at migration and publication."""
+    eligible = theme.get("lifecycle_status") != "已失效" and eligible_industries(theme)
+    if theme.get("in_new_position_priority") is True:
+        return None if eligible else "industry_priority_ineligible"
+    reason = theme.get("priority_exclusion_reason")
+    if eligible and (not isinstance(reason, str) or len(reason.strip()) < 12):
+        return "industry_priority_exclusion_unexplained"
+
+
 def _selected(registry):
     selected = [t for t in registry["trends"] if t.get("in_new_position_priority") is True]
     if len(selected) > 3:
@@ -102,10 +112,6 @@ def calculate_scores(registry, health, sector):
     return scores
 
 
-def _ordered(selected, scores):
-    return sorted(selected, key=lambda t: -scores[t["episode_id"]]["total"])
-
-
 def rank_selected(registry, health, sector):
     """Replace derived output on every close/revision, never trust ranks from the draft."""
     scores = calculate_scores(registry, health, sector)
@@ -113,22 +119,32 @@ def rank_selected(registry, health, sector):
     for theme in registry["trends"]:
         if theme.get("priority_rank") is not None and theme.get("in_new_position_priority") is not True:
             theme.pop("priority_rank")
-    for rank, theme in enumerate(_ordered(_selected(registry), scores), 1):
+    ordered = sorted(_selected(registry), key=lambda t: -scores[t["episode_id"]]["total"])
+    for rank, theme in enumerate(ordered, 1):
         theme["priority_rank"] = rank
 
 
 def ordered_selection(registry, observations=None):
-    """Check rank and score arithmetic even for consumers without market files."""
+    """Project stored ranks and independently check descending score and stable ties."""
     selected = _selected(registry)
-    if "priority_scores" in registry:
-        scores = registry["priority_scores"]
-        _verify_scores(registry, selected, scores, observations)
-        selected = _ordered(selected, scores)
-    if "priority_scores" in registry or any("priority_rank" in t for t in selected):
-        for rank, theme in enumerate(selected, 1):
-            if type(theme.get("priority_rank")) is not int or theme["priority_rank"] != rank:
-                raise ValueError("priority_rank_mismatch")
-    return selected
+    scored = "priority_scores" in registry
+    if scored:
+        _verify_scores(registry, selected, registry["priority_scores"], observations)
+    elif not any("priority_rank" in t for t in selected):
+        return selected
+
+    ordered = [None] * len(selected)
+    keys = [None] * len(selected)
+    for index, theme in enumerate(selected):
+        rank = theme.get("priority_rank")
+        if type(rank) is not int or not 1 <= rank <= len(selected) or ordered[rank - 1] is not None:
+            raise ValueError("priority_rank_mismatch")
+        ordered[rank - 1] = theme
+        total = registry["priority_scores"][theme["episode_id"]]["total"] if scored else 0
+        keys[rank - 1] = (-total, index)
+    if any(a >= b for a, b in zip(keys, keys[1:])):
+        raise ValueError("priority_rank_mismatch")
+    return ordered
 
 
 def _verify_scores(registry, selected, scores, observations):
@@ -139,5 +155,7 @@ def _verify_scores(registry, selected, scores, observations):
     if observations is not None:
         for theme in selected:
             score = scores[theme["episode_id"]]
-            if score != _score(score["factors"], observations[theme["trend_name"]]):
+            if (not isinstance(score, dict) or not isinstance(score.get("factors"), dict)
+                    or not all(trend_health.finite(score.get(k)) for k in ("base", "health_penalty", "total"))
+                    or score != _score(score["factors"], observations[theme["trend_name"]])):
                 raise ValueError("priority_score_mismatch")
