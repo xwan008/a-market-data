@@ -484,11 +484,14 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertNotIn("market_state", chosen)
         self.assertNotIn("in_new_position_priority", chosen)
 
-    def test_regression_flags_model_first_protocol_and_source(self):
+    def test_auxiliary_shortlist_follows_independent_discovery(self):
         protocol = (Path(__file__).resolve().parents[1]
                     / "skill/TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
-        self.assertIn("Python只负责客观行情计算和必要技术校验", protocol)
-        self.assertIn("不作为第二个趋势发现者", protocol)
+        close = protocol.split("### 1.2 ", 1)[1].split("### 1.3 ", 1)[0]
+        self.assertLess(close.index("独立发现"), close.index("crosscheck_shortlist"))
+        self.assertIn("冻结后读取同日", close)
+        self.assertIn("仅是辅助优先级，非Gate", close)
+        self.assertIn("不为补漏预留名额", close)
         self.assertIn("覆盖全量申万三级行业客观数据", protocol)
         self.assertIn("不读取概念板块成员名单", protocol)
         self.assertIn("不能因旧池或热门板块限制扫描范围", protocol)
