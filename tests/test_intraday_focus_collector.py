@@ -304,6 +304,63 @@ class PrimaryQuoteAndAlignmentTests(unittest.TestCase):
             f.p.parse_sina(raw,"sz000698")
 
 class AuxiliaryEvidenceTests(unittest.TestCase):
+    def opening_case(self):
+        slot=dt.datetime(2026,12,18,9,37,tzinfo=f.p.TZ)
+        start=slot.replace(minute=30)
+        ts=[start+dt.timedelta(minutes=i) for i in range(9)]
+        minute={"quality":"LIVE","trade_date":str(slot.date()),"points":[
+            {"time":t.strftime("%H%M"),"cumulative_amount_raw":100+1000*i} for i,t in enumerate(ts)]}
+        flow={"quality":"LIVE","source":"eastmoney","last_minute_at":ts[-1].isoformat(),"points":[
+            {"time":t.isoformat(),"main_net":100*i,"super_net":100*i,"large_net":0,
+             "mid_net":-100*i,"small_net":0} for i,t in enumerate(ts[1:],1)]}
+        anchor={**flow["points"][-1],"source":"eastmoney_ulist","quality":"LIVE",
+                "quote_at":ts[-1].isoformat(),"amount_cny":8200}
+        return slot,minute,flow,anchor
+
+    def test_opening_only_rejects_ambiguous_and_invalid_data(self):
+        for case in ("ambiguous","equality","missing","stale","wrong_day","mixed","delta","units","invalid","nonfinite"):
+            with self.subTest(case=case):
+                slot,mn,flow,anchor=self.opening_case()
+                if case in ("ambiguous","equality"):
+                    # Main total less last value equals the auction + additional turnover + tolerance at 300.
+                    for i,point in enumerate(flow["points"][:-1]):
+                        amount=300 if case=="equality" and i==0 else 0
+                        point.update(main_net=amount,super_net=amount,mid_net=-amount)
+                if case=="missing": flow["points"].pop(1)
+                if case=="stale": anchor["quote_at"]=(slot+dt.timedelta(seconds=121)).isoformat()
+                if case=="wrong_day": slot+=dt.timedelta(days=1)
+                if case=="mixed": anchor["source"]="tencent"
+                if case=="delta": flow["points"][2].update(main_net=1500,super_net=1500,mid_net=-1500)
+                if case=="invalid": flow["excluded_invalid_times"]=["0932"]
+                if case=="nonfinite": flow["points"][2]["mid_net"]=float("nan")
+                out=f.context_quality.flow_evidence(mn,flow,anchor,case!="units",slot=slot)
+                self.assertEqual(out["status"],"UNVERIFIED")
+                self.assertFalse(out["windows"])
+
+    def test_opening_fallback_is_cumulative_only_and_requires_valid_core(self):
+        slot,mn,flow,anchor=self.opening_case()
+        original=f.context_quality.flow_evidence(mn,flow,anchor,True)
+        row={"components":{"minute":{"data":mn},"fund_flow":{"data":flow}},
+             "fund_flow_live_anchor":anchor,"fund_flow_evidence":original,"fund_provider_selection":{},
+             "metrics":{"volume_units_crosschecked":True},"core_gate":"DAILY_UNAVAILABLE"}
+        f.supplement_opening_flow(row,slot,None)
+        self.assertIs(row["fund_flow_evidence"],original)
+        row["core_gate"]="CORE_VALID"
+        for hm in ("10:37","13:17","14:27"):
+            later=dt.datetime.combine(slot.date(),dt.time.fromisoformat(hm),f.p.TZ)
+            f.supplement_opening_flow(row,later,None)
+            self.assertEqual(f.context_quality.flow_evidence(mn,flow,anchor,True,slot=later),original)
+            self.assertIs(row["fund_flow_evidence"],original)
+        f.supplement_opening_flow(row,slot,None)
+        ev=row["fund_flow_evidence"]
+        self.assertEqual(ev["status"],"CUMULATIVE_ONLY_CANDIDATE")
+        self.assertEqual(ev["main_net_cny_candidate"],800)
+        self.assertEqual(ev["asof"],flow["last_minute_at"])
+        self.assertEqual(ev["per_minute_limit_cny"],300)
+        self.assertTrue(ev["provider_timestamp_verified"])
+        self.assertFalse(ev["windows"])
+        self.assertFalse(f.usable_fund_context(row))
+
     def test_context_requires_crosschecked_window(self):
         for status in ("UNVERIFIED","CUMULATIVE_SUPPORTED"):
             self.assertFalse(f.usable_fund_context({"fund_flow_evidence":{"status":status,"windows":{"5":{}}}}))

@@ -310,7 +310,7 @@ def aligned_components(sym,c):
     return row
 
 
-def collect(symbols):
+def collect(symbols, *, opening_primaries=None):
     out={sym:{} for sym in symbols}
     calls={sym:component_calls(sym) for sym in symbols}
     # Quotes first: do not request Sina for an accepted Tencent quote.
@@ -359,6 +359,9 @@ def collect(symbols):
         if ok:
             row["fund_flow_evidence"]=evidence
             return
+        # Keep the original component in memory only. Never suppress the fallback.
+        if opening_primaries is not None and evidence.get("reason")=="CUMULATIVE_SEMANTICS_UNVERIFIED":
+            opening_primaries[sym]=cs["fund_flow"]
         cs["fund_flow"]=wrapped(lambda:locked_flow(sym))
         row["fund_provider_selection"]["fallback_status"]=cs["fund_flow"]["status"]
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
@@ -818,6 +821,39 @@ def resolve_flow_anchors(rows):
                 out[sym]=anchor
     return out
 
+def supplement_opening_flow(row,slot,primary):
+    """Run only after normal selection and core validation, without new requests."""
+    if not context_quality.opening_slot(slot) or row.get("core_gate")!="CORE_VALID":
+        return
+    evidence=row["fund_flow_evidence"]
+    if evidence.get("status") in ("TENCENT_TURNOVER_BOUNDED_CANDIDATE","LIVE_CROSSCHECKED_CANDIDATE"):
+        return
+    cs=row["components"]
+    minute=data(cs,"minute")
+    units=row["metrics"]["volume_units_crosschecked"]
+    live=data(cs,"fund_flow")
+    # A timestamped same-source candidate takes priority over an untimestamped one.
+    if live.get("source")=="eastmoney" and row["fund_flow_live_anchor"]:
+        result=wrapped(lambda:context_quality.flow_evidence(
+            minute,live,row["fund_flow_live_anchor"],units,slot=slot))
+        if result.get("data",{}).get("status")==context_quality.CUMULATIVE_ONLY:
+            row["fund_flow_evidence"]=result["data"]
+            row["fund_provider_selection"]["cumulative_only_source"]="eastmoney"
+            return
+    if not primary:
+        return
+    flow=primary["data"]
+    result=wrapped(lambda:tencent_fund.evidence(minute,flow,units,data(cs,"tencent_quote"),slot=slot))
+    if result.get("data",{}).get("status")!=context_quality.CUMULATIVE_ONLY:
+        return
+    # Restore the whole source together, never pair Tencent points with an Eastmoney anchor.
+    cs["fund_flow"]=primary
+    row["fund_flow_evidence"]=result["data"]
+    row["fund_flow_live_anchor"]=flow["summary_anchor"]
+    row["fund_provider_selection"]["cumulative_only_source"]="tencent"
+    comparison=row["fund_flow_comparability"]
+    comparison.update(intraday_provider="tencent",same_provider=comparison["historical_provider"]=="tencent")
+
 def usable_fund_context(row):
     """Transport success is not usable financial evidence."""
     evidence=row.get("fund_flow_evidence",{})
@@ -859,7 +895,8 @@ def main():
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
         histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
-        rows=collect(targets)
+        opening_primaries={} if context_quality.opening_slot(slot) else None
+        rows=collect(targets,opening_primaries=opening_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         indexes={sym:f.result() for sym,f in idxf.items()}
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
@@ -908,6 +945,9 @@ def main():
         extra=suspension.provider_events(unresolved,expected)
         for sym in unresolved:
             rows[sym]["core_gate"]=stock_gate(rows[sym],expected,sym,sessions,events+extra)
+    if opening_primaries is not None:
+        for sym,row in rows.items():
+            supplement_opening_flow(row,slot,opening_primaries.get(sym))
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
     no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
     suspended_count=sum(row["core_gate"]=="SUSPENDED" for row in rows.values())

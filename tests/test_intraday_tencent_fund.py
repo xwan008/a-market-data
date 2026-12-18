@@ -34,6 +34,72 @@ def fixture():
     q={"quality":"LIVE","quote_at":rx.isoformat(),"amount_raw":13.03}
     return mn,flow,q
 
+def opening():
+    times=[stamp("0930")+dt.timedelta(minutes=i) for i in range(9)]
+    minute={"trade_date":"2026-12-01","quality":"LIVE","missing_minutes":[],"points":[
+        {"time":t.strftime("%H%M"),"cumulative_amount_raw":100+1000*i} for i,t in enumerate(times)]}
+    flow={"source":"tencent","quality":"LIVE","received_at":stamp("0938",14).isoformat(),
+          "last_minute_at":times[-1].isoformat(),"missing_minutes":[],
+          "points":[{"time":t.isoformat(),**net(100*i)} for i,t in enumerate(times[1:],1)],
+          "summary_anchor":{"source":"tencent","provider_timestamp_verified":False,
+              "received_at":stamp("0938",15).isoformat(),"amount_cny":8200,**net(850)}}
+    q={"quality":"LIVE","quote_at":stamp("0938",13).isoformat(),"amount_raw":.82}
+    return minute,flow,q
+
+class OpeningEvidenceTests(unittest.TestCase):
+    def test_tencent_only_supplements_planned_opening_and_excludes_tail(self):
+        mn,flow,q=opening()
+        for slot in (None,stamp("0938"),stamp("1037"),stamp("1317"),stamp("1427")):
+            self.assertEqual(m.evidence(mn,flow,True,q,slot=slot)["status"],"UNVERIFIED")
+        ev=m.evidence(mn,flow,True,q,slot=stamp("0937"))
+        self.assertEqual(ev["status"],"CUMULATIVE_ONLY_CANDIDATE")
+        self.assertEqual(ev["main_net_cny_candidate"],700)
+        self.assertEqual(ev["asof"],stamp("0937").isoformat())
+        self.assertFalse(ev["provider_timestamp_verified"])
+        self.assertEqual(ev["windows"],{})
+        self.assertFalse(collector.usable_fund_context({"fund_flow_evidence":ev}))
+
+    def test_supplement_preserves_primary_checks(self):
+        for case in ("stale","conflict","units","classification","quote","gap","delta","wrong_source"):
+            with self.subTest(case=case):
+                mn,flow,q=opening()
+                anchor=flow["summary_anchor"]
+                if case=="stale": anchor["received_at"]=stamp("0937").isoformat()
+                if case=="conflict": anchor.update(net(905))
+                if case=="classification": flow["points"][1]["small_net"]=10
+                if case=="quote": q["amount_raw"]=3
+                if case=="gap": flow["points"].pop(2)
+                if case=="delta": flow["points"][2].update(net(1500))
+                if case=="wrong_source": anchor["source"]="eastmoney_ulist"
+                ev=m.evidence(mn,flow,case!="units",q,slot=stamp("0937"))
+                self.assertEqual(ev["status"],"UNVERIFIED")
+
+    def test_primary_supplement_never_preempts_full_fallback(self):
+        mn,flow,q=opening()
+        calls=lambda sym:{"fund_flow":lambda:flow,"minute":lambda:mn,"tencent_quote":lambda:q}
+        pending={}
+        with (patch.object(collector,"component_calls",calls),
+              patch.object(collector,"metrics",return_value={"volume_units_crosschecked":True}),
+              patch.object(collector,"locked_flow",side_effect=ValueError("NO_FLOW")) as east):
+            row=collector.collect(["sz000001"],opening_primaries=pending)["sz000001"]
+        east.assert_called_once_with("sz000001")
+        row.update(core_gate="CORE_VALID",fund_flow_evidence={"status":"UNVERIFIED"},
+                   fund_flow_live_anchor={},fund_flow_comparability={"historical_provider":"tencent",
+                   "intraday_provider":None,"same_provider":False,"merge_allowed":False})
+        primary=pending["sz000001"]
+        collector.supplement_opening_flow(row,stamp("0937"),primary)
+        self.assertIs(row["components"]["fund_flow"],primary)
+        self.assertIs(row["fund_flow_live_anchor"],flow["summary_anchor"])
+        self.assertTrue(row["fund_flow_comparability"]["same_provider"])
+        self.assertEqual(row["fund_flow_evidence"]["status"],"CUMULATIVE_ONLY_CANDIDATE")
+        full={"status":"LIVE_CROSSCHECKED_CANDIDATE","windows":{"5":{"turnover_cny":5000}}}
+        row["fund_flow_evidence"]=full
+        row["components"]["fund_flow"]={"status":"ok","data":{"source":"eastmoney"}}
+        collector.supplement_opening_flow(row,stamp("0937"),primary)
+        self.assertIs(row["fund_flow_evidence"],full)
+        self.assertEqual(collector.data(row["components"],"fund_flow")["source"],"eastmoney")
+
+
 class TencentEvidenceTests(unittest.TestCase):
     def test_bounded_anchor_candidate_and_tail_exclusion(self):
         mn,flow,q=fixture()
