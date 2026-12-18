@@ -171,11 +171,14 @@ jobs:
           before = focus.baseline(day)
           report_before = views.publication_view(formal_raw, handoff_raw, raw, evidence_raw,
               upstream_raw=upstream_raw, index_raw=index_raw)
-          # Recompute admission from the exact same market inputs; only the
-          # retired status annotation may be absent. Do not alter the source pair.
+          # Validate both the published binding and the exact new pre-screen order.
+          # Only copies in this isolated replay may use the new order.
+          from trend_buy_priority_fixture import add_priority, apply_continuous_order
           expected_admission = copy.deepcopy(published_admission)
           funds = expected_admission.pop("fund_flow")
           assert expected_admission["checks"].pop("ready_wait_unmodified") is True
+          apply_continuous_order(expected_admission["industries"], "selected_codes")
+          apply_continuous_order(funds["groups"])
           objective = []
           current = intake.prepare(root, objective_groups=objective)
           assert current == expected_admission, "CURRENT_ADMISSION_FACTS_OR_ROSTER_CHANGED"
@@ -185,8 +188,8 @@ jobs:
           current["fund_flow"] = funds
           intake.validate_admission(root, current)
           new_raw = json.dumps(current, ensure_ascii=False, allow_nan=False).encode()
-          from trend_buy_priority_fixture import add_priority
           current_evidence = copy.deepcopy(evidence)
+          apply_continuous_order(current_evidence["top1_selection"]["items"])
           current_evidence["top1_selection"]["source_blob"] = blob(new_raw)
           add_priority(current_evidence)
           new_evidence_raw = json.dumps(current_evidence, ensure_ascii=False, allow_nan=False).encode()
@@ -200,7 +203,11 @@ jobs:
               research = builder.build(reviews, structure_output_path=technical, admission_path=admission)
               result = formal.generate(new_raw, research, json.loads(technical.read_bytes()),
                                        current_evidence, published_result["run_id"])
-              expected = copy.deepcopy(published_result)
+              reordered = copy.deepcopy(published_result)
+              apply_continuous_order(reordered["python_top5_by_industry"], "selected_codes")
+              apply_continuous_order(reordered["model_top1_selection"]["items"])
+              apply_continuous_order(reordered["top1_decisions"])
+              expected = copy.deepcopy(reordered)
               expected.pop("focus_watchlist")
               provenance = expected.pop("fresh_mainline_provenance")
               expected["model_top1_selection"]["source_blob"] = blob(new_raw)
@@ -210,7 +217,7 @@ jobs:
                   ("600315", 1), ("002627", 2), ("000888", 3), ("600706", 4), ("603233", 5)]
               expected["cross_industry_priority"] = priority
               assert result == expected, "CURRENT_FORMAL_RESULT_CHANGED"
-              validate_protected_outputs(published_result, result)
+              validate_protected_outputs(reordered, result)
               assert "focus_watchlist" not in result
               assert [x["top1_code"] for x in result["top1_decisions"]] == [
                   "603233", "600706", "000888", "002627", "600315"]
@@ -228,8 +235,10 @@ jobs:
                   upstream_raw=upstream_raw, index_raw=index_raw)
               assert "cross_industry_priority" not in report_before
               assert report_after["cross_industry_priority"] == priority
+              expected_report = copy.deepcopy(report_before)
+              apply_continuous_order([g["python_top5"] for g in expected_report["groups"]], "selected_codes")
               for key in ("groups", "monitoring_codes", "coverage", "summary", "publication_audit"):
-                  assert report_after[key] == report_before[key], "REPORT_CONTENT_CHANGED:" + key
+                  assert report_after[key] == expected_report[key], "REPORT_CONTENT_CHANGED:" + key
               # Only the detached fixture is written; preserve production bytes.
               formal_path.write_bytes(f)
               handoff_path.write_bytes(h_raw)

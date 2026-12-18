@@ -8,7 +8,39 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_history import build_stock_summary
-from price_inputs import load_momentum_shards
+from price_inputs import load_momentum_shards, prescreen_price_quality
+
+
+class PrescreenPriceTests(unittest.TestCase):
+    def setUp(self):
+        self.rows=[{"date":(date(2026,12,1)+timedelta(days=i)).isoformat(),
+                    "high":11., "close":10., "low":9.} for i in range(15)]
+        self.day=self.rows[-1]["date"]
+
+    def test_true_range_gap_and_last_three_close_locations(self):
+        # A flat candle contributes 0.5 to the three-day close location.
+        self.rows[-1].update(low=15.,high=15.,close=15.)
+        self.rows[-2]["close"]=11.
+        # Previous close 11 makes the last true range 4. Both distances saturate.
+        self.assertAlmostEqual(prescreen_price_quality(self.rows,self.day),
+                               (1 + 1 + (.5+1+.5)/3)/3)
+
+    def test_breakout_excludes_today_and_momentum_uses_three_intervals(self):
+        self.rows[-4]["close"]=9.5
+        self.rows[-1].update(high=12., close=11.)
+        atr=(13*2+3)/14
+        expected=((1+(11-11*1.002)/atr)/2+(1+1.5/atr)/2+(.5+.5+2/3)/3)/3
+        self.assertAlmostEqual(prescreen_price_quality(self.rows,self.day),expected)
+
+    def test_invalid_or_unavailable_evidence(self):
+        self.assertIsNone(prescreen_price_quality(self.rows[1:],self.day))
+        self.assertIsNone(prescreen_price_quality(self.rows,"2026-12-14"))
+        for patch in ({"high":float("nan")},{"close":12},{"date":self.day}):
+            bars=list(self.rows)
+            bars[-2]={**bars[-2],**patch}
+            self.assertIsNone(prescreen_price_quality(bars,self.day))
+        flat=[dict(b,low=10.,high=10.) for b in self.rows]
+        self.assertIsNone(prescreen_price_quality(flat,self.day))
 
 
 class ShardedMomentumTests(unittest.TestCase):

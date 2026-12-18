@@ -15,6 +15,7 @@ def technical(**changes):
           "low_risk_eligible":True,"current_price":10.0,
           "ma20":9.8,"ma60":10.1,"trend_phase":"REPAIRING",
           "phase_evidence":{"fresh_break":True,"prior_5d_high":10.35},
+          "prescreen_price_quality":0.5,
           "support_invalidation":9.4,
           "higher_low":False,"volume_ratio_1d_vs_20d":2.1,
           "volume_ratio_5d_vs_20d":1.7,
@@ -29,9 +30,17 @@ class PreScreenTests(unittest.TestCase):
         score, reason=mod.compact_opportunity(technical(),DAY)
         self.assertIsNone(reason)
         self.assertEqual(score["trend_phase"],"REPAIRING")
-        self.assertAlmostEqual(score["price_structure_score"],.67)
+        self.assertAlmostEqual(score["price_structure_score"],.65*.8+.35*.5)
         self.assertEqual(set(score),{"trend_phase","price_structure_score","reference_is_not_buy_signal"})
         self.assertTrue(score["reference_is_not_buy_signal"])
+
+    def test_smooth_component_preserves_small_differences(self):
+        a,_=mod.compact_opportunity(technical(prescreen_price_quality=.50001),DAY)
+        b,_=mod.compact_opportunity(technical(prescreen_price_quality=.50002),DAY)
+        self.assertAlmostEqual(b["price_structure_score"]-a["price_structure_score"],.0000035)
+        for bad in (None, True, float("nan"), -0.1, 1.01):
+            self.assertEqual(mod.compact_opportunity(technical(prescreen_price_quality=bad),DAY),
+                             (None, "PRICE_STRUCTURE_UNVERIFIED"))
 
     def test_cooling_leader_lacks_entry_priority_evidence(self):
         score, reason=mod.compact_opportunity(technical(trend_phase="COOLING"),DAY)
@@ -48,7 +57,8 @@ class PreScreenTests(unittest.TestCase):
     def test_unused_proxy_inputs_do_not_change_entry_priority_or_structure(self):
         a,reason=mod.compact_opportunity(technical(),DAY)
         self.assertIsNone(reason)
-        for changes in ({"support_invalidation":None},
+        for changes in ({"higher_low":True,"phase_evidence":{"fresh_break":False}},
+                        {"support_invalidation":None},
                         {"chase_risk":"high"},
                         {"volume_ratio_1d_vs_20d":None,"volume_ratio_5d_vs_20d":None,
                          "relative_strength_20d_vs_market_pct":None}):
