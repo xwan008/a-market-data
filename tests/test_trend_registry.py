@@ -479,6 +479,101 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(previous["episode_id"] + ":d3_timeout_verdict_invalid",
                       engine._d123_terminal_exit_errors(review, previous, day))
 
+class ConfirmationEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.code = "S370403"
+        self.today = dict(trade_date=DAY, previous_observed_session_date=OLD,
+                          return_sample_size=6, advancing_count=5, advance_ratio=.8333,
+                          median_1d_pct=3.663, market_median_1d_pct=-.579,
+                          relative_1d_vs_market_median_pct=4.242, prior_range_sample_size=6,
+                          close_above_prior_day_high_count=4, close_below_prior_day_low_count=1)
+        self.prev = dict(self.today, trade_date=OLD, advancing_count=4, advance_ratio=.6667)
+        self.sector = dict(id="industry:" + self.code, daily_structure=dict(series=[self.prev, self.today]))
+        self.data = dict(trade_date=DAY, industry_count=1, sectors=[self.sector])
+        self.facts = [dict(fact(dim, "SUPPORT", "STRUCTURAL"), industry_code=self.code)
+                      for dim in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")]
+        self.quote("当日中位+3.663%、相对市场+4.242个百分点、上涨5/6，3日广度66.67%。")
+        self.ep = dict(d123_decision="CONFIRMED", d123_decision_trade_date=DAY,
+                       confirmation_evidence=self.facts)
+        self.row = dict(industry_code=self.code, industry_lifecycle=dict(episodes=[self.ep]))
+        self.audit = dict(core_industry_codes=[self.code], strongest_counter="当日仍有1/6跌破前日低点。",
+                          decision_reason="多日结构和广度共同支持当日确认。")
+        self.theme = dict(episode_id="A", d123_stage="D2", d123_decision_trade_date=DAY,
+                          market_state="趋势确认", industry_assessments=[self.row],
+                          confirmation_audit=self.audit)
+        self.review = dict(evidence=self.facts[:])
+
+    def quote(self, text):
+        for e in self.facts:
+            e["finding"] = text
+
+    def check(self, previous=None):
+        return engine._confirmation_errors(dict(trade_date=DAY, trends=[self.theme]),
+                                           previous or {}, {"A": self.review}, self.data)
+
+    def test_pharmacy_counter_must_match_both_current_counts(self):
+        self.audit["strongest_counter"] = "当日仅4/6上涨且2/6跌破前日低点，市场内部结构仍明显分化。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:" + key
+                                       for key in ("advancing_count", "close_below_prior_day_low_count")])
+        self.audit["strongest_counter"] = "前一日4/6上涨，当日5/6上涨，仍有1/6跌破前日低点。"
+        self.assertEqual(self.check(), [])
+
+    def test_invalid_inputs_and_changed_numbers_fail_closed(self):
+        for key, bad in (("previous_observed_session_date", DAY), ("advancing_count", True),
+                         ("median_1d_pct", float("nan")), ("return_sample_size", 0),
+                         ("relative_1d_vs_market_median_pct", 0), ("advance_ratio", None)):
+            with self.subTest(key=key):
+                old, self.today[key] = self.today[key], bad
+                self.assertTrue(self.check())
+                self.today[key] = old
+        for text in ("当日中位+4.663%", "相对市场+5.242个百分点", "当日广度80.00%", "上涨6/6"):
+            self.row["market_reason"] = text
+            self.assertIn("confirmation_quote_mismatch", str(self.check()))
+        self.data["sectors"] = []
+        self.assertIn("confirmation_sector_audit_invalid", self.check())
+
+    def test_counter_copy_unresolved_gap_and_missing_d2_core_evidence(self):
+        self.audit["specific_blocker"] = "核心行业仍缺同日相对强度支持。"
+        self.audit["strongest_counter"] = self.audit["decision_reason"] + "！"
+        self.review["evidence"][-1] = dict(self.facts[-1], industry_code="S280601")
+        self.assertCountEqual(self.check(), ["A:independent_counter_required",
+                                             "A:unresolved_confirmation_blocker",
+                                             "A:S370403:core_confirmation_evidence_incomplete"])
+
+    def test_positive_but_narrowing_only_needs_counter(self):
+        self.prev.update(advancing_count=6, advance_ratio=1, median_1d_pct=4,
+                         relative_1d_vs_market_median_pct=4.579)
+        self.assertEqual(self.check(), ["S370403:confirmation_counter_required:MARKET_BREADTH"])
+        self.facts.append(dict(self.facts[1], direction="COUNTER",
+                               finding="当日上涨5/6，广度和相对强度均回落，但仍普涨且跑赢。"))
+        self.assertEqual(self.check(), [])
+
+    def test_conflict_under_pending_parent_requires_independent_review(self):
+        self.theme["market_state"] = "候选趋势"
+        self.today.update(median_1d_pct=-.899, market_median_1d_pct=-.514,
+                          relative_1d_vs_market_median_pct=-.385)
+        self.quote("当日中位-0.899%、相对市场-0.385个百分点、上涨5/6。")
+        self.facts.append(dict(self.facts[2], direction="COUNTER",
+                               finding="相对市场-0.385个百分点，当日行业跑输市场。"))
+        self.facts.append(dict(self.facts[2], window_trading_days=3))
+        self.assertIn("S370403:continuity_review_required:RELATIVE_STRENGTH", self.check())
+        self.facts[-1]["finding"] = "三日累计仍跑赢市场，今日回落未抹去前两日的相对优势。"
+        self.assertEqual(self.check(), [])
+        self.facts[-1]["trade_date"] = OLD
+        self.assertTrue(self.check())
+
+    def test_weak_day_alone_does_not_veto_or_reopen_old_confirmation(self):
+        self.today.update(median_1d_pct=-.509, market_median_1d_pct=-.514,
+                          relative_1d_vs_market_median_pct=.005)
+        self.quote("当日中位-0.509%、相对市场+0.005个百分点、上涨5/6。")
+        self.assertEqual(self.check(), [])
+        self.prev.update(advancing_count=6, advance_ratio=1)
+        self.assertIn("S370403:continuity_review_required:MARKET_STRUCTURE", self.check())
+        self.ep["d123_decision_trade_date"] = self.theme["d123_decision_trade_date"] = OLD
+        self.data = {}
+        self.assertEqual(self.check({"A": {"market_state": "趋势确认"}}), [])
+
+
 class BusinessModelEvidenceProtocolTests(unittest.TestCase):
     """The single canonical trend protocol must keep leading-evidence research non-gating."""
 

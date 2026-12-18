@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Active trend continuity and evidence-backed exit validation."""
+import json
 import re
 from datetime import datetime, timezone, timedelta
 
 try:
-    from scripts.industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
+    from scripts.trend_health import AUDIT_PATH
+    from scripts.industry_lifecycle import (confirmation_market_errors, industry_route_confirmed,
+                                            industry_tracking_active, validate_industry_lifecycle)
     from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 except ModuleNotFoundError:
-    from industry_lifecycle import validate_industry_lifecycle, industry_route_confirmed, industry_tracking_active
+    from trend_health import AUDIT_PATH
+    from industry_lifecycle import (confirmation_market_errors, industry_route_confirmed,
+                                    industry_tracking_active, validate_industry_lifecycle)
     from trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
@@ -103,8 +108,7 @@ def _market_state_evidence(evidence, direction, since, require_confirmation=Fals
 
     Market structure must be material; breadth and relative strength provide
     independent corroboration. Industry news cannot substitute for A-share
-    participation. Data verification and contradiction appraisal remain model
-    research responsibilities, not promises of this metadata gate.
+    participation. Fresh confirmations also pass the daily observation checks.
     """
     fresh = [e for e in evidence if e["direction"] == direction and e["trade_date"] > since]
     structural = any(e["dimension"] == "MARKET_STRUCTURE"
@@ -651,6 +655,79 @@ def _optional_sector_audit_valid(sector_audit, day):
 
 
 
+def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
+    """Audit fresh decisions, including SW3 confirmations under pending themes."""
+    day = proposed["trade_date"]
+    sectors = None
+    errors = []
+    for theme in proposed["trends"]:
+        eid = theme.get("episode_id")
+        prior = prior_by_id.get(eid, {})
+        if prior == theme:
+            continue
+        audit = theme.get("confirmation_audit")
+        if not isinstance(audit, dict):
+            continue  # _research_audit_errors reports the missing audit
+        confirming = theme.get("market_state") == "趋势确认" and (
+            (theme.get("d123_decision_trade_date") == day and audit != prior.get("confirmation_audit"))
+            or prior.get("d123_decision") == "PENDING" or not prior)
+        core = audit.get("core_industry_codes") or []
+        if confirming:
+            counter = re.sub(r"[\W_]", "", str(audit.get("strongest_counter") or ""))
+            if not counter or counter == re.sub(r"[\W_]", "", str(audit.get("decision_reason") or "")):
+                errors.append(f"{eid}:independent_counter_required")
+            if str(audit.get("specific_blocker") or "").strip():
+                errors.append(f"{eid}:unresolved_confirmation_blocker")
+
+        facts = (reviews.get(eid) or {}).get("evidence") or []
+        rows = [r for r in theme.get("industry_assessments") or [] if isinstance(r, dict)]
+        old_rows = {r.get("industry_code"): r for r in prior.get("industry_assessments") or []
+                    if isinstance(r, dict)}
+        for row in rows:
+            code = row.get("industry_code")
+            episodes = (row.get("industry_lifecycle") or {}).get("episodes") or []
+            ep = episodes[-1] if episodes else {}
+            fresh = (ep.get("d123_decision") == "CONFIRMED" and ep.get("d123_decision_trade_date") == day
+                     and row != old_rows.get(code))
+            primary = (confirming and theme.get("d123_stage") == "D2"
+                       and theme.get("trend_basis") != "COMMODITY" and code in core)
+            if not fresh and not primary:
+                continue
+            if sectors is None:
+                # Both the assembly and standalone migration CLI allow an explicit
+                # audit. Otherwise use the same input as the close's health step.
+                if sector_audit is None:
+                    try:
+                        with open(AUDIT_PATH, encoding="utf-8") as stream:
+                            sector_audit = json.load(stream)
+                    except (OSError, ValueError):
+                        return errors + ["confirmation_sector_audit_unavailable"]
+                if not _optional_sector_audit_valid(sector_audit, day):
+                    return errors + ["confirmation_sector_audit_invalid"]
+                sectors = {s["id"]: s for s in sector_audit["sectors"]}
+            scoped = [e for e in facts if _valid_evidence(e, day)
+                      and e["trade_date"] == day and e.get("industry_code") == code]
+            if primary and not _market_state_evidence(
+                    scoped, "SUPPORT", "0000-00-00", require_confirmation=True):
+                errors.append(f"{eid}:{code}:core_confirmation_evidence_incomplete")
+            evidence = ep.get("confirmation_evidence") if fresh else scoped
+            if not isinstance(evidence, list):
+                errors.append(f"{code}:confirmation_evidence_invalid")
+                continue
+            if not all(_valid_evidence(e, day) and e["trade_date"] == day
+                       and e.get("industry_code") == code for e in evidence):
+                errors.append(f"{code}:confirmation_evidence_invalid")
+                continue
+            statements = [row.get("market_reason")] + [e["finding"] for e in evidence]
+            if fresh:
+                statements.extend(e["finding"] for e in scoped)
+            if confirming and len(rows) == 1:
+                statements.extend([audit.get("strongest_counter"), audit.get("decision_reason")])
+            errors.extend(confirmation_market_errors(
+                code, day, sectors.get(f"industry:{code}"), evidence, statements))
+    return errors
+
+
 def tracking(item):
     return item.get("market_state") in TRACK and item.get("lifecycle_status") != "已失效"
 
@@ -870,6 +947,8 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                 errors.append(f"{code}:same_day_cross_theme_industry_state_mismatch")
             else:
                 seen_industries[code] = row
+    if not errors:
+        errors.extend(_confirmation_errors(proposed, prev_by_id, change_by_id, sector_audit))
     return errors
 
 
@@ -1206,9 +1285,12 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
             # and a matching new-episode review (excluded from old HOLD coverage).
             new_reviews = gate.get("new_confirmation_reviews") or []
             review = next((r for r in new_reviews if r.get("episode_id") == episode), None)
+            by_id[episode] = review
             facts = review.get("evidence", []) if isinstance(review, dict) else []
             qualified = [e for e in facts if _valid_evidence(e, day)]
             if len(facts) != len(qualified) or not _market_state_evidence(
                     qualified, "SUPPORT", before, True, commodity=item.get("trend_basis") == "COMMODITY"):
                 errors.append(f"{episode}:new_confirmation_without_independent_evidence")
+    if not errors:
+        errors.extend(_confirmation_errors(proposed, prior_by_id, by_id, sector_audit))
     return errors

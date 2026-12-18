@@ -5,6 +5,7 @@ broader theme that happens to contain the industry-benefit relationship.
 """
 from __future__ import annotations
 
+import math
 import re
 
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -38,6 +39,112 @@ def _valid_evidence(value, trade_date):
         and isinstance(value.get("finding"), str)
         and len(value["finding"].strip()) >= 12
     )
+
+
+def _usable_session(row):
+    if not isinstance(row, dict) or not _valid_day(row.get("trade_date")):
+        return False
+    n, up = row.get("return_sample_size"), row.get("advancing_count")
+    if not (type(n) is int and n > 0 and type(up) is int and 0 <= up <= n):
+        return False
+    values = [row.get(k) for k in ("median_1d_pct", "market_median_1d_pct",
+                                   "relative_1d_vs_market_median_pct", "advance_ratio")]
+    if not all(type(v) in (int, float) and math.isfinite(v) for v in values):
+        return False
+    median, market, relative, ratio = values
+    return abs(median - market - relative) <= .002 and abs(up / n - ratio) <= .0001
+
+
+MEDIAN = r"当日(?:涨幅)?(?:中位数?)?([+-]?\d+(?:\.\d+)?)%"
+RELATIVE = r"相对(?:主板映射样本中位|市场)([+-]?\d+(?:\.\d+)?)(?:%|个百分点|pct)"
+BREADTH = r"当日广度(\d+(?:\.\d+)?)%"
+ADVANCING = (r"上涨(\d+)/(\d+)", r"(\d+)/(\d+)上涨")
+
+
+def _daily_text(text):
+    # Prior-session and multi-session comparisons are not today's observations.
+    text = re.sub(r"\s+", "", text) if isinstance(text, str) else ""
+    return re.sub(r"(?:昨日|前一日|前日|此前|\d+日)(?:为|仅)?(?:上涨\d+/\d+|\d+/\d+上涨|相对市场[+-]?[\d.]+)", "", text)
+
+
+def _quote_errors(text, today):
+    """Check explicit daily quotes only. Multi-day breadth has a different denominator."""
+    text = _daily_text(text)
+    n, up = today["return_sample_size"], today["advancing_count"]
+    errors = set()
+    for label, pattern, expected, tolerance in (
+        ("median", MEDIAN, today["median_1d_pct"], .001),
+        ("relative", RELATIVE,
+         today["relative_1d_vs_market_median_pct"], .001),
+        ("breadth", BREADTH, 100 * up / n, .011),
+    ):
+        if any(abs(float(x) - expected) > tolerance for x in re.findall(pattern, text)):
+            errors.add(label)
+    for pattern in ADVANCING:
+        if any((int(u), int(total)) != (up, n) for u, total in re.findall(pattern, text)):
+            errors.add("advancing_count")
+    for key, pattern in (("close_below_prior_day_low_count", r"(?:跌破|低于)前(?:一)?日低点"),
+                         ("close_above_prior_day_high_count", r"(?:突破|高于)前(?:一)?日高点")):
+        for count, total in re.findall(pattern + r"(\d+)(?:/(\d+)|只)", text) + re.findall(
+                r"(\d+)/(\d+)" + pattern, text):
+            if int(count) != today[key] or (total and int(total) != today["prior_range_sample_size"]):
+                errors.add(key)
+    return errors
+
+
+def confirmation_market_errors(code, day, sector, evidence, statements):
+    """Only for fresh confirmations. An adverse print triggers review, never an exit."""
+    structure = sector.get("daily_structure") if isinstance(sector, dict) else None
+    series = structure.get("series") if isinstance(structure, dict) else None
+    if not isinstance(series, list) or len(series) < 2 or not all(map(_usable_session, series[-2:])):
+        return [f"{code}:confirmation_sessions_missing_or_invalid"]
+    prev, today = series[-2:]
+    if (today["trade_date"] != day or prev["trade_date"] >= day
+            or today.get("previous_observed_session_date") != prev["trade_date"]):
+        return [f"{code}:confirmation_session_date_mismatch"]
+    size = today.get("prior_range_sample_size")
+    counts = [today.get(k) for k in ("close_above_prior_day_high_count", "close_below_prior_day_low_count")]
+    if (type(size) is not int or size <= 0 or not all(type(x) is int and x >= 0 for x in counts)
+            or sum(counts) > size):
+        return [f"{code}:confirmation_range_invalid"]
+    mismatches = set()
+    for text in statements:
+        mismatches.update(_quote_errors(text, today))
+    errors = [f"{code}:confirmation_quote_mismatch:{key}" for key in sorted(mismatches)]
+
+    def has_breadth(text):
+        return any(re.search(pattern, text) for pattern in (*ADVANCING, BREADTH))
+
+    supports = [e for e in evidence if e["direction"] == "SUPPORT"]
+    quotes = _daily_text("；".join(e["finding"] for e in supports))
+    if not (re.search(MEDIAN, quotes) and re.search(RELATIVE, quotes) and has_breadth(quotes)):
+        errors.append(f"{code}:confirmation_daily_quotes_required")
+    relative = today["relative_1d_vs_market_median_pct"]
+    weaker = (today["advancing_count"] * prev["return_sample_size"]
+              < prev["advancing_count"] * today["return_sample_size"]
+              and relative < prev["relative_1d_vs_market_median_pct"])
+    if not weaker and relative >= 0:
+        return errors
+
+    # Reuse dated, sourced evidence. A different industry or a repeated decision
+    # cannot resolve an adverse observation for this industry.
+    dimension = "RELATIVE_STRENGTH" if relative < 0 else "MARKET_BREADTH"
+    counters = {e["finding"].strip() for e in evidence
+                if e["direction"] == "COUNTER" and e["dimension"] == dimension
+                and (re.search(RELATIVE, _daily_text(e["finding"])) if relative < 0
+                     else has_breadth(_daily_text(e["finding"])))}
+    if not counters.difference(e["finding"].strip() for e in supports):
+        errors.append(f"{code}:confirmation_counter_required:{dimension}")
+    if relative < 0 or today["median_1d_pct"] < 0:
+        required = "RELATIVE_STRENGTH" if relative < 0 else "MARKET_STRUCTURE"
+        other = {e["finding"].strip() for e in supports
+                 if e["dimension"] != required or (e.get("window_trading_days") or 1) == 1}
+        if not any(e["dimension"] == required and (e.get("window_trading_days") or 1) > 1
+                   and e["finding"].strip() not in counters | other
+                   and (required != "MARKET_STRUCTURE" or e["impact"] in {"STRUCTURAL", "CRITICAL"})
+                   for e in supports):
+            errors.append(f"{code}:continuity_review_required:{required}")
+    return errors
 
 
 def _history_errors(episode, code, day):
