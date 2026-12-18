@@ -32,7 +32,6 @@ jobs:
           import json,os,sys
           from pathlib import Path
           sys.path.insert(0,'scripts')
-          from validate_trend_publication_pair import validate
           from validate_theme_handoff_routes import check_theme_routes
           from prepare_trend_buy_candidates import validate_admission
           from trend_buy_revision import same_session_result,validate_revision,active_manual_request,validate_recovery_source
@@ -43,15 +42,12 @@ jobs:
           registry=read('research/trend_registry.json')
           handoff=read('research/trend_handoff.json')
           day=handoff['trade_date']
-          errors=validate(registry,handoff,require_health=True)
-          assert not errors,errors
-          if not handoff['signals']:
+          index=read('data/low_risk/index.json') if handoff.get('signals') else {}
+          routes=check_theme_routes(handoff,index,registry)
+          if routes['status']=='NO_ELIGIBLE_CONFIRMED_TREND':
               run='false'
-              print('NO_ELIGIBLE_CONFIRMED_TREND')
+              print(routes['status'])
           else:
-              index=read('data/low_risk/index.json')
-              check_theme_routes(handoff,index,registry)
-              assert index['trade_date']==day and index['validation']['status']=='passed'
               admission_raw=Path('research/trend_buy_candidates/latest.json').read_bytes()
               admission=json.loads(admission_raw)
               assert admission['trade_date']==day

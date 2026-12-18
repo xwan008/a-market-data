@@ -170,7 +170,7 @@
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**交接资格与入选范围**：模型按研究顺序在 Registry 草案中列出主题，从至少有一个合格行业的主题中选出0—3个方向，填写 `in_new_position_priority`，说明入选依据。合格未选须填写 `priority_exclusion_reason`。合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。父主题处于观察或候选时，其合格子行业仍可参与。主题D3未确认但有已审计确认子行业时，可仅作研究容器存续，最后一个确认子行业失效时按D3退出规则处理。
+**交接资格与入选范围**：模型按研究顺序在 Registry 草案中列出主题，从至少有一个合格行业的主题中选出0—3个方向，填写 `in_new_position_priority`。当轮研究理由只记录事实和入选或落选依据，名次由第3.6节统一生成。合格未选须填写 `priority_exclusion_reason`。合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。父主题处于观察或候选时，其合格子行业仍可参与。主题D3未确认但有已审计确认子行业时，可仅作研究容器存续，最后一个确认子行业失效时按D3退出规则处理。
 
 **交接内容**：程序按第3.6节名次生成 `research/trend_handoff.json`。每个入选方向只含合格行业，按原序输出 `industry_codes/names`，`industry_display_names` 为「主题 - 三级行业」，`industry_lifecycles` 传递行业D阶段、判定及周期身份。`market_state` 对应已确认子行业，`theme_market_state` 对应父主题。
 
@@ -207,7 +207,7 @@
 
 综合分为五项加权和。按第3.5节同轮主题健康度扣一次分，放缓扣5分、衰减扣10分、高风险扣15分，正常及待评估不扣分。保护状态不参与计分。按未舍入的最终分从高到低排列，同分保留草案中的主题先后。分数仅决定顺序，不设最低分，不删减或补入方向，空榜照常交接。权重和扣分为研究参数，尚未通过独立样本外验证。
 
-程序保留 `trends[]` 原序和健康度观察顺序，以 `episode_id` 在账本顶层 `priority_scores` 记录分项、综合分、扣分和最终分。入选主题的 `priority_rank` 与交接 `signals[].rank` 从1连续对应。分数与名次由程序逐轮生成，模型不填。缺少必要行情、参照样本为空、身份或名次不一致时阻断发布。
+程序保留 `trends[]` 原序和健康度观察顺序，以 `episode_id` 在账本顶层 `priority_scores` 记录分项、综合分、扣分和最终分。入选主题的 `priority_rank` 与交接 `signals[].rank` 从1连续对应。缺少必要行情、参照样本为空、身份或名次不一致时阻断发布。
 
 ## 4. 正式发布、校验与报告
 
@@ -219,7 +219,7 @@ python scripts/render_trend_report.py \
   --handoff /tmp/previous_handoff.json --research-input
 ~~~
 
-`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
+`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文，排除上轮新仓名次。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
 **收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含入选名单及行业范围）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。组装程序按第1.2节执行。联合校验按来源 SHA 绑定的当日行情复算得分及名次。两项校验均须 PASS。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。在仓库根目录执行，草案及输出使用本轮独立的临时目录。
 

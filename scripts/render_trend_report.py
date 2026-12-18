@@ -142,6 +142,10 @@ def render(registry, handoff, *, health_verified=False):
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))
+    return _render_tables(registry, handoff, health_verified)
+
+
+def _render_tables(registry, handoff, health_verified):
     active, expired = [], []
     for theme in registry["trends"]:
         name = theme["trend_name"]
@@ -179,11 +183,14 @@ def render(registry, handoff, *, health_verified=False):
 
 def render_report(registry, handoff, health=None, health_verified=False, unavailable_reason=None):
     """Every user-facing report includes the independent protection section."""
-    if health_verified and (not isinstance(health, dict) or validate(registry, handoff, health)):
+    if health_verified and isinstance(health, dict) and not validate(registry, handoff, health):
+        tables = _render_tables(registry, handoff, True)
+    else:
+        if health_verified:
+            unavailable_reason = "健康度与正式交接不匹配"
         health_verified = False
-        unavailable_reason = "健康度与正式交接不匹配"
-    return render(registry, handoff, health_verified=health_verified) + "\n\n" + render_protection(
-        registry, health, health_verified, unavailable_reason)
+        tables = render(registry, handoff)
+    return tables + "\n\n" + render_protection(registry, health, health_verified, unavailable_reason)
 
 
 def research_input(registry, handoff):

@@ -75,7 +75,7 @@ def build_handoff(registry, health):
         "result_kind": "a_share_trend_handoff",
         "trade_date": registry["trade_date"],
         "generated_at": registry["generated_at"],
-        "source": {"task": "A股板块趋势榜", "logic_unchanged": True},
+        "source": {"task": "A股板块趋势榜"},
         "signals": signals,
     }
 
@@ -140,14 +140,9 @@ def validate(registry, handoff, health=None, *, require_health=False):
     if not all(isinstance(x, str) and x for x in ids) or len(set(ids)) != len(ids):
         errors.append("duplicate_or_missing_episode_ids")
     for theme in trends:
-        eligible = trend_priority.eligible_industries(theme)
-        has_eligible = bool(eligible) and theme.get("lifecycle_status") != "已失效"
-        if theme.get("in_new_position_priority") is True and not has_eligible:
-            errors.append(f"{theme.get('trend_name')}:industry_priority_ineligible")
-        if has_eligible and theme.get("in_new_position_priority") is not True and (
-                not isinstance(theme.get("priority_exclusion_reason"), str)
-                or len(theme["priority_exclusion_reason"].strip()) < 12):
-            errors.append(f"{theme.get('trend_name')}:industry_priority_exclusion_unexplained")
+        issue = trend_priority.selection_error(theme)
+        if issue:
+            errors.append(f"{theme.get('trend_name')}:{issue}")
     expected_health = {}
     if health is not None:
         try:

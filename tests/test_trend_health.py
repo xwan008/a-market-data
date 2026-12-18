@@ -223,7 +223,7 @@ class ProtectionReportTest(unittest.TestCase):
         from scripts.render_trend_report import render_report
         formal = "### 完整趋势池\n\n原有正式表格\n\n### 当期新仓优先榜"
         with patch("scripts.render_trend_report.validate", return_value=[]), \
-                patch("scripts.render_trend_report.render", return_value=formal) as render_formal:
+                patch("scripts.render_trend_report._render_tables", return_value=formal) as render_formal:
             for health, verified in [(self.health, True), (None, False)]:
                 with self.subTest(verified=verified):
                     result = render_report(self.registry, {}, health, verified)

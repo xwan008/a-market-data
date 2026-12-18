@@ -6,6 +6,7 @@ from datetime import datetime, timezone, timedelta
 
 try:
     from scripts.trend_health import AUDIT_PATH
+    from scripts.trend_priority import eligible_industries, selection_error
     from scripts.industry_lifecycle import (
         DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
@@ -13,6 +14,7 @@ try:
     from scripts.trend_research_boundary import CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD, active_baseline, canonical_registry
 except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
+    from trend_priority import eligible_industries, selection_error
     from industry_lifecycle import (
         DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
@@ -26,16 +28,6 @@ T_STATE_RANK = {"待核验": 0, "T0": 1, "T1": 2, "T2": 3}
 TRACK = {"趋势确认", "候选趋势", "观察"}
 MARKET = {"趋势确认", "候选趋势", "观察", "新异动", "高潮/衰退", "失效"}
 SHA = re.compile(r"^[0-9a-f]{40}$")
-
-def _industry_route_eligible(row):
-    return industry_route_confirmed(row)
-
-
-def _confirmed_sw3_assessments(theme):
-    return [
-        row for row in (theme.get("industry_assessments") or [])
-        if _industry_route_eligible(row)
-    ]
 
 
 def _pseudo_counter_gap(e):
@@ -847,13 +839,9 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
             errors.append(str(eid) + ":same_day_history_event_missing")
         if cur.get("market_state") not in TRACK or cur.get("lifecycle_status") == "已失效":
             errors.append(str(eid) + ":same_day_invalid_market_or_priority")
-        has_eligible = bool(_confirmed_sw3_assessments(cur)) and cur.get("lifecycle_status") != "已失效"
-        if cur.get("in_new_position_priority") is True and not has_eligible:
-            errors.append(str(eid) + ":same_day_industry_priority_ineligible")
-        if has_eligible and cur.get("in_new_position_priority") is not True and (
-                not isinstance(cur.get("priority_exclusion_reason"), str)
-                or len(cur["priority_exclusion_reason"].strip()) < 12):
-            errors.append(str(eid) + ":same_day_industry_priority_exclusion_unexplained")
+        issue = selection_error(cur)
+        if issue:
+            errors.append(f"{eid}:same_day_{issue}")
         if cur.get("trend_state") != old.get("trend_state"):
             errors.append(str(eid) + ":same_day_industry_stage_changed")
         audit = cur.get("confirmation_audit") or {}
@@ -1126,7 +1114,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         errors.extend(_d123_stage_errors(theme, prior, day))
         if (theme.get("d123_stage") == "D3" and
                 theme.get("d123_decision") == "NOT_CONFIRMED" and
-                not _confirmed_sw3_assessments(theme)):
+                not eligible_industries(theme)):
             # The broad theme's D3 may fail while an independently verified
             # CORE/DIRECT SW3 survives. Preserve only its container/route,
             # never revive an otherwise expired broad theme without a child.
@@ -1214,7 +1202,7 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
             if row.get("market_state") == "趋势确认":
                 if row.get("benefit_level") not in {"CORE", "DIRECT"}:
                     errors.append(f"{episode}:{code}:confirmed_without_direct_benefit")
-                elif _industry_route_eligible(row):
+                elif industry_route_confirmed(row):
                     confirmed += 1
             prior_row = seen_industries.get(code)
             if prior_row is not None and (
@@ -1227,13 +1215,9 @@ def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
         if (theme.get("market_state") == "趋势确认" and confirmed < 1 and
             theme.get("trend_basis") != "COMMODITY"):
             errors.append(f"{episode}:confirmed_without_confirmed_sw3")
-        has_eligible = bool(_confirmed_sw3_assessments(theme)) and theme.get("lifecycle_status") != "已失效"
-        if theme.get("in_new_position_priority") is True and not has_eligible:
-            errors.append(f"{episode}:priority_without_confirmed_industry")
-        if has_eligible and theme.get("in_new_position_priority") is not True and (
-                not isinstance(theme.get("priority_exclusion_reason"), str)
-                or len(theme["priority_exclusion_reason"].strip()) < 12):
-            errors.append(f"{episode}:unselected_confirmed_industry_without_reason")
+        issue = selection_error(theme)
+        if issue:
+            errors.append(f"{episode}:{issue}")
 
     for item in proposed["trends"]:
         episode = item.get("episode_id")
