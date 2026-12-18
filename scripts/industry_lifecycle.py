@@ -20,25 +20,56 @@ DIMENSIONS = {
     "INDUSTRY_FUNDAMENTALS", "SUPPLY_DEMAND", "MAJOR_CATALYST",
     "COMMODITY_ANCHOR",
 }
-SOURCE = re.compile(r"^(https?://\S+|(?:data|research|validation)/[\w./-]+)$")
+# Research and market data are production inputs. Offline validation archives are not.
+SOURCE = re.compile(r"^(?:https?://\S+|(?:data|research)(?:/(?!\.\.(?:/|$))[\w.-]+)+)$")
 
 
 def _valid_day(value):
     return isinstance(value, str) and DAY.fullmatch(value) is not None
 
 
-def _valid_evidence(value, trade_date):
+def valid_evidence_fields(value):
+    """Shared production evidence shape. Each caller applies its own date scope."""
     return (
         isinstance(value, dict)
-        and value.get("trade_date") == trade_date
-        and value.get("direction") == "SUPPORT"
-        and value.get("dimension") in DIMENSIONS
-        and value.get("impact") in {"NORMAL", "STRUCTURAL", "CRITICAL"}
+        and _valid_day(value.get("trade_date"))
+        and value.get("direction") in ("SUPPORT", "COUNTER")
+        and isinstance(value.get("dimension"), str) and value["dimension"] in DIMENSIONS
+        and value.get("impact") in ("NORMAL", "STRUCTURAL", "CRITICAL")
         and isinstance(value.get("source"), str)
         and SOURCE.fullmatch(value["source"]) is not None
         and isinstance(value.get("finding"), str)
-        and len(value["finding"].strip()) >= 12
+        and len(value["finding"].strip()) >= 10
     )
+
+
+def _industry_support(value):
+    return value["direction"] == "SUPPORT" and len(value["finding"].strip()) >= 12
+
+
+def _valid_evidence(value, trade_date):
+    return (valid_evidence_fields(value) and value["trade_date"] == trade_date
+            and _industry_support(value))
+
+
+def confirmation_evidence_errors(episode, code, day):
+    """Check each fact once, keeping the original support test for frozen decisions."""
+    decision_date = episode.get("d123_decision_trade_date")
+    facts = episode.get("confirmation_evidence")
+    supported = set()
+    errors = []
+    for fact in facts if isinstance(facts, list) else []:
+        if not (valid_evidence_fields(fact) and fact["trade_date"] == decision_date
+                and fact.get("industry_code") == code):
+            if decision_date == day and not errors:
+                errors.append(f"{code}:confirmation_evidence_invalid")
+            continue
+        if _industry_support(fact) and (
+                fact["dimension"] != "MARKET_STRUCTURE" or fact["impact"] in {"STRUCTURAL", "CRITICAL"}):
+            supported.add(fact["dimension"])
+    if not {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}.issubset(supported):
+        errors.append(f"{code}:{episode.get('episode_id') or 'unknown'}:industry_confirmation_evidence_incomplete")
+    return errors
 
 
 def _usable_session(row):
@@ -250,16 +281,7 @@ def _episode_errors(episode, code, day):
             errors.append(f"{prefix}:industry_d3_sessions_insufficient")
         # Confirmation requires independent industry evidence.
         if decision == "CONFIRMED":
-            facts = episode.get("confirmation_evidence")
-            supported = {
-                x.get("dimension") for x in facts
-                if isinstance(x, dict) and _valid_evidence(x, decision_date)
-                and x.get("industry_code") == code
-                and (x.get("dimension") != "MARKET_STRUCTURE" or x.get("impact") in {"STRUCTURAL", "CRITICAL"})
-            } if isinstance(facts, list) else set()
-            if not {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}.issubset(supported):
-                errors.append(f"{prefix}:industry_confirmation_evidence_incomplete")
-
+            errors.extend(confirmation_evidence_errors(episode, code, day))
 
     if episode.get("backfill_audit") is not None or episode.get("d123_backfill_audit") is not None:
         errors.append(f"{prefix}:historical_backfill_not_allowed")

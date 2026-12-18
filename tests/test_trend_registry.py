@@ -1,5 +1,9 @@
 import copy
+import json
 import unittest
+from unittest.mock import mock_open, patch
+
+from scripts import industry_lifecycle as lifecycle
 from scripts import trend_registry as engine
 from scripts import validate_trend_state_migrations as gate
 from scripts import validate_trend_publication_pair as pair
@@ -508,8 +512,54 @@ class ConfirmationEvidenceTests(unittest.TestCase):
             e["finding"] = text
 
     def check(self, previous=None):
-        return engine._confirmation_errors(dict(trade_date=DAY, trends=[self.theme]),
-                                           previous or {}, {"A": self.review}, self.data)
+        # Mirror the public gate: industry identity is checked before quote review.
+        errors = lifecycle.confirmation_evidence_errors(self.ep, self.code, DAY)
+        return errors or engine._confirmation_errors(
+            dict(trade_date=DAY, trends=[self.theme]), previous or {}, {"A": self.review}, self.data)
+
+    def test_evidence_sources_use_one_production_policy(self):
+        for source, valid in (("https://example.org/report", True), ("data/research/a.json", True),
+                              ("research/close.json", True), ("validation/replay.json", False),
+                              ("data/../validation/replay.json", False), ("", False)):
+            with self.subTest(source=source):
+                self.facts[0]["source"] = source
+                self.assertEqual(lifecycle._valid_evidence(self.facts[0], DAY), valid)
+                self.assertEqual(engine._valid_evidence(self.facts[0], DAY), valid)
+                self.assertEqual(not self.check(), valid)
+
+    def test_industry_and_review_keep_their_distinct_requirements(self):
+        earlier = dict(self.facts[0], trade_date=OLD)
+        self.assertTrue(engine._valid_evidence(earlier, DAY))
+        self.assertFalse(lifecycle._valid_evidence(earlier, DAY))
+        short = dict(self.facts[0], finding="资料来自当日实地调研")
+        self.assertTrue(engine._valid_evidence(short, DAY))
+        self.assertFalse(lifecycle._valid_evidence(short, DAY))
+        counter = dict(self.facts[0], direction="COUNTER", finding="当日上涨5/6，仍有个股低于前一日低点。")
+        self.assertTrue(engine._valid_evidence(counter, DAY))
+        self.assertFalse(lifecycle._valid_evidence(counter, DAY))
+        for change in (dict(trade_date=OLD), dict(industry_code="S280601"),
+                       dict(source="validation/after.json"), dict(window_trading_days=0)):
+            with self.subTest(change=change):
+                self.facts.append(dict(counter, **change))
+                self.assertIn(self.code + ":confirmation_evidence_invalid", self.check())
+                self.facts.pop()
+
+    def test_explicit_audit_is_checked_even_without_new_confirmations(self):
+        before, after = fixture()
+        for registry in (before, after):
+            registry["trends"] = []
+            registry.setdefault("scan_audit", {}).update(
+                active_research_contract=engine.ACTIVE_RESEARCH_CONTRACT,
+                sw3_lifecycle_contract=engine.SW3_CONTRACT)
+        gate = after["scan_audit"]["state_migration_gate"]
+        gate.update(reviews=[], active_baseline_archive={"themes": [], "industries": []})
+        with patch.object(engine, "_optional_sector_audit_valid",
+                          wraps=engine._optional_sector_audit_valid) as audit:
+            self.assertEqual(engine.validate(before, after, SHA, sector_audit=self.data), [])
+            audit.assert_called_once_with(self.data, DAY)
+        self.data["industry_count"] = 2
+        for old in (before, after):
+            self.assertIn("sector_audit_invalid", engine.validate(old, after, SHA, sector_audit=self.data))
 
     def test_pharmacy_counter_must_match_both_current_counts(self):
         self.audit["strongest_counter"] = "当日仅4/6上涨且2/6跌破前日低点，市场内部结构仍明显分化。"
@@ -530,7 +580,9 @@ class ConfirmationEvidenceTests(unittest.TestCase):
             self.row["market_reason"] = text
             self.assertIn("confirmation_quote_mismatch", str(self.check()))
         self.data["sectors"] = []
-        self.assertIn("confirmation_sector_audit_invalid", self.check())
+        with patch("builtins.open", mock_open(read_data=json.dumps(self.data))):
+            self.data = None
+            self.assertIn("confirmation_sector_audit_invalid", self.check())
 
     def test_counter_copy_unresolved_gap_and_missing_d2_core_evidence(self):
         self.audit["specific_blocker"] = "核心行业仍缺同日相对强度支持。"
@@ -570,6 +622,8 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.prev.update(advancing_count=6, advance_ratio=1)
         self.assertIn("S370403:continuity_review_required:MARKET_STRUCTURE", self.check())
         self.ep["d123_decision_trade_date"] = self.theme["d123_decision_trade_date"] = OLD
+        for evidence in self.facts:
+            evidence["trade_date"] = OLD
         self.data = {}
         self.assertEqual(self.check({"A": {"market_state": "趋势确认"}}), [])
 
