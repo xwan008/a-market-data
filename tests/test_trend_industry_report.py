@@ -99,7 +99,7 @@ class PriorityReportTests(unittest.TestCase):
         self.assertIn("🟡 警戒", protection)
         self.assertNotIn("健康度辅助检查", report)
 
-    def test_all_assessed_labels_preserve_handoff_order(self):
+    def test_report_displays_each_assessed_label_in_published_order(self):
         for value, display in (("正常/未触发", "🟢 正常"), ("放缓", "🟡 放缓"),
                                ("衰减", "🟠 衰减"), ("高风险", "🔴 高风险")):
             with self.subTest(health=value):
@@ -135,7 +135,7 @@ class PriorityReportTests(unittest.TestCase):
         first["priority_exclusion_reason"] = second["priority_exclusion_reason"]
         empty = build_handoff(self.registry, self.health)
         report = render_report(self.registry, empty, self.health, True)
-        self.assertIn("本轮无合格确认行业。", report)
+        self.assertIn("本轮无入选方向。", report)
         self.assertIn("🟡 警戒", report)
 
 

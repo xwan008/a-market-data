@@ -95,7 +95,7 @@ jobs:
           git show "$BASE_SHA:research/trend_health.json" > /tmp/prior-health.json
           if ! cmp -s /tmp/prior-health.json research/trend_health.json || ! cmp -s /tmp/prior-registry.json research/trend_registry.json || ! cmp -s /tmp/prior-handoff.json research/trend_handoff.json; then
             python scripts/validate_trend_state_migrations.py --previous /tmp/prior-registry.json --proposed research/trend_registry.json --previous-blob-sha "$(git rev-parse "$BASE_SHA:research/trend_registry.json")"
-            python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json
+            python scripts/validate_trend_publication_pair.py --registry research/trend_registry.json --handoff research/trend_handoff.json --health research/trend_health.json --close-input-root .
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json
             python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input > /tmp/active-industry-input.json
           fi

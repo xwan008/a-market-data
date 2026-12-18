@@ -65,6 +65,19 @@ class PriorityTests(unittest.TestCase):
             for s in h["signals"] for c, n in zip(s["industry_codes"], s["industry_names"])})
         self.assertEqual(check_theme_routes(h, index, self.registry)["unique_industry_count"], 2)
 
+    def test_buy_gate_rejects_inconsistent_rank_and_resequenced_signals(self):
+        h = self.rank()
+        for signals in (h["signals"], list(reversed(h["signals"]))):
+            bad = copy.deepcopy(h)
+            bad["signals"] = [dict(s, rank=n) for n, s in enumerate(signals, 1)]
+            if signals == h["signals"]:
+                bad["signals"][0]["rank"] = True
+            with self.assertRaisesRegex(ValueError, "publication_pair_invalid"):
+                check_theme_routes(bad, {}, self.registry)
+        self.second["priority_rank"] = 1
+        with self.assertRaisesRegex(ValueError, "priority_rank_mismatch"):
+            check_theme_routes(h, {}, self.registry)
+
     def test_components_use_market_reference_and_confirmed_industries_only(self):
         row = self.sector["sectors"][1]
         row.update(median_3d_pct=4, median_5d_pct=6, breadth_3d=.6, breadth_5d=.8)
@@ -81,7 +94,10 @@ class PriorityTests(unittest.TestCase):
         for t in [self.first, self.second]:
             t["in_new_position_priority"] = False
             t["priority_exclusion_reason"] = "观察当日行业变化，保留原跟踪范围，未入选。"
-        self.assertEqual(self.rank()["signals"], [])
+        empty = self.rank()
+        self.assertEqual(empty["signals"], [])
+        self.assertEqual(check_theme_routes(empty, {}, self.registry)["status"],
+                         "NO_ELIGIBLE_CONFIRMED_TREND")
         self.assertEqual(self.registry["priority_scores"], {})
         self.second["in_new_position_priority"] = True
         self.assertEqual(self.rank()["signals"][0]["rank"], 1)

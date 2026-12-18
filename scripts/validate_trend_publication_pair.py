@@ -105,8 +105,6 @@ def validate(registry, handoff, health=None, *, require_health=False):
         return errors + ["trends_or_signals_not_list"]
     if not all(isinstance(x, dict) for x in trends + signals):
         return errors + ["trends_or_signals_invalid_items"]
-    # A frozen baseline can predate health observations. New publications and
-    # formal buy runs require one explicit observation per routed theme.
     if ((require_health or health is not None or any("theme_health" in s for s in signals))
             and not all("theme_health" in s for s in signals)):
         errors.append("incomplete_health_handoff")
@@ -208,13 +206,9 @@ def validate(registry, handoff, health=None, *, require_health=False):
         if signal.get("industry_display_names") != expected_display_names:
             errors.append(f"{name}:industry_display_names_mismatch")
         route_lifecycles = signal.get("industry_lifecycles")
-        expected_lifecycles = []
-        for row in allowed:
-            expected_lifecycles.append(industry_route_lifecycle(row))
+        expected_lifecycles = [industry_route_lifecycle(row) for row in allowed]
         if route_lifecycles != expected_lifecycles:
             errors.append(f"{name}:industry_lifecycle_handoff_mismatch")
-        codes = signal.get("industry_codes")
-        labels = signal.get("industry_names")
         if (not isinstance(codes, list) or not codes or
                 not isinstance(labels, list) or len(codes) != len(labels)):
             errors.append(f"{name}:invalid_industry_route")

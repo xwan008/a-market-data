@@ -116,8 +116,7 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
                      trigger))
     parts = [heading, _table(["主题－核心三级行业", "保护状态", "较前次观察", "触发依据"], rows)]
     if not usable or missing:
-        parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用；不影响正式趋势榜发布。")
-    parts.append("独立辅助风险提示，不改变正式趋势状态、新仓资格或个股买卖条件。")
+        parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用。")
     return "\n\n".join(parts)
 
 
@@ -174,7 +173,7 @@ def render(registry, handoff, *, health_verified=False):
             row.extend([f"{score['base']:.2f}", str(score["health_penalty"]), f"{score['total']:.2f}"])
         priority.append(row)
     parts += ["### 当期新仓优先榜",
-              _table(headers, priority) if priority else "本轮无合格确认行业。"]
+              _table(headers, priority) if priority else "本轮无入选方向。"]
     return "\n\n".join(parts)
 
 

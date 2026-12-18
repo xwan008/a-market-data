@@ -45,6 +45,12 @@ class PublicationPairTests(unittest.TestCase):
                 self.assertFalse(any(key.startswith("proposed_") for key in result))
                 path.write_bytes(original)
 
+            unscored = {k: v for k, v in registry.items() if k != "priority_scores"}
+            (root / "registry").write_text(json.dumps(unscored))
+            failed = subprocess.run(cmd, stdout=subprocess.PIPE)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("priority_source_mismatch", failed.stdout.decode())
+
             # Internally coherent numbers still need to match the bound audit.
             score = next(iter(registry["priority_scores"].values()))
             score["factors"]["breadth"] += 5
@@ -70,7 +76,7 @@ class PublicationPairTests(unittest.TestCase):
         self.assertEqual(proposed, h)
         self.assertEqual(r, original)
 
-    def test_generated_handoff_preserves_model_order_and_parent_observation(self):
+    def test_generated_handoff_matches_priority_ranks_and_parent_observation(self):
         r, _ = published()
         r["trends"][0]["market_state"] = "观察"
         r["trends"][0], r["trends"][1] = r["trends"][1], r["trends"][0]
@@ -92,6 +98,7 @@ class PublicationPairTests(unittest.TestCase):
         self.assertEqual(validate(r, h, require_health=True), [])
         pending = r["trends"][2]
         pending["in_new_position_priority"] = True
+        pending["priority_rank"] = 1
         h = build_handoff(r, pending_health(r))
         self.assertTrue(any("industry_priority_ineligible" in e for e in validate(r, h)))
 

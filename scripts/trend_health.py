@@ -322,7 +322,6 @@ def observation_file(registry, previous, history, observations):
     return {
         "schema_version": SCHEMA, "trade_date": day,
         "status": "FORMAL_AUXILIARY_NON_BINDING",
-        "disclaimer": "正式辅助研究指标；无趋势确认/降级/退出及个股买卖权限，不改变行业资格，用于保护提示、入选方向排序和跨行业比较。",
         "input_sources": {"formal_registry": "research/trend_registry.json",
                           "sector_audit": "data/research/sector_discovery_audit.json"},
         "parameters": {"relative_recent_max_pp": 0.75, "relative_deterioration_min_pp": 1.5,

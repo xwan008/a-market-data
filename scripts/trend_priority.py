@@ -120,11 +120,18 @@ def rank_selected(registry, health, sector):
 def ordered_selection(registry, observations=None):
     """Check rank and score arithmetic even for consumers without market files."""
     selected = _selected(registry)
-    if "priority_scores" not in registry:
-        # Already published snapshots retain their original order. New receipts
-        # always require a fresh score calculation against the bound audit.
-        return selected
-    scores = registry["priority_scores"]
+    if "priority_scores" in registry:
+        scores = registry["priority_scores"]
+        _verify_scores(registry, selected, scores, observations)
+        selected = _ordered(selected, scores)
+    if "priority_scores" in registry or any("priority_rank" in t for t in selected):
+        for rank, theme in enumerate(selected, 1):
+            if type(theme.get("priority_rank")) is not int or theme["priority_rank"] != rank:
+                raise ValueError("priority_rank_mismatch")
+    return selected
+
+
+def _verify_scores(registry, selected, scores, observations):
     if (not isinstance(scores, dict) or set(scores) != {t["episode_id"] for t in selected}
             or any(t.get("priority_rank") is not None for t in registry["trends"]
                    if t.get("in_new_position_priority") is not True)):
@@ -134,8 +141,3 @@ def ordered_selection(registry, observations=None):
             score = scores[theme["episode_id"]]
             if score != _score(score["factors"], observations[theme["trend_name"]]):
                 raise ValueError("priority_score_mismatch")
-    result = _ordered(selected, scores)
-    for rank, theme in enumerate(result, 1):
-        if type(theme.get("priority_rank")) is not int or theme["priority_rank"] != rank:
-            raise ValueError("priority_rank_mismatch")
-    return result
