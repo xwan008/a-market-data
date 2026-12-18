@@ -38,7 +38,8 @@ def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | Non
         from validate_trend_publication_pair import validate as pair_validate
     if registry is None:
         raise ValueError("registry_required_for_verified_handoff")
-    problems = pair_validate(registry, handoff, require_health=require_health)
+    problems = (pair_validate(registry, handoff, require_health=True) if require_health
+                else pair_validate(registry, handoff))
     if problems:
         raise ValueError("publication_pair_invalid:" + ";".join(problems))
     day, signals = handoff["trade_date"], handoff["signals"]
