@@ -155,12 +155,15 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(snap["theme_research_budget"]["scope"],
                          "supplemental_program_discovery_only")
 
-    def test_protocol_preserves_original_model_decision_priority(self):
+    def test_protocol_separates_model_selection_and_program_ranking(self):
         protocol = (Path(__file__).resolve().parents[1]
                     / "skill/TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
         self.assertIn("模型独立发现 → 有效三级行业连续复核 → 合并判断、校验发布", protocol)
-        self.assertIn("Python只负责客观行情计算和必要技术校验", protocol)
-        self.assertIn("不作为第二个趋势发现者", protocol)
+        self.assertIn("模型决定趋势和入选名单", protocol)
+        ranking = protocol.split("### 3.6 ", 1)[1].split("## 4.", 1)[0]
+        self.assertIn("`scripts/trend_priority.py` 只比较第3.3节已选方向", ranking)
+        self.assertIn("不删减或补入方向", ranking)
+        self.assertIn("`priority_rank` 与交接 `signals[].rank` 从1连续对应", ranking)
         self.assertIn("不排除模型已发现的方向", protocol)
         self.assertIn("crosscheck_shortlist", protocol)
         self.assertIn("既定沪深主板股票池", protocol)
@@ -168,7 +171,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("不包含创业板、科创板、北交所", protocol)
         self.assertIn("不足时披露缺口", protocol)
 
-    def test_canonical_skills_do_not_resurrect_pre_confirmed_stock_routing(self):
+    def test_stock_routing_requires_independent_industry_confirmation(self):
         root = Path(__file__).resolve().parents[1] / "skill"
         protocol = (root / "TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
         buy = (root / "TREND_BUY_CANONICAL.md").read_text(encoding="utf-8")
@@ -180,17 +183,18 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("D1/D2未确认则必须选择", protocol)
         self.assertIn("不再推进D3", protocol)
         self.assertIn("D3_NOT_CONFIRMED", protocol)
-        self.assertIn("候选与观察的三级行业不得进入股票handoff", protocol)
+        eligibility = protocol.split("### 3.3 ", 1)[1].split("### 3.4 ", 1)[0]
+        self.assertIn("每个入选方向只含合格行业", eligibility)
         self.assertIn("signals=[]", protocol)
         self.assertIn("market_environment_source", protocol)
         # Domain descriptions may name industries as examples; guard the
         # decision rule rather than matching forbidden words in general prose.
-        self.assertIn("只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`", protocol)
+        self.assertIn("合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计", eligibility)
         # The formal protocol has one durable industry lifecycle rule,
         # not launch-time patches or a second layer of display exceptions.
         self.assertIn("三级行业独立D1–D3", protocol)
         self.assertIn("**存量行业连续承接**", protocol)
-        self.assertIn("**handoff资格**", protocol)
+        self.assertIn("`in_new_position_priority`", eligibility)
         self.assertIn("期限内未确认行业按真实有效收盘推进剩余期限", protocol)
         self.assertIn("已确认行业不重新计时", protocol)
         self.assertIn("只读取 `active_industry_input.json` 作为模型研究输入", protocol)
@@ -203,7 +207,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("priority_exclusion_reason", protocol)
         self.assertIn("theme_market_state", protocol)
         self.assertIn("industry_display_names", protocol)
-        self.assertIn("父主题处于观察或候选，不妨碍其已确认子行业", protocol)
+        self.assertIn("父主题处于观察或候选时，其合格子行业仍可参与", eligibility)
         self.assertIn("冻结历史阶段、结论与日期", protocol)
         for obsolete in ("SW3_V1", "SW3_NOT_ACTIVATED",
                          "11月23日同日完全交接", "正式报告必须无缝展示",
@@ -211,7 +215,9 @@ class SectorDiscoveryTests(unittest.TestCase):
                          "11月24日18:30"):
             self.assertNotIn(obsolete, protocol)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", buy)
-        self.assertIn("CORE/DIRECT+趋势确认", routing)
+        self.assertIn("交接范围由[趋势榜主协议](TREND_REGISTRY_PROTOCOL.md)第3.3节确定", routing)
+        self.assertIn("scripts/validate_trend_publication_pair.py", routing)
+        self.assertIn("不以趋势榜名次或分数加权", buy)
         self.assertIn("不得通过人工alias", routing)
         self.assertIn("只接收同日期已确认且直接受益的申万三级行业", buy)
         self.assertIn("不读取旧买点榜", intraday)

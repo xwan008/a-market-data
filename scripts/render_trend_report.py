@@ -116,8 +116,7 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
                      trigger))
     parts = [heading, _table(["主题－核心三级行业", "保护状态", "较前次观察", "触发依据"], rows)]
     if not usable or missing:
-        parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用；不影响正式趋势榜发布。")
-    parts.append("独立辅助风险提示，不改变正式趋势状态、新仓资格或个股买卖条件。")
+        parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用。")
     return "\n\n".join(parts)
 
 
@@ -161,11 +160,20 @@ def render(registry, handoff, *, health_verified=False):
              _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
     if expired:
         parts += ["### 验证期限退出", _table(["主题－三级行业", "D阶段结论", "依据"], expired)]
-    priority = [(signal["rank"], signal["trend_name"],
-                 _priority_health(signal) if health_verified else "待评估",
-                 "、".join(signal["industry_names"])) for signal in handoff["signals"]]
+    scores = registry.get("priority_scores") if health_verified else None
+    headers = ["排名", "方向", "健康度", "交接行业"]
+    if scores:
+        headers.extend(["综合分", "健康扣分", "最终分"])
+    priority = []
+    for signal in handoff["signals"]:
+        label = _priority_health(signal) if health_verified else "待评估"
+        row = [signal["rank"], signal["trend_name"], label, "、".join(signal["industry_names"])]
+        if scores:
+            score = scores[signal["theme_health"]["episode_id"]]
+            row.extend([f"{score['base']:.2f}", str(score["health_penalty"]), f"{score['total']:.2f}"])
+        priority.append(row)
     parts += ["### 当期新仓优先榜",
-              _table(["排名", "方向", "健康度", "交接行业"], priority) if priority else "本轮无合格确认行业。"]
+              _table(headers, priority) if priority else "本轮无入选方向。"]
     return "\n\n".join(parts)
 
 
@@ -202,7 +210,7 @@ def export_research_bundle(registry_path, handoff_path, destination):
     (runtime / "trend_registry.json").write_bytes(registry_raw)
     (runtime / "trend_handoff.json").write_bytes(handoff_raw)
     for name in ("render_trend_report.py", "industry_lifecycle.py",
-                 "trend_research_boundary.py", "trend_registry.py", "trend_health.py",
+                 "trend_research_boundary.py", "trend_registry.py", "trend_health.py", "trend_priority.py",
                  "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
         shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
     (destination / "active_industry_input.json").write_text(

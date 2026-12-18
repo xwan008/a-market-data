@@ -2,7 +2,7 @@
 
 > **唯一业务规则入口**：每轮先完整读取本文件，不预设热门主题或名单。06:30执行第1.1节早间增量研究，不写正式账本；18:30执行第1.2节正式收盘研究。
 >
-> **正式研究三步**：模型独立发现 → 有效三级行业连续复核 → 合并判断、校验发布。首次独立发现必须先冻结，随后辅助查漏。Python只负责客观行情计算和必要技术校验，以及确定性生成工作集和报告，不作为第二个趋势发现者。
+> **正式研究三步**：模型独立发现 → 有效三级行业连续复核 → 合并判断、校验发布。首次独立发现必须先冻结，随后辅助查漏。模型决定趋势和入选名单。Python计算客观指标、核验数据、为入选方向排序，生成工作集、交接和报告。
 
 **研究范围**：沪深主板A股（沪市600/601/603/605；深市000/001/002/003），不包含创业板、科创板、北交所。全市场/全量扫描及相对全市场、中位收益均指当期既定主板池及有效申万三级映射；引用宽基、全A宏观统计或海外价格须另注明来源和口径。池外证券不算缺失；池内行情、日期、映射不足按质量Gate阻断。完整覆盖方可填`scan_audit.full_market_scan_completed=true`，在`scan_audit.notes`注明范围。
 
@@ -86,7 +86,7 @@
    **辅助覆盖补充**：冻结后还可读取`discovery_coverage_audit`等辅助结果，主动检查真实可得二级指数、三级结构分歧、抗跌但广度不足、逐日量价和独立商品/运价及供需线索。三级聚合只是二级代理，不能冒充指数；外部价格无可靠来源/截止时点则标未覆盖，不填造。提示覆盖全量行业，仅作为待核验研究线索；区分资料缺口、研究否决与容量延期。
    
    按第4节校验上一有效收盘配对文件、生成工作集，对`active_industries`逐项复核；有效跟踪及退出见第2节。
-3. **合并、校验、发布**：合并独立发现、辅助核验和连续复核，按第2节决定状态与期限，锁定主题与行业范围、优先顺序及账本，按第3.5节计算健康度，再生成交接，按第4节校验、发布、回读并报告。
+3. **合并、校验、发布**：合并独立发现、辅助核验和连续复核，按第2节决定状态与期限，锁定入选方向及其行业范围，按第3.5节计算健康度、第3.6节完成榜内排序，再生成交接，按第4节校验、发布、回读并报告。
 
 ### 1.3 当期发现方向的落选审计
 
@@ -164,17 +164,15 @@
 - `trend_state`（产业证据成熟度）、`lifecycle_status`（产业逻辑有效性）、`market_state`（观察/候选/确认）与`trend_basis`按第0节独立赋值；T标签不得直接决定市场状态、趋势强度、排名或交易资格。商品市场判断按第0.2节。
 - `industry_codes`、`industry_names`记录已核验的申万三级行业身份及名称；必须验证主营业务和实际受益关系，不得以概念相关性冒充真实行业归属。
 
-- `in_new_position_priority`表示主题容器已被优先选中且包含至少一个合格交接行业，不代表其余行业已确认；具体资格见下方。
-
 **`industry_assessments`是唯一行业级身份与受益门槛**：每条候选或确认主题必须覆盖本主题每个`industry_code/name`，包含`benefit_level`（`CORE`/`DIRECT`/`RELATED`/`UNVERIFIED`）、独立`market_state`、有效行业当轮`evidence_trade_date`、可追溯`benefit_reason`与`market_reason`；只有`CORE/DIRECT`能被评为已确认受益行业，`RELATED/UNVERIFIED`可保留观察或候选但不得混入股票handoff。第一次发现的观察可只保留未核实行业映射，不强行填直接受益。
 
 **三级行业独立D1–D3**：`industry_assessments[]`的`industry_lifecycle.episodes[]`仅保留本轮独立episode，身份为`industry_code#trigger_trade_date`；同一SW3跨主题市场状态及历史一致，受益级别可不同。新episode记录`trigger_trade_date`、`initial_discovery_basis`、`trigger_evidence`、不可改写的`state_history[]`、`d123_stage`（D1/D2/D3）、`d123_decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`d123_decision_trade_date`。按第2.2节冻结确认结果和结论日，独立复核实时市场状态。首次确认的`confirmation_evidence`须同一行业代码、当日可得SUPPORT，含`MARKET_STRUCTURE`（STRUCTURAL/CRITICAL）、`MARKET_BREADTH`、`RELATIVE_STRENGTH`等；程序校验结构、来源、日期，模型核实事实。小样本同标准，不要求各三级同步上涨。
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**handoff资格**：只路由当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT`且已有独立确认审计的三级行业。父主题处于观察或候选，不妨碍其已确认子行业具备入选资格，不自动给优先名次；通常选0—3个优先研究方向，合格未选以`priority_exclusion_reason`说明。无合格行业则`in_new_position_priority=false`且无该主题信号。候选与观察的三级行业不得进入股票handoff。程序按模型在Registry中明确的优先选择及主题顺序生成handoff；按`scripts/validate_trend_publication_pair.py`的正式契约输出主题名、原顺序`industry_codes/names`，`industry_display_names`为「主题 - 三级行业」，`industry_lifecycles`传递真实行业D阶段、判定、episode身份；`market_state`为已路由子行业确认，`theme_market_state`为父主题状态。主题D3未确认但有已审计确认子行业，可仅作研究容器存续；最后一个确认子行业不再有效时按D3退出规则处理。
+**交接资格与入选范围**：模型按研究顺序在 Registry 草案中列出主题，从至少有一个合格行业的主题中选出0—3个方向，填写 `in_new_position_priority`，说明入选依据。合格未选须填写 `priority_exclusion_reason`。合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。父主题处于观察或候选时，其合格子行业仍可参与。主题D3未确认但有已审计确认子行业时，可仅作研究容器存续，最后一个确认子行业失效时按D3退出规则处理。
 
-`research/trend_handoff.json` 是独立的下游交接文件；模型提交唯一Registry草案，组装程序按已锁定的方向、排序、行业范围及第3.5节观察结果生成交接。
+**交接内容**：程序按第3.6节名次生成 `research/trend_handoff.json`。每个入选方向只含合格行业，按原序输出 `industry_codes/names`，`industry_display_names` 为「主题 - 三级行业」，`industry_lifecycles` 传递行业D阶段、判定及周期身份。`market_state` 对应已确认子行业，`theme_market_state` 对应父主题。
 
 ### 3.4 数据校验与事实判断的责任边界
 
@@ -188,12 +186,28 @@
 
 ### 3.5 趋势健康度与保护状态
 
-1. 18:30 收盘研究锁定主题、行业、优先顺序并通过迁移校验后，`scripts/trend_research_boundary.py` 先调用 `scripts/trend_health.py`，再生成行业交接。健康度用于保护提示和买点榜跨行业比较，不改变趋势确认、产业等级、D1–D3、行业次序、交接资格或盘中决策。06:30 只引用上一有效收盘的结果并注明日期。
+1. 18:30 迁移校验通过后，`scripts/trend_research_boundary.py` 调用 `scripts/trend_health.py` 计算同轮观察。06:30 引用上一有效收盘的结果并注明日期。
 2. 使用当轮已核验的 Registry、同日 `data/research/sector_discovery_audit.json` 和截至参考日的历史记录。最近四个实际交易日按本轮已确认的核心行业集合比较。正式健康度历史必须与上一正式账本同日，文件缺失、损坏、日期错配或末次观察与最新结果不一致均停止发布，禁止重置历史。历史文件完整时，窗口中缺失的行情日只从对应交易日已冻结的同口径申万三级行业快照恢复。同日修订替换当日观察，仅与同一趋势周期的上一次观察比较，任一端待评估则变化不可比较。不重复累计，不回填历史判断。
 3. 仅评估已确认且以 A 股为第一锚的主题。历史不足标待积累，核心覆盖不全、商品第一锚、主题未确认或当期辅助行情不可用标未评估。上述情形均为待评估，变化不可比较，须写明原因。子行业独立确认仍可交接，不借用其他主题、外围行业或旧状态。上游正式数据质量及迁移校验照常执行。
 4. **指标及四档状态**：由`scripts/trend_health.py`计算最近/此前各2日相对强弱、3日动能变化、3/5日广度收缩和当日强分歧。`health`/`health_rank`用于保护状态计算及前次观察比较；新仓优先榜展示`health`，独立保护表展示`protection_status`、`protection_color`、`protection_reason`。持有：无触发，保持原风险计划；警戒：单维衰减或相对弱势伴广度收缩，核验承接；防御：多维衰减或结构弱化，停止追高、复核保护位；退出：仅核心三级3/5日中位收益均负、当日相对市场负且当日广度≤25%、3日≤35%，优先核查既定退出条件。高风险不直接映射退出；缺完整支撑位及个人计划，不作个股卖出指令。脚本1.5、2百分点、25个百分点、35%等阈值未样本外验证，谨慎解释误报、普通回调和共振。
 5. `research/trend_health.json` 滚动保留最近4个交易日的行业行情和最近5个交易日的完整观察，均含当日。对仍在跟踪的趋势周期，若当日之前的最近一次观察已移出完整窗口且已评估，`comparison_by_episode` 按 `episode_id` 仅保存该次日期、健康度等级和保护等级，用于跨日比较和同日修订。上次观察为待评估时，不沿用更早的等级。周期结束后清除对应的补充记录，新周期独立比较。
 6. 对每个交接主题，`research/trend_handoff.json` 的 `signals[].theme_health` 直接携带同一结果的 `episode_id`、`confirmed_core_industry_codes`、`status`、`health`、`protection_status`、`protection_change_vs_previous_observation` 和 `reason`。主题未确认时附待评估原因。只有已评估且在确认核心范围内的行业可用主题保护状态。未知状态如实交接，日期、主题、样本或结果错配则阻断发布。
+
+### 3.6 当期新仓优先榜排序
+
+`scripts/trend_priority.py` 只比较第3.3节已选方向。每个方向只取本轮实际交接的三级行业，逐行业计算以下五项百分制指标，再逐项取方向内中位数。百分位参照当日行业行情中 `sample_quality=OK` 且计算窗口完整的三级行业，同值计半。参照行业不参与递补。
+
+| 指标 | 权重 | 计算口径 |
+|---|---:|---|
+| 趋势结构 | 30% | 3日、5日涨幅中位数各自的市场百分位取均值 |
+| 相对强度 | 25% | 近3日相对市场中位数的日超额均值取市场百分位 |
+| 上涨广度 | 20% | 3日、5日上涨比例取均值并乘100 |
+| 量价配合 | 15% | 每日涨幅中位数乘以当日相对前20日的量比中位数（上限2倍），近3日均值取市场百分位。仅作量价代理 |
+| 产业驱动与受益 | 10% | 持续驱动或商品供给50分、事件25分、未核实0分，加核心受益50分或直接受益25分。沿用当轮证据，不按T等级计分 |
+
+综合分为五项加权和。按第3.5节同轮主题健康度扣一次分，放缓扣5分、衰减扣10分、高风险扣15分，正常及待评估不扣分。保护状态不参与计分。按未舍入的最终分从高到低排列，同分保留草案中的主题先后。分数仅决定顺序，不设最低分，不删减或补入方向，空榜照常交接。权重和扣分为研究参数，尚未通过独立样本外验证。
+
+程序保留 `trends[]` 原序和健康度观察顺序，以 `episode_id` 在账本顶层 `priority_scores` 记录分项、综合分、扣分和最终分。入选主题的 `priority_rank` 与交接 `signals[].rank` 从1连续对应。分数与名次由程序逐轮生成，模型不填。缺少必要行情、参照样本为空、身份或名次不一致时阻断发布。
 
 ## 4. 正式发布、校验与报告
 
@@ -207,7 +221,7 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含最终优先选择及顺序）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。由程序组装 Registry，迁移校验通过后按第3.5节计算健康度，再生成 Handoff 并联合核验三份文件。**两项校验均须PASS**，不得以旧文件校验结果替代。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。在仓库根目录执行，草案及输出使用本轮独立的临时目录。
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含入选名单及行业范围）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。组装程序按第1.2节执行。联合校验按来源 SHA 绑定的当日行情复算得分及名次。两项校验均须 PASS。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。在仓库根目录执行，草案及输出使用本轮独立的临时目录。
 
 ~~~bash
 set -eu
@@ -238,29 +252,27 @@ python scripts/validate_trend_publication_pair.py \
 
 仅完整覆盖方可填`scan_audit.full_market_scan_completed=true`并说明范围。结构退出缺反证、期限退出缺终局审计、漏审、数据不足或任一Gate失败均不得发布；正式配对须交易日、资格、排名、映射一致，失败如实报告。
 
-**空交接**：有效`trend_handoff.json#signals=[]`是成功的无合格确认行业，报告`NO_ELIGIBLE_CONFIRMED_TREND`；当天不启动正式Top5研究，不写新`trend_buy_formal_result.json`或`trend_buy_handoff.json`，不以旧名单/观察/候选凑榜。与有合格信号但公司数据质量错误的阻断区别处理。
+**空交接**：无入选方向时发布 `signals=[]`，买点榜按[买点榜主协议](TREND_BUY_CANONICAL.md)第2节处理。
 
 中文报告的正式表格及独立「趋势保护状态」栏目由 `scripts/render_trend_report.py` 确定性生成：18:30 在三份正式文件成功提交并回读后执行下列命令；06:30使用上一有效收盘配对文件及经核验的对应保护结果，隔夜研究另述增量证据。
 
 ~~~bash
-python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --handoff /tmp/proposed_handoff.json --health /tmp/proposed_health.json --health-verified
+python scripts/render_trend_report.py --registry "$RUN_DIR/proposed_registry.json" --handoff "$RUN_DIR/proposed_handoff.json" --health "$RUN_DIR/proposed_health.json" --health-verified
 ~~~
 
 仅在同一发布的三份文件通过联合校验和回读时使用`--health-verified`，同日期不足为证。不可用则省略`--health`和`--health-verified`，传`--health-unavailable-reason`，正式表格照常生成，健康度和保护状态均标待评估。
 
 直接采用程序全部栏目（含期限退出及独立保护表），不重组、删行业或改D阶段、状态、交接排序、健康度、保护结果。确认阶段与当前状态分列。
 
-- 「当期新仓优先榜」按交接顺序每个方向一行，列为排名、方向、健康度、交接行业。健康度取同轮核验的 `theme_health.health`，按正常、放缓、衰减、高风险展示，仅将“正常/未触发”简写为“正常”。未评估显示“待评估”。只覆盖已确认核心行业，部分覆盖时注明适用行业，其余待评估。
+- 「当期新仓优先榜」按交接顺序展示排名、方向、健康度和交接行业，每个方向一行。核验通过后展示同轮综合分、健康扣分和最终分，综合分和最终分保留两位小数。健康度取 `theme_health.health`，“正常/未触发”简写为“正常”，未评估显示“待评估”。部分覆盖时注明适用行业，其余待评估。
 - 独立「趋势保护状态」表覆盖全部已确认主题，包括未入新仓榜的方向。不得用保护状态代替健康度，或另写健康度辅助检查摘要。
 - 表外研究说明仅涵盖新发现、存量变化、产业事实、反证、商品第一锚、证据缺口和趋势风险。
 
 重大事件只融入实质相关板块结论和风险，说明名称、预计时间、影响、待验证事项；无相关事件则省略，不另建榜单。
 
-19:00趋势买点榜、行情生产任务、盘中监测、持仓和趋势验证保持各自独立业务流程。买点榜读取本轮已通过校验的正式 handoff，交接资格按第3.3节，健康度使用范围按第3.5节。
-
 ### 4.1 同一交易日正式修订与纠错
 
-**同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；同样只提供按本节修订契约生成的完整Registry草案，按第3.5节重算当日观察，按第4节重新生成、校验和原子发布三份文件。
+**同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；同样只提供按本节修订契约生成的完整Registry草案，按第3.5、3.6节重算当日观察和榜内名次，按第4节重新生成、校验和原子发布三份文件。
 
 此模式在发布Gate中使用`scan_audit.same_day_revisions[]`保留每次修订的源Registry blob SHA、原生成时刻、真实修订时刻、具体修订原因及有来源的当日证据；沿用当日首次发布的`state_migration_gate`、独立发现冻结时点、episode身份及此前state_history，不擦除或伪造18:30首次发布历史。当天纠正已有状态时增加同日修订事件，但**不把它冒称为另一个交易日的D2/D3复核**。
 
@@ -284,6 +296,5 @@ python scripts/render_trend_report.py --registry /tmp/proposed_registry.json --h
 **18:30｜正式收盘研究与发布**
 - [ ] 第1.2/1.3节：完整扫描、冻结独立发现、辅助查漏、连续复核、落选审计。
 - [ ] 第2节：迁移及D1–D3、退出、历史连续性。
-- [ ] 第3节：字段、行业一致性、交接资格与优先选择（含合法空信号）。
-- [ ] 第3.5节：迁移校验通过后计算健康度及保护状态，生成带有本轮观察的交接。
+- [ ] 第3节：行业资格与入选范围、同轮健康度和保护状态、榜内评分与交接名次（含空榜）。
 - [ ] 第4/4.1节：联合校验、三文件原子提交、READBACK、新仓优先榜健康度列与独立保护表。同日修订按专节，失败如实报告。

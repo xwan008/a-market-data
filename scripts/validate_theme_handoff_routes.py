@@ -32,9 +32,6 @@ def routes_by_industry(signals):
 
 def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | None = None,
                        *, require_health=True) -> dict:
-    if handoff.get("schema_version") != 1 or handoff.get("result_kind") != "a_share_trend_handoff":
-        raise ValueError("invalid_original_handoff_contract")
-    day = handoff.get("trade_date")
     if __package__:
         from .validate_trend_publication_pair import validate as pair_validate
     else:
@@ -45,43 +42,26 @@ def check_theme_routes(handoff: dict, low_risk_index: dict, registry: dict | Non
                 else pair_validate(registry, handoff))
     if problems:
         raise ValueError("publication_pair_invalid:" + ";".join(problems))
-    if handoff.get("signals") == []:
+    day, signals = handoff["trade_date"], handoff["signals"]
+    if not signals:
         return {
             "status": "NO_ELIGIBLE_CONFIRMED_TREND",
             "trade_date": day, "theme_count": 0, "unique_industry_count": 0,
             "total_company_memberships_across_themes": 0, "identity_only": True,
         }
-    if not day or low_risk_index.get("trade_date") != day:
+    if low_risk_index.get("trade_date") != day:
         raise ValueError("handoff_low_risk_trade_date_mismatch")
     if (low_risk_index.get("validation") or {}).get("status") != "passed":
         raise ValueError("low_risk_index_validation_not_passed")
     industries = low_risk_index.get("industries")
     if not isinstance(industries, dict):
         raise ValueError("missing_low_risk_industries")
-    signals = handoff.get("signals")
-    if not isinstance(signals, list):
-        raise ValueError("missing_handoff_signals")
-    if [x.get("rank") for x in signals] != list(range(1, len(signals) + 1)):
-        raise ValueError("invalid_handoff_priority_order")
-    if len({x.get("trend_name") for x in signals}) != len(signals):
-        raise ValueError("duplicate_theme_identity")
-    if registry is not None:
-        if (registry.get("trade_date") != day or registry.get("status") != "COMPLETE"
-                or registry.get("result_kind") != "a_share_trend_registry"):
-            raise ValueError("registry_baseline_not_same_day_complete")
-        priority = sorted((t for t in registry.get("trends", [])
-                           if t.get("in_new_position_priority") is True),
-                          key=lambda t: t.get("priority_rank", 9999))
-        if [t.get("trend_name") for t in priority] != [s.get("trend_name") for s in signals]:
-            raise ValueError("handoff_registry_priority_mismatch")
     routed, total_company_memberships = set(), 0
     for signal in signals:
         if not signal.get("trend_name") or signal.get("mapping_status") != "resolved":
             raise ValueError("theme_route_not_resolved")
         codes, names = signal.get("industry_codes"), signal.get("industry_names")
-        if not isinstance(codes, list) or not codes or not isinstance(names, list):
-            raise ValueError("theme_routes_missing")
-        if len(codes) != len(names) or len(codes) != len(set(codes)):
+        if len(codes) != len(set(codes)):
             raise ValueError("theme_route_identity_mismatch_or_duplicate")
         for code, name in zip(codes, names):
             if not isinstance(code, str) or not SW_LEVEL3.fullmatch(code):

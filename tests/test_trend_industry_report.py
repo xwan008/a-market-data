@@ -48,6 +48,20 @@ def pending_health(registry):
     return observation_file(registry, {}, [], rows)
 
 
+def priority_audit():
+    """Controlled three-session reference for the archived Dec 8 decisions."""
+    dates = ["2026-12-04", "2026-12-07", "2026-12-08"]
+    series = [dict(trade_date=d, relative_1d_vs_market_median_pct=1, median_1d_pct=1,
+                   median_volume_ratio_vs_prior_20d=1) for d in dates]
+    rows = [dict(id="industry:" + code, kind="industry", sample_quality="OK",
+                 daily_structure={"series": copy.deepcopy(series)}, usable_count=6,
+                 relative_1d_vs_market_median_pct=1, median_1d_pct=1, advance_ratio=.5,
+                 median_3d_pct=2, median_5d_pct=3, breadth_3d=.5, breadth_5d=.5)
+            for code in ("S340501", "S370403")]
+    return dict(trade_date=dates[-1], scan_scope="MAPPED_SW_LEVEL3_ONLY",
+                market_median_return_1d_pct=0, sectors=rows, industry_count=len(rows))
+
+
 def without_empty_audits(record):
     """Independent comparison oracle for the two optional, empty audit slots."""
     result = copy.deepcopy(record)
@@ -85,7 +99,7 @@ class PriorityReportTests(unittest.TestCase):
         self.assertIn("🟡 警戒", protection)
         self.assertNotIn("健康度辅助检查", report)
 
-    def test_all_assessed_labels_preserve_handoff_order(self):
+    def test_report_displays_each_assessed_label_in_published_order(self):
         for value, display in (("正常/未触发", "🟢 正常"), ("放缓", "🟡 放缓"),
                                ("衰减", "🟠 衰减"), ("高风险", "🔴 高风险")):
             with self.subTest(health=value):
@@ -121,7 +135,7 @@ class PriorityReportTests(unittest.TestCase):
         first["priority_exclusion_reason"] = second["priority_exclusion_reason"]
         empty = build_handoff(self.registry, self.health)
         report = render_report(self.registry, empty, self.health, True)
-        self.assertIn("本轮无合格确认行业。", report)
+        self.assertIn("本轮无入选方向。", report)
         self.assertIn("🟡 警戒", report)
 
 
@@ -205,6 +219,14 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
             self.assertEqual(migration_gate(previous, revised, sha), [])
             self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
+            # A revision draft may omit all program-owned ranks. No extra
+            # revision event is required for a theme whose only change is rank.
+            unranked = copy.deepcopy(revised)
+            for t in unranked["trends"]:
+                t.pop("priority_rank", None)
+            self.assertEqual(migration_gate(previous, unranked, sha), [])
+            unranked["trends"][1]["in_new_position_priority"] = False
+            self.assertTrue(migration_gate(previous, unranked, sha))
         self.assertEqual(publication_handoff_bytes(build_handoff(canonical_registry(revised), health), handoff_raw),
                          handoff_raw)
 
@@ -343,11 +365,13 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             health_output = Path(temp) / "health.json"
             seed = Path(temp) / "previous-health.json"
             seed.write_text(json.dumps(pending_health(previous)))
+            audit = Path(temp) / "sector.json"
+            audit.write_text(json.dumps(priority_audit()))
             draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
             command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
                        "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),
                        "--previous-blob-sha", sha, "--draft", str(draft_path),
-                       "--previous-health", str(seed),
+                       "--previous-health", str(seed), "--sector-audit", str(audit),
                        "--health-output", str(health_output),
                        "--output", str(output), "--handoff-output", str(handoff_output)]
             result = subprocess.run(command, cwd=root, capture_output=True, text=True)
@@ -378,7 +402,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             # December 8 research projection applies the authorized cleanup.
             self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
             self.assertEqual(assembled["trends"], without_empty_audits(original)["trends"])
-            self.assertTrue(render(assembled, handoff))
+            self.assertTrue(render(assembled, generated_handoff))
             self.assertEqual(migration_gate(previous, assembled, sha), [])
             # Current independent gate must reject silent active-theme removal,
             # rewritten evidence history and forged expiry receipts.
