@@ -33,8 +33,7 @@ trend_handoff
 
 - handoff 行业映射成功，且 materialized index 明确 company_count == 0：
   `NO_UNIVERSE_MEMBER`（正式路由阻断；不得视为合法零信号或预筛后的空候选组）
-- 行业有公司但后续全部被公司级硬过滤：
-  `NO_ELIGIBLE_COMPANY`
+- 行业有公司但预筛后无合格候选时，空组及原因统一按[买点榜主协议](TREND_BUY_CANONICAL.md)第5节第2项记录。
 - 本轮handoff提供的三级行业代码无法与同日正式Registry及有效index共同核验（包括代码缺失于有效index）时：
   `ROUTING_UNRESOLVED`（数据错误，必须BLOCK；**不得通过人工alias、名称猜测或外围概念代码绕过确认/受益Gate**）
 
