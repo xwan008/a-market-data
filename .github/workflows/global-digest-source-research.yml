@@ -331,6 +331,17 @@ jobs:
           print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'hotlist':len(d['domestic_topic_candidates']),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
           assert rows and d['material_coverage']['with_text']>0, 'NO_LIVE_SHORT_MATERIAL'
           PY
+      - name: Check cross-year customs sources (PR only)
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import datetime as dt
+          from global_digest_source_probe import customs_jobs,run_one
+          for name,fn,url in customs_jobs(dt.date(2026,12,25)):
+              row=run_one(name,fn,url)
+              data=row.get("data",{})
+              print("CUSTOMS_LIVE",name,row["status"],data.get("count"),row.get("errors"))
+              assert row["status"]=="PROBE_OK" and data["count"]>0
+          PY
       - name: Clean local test data
         if: always()
         run: rm -f "$RUNNER_TEMP/global_digest_probe.json" "$RUNNER_TEMP/global_digest_snapshot.json" "$RUNNER_TEMP/global_digest_handoff.json"
