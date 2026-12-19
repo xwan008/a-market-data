@@ -230,6 +230,7 @@ def normalize(probe, cutoff, expected_dates=None):
         data=row.get("data") or {}
         if row["status"]!="PROBE_OK":
             continue
+        timed_start, dated_start = len(upcoming), len(dated_only)
         try:
             if row["name"]=="nbs_annual_schedule":
                 for e in data["events"]:
@@ -237,12 +238,14 @@ def normalize(probe, cutoff, expected_dates=None):
                     upcoming.append({"title":e["title"],"beijing_at":t.astimezone(BJ).isoformat(),
                                      "region":"China","source_url":data["source_url"],
                                      "observed_at":row["observed_at"],"schedule_kind":"published_preliminary_plan"})
-            elif row["name"]=="customs_annual_schedule":
+            elif row["name"]=="customs_annual_schedule" or row["name"].startswith("customs_annual_schedule_"):
                 for e in data["events"]:
                     d=dt.date.fromisoformat(e["beijing_date"])
+                    if d.year != data["year"]:
+                        raise ValueError("CUSTOMS_YEAR_IDENTITY")
                     dated_only.append({"title":e["title"],"beijing_date":d.isoformat(),"region":"China",
-                                       "source_url":data["source_url"],"official_announcement_url":data["official_announcement_url"],
-                                       "observed_at":row["observed_at"],"schedule_kind":"reprinted_annual_calendar",
+                                       "source_url":data["source_url"],"official_announcement_url":data.get("official_announcement_url"),
+                                       "observed_at":row["observed_at"],"schedule_kind":data["schedule_kind"],
                                        "time_precision":"date"})
             elif row["name"]=="fed_meeting_calendar":
                 for e in data["events"]:
@@ -271,11 +274,12 @@ def normalize(probe, cutoff, expected_dates=None):
                     upcoming.append({"title":title,"beijing_at":local.astimezone(BJ).isoformat(),
                                      "region":"US","source_url":data["source_url"],
                                      "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
-        except (ValueError,TypeError,KeyError) as exc:
+        except (ValueError,TypeError,KeyError,IndexError,AttributeError,OverflowError) as exc:
+            row["status"]="PARSE_FAILED"
             schedule_errors.append({"source":row["name"],"reason":str(exc)[:100]})
-            # No partial rows from a structurally failed calendar.
-            upcoming=[e for e in upcoming if e["source_url"]!=data.get("source_url")]
-            dated_only=[e for e in dated_only if e["source_url"]!=data.get("source_url")]
+            # Roll back only this source, even if another period shares its URL.
+            del upcoming[timed_start:]
+            del dated_only[dated_start:]
     cutoff_local=cutoff.astimezone(BJ)
     until=cutoff_local+dt.timedelta(days=7)
     upcoming=sorted([e for e in upcoming if cutoff_local<stamp(e["beijing_at"])<=until],

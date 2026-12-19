@@ -1,11 +1,16 @@
 """Regression tests for bounded RSS material and the single digest handoff."""
+import datetime as dt
+import hashlib
 import json
 import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import global_digest_source_probe as probe
+from global_digest_snapshot_research import normalize, stamp
 from global_digest_research_material import MAX_CHARS, material
 from global_digest_source_probe import parse_rss_candidates
 from global_digest_model_handoff import build, limit_huxiu
@@ -155,6 +160,92 @@ class ResearchMaterialTests(unittest.TestCase):
         self.assertEqual(out["research_budget"]["status"],"TITLE_BUDGET_EXCEEDED")
         self.assertIsNone(out["research_view"])
         self.assertEqual(len(out["current_window_feed_candidates"]),300)
+
+class CalendarTests(unittest.TestCase):
+    def handoff(self, cut, entries):
+        results = [dict(name=name, status=status, source="fixture", data=data,
+                        started_at=cut, finished_at=cut) for name, status, data in entries]
+        snapshot = normalize(dict(schema_version=3, results=results, started_at=cut, finished_at=cut),
+                             stamp(cut))
+        result = build(snapshot)
+        self.assertEqual(result["calendar_source_status"], result["research_view"]["calendar_status"])
+        return snapshot, result["research_view"]
+
+    def test_failed_parse_is_not_an_empty_calendar(self):
+        # A bad second row invalidates only its own source, even on a shared URL.
+        shared = "https://example.test/calendar"
+        valid = dict(source_url=shared, events=[dict(title="Release", beijing_at="2026-12-13T09:00:00+08:00")])
+        bls = dict(month="2026-12", source_url=shared, sample=[
+            "Monday, December 14, 2026 10:00 AM Good",
+            "Monday, December 15, 2026 10:00 AM Bad weekday"])
+        name = "bls_official_mirror_2026_12"
+        snapshot, view = self.handoff(CUT, [("nbs_annual_schedule","PROBE_OK",valid),
+                                            (name,"PROBE_OK",bls), ("fed_meeting_calendar","PROBE_FAILED",{})])
+        self.assertEqual(snapshot["schedule_parse_errors"], [{"source":name,"reason":"BLS_WEEKDAY_MISMATCH"}])
+        self.assertEqual(view["calendar_status"], {name:"PARSE_FAILED","nbs_annual_schedule":"PROBE_OK",
+                                                   "fed_meeting_calendar":"PROBE_FAILED"})
+        self.assertEqual([e[0] for e in view["calendar"]], ["Release"])
+        bls["sample"] = ["Monday, December 28, 2026 10:00 AM Outside window"]
+        _, view = self.handoff(CUT, [(name,"PROBE_OK",bls)])
+        self.assertEqual(view["calendar_status"][name], "PROBE_OK")
+        self.assertFalse(view["calendar"])
+
+    def test_customs_year_boundary_and_partial_failure(self):
+        day = dt.date(2026,12,25)
+        self.assertEqual(len(list(probe.customs_jobs(day-dt.timedelta(days=1)))), 1)
+        jobs = list(probe.customs_jobs(day))
+        current, following = "customs_annual_schedule", "customs_annual_schedule_2027"
+        self.assertEqual([j[0] for j in jobs], [current, following])
+        with patch.object(probe, "customs_calendar", side_effect=lambda year: year):
+            self.assertEqual([fn() for _,fn,_ in jobs], [2026,2027])
+            self.assertEqual([fn() for _,fn,_ in probe.customs_jobs(dt.date(2027,1,1))], [2027])
+        def schedule(year, dates):
+            return dict(year=year, source_url=probe.customs_source(year), schedule_kind="reprinted_annual_calendar",
+                        events=[dict(title="Test", beijing_date=d) for d in dates])
+        dec = (current, "PROBE_OK", schedule(2026, ["2026-12-31"]))
+        jan = (following, "PROBE_OK", schedule(2027, ["2027-01-01","2027-01-02"]))
+        cut = "2026-12-24T23:41:00+00:00"
+        for entries, expected in [([dec,jan], ["2026-12-31","2027-01-01"]),
+                                  ([dec,(following,"PROBE_FAILED",{})], ["2026-12-31"]),
+                                  ([(current,"PROBE_FAILED",{}),jan], ["2027-01-01"])]:
+            _, view = self.handoff(cut, entries)
+            self.assertEqual([row[6]["beijing_date"] for row in view["calendar"]], expected)
+            self.assertTrue(all(row[1] is None for row in view["calendar"]))
+            self.assertEqual(view["calendar_status"], {name:status for name,status,_ in entries})
+
+    def test_reprinted_calendar_is_bound_to_the_verified_image(self):
+        digest, rows = probe.CUSTOMS_IMAGE_TABLES[2027]
+        self.assertEqual(len(digest), 64)
+        with patch.object(probe,"get",return_value=(b"changed","image/jpeg")):
+            with self.assertRaisesRegex(ValueError,"CUSTOMS_IMAGE_CHANGED"):
+                probe.customs_calendar(2027)
+            fixture = (hashlib.sha256(b"changed").hexdigest(),rows)
+            with patch.dict(probe.CUSTOMS_IMAGE_TABLES, {2027:fixture}):
+                data = probe.customs_calendar(2027)
+        self.assertEqual(len(data["events"]), 34)
+        self.assertEqual(data["schedule_kind"], "reprinted_annual_calendar")
+        self.assertFalse(any(e["beijing_date"].startswith("2027-02") for e in data["events"]))
+        _, view = self.handoff("2027-01-07T11:40:00+00:00", [("customs_annual_schedule","PROBE_OK",data)])
+        self.assertEqual(len(view["calendar"]),1)
+        self.assertEqual(view["calendar"][0][6]["beijing_date"],"2027-01-14")
+        self.assertIsNone(view["calendar"][0][1])
+
+    def test_word_calendar_identity_and_complete_table(self):
+        rows = [probe.CUSTOMS_HEADER] + [[f"{m}月","","","",""] for m in range(1,13)]
+        rows[1][1] = "1日 星期六"
+        def doc(year, rows):
+            table = "".join("\x07".join(row)+"\x07\x07" for row in rows)
+            return bytes.fromhex("d0cf11e0a1b11ae1") + (f"{year}年中国海关统计数据公布时间表\r"+table).encode("utf-16le")
+        with patch.object(probe,"get",return_value=(doc(2028,rows),"application/msword")):
+            result = probe.customs_calendar(2028)
+        self.assertEqual(result["events"], [dict(title="中国海关统计快讯",beijing_date="2028-01-01",time_precision="date")])
+        self.assertIn("/2027/12/2028", result["source_url"])
+        for raw in (doc(2027,rows), doc(2028,rows[:-1]), doc(2028,rows+rows)):
+            with self.assertRaises(ValueError):
+                probe.customs_events(probe.customs_doc_rows(raw,2028),2028)
+        rows[1][1] = "1日星期一"
+        with self.assertRaisesRegex(ValueError,"WEEKDAY_MISMATCH"):
+            probe.customs_events(probe.customs_doc_rows(doc(2028,rows),2028),2028)
 
 if __name__=="__main__":
     unittest.main()
