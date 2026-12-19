@@ -63,7 +63,7 @@ class LiveTests(unittest.TestCase):
 
     def assess(self, data):
         self.events.append("analysis")
-        self.assertFalse(list(self.tmp.glob("*.json")))
+        self.assertFalse((self.tmp / (data["round_id"] + ".json")).exists())
         self.assertEqual(data["observations"][SYM]["quote"]["price"], 10)
         self.now += dt.timedelta(minutes=7)
         return {"round_id": data["round_id"], "checks": {SYM: {"price": [9.75, 10.25]}},
@@ -295,6 +295,40 @@ class LiveTests(unittest.TestCase):
                 live.run(self.assess, archive=self.tmp, planned_slot=slot)
         self.positions.assert_not_called()
         self.assertFalse(self.events)
+
+    def test_failed_baseline_keeps_only_confirmed_positions_for_both_requests(self):
+        self.positions.return_value = {"symbols": [SYM], "complete": True}
+        def assess(request):
+            self.assertEqual(request["baseline_status"], "failed")
+            self.assertEqual(request["confirmed_holdings"], [SYM])
+            self.assertEqual(list(request["observations"]), [SYM])
+            return self.assess(request)
+        with patch.object(c, "baseline", side_effect=ValueError("BASELINE_SECTOR_DATE")) as roster:
+            result = live.run(assess, archive=self.tmp)
+        self.assertIn("BASELINE_SECTOR_DATE", result["baseline_error"])
+        self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
+        self.assertEqual(self.events, [("quote", 37), ("minute", 37), "analysis",
+                                       ("quote", 44), ("minute", 44)])
+        roster.assert_called_once()
+        self.positions.assert_called_once()
+
+    def test_fixed_roster_fresh_round_ignores_existing_archive_and_freezes_once(self):
+        previous = self.tmp / "prior.json"
+        previous.write_text('{"price":99}')
+        self.prices[44] = 10.3
+        with patch.object(c, "baseline", return_value={"symbols": [SYM]}) as roster:
+            result = live.run(self.entry_draft, archive=self.tmp)
+        review = result["reviews"][SYM]
+        self.assertEqual(review["frozen_entry"]["high"], 10.25)
+        self.assertEqual(review["entry_price_status"], "ABOVE_RANGE")
+        self.assertEqual(review["latest"]["quote"]["price"], 10.3)
+        self.assertEqual(review["status"], "REASSESS")
+        self.assertLessEqual(result["before_timing"]["finished_at"], result["frozen_at"])
+        self.assertLessEqual(result["frozen_at"], result["after_timing"]["started_at"])
+        self.assertEqual(previous.read_text(), '{"price":99}')
+        self.assertTrue((self.tmp / (result["round_id"] + ".json")).exists())
+        roster.assert_called_once()
+        self.positions.assert_called_once()
 
     def test_empty_roster_requires_both_sources(self):
         with patch.object(c, "baseline", return_value={"symbols": []}):

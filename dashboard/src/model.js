@@ -4,99 +4,6 @@ export const fixed = (value,digits=2) => typeof value === 'number' && Number.isF
 export const shanghaiDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 export const fmtTime = value => { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date); };
 export const pct = number => typeof number === 'number' && Number.isFinite(number) ? `${number > 0 ? '+' : ''}${fixed(number)}%` : '—';
-// Current formal research envelope only. UI observations are not live execution prices.
-const FOCUS_SLOTS=['0937','1037','1317','1427'];
-const positive=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;
-const finite=value=>typeof value==='number'&&Number.isFinite(value);
-const timestamp=(v,day)=>typeof v==='string'&&v.startsWith(day+'T')&&v.endsWith('+08:00')&&Number.isFinite(Date.parse(v));
-export function focusSnapshotValid(snapshot,day){
- const slot=snapshot?.slot;
- if(snapshot?.schema_version!==3||snapshot?.result_kind!=='a_share_intraday_focus'||
-    snapshot?.mode!=='FORMAL'||snapshot?.research_only!==true||snapshot?.trade_date!==day||
-    typeof snapshot?.run_id!=='string'||!snapshot.run_id||!snapshot.stocks||typeof snapshot.stocks!=='object'||
-    !timestamp(slot,day)||!FOCUS_SLOTS.includes(slot.slice(11,16).replace(':',''))||
-    slot.slice(17,19)!=='00'||!timestamp(snapshot.started_at,day)||!timestamp(snapshot.finished_at,day))return false;
- const start=Date.parse(snapshot.started_at),end=Date.parse(snapshot.finished_at),planned=Date.parse(slot);
- return start>=planned&&start-planned<=150000&&end>=start&&end-start<=240000;
-}
-export function focusStock(snapshot,code,day){
- if(!focusSnapshotValid(snapshot,day)||!/^\d{6}$/.test(String(code)))return null;
- const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
- const row=snapshot.stocks[symbol];
- return row?.core_gate==='CORE_VALID'?row:null;
-}
-export function focusQuote(snapshot,code,day){
- const row=focusStock(snapshot,code,day);
- if(!row)return null;
- const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
- const quotes=['tencent_quote','sina_quote'].map(key=>row.components?.[key]?.data).filter(q=>
-  q?.quality==='LIVE'&&q.symbol===symbol&&positive(q.price)&&positive(q.prev_close)&&finite(q.change_pct)&&
-  timestamp(q.quote_at,day)&&timestamp(q.received_at,day)&&Date.parse(q.received_at)-Date.parse(q.quote_at)>=-2000&&
-  Date.parse(q.received_at)-Date.parse(q.quote_at)<=60000&&Date.parse(q.received_at)<=Date.parse(snapshot.finished_at)&&
-  Date.parse(q.quote_at)>=Date.parse(snapshot.slot)-2000);
- if(quotes.length===2&&(Math.abs(quotes[0].prev_close-quotes[1].prev_close)>.005||
-    Math.abs(quotes[0].price-quotes[1].price)>Math.max(.02,quotes[0].price*.005)))return null;
- const q=quotes[0];
- return q?{...q,code,scan_at:q.quote_at}:null;
-}
-export function focusMinutePrices(snapshot,code,day){
- const row=focusStock(snapshot,code,day),minute=row?.components?.minute?.data;
- if(!row||!focusQuote(snapshot,code,day)||minute?.quality!=='LIVE'||!Array.isArray(minute.missing_minutes)||minute.missing_minutes.length||
-    !timestamp(minute.last_minute_at,day))return [];
- const last=Date.parse(minute.last_minute_at),seen=new Set();
- const points=[];
- for(const point of asArray(minute.points)){
-  if(!/^\d{4}$/.test(point?.time)||!positive(point.price)||seen.has(point.time))return [];
-  const time=point.time;
-  if(!((time>='0930'&&time<='1130')||(time>='1300'&&time<='1500')))return [];
-  const at=day+'T'+time.slice(0,2)+':'+time.slice(2)+':00+08:00';
-  if(Date.parse(at)>last||(points.length&&Date.parse(at)<=Date.parse(points.at(-1).scan_at)))return [];
-  seen.add(time);points.push({scan_at:at,price:point.price,minute:time});
- }
- return points;
-}
-// These are exact provider minute prices at the four planned clock times, not archived scan prices.
-export function focusNodePrices(snapshot,code,day){
- const quote=focusQuote(snapshot,code,day);
- if(!quote)return [];
- return focusMinutePrices(snapshot,code,day).filter(p=>FOCUS_SLOTS.includes(p.minute)&&p.minute<=snapshot.slot.slice(11,16).replace(':',''))
-   .map(p=>({...p,slot:FOCUS_SLOTS.indexOf(p.minute)+1,change_pct:(p.price/quote.prev_close-1)*100}));
-}
-export function focusDailyBars(snapshot,code,day){
- const row=focusStock(snapshot,code,day),daily=row?.components?.daily?.data;
- if(daily?.adjustment!=='qfq')return [];
- const bars=asArray(daily.bars);
- if(bars.at(-1)?.date!==snapshot.expected_baseline_date)return [];
- return bars.filter(b=>b.date<day&&[b.open,b.high,b.low,b.close].every(positive)&&
-   b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)).slice(-5);
-}
-export function focusBoard(snapshot,code,day){
- if(!focusQuote(snapshot,code,day))return null;
- const symbol=(String(code).startsWith('6')?'sh':'sz')+code;
- const row=snapshot.related_boards?.[symbol],q=row?.data;
- const change=q?.change_pct_candidate??q?.change_pct;
- if(!['ok','PROXY_ONLY'].includes(row?.status)||q?.quality!=='LIVE'||!timestamp(q.quote_at,day)||
-    !finite(change)||typeof q.name!=='string'||!q.name||!row.taxonomy)return null;
- return {name:q.name,source:q.source,board_code:q.board_code??q.symbol,taxonomy:row.taxonomy,quote_at:q.quote_at,
-   change_pct:change,up:Number.isInteger(q.up)&&q.up>=0?q.up:null,down:Number.isInteger(q.down)&&q.down>=0?q.down:null};
-}
-export function focusIndustryBoard(snapshot,name,day){
- if(!focusSnapshotValid(snapshot,day)||snapshot.baseline?.status!=='ok')return null;
- const matches=Object.entries(snapshot.baseline?.data?.industries||{}).filter(([,industry])=>industry===name)
-   .map(([sym])=>focusBoard(snapshot,sym.slice(2),day)).filter(Boolean);
- const ids=new Set(matches.map(b=>[b.source,b.board_code,b.taxonomy].join('|')));
- return ids.size===1?matches[0]:null;
-}
-export function focusBoards(snapshot,day){
- if(!focusSnapshotValid(snapshot,day))return [];
- const byId=new Map();
- for(const sym of Object.keys(snapshot.stocks)){
-  const b=focusBoard(snapshot,sym.slice(2),day);
-  if(b)byId.set([b.source,b.board_code,b.taxonomy].join('|'),b);
- }
- return [...byId.values()];
-}
-
 const codeOk = code => /^\d{6}$/.test(String(code || '').trim());
 function operation(type) {
   const action = typeof type === 'object' && type !== null ? type.name : type;
@@ -237,7 +144,7 @@ export function statusTone(raw) {
 }
 
 
-// 研究账本中的 3-5 个历史事件：这是独立于盘中快照的状态核验序列，缺失交易日不补值。
+// 研究账本中的状态核验序列，缺失交易日不补值。
 export function trendEvents(trend,limit=5){
  const records=Array.isArray(trend?.state_history)?trend.state_history:[];
  const byDay=new Map();
@@ -324,70 +231,22 @@ export function attachRiskPlans(portfolio,rawPlans,sourceStatus='OK',today=shang
  })};
 }
 
-export function evaluateExitCondition(positionOrPlan,price){
- const position=positionOrPlan?.riskPlan!==undefined?positionOrPlan:{riskPlan:positionOrPlan,planState:positionOrPlan?'ready':'missing'};
- const plan=position.riskPlan;
- const hasQuote=typeof price==='number'&&Number.isFinite(price)&&price>0;
- if(position.planState!=='ready'||!plan)return {state:'no_plan',
-  label:position.planState==='unavailable'?'风控计划数据源不可用':
-   position.planState==='invalid'?'退出计划待核对':'退出计划待录入',
-  detail:position.planIssue||'请在 Airtable「持仓风控计划」填写结构化字段，文字备注不用于解析退出线。',
-  levels:[],basis:null};
- const basis=plan.basis==='日线收盘'?'close':'intraday';
+// Display registered terms only. Price and execution checks belong to the private report.
+export function holdingPlan(position){
+ const plan=position?.riskPlan;
+ if(!position?.verified||!Number.isInteger(position.shares)||position.shares<=0)
+  return {state:'unverified',label:'持仓待核验',levels:[],detail:'请先核对登记股数。'};
+ if(position.planState!=='ready'||!plan)return {
+  state:'missing',levels:[],label:position.planState==='unavailable'?'风控计划数据源不可用':
+    position.planState==='invalid'?'退出计划待核对':'退出计划待录入',
+  detail:position.planIssue||'请核对结构化风控计划。'};
  const levels=[
-  ...(plan.warningPrice!==null?[{name:'预警价',kind:'warning',price:plan.warningPrice,action:null,quantity:null}]:[]),
+  ...(plan.warningPrice!==null?[{name:'预警价',kind:'warning',price:plan.warningPrice}]:[]),
   {name:'首道退出价',kind:'exit',price:plan.firstPrice,action:plan.firstAction,
    quantity:plan.firstAction==='减仓'?plan.firstQuantity:null},
   ...(plan.finalPrice!==null?[{name:'最终退出价',kind:'final',price:plan.finalPrice,
-   action:plan.finalAction,quantity:null}]:[])
- ].map(x=>({...x,observation:hasQuote?(price<x.price?'below':'not_below'):'no_quote'}));
- const exit=levels.filter(x=>x.kind!=='warning'&&x.observation==='below');
- const warning=levels.find(x=>x.kind==='warning'&&x.observation==='below');
- const primary=levels.find(x=>x.kind==='exit');
- const describe=line=>line.name+fixed(line.price)+'元';
- if(!hasQuote)return {state:'await_price',label:'退出计划已记录 · 待有效行情',
-  detail:levels.map(describe).join(' · ')+'；未取得有效同日行情，不计算退出条件是否触及。',
-  levels,basis};
- if(exit.length){
-  const highest=exit.at(-1);
-  const action=highest.action==='减仓'?'拟减仓 '+highest.quantity+' 股':'拟清仓剩余';
-  return {state:basis==='close'?'close_pending':'intraday_touched',
-   label:(basis==='close'?'盘中低于':'已触及')+describe(highest)+(basis==='close'?' · 待收盘确认':' · 盘中条件'),
-   detail:'已发布盘中快照价 '+fixed(price)+' 元低于 '+describe(highest)+'（'+action+'）。'+
-    (basis==='close'?'此规则要求有效日线收盘严格低于退出线，盘中触及不等于正式触发。':
-     '仅表示盘中快照观察到越线，不代表已委托或成交。'),
-   levels,basis};
- }
- if(warning)return {state:'warning_only',label:'盘中低于'+describe(warning)+' · 关注退出线',
-  detail:'已发布盘中快照价 '+fixed(price)+' 元低于预警价，但尚未低于退出价。'+
-    (basis==='close'?'正式退出仍须日线收盘确认。':'预警不等于退出条件。'),
-  levels,basis};
- return {state:basis==='close'?'close_not_yet':'intraday_not_touched',
-  label:describe(primary)+(basis==='close'?' · 待收盘核验':' · 未触及'),
-  detail:'最新有效盘中快照价 '+fixed(price)+' 元尚未低于已登记的退出价。'+
-   (basis==='close'?'是否满足退出条件仍以有效日线收盘为准。':'本轮盘中条件未触及。'),
-  levels,basis};
-}
-
-// Compare only actual current-session published quote against structured personal risk levels.
-export function assessHoldingRisk(position,snapshot,today=shanghaiDay()){
- const ruleBase=evaluateExitCondition(position,null);
- const base={state:'unavailable',tone:'neutral',label:ruleBase.label,rule:ruleBase,evidence:[],last:null,marketDay:null};
- if(!position?.verified||!Number.isInteger(position.shares)||position.shares<=0)
-  return {...base,state:'unverified',label:'持仓待核验',rule:{...ruleBase,detail:'持仓股数尚未核实；'+ruleBase.detail}};
- const current=focusSnapshotValid(snapshot,today),last=focusQuote(snapshot,position.code,today);
- if(!last)return {...base,state:current?'not_covered':'stale',marketDay:current?today:null,
-  note:'该持仓没有有效的同日行情快照；仍可查看结构化退出规则。'};
- const rule=evaluateExitCondition(position,last.price);
- const evidence=['盘中快照涨跌幅 '+pct(last.change_pct)+'（非有效收盘）'];
- const board=focusBoard(snapshot,position.code,today);
- const relative=board?last.change_pct-board.change_pct:null;
- if(board)evidence.push('相对所属行业代理 '+pct(relative)+'（'+board.name+'，非申万三级指数）');
- const weak=last.change_pct<0&&relative!=null&&relative<0;
- if(weak)evidence.push('盘中走弱是辅助证据，不能替代预设退出价格与触发依据。');
- const state=rule.state==='intraday_touched'?'triggered':rule.state==='close_pending'?'pending':
-  rule.state==='warning_only'?'warning':rule.state==='no_plan'?'missing':weak?'watch':'observing';
- const tone=state==='triggered'?'fall':state==='pending'||state==='warning'||weak?'caution':'neutral';
- return {state,tone,label:rule.label,rule,evidence,last,marketDay:today,
-  note:'只比较 Airtable 结构化价格与同日已发布快照（'+fmtTime(last.quote_at)+'）；不是当前可成交价。需要收盘确认的条件不代表已触发退出，更不代表自动成交。'};
+   action:plan.finalAction}]:[])
+ ];
+ return {state:'ready',label:'计划已登记',levels,basis:plan.basis,
+  detail:plan.basis==='日线收盘'?'按有效日线收盘确认，盘中触价仅作预警。':'盘中条件由私有监测任务核实。'};
 }

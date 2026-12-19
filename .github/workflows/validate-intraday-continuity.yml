@@ -21,7 +21,7 @@ on:
       - 'tests/test_intraday_focus_collector.py'
       - 'tests/test_intraday_live.py'
       - 'tests/test_intraday_tencent_fund.py'
-      - 'tests/test_trend_buy_snapshot_bridge.py'
+      - 'tests/test_trend_buy_intraday_handoff.py'
   workflow_dispatch:
 
 permissions:
@@ -124,5 +124,5 @@ jobs:
       - name: Exercise both direct reads, frozen plan and upstream handoff
         run: |
           python -m unittest discover -s tests -p 'test_intraday_*.py' -v
-          python -m unittest discover -s tests -p 'test_trend_buy_snapshot_bridge.py' -v
+          python -m unittest discover -s tests -p 'test_trend_buy_intraday_handoff.py' -v
           git diff --exit-code

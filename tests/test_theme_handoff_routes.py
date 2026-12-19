@@ -203,7 +203,6 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         formal = (root / ".github/workflows/run-trend-buy-formal.yml").read_text()
         direct = (root / "scripts/build_trend_buy_manual_research.py").read_text()
-        snapshot = (root / ".github/workflows/update-intraday-snapshot.yml").read_text()
         self.assertIn("check_theme_routes(handoff,index,registry)", formal)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", formal)
         # The original four production steps stay gated. The optional report
@@ -232,21 +231,16 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertLess(direct.index("validate_live_input(ROOT)"), direct.index("out=build("))
         self.assertIn("validate_recovery_source(previous,day,manual)", formal)
         self.assertIn("NO_ELIGIBLE_CONFIRMED_TREND", direct)
-        # The sole collector enforces the slot gate and emits the formal research envelope itself.
-        # Keep deployment boundary and readback checks; runtime behavior is tested below.
-        self.assertNotIn("FOCUS_MODE:", snapshot)
-        self.assertNotIn("EXPECTED_BASELINE_DATE:", snapshot)
-        self.assertIn("focus_formal:", snapshot)
-        self.assertNotIn("focus_shadow:", snapshot)
-        self.assertIn("python3 scripts/intraday_focus_collector.py", snapshot)
-        self.assertNotIn("unittest discover", snapshot)
+
+    def test_intraday_checks_run_with_read_only_permissions(self):
+        root = Path(__file__).resolve().parents[1]
         ci = (root / ".github/workflows/validate-intraday-continuity.yml").read_text()
-        self.assertIn("test_intraday_focus_collector.py", ci)
-        self.assertIn(".github/workflows/update-intraday-snapshot.yml", ci)
-        self.assertIn("git add research/intraday_focus_snapshot.json", snapshot)
-        self.assertIn("git show FETCH_HEAD:research/intraday_focus_snapshot.json | cmp - focus_formal_public.json", snapshot)
-        self.assertNotIn("git add research/trend_buy_formal_result.json", snapshot)
-        self.assertNotIn("git add research/trend_buy_handoff.json", snapshot)
+        self.assertIn("contents: read", ci)
+        self.assertNotIn("contents: write", ci)
+        self.assertIn("scripts/intraday_live.py", ci)
+        self.assertIn("unittest discover -s tests -p 'test_intraday_*.py'", ci)
+        self.assertIn("unittest discover -s tests -p 'test_trend_buy_intraday_handoff.py'", ci)
+        self.assertNotIn("git push", ci)
 
     def test_intraday_baseline_checks_actual_paired_inputs(self):
         day = "2026-11-27"

@@ -1,13 +1,13 @@
 /* 识势 · editorial research workspace.
    Presentation only: historical validation and risk assessments retain source semantics. */
 
-/* Overview intraday: two complementary series for the selected subject, no deep-dive panels. */
+/* 本地复盘与当期持仓隔离。 */
 .app-shell .intraday-simple{padding:23px 28px 19px}
 .app-shell .intraday-simple-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .app-shell .intraday-simple-header h2{margin:0;color:#29374D;font-size:19px;letter-spacing:-.45px;font-weight:700}
 .app-shell .intraday-simple-controls{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
-.app-shell .intraday-simple .intraday-tab-switch{margin:0;flex:0 0 auto}
-.app-shell .intraday-simple .intraday-tab-switch button{padding:9px 18px}
+.app-shell .intraday-simple-controls input[type=file]{max-width:100%;font:inherit}
+.app-shell .intraday-simple .home-candle-svg{display:block;max-width:160px;margin:6px auto}
 .app-shell .intraday-simple .ui-select--intraday{width:310px;max-width:100%}
 .app-shell .intraday-simple-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;padding:20px 0 0;border-top:1px solid #EDF0F5;margin-top:19px}
 .app-shell .intraday-simple-chart{min-width:0}
@@ -714,7 +714,6 @@
 .app-shell .trend-ranked-table .trend-intraday-cell .plot svg{width:100%;height:auto}
 .app-shell .trend-intraday-cell .trend-delta{display:block;font-size:11px;line-height:1.3;margin:0}
 .app-shell .trend-intraday-cell .trend-delta:not(.trend-up):not(.trend-down){color:#74839A}
-.app-shell .trend-no-snapshot{color:#A3AFC0;font-size:17px;line-height:1}
 .app-shell .trend-ranked-table .arrow-col{text-align:right;color:#8795AC}
 .app-shell .sector-chart-empty{
   display:flex;flex-direction:column;align-items:flex-start;gap:9px;
@@ -821,7 +820,7 @@
 
 /* Same compact metric-card vocabulary as the buying and holdings pages. */
 .app-shell .trend-summary{margin:0 0 17px}
-.app-shell .trend-summary .trend-stat-intraday{
+.app-shell .trend-summary .trend-stat-confirmed{
   --stat-accent:#6179AC;--stat-soft:#EDF2FA;
 }
 

@@ -121,7 +121,7 @@ jobs:
               event:'workflow_dispatch', head_branch:'main', display_title:'Global digest 2026-12-07T11:40:26.000Z',
               status:'completed', conclusion:'failure'
             }]);
-            await check('2026-12-07T01:37:00Z', '37 1,2 * * MON-FRI', 'update-intraday-snapshot.yml');
+            await check('2026-12-07T01:37:00Z', '37 1,2 * * MON-FRI', null);
             await check('2026-12-07T09:00:00Z', '0,5,10 9 * * *', 'update-data.yml');
             await check('2026-12-06T09:00:00Z', '0,5,10 9 * * *', 'update-weekly-research.yml');
             await check('2026-12-05T09:00:00Z', '0,5,10 9 * * *', null);
@@ -131,7 +131,7 @@ jobs:
               await check(date + 'T09:00:00Z', '0,5,10 9 * * *', null);
             }
             for (const date of ['2027-01-04','2027-02-15','2027-04-06','2027-05-06','2027-06-10','2027-09-16','2027-10-08']) {
-              await check(date + 'T01:37:00Z', '37 1,2 * * MON-FRI', 'update-intraday-snapshot.yml');
+              await check(date + 'T01:37:00Z', '37 1,2 * * MON-FRI', null);
               await check(date + 'T09:00:00Z', '0,5,10 9 * * *', 'update-data.yml');
             }
             await check('2027-05-08T01:37:00Z', '37 1,2 * * MON-FRI', null);

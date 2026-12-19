@@ -15,3 +15,21 @@ test('密码登录、Cookie 签名及篡改拒绝', async()=>{
  assert.equal(authorized({headers:{cookie:cookie.replace(/.$/,'X')}}),false);
  const out=response();await dataHandler({method:'GET',headers:{}},out);assert.equal(out.code,401);
 });
+
+test('登录后只从 GitHub 取趋势与买点上游，盘中记录不通过服务端加载',async t=>{
+ const original={...process.env};
+ t.after(()=>{process.env=original});
+ process.env.DASHBOARD_PASSWORD='a_strong_password_123';
+ process.env.SESSION_SECRET='0123456789abcdef0123456789abcdef';
+ delete process.env.AIRTABLE_TOKEN;
+ const urls=[];
+ t.mock.method(globalThis,'fetch',async url=>{urls.push(url);return Response.json({})});
+ const login=response();
+ await authHandler({method:'POST',headers:{},body:{password:process.env.DASHBOARD_PASSWORD}},login);
+ const cookie=login.headers['Set-Cookie'].split(';')[0];
+ const out=response();
+ await dataHandler({method:'GET',headers:{cookie}},out);
+ assert.equal(out.code,200);
+ assert.deepEqual(urls.map(url=>url.split('/').at(-1)).sort(),
+  ['trend_buy_handoff.json','trend_handoff.json','trend_registry.json']);
+});

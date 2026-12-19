@@ -220,8 +220,9 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("不以趋势榜名次或分数加权", buy)
         self.assertIn("不得通过人工alias", routing)
         self.assertIn("只接收同日期已确认且直接受益的申万三级行业", buy)
-        self.assertIn("不读取旧买点榜", intraday)
-        self.assertIn("不能称空榜或沿用旧候选", intraday)
+        # Keep the upstream status contract independent of prose edits.
+        for status in ("NO_ELIGIBLE_TREND", "NO_TOP1", "TOP1_AVAILABLE", "baseline.status=failed"):
+            self.assertIn(status, intraday)
         self.assertIn("上一实际交易日", intraday)
         # Reject legacy descriptions that silently restore old permissions.
         for obsolete in (

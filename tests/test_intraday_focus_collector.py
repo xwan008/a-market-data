@@ -582,7 +582,7 @@ class CompletedDailySuspensionTests(unittest.TestCase):
             self.assertEqual(f.suspension.provider_events(["sz000698"],"2026-12-02"),[])
 
     def test_replay_real_20261203_completed_daily_gap(self):
-        # Frozen public facts from the 09:37 production snapshot, not later prices.
+        # Use only the public facts known at 09:37, never later prices.
         # Calendar fixture covers the actual observed consecutive exchange sessions.
         import json
         from pathlib import Path
