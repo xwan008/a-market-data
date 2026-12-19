@@ -234,7 +234,7 @@ python scripts/render_trend_report.py \
   --handoff /tmp/previous_handoff.json --research-input
 ~~~
 
-`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文，排除上轮新仓名次。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
+`active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文，排除上轮新仓名次，仅保留合格未选主题适用的落选依据。历史原文不变。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
 **收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含入选名单及行业范围）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`，新主题当日直接确认另在`state_migration_gate.new_confirmation_reviews[]`按`episode_id`提交独立`evidence`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。组装程序按第1.2节执行。联合校验按来源 SHA 绑定的当日行情复算得分及名次。两项校验均须 PASS。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。来源文件的 `scan_audit.source_latest_blob_sha` 由第1.2节生成。仓库根目录下执行以下命令，沿用当轮 `RUN_DIR`。
 
@@ -277,7 +277,9 @@ python scripts/render_trend_report.py --registry "$RUN_DIR/proposed_registry.jso
 
 仅在同一发布的三份文件通过联合校验和回读时使用`--health-verified`，同日期不足为证。不可用则省略`--health`和`--health-verified`，传`--health-unavailable-reason`，正式表格照常生成，健康度和保护状态均标待评估。
 
-直接采用程序全部栏目（含期限退出及独立保护表），不重组、删行业或改D阶段、状态、交接排序、健康度、保护结果。确认阶段与当前状态分列。
+直接采用程序全部栏目，确认阶段与当前状态分列。期限退出包含仍在池内主题下的到期行业及退出审计中的整主题，延后结束行业跟踪时保留原D3结论日。禁止重组、删行业或改D阶段、状态、交接排序、健康度、保护结果。
+
+早间和收盘发布报告前，将完整程序输出原样连续放入 `$RUN_DIR/report.md`，说明文字置于整段前后并用空行分隔。用生成表格的同一命令、相同输入及核验参数追加 `--check-report "$RUN_DIR/report.md"`。仅在返回 `TREND_REPORT_TABLES_PASS` 后按草稿原文输出。失败时重新使用程序表格并重验，仍失败则单独报告展示失败，不重复提交已发布文件。
 
 - 「当期新仓优先榜」按交接顺序展示排名、方向、健康度和交接行业，每个方向一行。核验通过后展示同轮综合分、健康扣分和最终分，综合分和最终分保留两位小数。健康度取 `theme_health.health`，“正常/未触发”简写为“正常”，未评估显示“待评估”。部分覆盖时注明适用行业，其余待评估。
 - 独立「趋势保护状态」表覆盖全部已确认主题，包括未入新仓榜的方向。不得用保护状态代替健康度，或另写健康度辅助检查摘要。

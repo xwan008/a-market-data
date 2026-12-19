@@ -8,7 +8,7 @@ from test_trend_discovery_checkpoint import freeze_sample
 from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
-from scripts.render_trend_report import render, render_report, research_input
+from scripts.render_trend_report import check_report, render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
                                              active_baseline, assemble, canonical_registry, check_research_reasons,
                                              publication_handoff_bytes)
@@ -141,6 +141,44 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_exit_from_ledger_and_complete_report_draft(self):
+        registry, handoff = published()
+        gate = registry["scan_audit"]["state_migration_gate"]
+        gate["exits"] = [{"episode_id": "独立退出主题#2026-12-01", "exit_reason_code": "D3_NOT_CONFIRMED",
+                         "d123_final_audit": {"d123_decision_trade_date": "2026-12-03"},
+                         "reason": "最后一个行业的实际结构和广度均已失效"}]
+        tables = render_report(registry, handoff)
+        self.assertEqual(tables.count("独立退出主题（整主题）"), 1)
+        self.assertIn("D3未确认（2026-12-03），本轮结束行业跟踪", tables)
+        check_report("收盘报告\n\n" + tables + "\n\n当日新增事实", tables)
+        for bad in (tables.replace("D阶段", "说明"), tables.split("### 趋势保护状态")[0],
+                    tables.replace("独立退出主题", ""), tables+"\n\n"+tables):
+            with self.assertRaisesRegex(ValueError, "TREND_REPORT_TABLES_MISMATCH"):
+                check_report(bad, tables)
+
+    def test_only_assignment_phrases_are_removed_and_inapplicable_reasons_omitted(self):
+        registry, handoff = published()
+        t = registry["trends"][0]
+        t["state_history"][-1]["reason"] = "连续第二日，产量并列第一，维持确认并列第三优先。"
+        t["priority_exclusion_reason"] = "旧判断已不适用"
+        view = research_input(registry, handoff)["active_themes"][0]
+        self.assertEqual(view["state_history"][-1]["reason"], "连续第二日，产量并列第一，维持确认。")
+        self.assertNotIn("priority_exclusion_reason", view)
+        self.assertIn("并列第三优先", t["state_history"][-1]["reason"])
+
+    def test_gate_review_and_revision_cannot_assign_ranks(self):
+        previous, _ = published()
+        proposal = copy.deepcopy(previous)
+        proposal["trade_date"] = "2026-12-09"
+        proposal["scan_audit"]["state_migration_gate"]["reviews"][0]["reason"] = "维持确认并列第三。"
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_review"):
+            check_research_reasons(previous, proposal)
+        proposal = copy.deepcopy(previous)
+        proposal["scan_audit"].setdefault("same_day_revisions", []).append(
+            {"reason": "当日纠错", "changes": [{"reason": "新仓优先榜第1名。"}]})
+        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_review"):
+            check_research_reasons(previous, proposal)
+
     def test_research_view_excludes_ranks_without_mutating_records(self):
         registry, handoff = published()
         theme = registry["trends"][0]

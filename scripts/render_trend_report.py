@@ -158,12 +158,24 @@ def _render_tables(registry, handoff, health_verified):
                     expired.append((display, phase, evidence))
                 continue
             active.append((display, row["market_state"], phase, evidence, _change(row)))
+    # Whole themes disappear from trends on the close they exit. A later
+    # container closure must retain the date of the original D3 verdict.
+    gate = registry["scan_audit"]["state_migration_gate"]
+    for exit_row in gate.get("exits") or []:
+        if exit_row.get("exit_reason_code") != "D3_NOT_CONFIRMED":
+            continue
+        day = exit_row["d123_final_audit"]["d123_decision_trade_date"]
+        name = exit_row["episode_id"].rsplit("#", 1)[0]
+        phase = f"D3未确认（{day}）"
+        if day != registry["trade_date"]:
+            phase += "，本轮结束行业跟踪"
+        expired.append((name + "（整主题）", phase, exit_row["reason"]))
     order = {"趋势确认": 0, "候选趋势": 1, "观察": 2}
     active.sort(key=lambda row: order[row[1]])
     parts = [f"### 完整趋势池｜{registry['trade_date']}",
              _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
     if expired:
-        parts += ["### 验证期限退出", _table(["主题－三级行业", "D阶段结论", "依据"], expired)]
+        parts += ["### 验证期限退出", _table(["退出对象", "D阶段结论", "依据"], expired)]
     scores = registry.get("priority_scores") if health_verified else None
     headers = ["排名", "方向", "健康度", "交接行业"]
     if scores:
@@ -191,6 +203,15 @@ def render_report(registry, handoff, health=None, health_verified=False, unavail
         health_verified = False
         tables = render(registry, handoff)
     return tables + "\n\n" + render_protection(registry, health, health_verified, unavailable_reason)
+
+
+def check_report(draft, official):
+    """Keep the generated block intact, with optional research prose outside it."""
+    body = "\n\n" + draft.strip() + "\n\n"
+    if ("\n\n" + official.strip() + "\n\n" not in body or
+            any(body.count(heading + "\n") != 1 for heading in official.splitlines()
+                if heading.startswith("### "))):
+        raise ValueError("TREND_REPORT_TABLES_MISMATCH")
 
 
 def research_input(registry, handoff):
@@ -235,8 +256,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--handoff", required=True, type=Path)
-    parser.add_argument("--research-input", action="store_true")
-    parser.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--research-input", action="store_true")
+    mode.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
+    mode.add_argument("--check-report", type=Path, help="Check the final Markdown draft against generated tables")
     parser.add_argument("--health", type=Path, help="Health from the same verified publication")
     parser.add_argument("--health-verified", action="store_true", help="Caller verified the published files and exact input revision")
     parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
@@ -256,8 +279,13 @@ def main():
                 health = json.loads(args.health.read_text("utf-8"))
             except (OSError, ValueError) as exc:
                 reason = f"保护文件读取失败：{exc}"
-        print(render_report(registry, handoff, health,
-                     args.health_verified and health is not None, reason))
+        official = render_report(registry, handoff, health,
+                                 args.health_verified and health is not None, reason)
+        if args.check_report:
+            check_report(args.check_report.read_text("utf-8"), official)
+            print("TREND_REPORT_TABLES_PASS")
+        else:
+            print(official)
 
 
 if __name__ == "__main__":
