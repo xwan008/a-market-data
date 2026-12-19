@@ -15,7 +15,13 @@ SCHEMA = "trend_health_v1"
 HISTORY_DAYS = 4
 OBSERVATION_DAYS = 5
 LABELS = {0: "正常/未触发", 1: "放缓", 2: "衰减", 3: "高风险"}
+HEALTH_RANK = {label: rank for rank, label in LABELS.items()}
 PROTECTION_RANK = {"持有": 0, "警戒": 1, "防御": 2, "退出": 3}
+
+
+def minimum_protection_rank(health_rank):
+    """Health alone can require up to 防御. Market evidence can raise it further."""
+    return min(health_rank, PROTECTION_RANK["防御"])
 
 
 def protection_decision(health_rank, curr):
@@ -27,9 +33,10 @@ def protection_decision(health_rank, curr):
               and curr["b1"] <= 0.25)
     if broken:
         return "退出", "RED", "3/5日核心结构同时转负、弱于市场且广度明显收缩；优先核查既定持仓退出条件"
-    if health_rank >= 2 or (curr["m3"] < 0 and curr["r"] <= 0 and curr["b1"] <= 0.25):
+    floor = minimum_protection_rank(health_rank)
+    if floor >= PROTECTION_RANK["防御"] or (curr["m3"] < 0 and curr["r"] <= 0 and curr["b1"] <= 0.25):
         return "防御", "ORANGE", "多维衰减或结构与广度同步走弱；暂停追高并复核保护位"
-    if health_rank >= 1 or (curr["r"] < 0 and curr["b1"] <= 0.25):
+    if floor >= PROTECTION_RANK["警戒"] or (curr["r"] < 0 and curr["b1"] <= 0.25):
         return "警戒", "YELLOW", "已出现初步退潮信号；观察承接并检查原风险计划"
     return "持有", "GREEN", "当前未触发保护信号；仍须遵守原持仓风险计划"
 
@@ -367,8 +374,12 @@ def read_history(path, day, previous_day):
 
 def prepare(registry, sector_path, previous_path, *, previous_day=None):
     """Use the same in-memory audit as migration and ranking, or read a standalone file."""
+    previous = read_history(previous_path, registry["trade_date"], previous_day)
+    return _prepare(registry, sector_path, previous, recover_missing=True)
+
+
+def _prepare(registry, sector_path, previous, *, recover_missing):
     day = registry["trade_date"]
-    previous = read_history(previous_path, day, previous_day)
     try:
         sector = sector_path if isinstance(sector_path, dict) else read(sector_path)
         if not isinstance(sector, dict) or sector.get("trade_date") != day:
@@ -392,12 +403,48 @@ def prepare(registry, sector_path, previous_path, *, previous_day=None):
     available = {x["trade_date"] for x in previous.get("sector_history", [])}
     recovered = None
     missing = set(required[:-1]) - available
-    if missing:
+    if missing and recover_missing:
         try:
             recovered = recover_history(day, missing)
         except (OSError, subprocess.CalledProcessError) as exc:
             print("TREND_HEALTH_HISTORY_GAP", type(exc).__name__, file=sys.stderr)
     return build(registry, sector, previous, recovered, require_sessions=True)
+
+
+def validate_latest(registry, health, sector=None):
+    """Replay assessed themes, including unselected ones, without reading any new history."""
+    day = registry["trade_date"]
+    history = health.get("sector_history", [])
+    dates = [snap["trade_date"] for snap in history]
+    if (not all(valid_day(d) and d <= day for d in dates) or dates != sorted(set(dates))):
+        raise ValueError("HEALTH_HISTORY_DATE_MISMATCH")
+    if sector is not None:
+        # A new close must reproduce the current snapshot from the bound source.
+        # Same-day replacement excludes today's observation from change comparisons.
+        rebuilt = _prepare(registry, sector, health, recover_missing=False)
+        if rebuilt["sector_history"] != history:
+            raise ValueError("HEALTH_MARKET_SNAPSHOT_MISMATCH")
+        expected = rebuilt["latest"]
+    else:
+        # Readback has no independent session calendar. Never promote a pending
+        # observation from four stored dates that might have a gap.
+        themes = {t["episode_id"]: t for t in registry["trends"]}
+        rows = []
+        for row in health["latest"]:
+            if row["status"] == "ASSESSED":
+                if len(dates) < HISTORY_DAYS or dates[-1] != day:
+                    raise ValueError("HEALTH_ASSESSED_HISTORY_MISSING")
+                rows.append(health_one(themes[row["episode_id"]], history))
+            else:
+                if (row.get("health_rank") is not None or row.get("protection_rank") is not None
+                        or row.get("protection_color") != "GRAY" or row.get("protection_reason")):
+                    raise ValueError("INVALID_PENDING_HEALTH")
+                rows.append(row.copy())
+        expected = observation_file(registry, health, history, rows)["latest"]
+    for actual, computed in zip(health["latest"], expected, strict=True):
+        if (actual != computed or any(type(actual.get(key)) is not type(computed.get(key))
+                                     for key in ("health_rank", "protection_rank"))):
+            raise ValueError("HEALTH_OBSERVATION_MISMATCH:" + actual["episode_id"])
 
 
 def handoff_observation(theme, health):
@@ -438,10 +485,12 @@ def validate_observation(theme, item):
     status = item.get("status")
     change = item.get("protection_change_vs_previous_observation")
     if status == "ASSESSED":
-        if (not codes or item.get("health") not in LABELS.values()
+        if (not codes or item.get("health") not in HEALTH_RANK
                 or item.get("protection_status") not in PROTECTION_RANK
                 or change not in ("IMPROVED", "UNCHANGED", "WORSENED", "NOT_COMPARABLE")):
             raise ValueError("INVALID_ASSESSED_HEALTH")
+        if PROTECTION_RANK[item["protection_status"]] < minimum_protection_rank(HEALTH_RANK[item["health"]]):
+            raise ValueError("HEALTH_PROTECTION_CONFLICT")
         return
     allowed = (("THEME_NOT_CONFIRMED",) if not confirmed else
                ("COMMODITY_FIRST_ANCHOR",) if not stock_theme else

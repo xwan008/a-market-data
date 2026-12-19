@@ -100,7 +100,7 @@ def build_handoff(registry, health):
     }
 
 
-def validate(registry, handoff, health=None, *, require_health=False):
+def validate(registry, handoff, health=None, *, require_health=False, sector=None):
     errors = []
     if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
         errors.append("schema_version_mismatch")
@@ -166,7 +166,6 @@ def validate(registry, handoff, health=None, *, require_health=False):
     expected_health = {}
     if health is not None:
         try:
-            trend_health.comparison_history(health)
             expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
             if (health["trade_date"] != registry["trade_date"] or health["schema_version"] != trend_health.SCHEMA
                     or health["status"] != "FORMAL_AUXILIARY_NON_BINDING"
@@ -176,7 +175,10 @@ def validate(registry, handoff, health=None, *, require_health=False):
             for theme in trends:
                 if theme["market_state"] == "趋势确认" or theme.get("in_new_position_priority") is True:
                     expected_health[theme["trend_name"]] = trend_health.handoff_observation(theme, health)
-        except (KeyError, TypeError, AttributeError, ValueError, IndexError):
+            trend_health.validate_latest(registry, health, sector)
+        except ValueError as exc:
+            errors.append("health_publication_invalid:" + str(exc))
+        except (KeyError, TypeError, AttributeError, IndexError, OverflowError):
             errors.append("health_publication_invalid")
     try:
         priority = trend_priority.ordered_selection(
@@ -201,11 +203,13 @@ def validate(registry, handoff, health=None, *, require_health=False):
         if source is None:
             continue
         try:
-            if health is not None and signal.get("theme_health") != expected_health[name]:
+            if name in expected_health and signal.get("theme_health") != expected_health[name]:
                 errors.append(f"{name}:health_handoff_mismatch")
             if "theme_health" in signal:
                 trend_health.validate_observation(source, signal["theme_health"])
-        except (KeyError, TypeError, AttributeError, ValueError):
+        except ValueError as exc:
+            errors.append(f"{name}:invalid_health_handoff:{exc}")
+        except (KeyError, TypeError, AttributeError):
             errors.append(f"{name}:invalid_health_handoff")
         if signal.get("theme_market_state") != source.get("market_state"):
             errors.append(f"{name}:theme_market_state_mismatch")
@@ -258,11 +262,13 @@ def main():
                 raise ValueError("INVALID_HEALTH_FILE")
         else:
             health = None
-        errors = validate(a, b, health)
-        if not errors and args.close_input_root:
+        sector = None
+        if args.close_input_root:
             if health is None:
                 raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
             sector = verify_close_input(a, args.close_input_root, publication=True)
+        errors = validate(a, b, health, sector=sector)
+        if not errors and args.close_input_root:
             if a.get("priority_scores") != trend_priority.calculate_scores(a, health, sector):
                 raise ValueError("priority_source_mismatch")
             # Hash exactly the validated bytes, before transport or any re-read.

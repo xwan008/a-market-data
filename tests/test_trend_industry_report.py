@@ -49,6 +49,21 @@ def pending_health(registry):
     return observation_file(registry, {}, [], rows)
 
 
+def observed_health(registry, *, prior_r=0, previous_m3=1, **today):
+    """Four frozen sessions for the first industry. The other has no coverage."""
+    days = ["2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08"]
+    history = []
+    for i, day in enumerate(days):
+        data = dict(r=prior_r if i < 2 else 0, p=1, m3=previous_m3, m5=2,
+                    b3=.6, b5=.6, b1=.6, n=10)
+        if day == days[-1]:
+            data.update(today)
+        history.append(dict(trade_date=day, market_return_median_pct=0,
+                            industries={"S340501": data}))
+    rows = [health_one(t, history, days) for t in registry["trends"] if t["market_state"] == "趋势确认"]
+    return observation_file(registry, {}, history, rows)
+
+
 def priority_audit():
     """Controlled three-session reference for the archived Dec 8 decisions."""
     dates = ["2026-12-04", "2026-12-07", "2026-12-08"]
@@ -83,9 +98,7 @@ def without_empty_audits(record):
 class PriorityReportTests(unittest.TestCase):
     def setUp(self):
         self.registry, _ = published()
-        self.health = pending_health(self.registry)
-        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发",
-                                        protection_status="警戒", protection_reason="核验承接")
+        self.health = observed_health(self.registry, r=-.3, b1=.2)
         self.handoff = build_handoff(self.registry, self.health)
         self.assertEqual(pair_gate(self.registry, self.handoff, self.health), [])
 
@@ -106,14 +119,14 @@ class PriorityReportTests(unittest.TestCase):
                 check_report(report.replace(field, "", 1), report)
 
     def test_report_displays_each_assessed_label_in_published_order(self):
-        for value, status, display in (
-                ("正常/未触发", "持有", "🟢 正常 | 🟢 正常参与"),
-                ("放缓", "警戒", "🟡 放缓 | 🟡 谨慎参与"),
-                ("衰减", "防御", "🟠 衰减 | 🟠 暂缓参与"),
-                ("高风险", "防御", "🔴 高风险 | 🟠 暂缓参与"),
-                ("高风险", "退出", "🔴 高风险 | 🔴 退出预警")):
-            with self.subTest(health=value, protection=status):
-                self.health["latest"][0].update(health=value, protection_status=status)
+        for metrics, display in (
+                ({}, "🟢 正常 | 🟢 正常参与"),
+                (dict(b3=.2), "🟡 放缓 | 🟡 谨慎参与"),
+                (dict(b3=.2, previous_m3=4, m3=1), "🟠 衰减 | 🟠 暂缓参与"),
+                (dict(r=-.3, b1=.2, previous_m3=4, m3=1), "🔴 高风险 | 🟠 暂缓参与"),
+                (dict(r=-.3, b1=.2, b3=.2, m3=-1, m5=-2), "🔴 高风险 | 🔴 退出预警")):
+            with self.subTest(display=display):
+                self.health = observed_health(self.registry, **metrics)
                 handoff = build_handoff(self.registry, self.health)
                 inputs = (self.registry, handoff, self.health)
                 before = copy.deepcopy(inputs)
