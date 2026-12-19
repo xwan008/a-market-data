@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeTrades,fixed,rankedIndustryTrendRows,rankedBuyRows,seriesDirection,statusTone,trendEvents,assessHoldingRisk,evaluateExitCondition,normalizeRiskPlans,attachRiskPlans,focusSnapshotValid,focusQuote,focusNodePrices,focusDailyBars,focusBoard,focusIndustryBoard} from '../src/model.js';
-import {focusFixture} from './focusFixture.js';
+import {summarizeTrades,fixed,rankedIndustryTrendRows,rankedBuyRows,seriesDirection,statusTone,trendEvents,holdingPlan,normalizeRiskPlans,attachRiskPlans} from '../src/model.js';
 
 function row(code,kind,qty,price,day,extras={}) {return {'股票代码':code,'操作类型':kind,'实际成交股数':qty,'价格（元）':price,'交易日期':day,'交易标的': '测试股票',...extras};}
 test('买入、加仓、卖出移动加权成本正确',()=>{
@@ -90,7 +89,6 @@ function owned(code='600988',plans=[riskRow(code,39.50)],shares=400){
  const portfolio=summarizeTrades([sampleTrade(code,shares,40.475)]);
  return attachRiskPlans(portfolio,plans,'OK',today).positions[0];
 }
-function monitor(price=39.28){return focusFixture(today,{'600988':price});}
 test('交易流水继续单独计算净持仓与加权成本，退出计划不改变持仓股数',()=>{
  const trade=summarizeTrades([
   sampleTrade('601212',2000,5.70),
@@ -106,65 +104,27 @@ test('交易流水继续单独计算净持仓与加权成本，退出计划不�
  assert.ok(Math.abs(joined.positions[0].avgCost-5.62)<0.0001);
  assert.equal(joined.positions[0].riskPlan.firstQuantity,2000);
 });
-test('赤峰黄金39.50元结构化收盘线优先，盘中走弱只是辅助证据',()=>{
+test('持仓计划只展示登记条件，不读取历史报价决定风险',()=>{
  const p=owned();
- const result=assessHoldingRisk(p,monitor(),'2026-10-12');
- assert.equal(result.rule.state,'close_pending');
- assert.equal(result.rule.levels[0].price,39.5);
- assert.match(result.label,/39.50/);
- assert.match(result.label,/待收盘确认/);
- assert.equal(result.state,'pending');
- assert.ok(result.evidence.some(x=>x.includes('盘中走弱')));
- assert.ok(result.evidence.some(x=>x.includes('相对所属行业')));
+ const result=holdingPlan(p);
+ assert.equal(result.state,'ready');
+ assert.equal(result.basis,'日线收盘');
+ assert.equal(result.levels[0].price,39.5);
+ assert.equal(result.levels[0].observation,undefined);
+ assert.equal(result.last,undefined);
+ assert.equal(holdingPlan({...p,verified:false}).state,'unverified');
 });
-test('淮北矿业预警价15.88与收盘退出线15.70分开处理',()=>{
- const p=owned('600988',[
-  riskRow('600988',15.70,'清仓剩余',{'预警价格':15.88})
- ],500);
- const a=assessHoldingRisk(p,monitor(15.82),today);
- assert.equal(a.rule.state,'warning_only');
- assert.equal(a.rule.levels.length,2);
- assert.equal(a.rule.levels[0].kind,'warning');
- assert.equal(a.rule.levels[1].price,15.7);
- assert.equal(a.state,'warning');
- assert.doesNotMatch(a.label,/盘中走弱/);
-});
-test('白银有色多级退出计划直接用数字和股数，不从备注提取',()=>{
- const p=owned('601212',[
-  riskRow('601212',5.48,'减仓',{
-   '首道减仓股数':2000,'最终退出价格':5.35,
-   '最终退出动作':'清仓剩余','策略说明':'备注写5.99元并不构成退出线。'
-  })
- ],4000);
- assert.equal(p.riskPlan.firstQuantity,2000);
- const missing=assessHoldingRisk(p,monitor(5.3),today);
- assert.equal(missing.state,'not_covered');
- assert.equal(missing.rule.state,'await_price');
- assert.deepEqual(missing.rule.levels.map(x=>x.price),[5.48,5.35]);
- assert.equal(missing.rule.levels[0].quantity,2000);
- assert.ok(missing.rule.detail.includes('5.35'));
- assert.doesNotMatch(missing.rule.detail,/5\.99/);
-});
-test('两级价格盘中均低于时展示最终退出（但日线必须收盘确认）',()=>{
- const p=owned('600988',[riskRow('600988',5.48,'减仓',{
-  '首道减仓股数':200,'最终退出价格':5.35,
-  '最终退出动作':'清仓剩余'
- })],400);
- const r=assessHoldingRisk(p,monitor(5.30),today);
- assert.equal(r.rule.state,'close_pending');
- assert.deepEqual(r.rule.levels.map(x=>x.observation),['below','below']);
- assert.match(r.label,/最终退出价5.35/);
- assert.match(r.rule.detail,/拟清仓剩余/);
- assert.notEqual(r.state,'triggered');
-});
-test('只在明确选择盘中触发依据且存在有效READY快照时提示触及，不代表成交',()=>{
- const p=owned('600988',[riskRow('600988',40,'清仓剩余',{'触发依据':'盘中'})]);
- const result=assessHoldingRisk(p,monitor(39.28),today);
- assert.equal(result.rule.state,'intraday_touched');
- assert.equal(result.state,'triggered');
- assert.match(result.rule.detail,/不代表已委托或成交/);
- const safe=assessHoldingRisk(p,monitor(40.20),today);
- assert.equal(safe.rule.state,'intraday_not_touched');
+test('预警与两级退出保持原始价格、动作和确认依据',()=>{
+ const p=owned('601212',[riskRow('601212',5.48,'减仓',{
+   '首道减仓股数':200,'最终退出价格':5.35,'预警价格':5.52,
+   '最终退出动作':{name:'清仓剩余'},'触发依据':{name:'盘中'}
+ })]);
+ const plan=holdingPlan(p);
+ assert.equal(plan.basis,'盘中');
+ assert.deepEqual(plan.levels.map(x=>x.price),[5.52,5.48,5.35]);
+ assert.equal(plan.levels[1].action,'减仓');
+ assert.equal(plan.levels[1].quantity,200);
+ assert.equal(plan.levels[2].action,'清仓剩余');
 });
 test('规则缺失或结构化表不可用时，绝不回退到旧文字字段',()=>{
  const trade=summarizeTrades([sampleTrade('600988',400,40.475)].map(x=>({
@@ -172,11 +132,11 @@ test('规则缺失或结构化表不可用时，绝不回退到旧文字字段',
  })));
  const missing=attachRiskPlans(trade,[],'OK',today).positions[0];
  assert.equal(missing.planState,'missing');
- assert.equal(evaluateExitCondition(missing,39.28).state,'no_plan');
- assert.match(assessHoldingRisk(missing,monitor(),today).label,/退出计划待录入/);
+ assert.equal(holdingPlan(missing).state,'missing');
+ assert.match(holdingPlan(missing).label,/退出计划待录入/);
  const unavailable=attachRiskPlans(trade,null,'HTTP_500',today).positions[0];
  assert.equal(unavailable.planState,'unavailable');
- assert.match(assessHoldingRisk(unavailable,monitor(),today).label,/数据源不可用/);
+ assert.match(holdingPlan(unavailable).label,/数据源不可用/);
 });
 test('同股票多条生效计划须拦截，不自动选择价格较低的一条',()=>{
  const trade=summarizeTrades([sampleTrade('600988',400,40.475)]);
@@ -206,19 +166,6 @@ test('停用、待核验、未来生效计划不能用于正式风险判断',()=
  const future=attachRiskPlans(base,[riskRow('600988',39.5,'清仓剩余',{'生效日期':'2026-10-13'})],'OK',today).positions[0];
  assert.equal(future.planState,'invalid');
 });
-test('过期行情、DEGRADED采样、未覆盖池不会模拟当前退出触发',()=>{
- const p=owned();
- const old=monitor();old.trade_date='2026-10-09';
- assert.equal(assessHoldingRisk(p,old,today).state,'stale');
- const quality=monitor();quality.stocks.sh600988.core_gate='MINUTE_UNAVAILABLE';
- assert.equal(assessHoldingRisk(p,quality,today).state,'not_covered');
- const noSymbol=owned('600985',[riskRow('600985',15.7)],500);
- assert.equal(assessHoldingRisk(noSymbol,monitor(),today).state,'not_covered');
- const verify=assessHoldingRisk({...p,verified:false},monitor(),today);
- assert.equal(verify.state,'unverified');
-});
-
-
 test('持仓详情只展示登记流水中可核验的成交字段，不推断缺失数据',()=>{
  const p=summarizeTrades([
   row('603659','首仓',500,22.1,'2026-10-08'),
@@ -235,7 +182,7 @@ test('持仓详情只展示登记流水中可核验的成交字段，不推断�
  assert.equal(pending.trades[0].price,null);
 });
 
-test('独立SW3展示为主题 - 行业且不借用主题盘中快照',()=>{
+test('独立SW3展示为主题 - 行业并保留独立行业状态',()=>{
  const registry={
   trade_date:'2026-11-23',
   trends:[{
@@ -273,31 +220,6 @@ test('缺少独立生命周期的行业不进入正式展示',()=>{
  }]};
  const rows=rankedIndustryTrendRows(registry,{signals:[]});
  assert.deepEqual(rows,[]);
-});
-
-test('当前快照同日校验、真实计划点、前复权日K与代理分开显示',()=>{
- const x=focusFixture();
- assert.equal(focusSnapshotValid(x,today),true);
- assert.equal(focusQuote(x,'600988',today).price,39.28);
- assert.deepEqual(focusNodePrices(x,'600988',today).map(p=>p.slot),[1,2,3,4]);
- assert.equal(focusDailyBars(x,'600988',today).length,5);
- assert.equal(focusBoard(x,'600988',today).taxonomy,'tencent_SW2_parent_proxy_not_SW3');
- assert.equal(focusIndustryBoard(x,'黄金',today).name,'黄金代理');
- assert.equal(focusIndustryBoard(x,'其他行业',today),null);
- assert.equal(focusQuote(x,'600988','2026-10-13'),null);
- assert.equal(focusQuote({...x,mode:'SHADOW'},'600988',today),null);
- assert.equal(focusQuote({...x,research_only:false},'600988',today),null);
- assert.equal(focusQuote({...x,schema_version:2,result_kind:'a_share_intraday_focus_shadow',mode:'SHADOW',production_eligible:false},'600988',today),null);
- x.stocks.sh600988.components.tencent_quote.data.received_at=today+'T14:29:00+08:00';
- assert.equal(focusQuote(x,'600988',today),null);
-});
-test('缺失计划时点不得补造；无效行情不触发风险计划',()=>{
- const x=focusFixture();
- x.stocks.sh600988.components.minute.data.points.splice(1,1);
- assert.deepEqual(focusNodePrices(x,'600988',today).map(p=>p.slot),[1,3,4]);
- x.stocks.sh600988.core_gate='QUOTE_CONFLICT';
- assert.equal(focusQuote(x,'600988',today),null);
- assert.equal(assessHoldingRisk(owned(),x,today).state,'not_covered');
 });
 
 test('现行三级行业排名只认正式路由名次，不给未上榜行业造排名',()=>{

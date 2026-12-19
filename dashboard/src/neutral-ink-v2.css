@@ -103,13 +103,6 @@
 .app-shell .overview-kpi-body>span{color:#6E7889}
 .app-shell .overview-brief-monitor{background:#FAFAFC;border-color:#E8EAF0}
 .app-shell :is(.overview-brief-label,.overview-brief-signals,.overview-brief-timestamp){color:#637085}
-.app-shell .new-home .today-leader{
- background:#FFFFFF;border:1px solid #E5E7EC;border-radius:12px;
- box-shadow:0 3px 15px rgba(35,47,68,.025);
-}
-.app-shell :is(.today-leader-identity strong,.today-leader-heading){color:#354156}
-.app-shell :is(.today-leader-identity small,.today-leader-return small,.today-leader-plot-head,.today-leader-plot-head small,.today-leader-waiting){color:#68758A}
-.app-shell .today-leader-visual{border-color:#E4E7EC}
 .app-shell .new-home .decision-grid{gap:19px}
 .app-shell .new-home :is(.decision-portfolio,.decision-market){
  background:#FFFFFF;border:1px solid #E5E7EC;border-radius:13px;
@@ -121,8 +114,8 @@
 .app-shell .new-home .home-holding .decision-row-main small,
 .app-shell .new-home .home-holding .decision-row-meta small,
 .app-shell .new-home .home-holding-chart>span:first-child{color:#657184}
-.app-shell .new-home .decision-row-meta span:not(.holding-intraday-change):not(.holding-risk-brief){color:#526077}
-.app-shell :is(.holding-risk-brief:not(.market-up):not(.market-down),.home-alert-state){color:#58667D}
+.app-shell .new-home .decision-row-meta span{color:#526077}
+.app-shell :is(.home-alert-state){color:#58667D}
 
 /* Inputs, tables and selected rows */
 .app-shell :is(.search,.filter-select,.group-select){
@@ -151,14 +144,14 @@
 .app-shell .trend-delta.trend-down{color:var(--market-down)}
 
 /* Control states: neutral grey Hover; indigo selection */
-.app-shell :is(.intraday-tab-switch,.sector-detail-tabs,.portfolio-detail-tabs){
+.app-shell :is(.sector-detail-tabs,.portfolio-detail-tabs){
  background:#F5F6F8;border:1px solid #E1E4EA;border-radius:9px;
 }
-.app-shell :is(.intraday-tab-switch button,.sector-detail-tabs button,.portfolio-detail-tabs button,.portfolio-filters button){color:#697587}
-.app-shell :is(.intraday-tab-switch button:hover,.sector-detail-tabs button:hover,.portfolio-detail-tabs button:hover,.portfolio-filters button:hover){
+.app-shell :is(.sector-detail-tabs button,.portfolio-detail-tabs button,.portfolio-filters button){color:#697587}
+.app-shell :is(.sector-detail-tabs button:hover,.portfolio-detail-tabs button:hover,.portfolio-filters button:hover){
  background:#ECEEF3;color:#354359;
 }
-.app-shell :is(.intraday-tab-switch button.active,.sector-detail-tabs button.active,.portfolio-detail-tabs button.is-active,.portfolio-filters button.is-active){
+.app-shell :is(.sector-detail-tabs button.active,.portfolio-detail-tabs button.is-active,.portfolio-filters button.is-active){
  background:#E4E9F5;color:#3D5395;font-weight:650;
 }
 .app-shell :is(.focus-switch button,.monitor-selector button,.monitor-coverage button){
@@ -194,14 +187,11 @@
 .app-shell .trend-history-reason summary{color:#5268A8}
 .app-shell .monitor-more{border-color:#E4E7ED}
 .app-shell .monitor-more>summary{color:#4E5D73}
-.app-shell .snapshot-event::before{border-color:#DBE0EA}
-.app-shell .snapshot-marker{background:#EEF1F7;border-color:#D8DFEC;color:#465C92}
-.app-shell :is(.snapshot-event-head,.snapshot-event-figures,.snapshot-details,.monitor-context,.monitor-latest,.monitor-stock-select label){color:#667387}
-.app-shell .snapshot-event-head strong{color:#36445C}
+.app-shell :is(.monitor-context,.monitor-latest,.monitor-stock-select label){color:#667387}
 .app-shell .monitor-coverage h3{color:#38465E}
 .app-shell .seven-context :is(strong,span){color:#354259}
 .app-shell .monitor-stat-pairs strong{color:#354259}
-.app-shell :is(.monitor-more summary:hover,.snapshot-details summary:hover){color:#425A9E}
+.app-shell :is(.monitor-more summary:hover){color:#425A9E}
 
 /* Portfolio: neutral focus and risk-alert hierarchy */
 .app-shell .portfolio-overview{border-color:#E2E5EC}
@@ -230,7 +220,6 @@
 .app-shell .portfolio-status-normal{color:#3E5F9F;background:#EEF1FA;border-color:#CED6EC}
 .app-shell .portfolio-status-unknown{color:#667387;background:#F0F1F4;border-color:#DCE1E8}
 .app-shell .portfolio-status-caution{color:#996224;background:#FFF4E4;border-color:#EDD5AF}
-.app-shell .holding-assessment-title strong{color:#344359}
 .app-shell .holding-rule{border-color:#E7EAF0}
 .app-shell .holding-level{background:#F6F7F9}
 .app-shell :is(.portfolio-row-bottom svg,.portfolio-level-row svg){color:#79859A}
@@ -265,8 +254,8 @@
 .app-shell .research-state.state-caution,.app-shell .state-caution{color:#9A692C}
 .app-shell .research-state.state-watch,.app-shell .state-watch{color:#5B6C8B}
 .app-shell .research-state.state-neutral,.app-shell .state-neutral{color:#6E7989}
-.app-shell :is(.signal-fall,.holding-risk-brief.risk-fall,.signal-text.signal-fall){color:#416FB6}
-.app-shell :is(.signal-caution,.holding-risk-brief.risk-caution,.signal-text.signal-caution){color:#9A692C}
+.app-shell :is(.signal-fall,.signal-text.signal-fall){color:#416FB6}
+.app-shell :is(.signal-caution,.signal-text.signal-caution){color:#9A692C}
 .app-shell .badge{color:#5E6980;background:#F0F2F6;border:1px solid #E2E5EC}
 .app-shell :is(.badge-candidate,.badge-warn,.badge-caution){color:#9A692C;background:#FFF6EA;border-color:#EEDFC8}
 .app-shell :is(.badge-fall,.badge-bad){color:#416FB6;background:#EFF3FA;border-color:#D7E0F0}
@@ -294,7 +283,6 @@
 .app-shell .portfolio-list-row:focus-visible,
 .app-shell .portfolio-filters button:focus-visible,
 .app-shell .portfolio-detail-tabs button:focus-visible,
-.app-shell .intraday-tab-switch button:focus-visible,
 .app-shell .sector-detail-tabs button:focus-visible{
  outline:2px solid #5266A8;outline-offset:2px;
 }
@@ -311,9 +299,8 @@
 .app-shell .metric-green{background:#EEF1F8;color:#5266A8}
 .app-shell .metric-amber{background:#FFF6EA;color:#A56E2B}
 .app-shell .metric-purple{background:#F3F0F8;color:#746294}
-.app-shell .decision-portfolio .home-holding-charts::before{background:#E3E6ED}
 .app-shell .portfolio-evidence-list li::marker{color:#697CA7}
-.app-shell :is(.portfolio-plan-note,.holding-assessment,.portfolio-evidence-issue){border-color:#E6E8EE}
+.app-shell :is(.portfolio-plan-note,.portfolio-evidence-issue){border-color:#E6E8EE}
 
 /* Unauthenticated entrance is part of the brand: use ink/cool blue, not mint */
 .login-screen--terminal{
@@ -373,7 +360,6 @@
 .app-shell .portfolio-level-row>div:last-child>small{color:#68758A}
 .app-shell .trend-history-event:not(.is-today),
 .app-shell .crossday-card:not(.crossday-today){border-color:#E4E8EF}
-.app-shell .new-home .home-holding .home-holding-charts::before{background:#E4E7ED}
 .app-shell .badge.badge-fall,.app-shell .badge.badge-bad{color:#416FB6}
 .boot-screen .spinner{border-color:#566584;border-top-color:#C9D5F2}
 .login-screen--terminal .login-panel::before{
@@ -381,16 +367,10 @@
 }
 
 /* Protect market semantics from historical high-specificity typography rules. */
-.app-shell .today-leader-return.market-down strong,
 .app-shell .market-down,
-.app-shell .focus-switch button .market-down,
-.app-shell .new-home .home-holding .holding-intraday-change.market-down,
-.app-shell .new-home .decision-row-meta small.intraday-breadth-change.market-down{color:var(--market-down)}
-.app-shell .today-leader-return.market-up strong,
+.app-shell .focus-switch button .market-down{color:var(--market-down)}
 .app-shell .market-up,
-.app-shell .focus-switch button .market-up,
-.app-shell .new-home .home-holding .holding-intraday-change.market-up,
-.app-shell .new-home .decision-row-meta small.intraday-breadth-change.market-up{color:var(--market-up)}
+.app-shell .focus-switch button .market-up{color:var(--market-up)}
 
 /* Count chips: never inherit the obsolete dark-terminal fill. */
 .app-shell .count-chip{
@@ -571,8 +551,7 @@
 /* Structured cool-grey canvas and confidently edged white cards. */
 .app-shell :is(.panel,.metric-card,.decision-feature,.decision-opportunity,
  .portfolio-list-panel,.portfolio-detail-panel,
- .new-home .decision-portfolio,.new-home .decision-market,
- .new-home .today-leader,.overview-brief){
+ .new-home .decision-portfolio,.new-home .decision-market,.overview-brief){
  background:#FFFFFF;
  border-color:#D5DCE6;
  box-shadow:0 1px 3px rgba(29,42,64,.055),0 8px 24px rgba(29,42,64,.035);
@@ -607,7 +586,7 @@
  color:#566478;
 }
 .app-shell :is(.decision-row-main strong,.data-table td strong,
- .portfolio-row-name strong,.today-leader-identity strong){
+ .portfolio-row-name strong){
  color:#1F2A3D;
  font-weight:650;
 }
@@ -651,8 +630,7 @@
  color:#566478;
 }
 .app-shell :is(.page-intro .asof,.decision-date,.table-footer,.panel-note,
- .count-chip,.home-study-text,.today-leader-identity small,
- .today-leader-plot-head,.decision-row-main small){
+ .count-chip,.home-study-text,.decision-row-main small){
  color:#59697E;
 }
 
@@ -704,7 +682,6 @@
  .portfolio-level-row strong,.holding-level strong){
  color:#253249;
 }
-.app-shell .today-leader-visual{border-color:#DCE2EB}
 .app-shell .count-chip{
  background:#EEF1F7;
  color:#455676;

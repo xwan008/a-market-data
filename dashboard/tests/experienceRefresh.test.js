@@ -8,25 +8,18 @@ const selectMenu=readFileSync(new URL('../src/components/SelectMenu.jsx',import.
 const refreshCss=readFileSync(new URL('../src/experience-refresh.css',import.meta.url),'utf8');
 const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 
-test('概览盘中变化展示代理截面及真实个股时点，保持两种视图',()=>{
- const nav=app.slice(app.indexOf('const sections ='),app.indexOf('const tone ='));
- assert.doesNotMatch(nav,/id:'monitor'/);
+test('复盘只挂载在概览，文件和行情不传给当期持仓或趋势',()=>{
  const overview=app.slice(app.indexOf('function Overview({'),app.indexOf('function Trends({'));
- assert.match(overview,/aria-pressed=\{monitorUi\.tab==='sector'\}/);
- assert.match(overview,/aria-pressed=\{monitorUi\.tab==='stock'\}/);
- assert.match(overview,/<SelectMenu className="ui-select--intraday"/);
- assert.match(overview,/focusBoards\(snapshot,day\)/);
- assert.match(overview,/<SnapshotPlot rows=\{selectedStock\.points\} field="price"/);
- assert.match(overview,/板块涨跌家数（供应商口径）/);
- assert.doesNotMatch(overview,/stock_history|industry_history|median_change_pct/);
- assert.doesNotMatch(app,/section==='monitor'/);
+ assert.match(overview,/<IntradayReplay\/>/);
+ assert.doesNotMatch(app,/datasets\.focus|monitorUi|section==='monitor'/);
+ assert.match(overview,/holdingPlan\(p\)/);
 });
 test('持仓首页展示登记成本与风控状态，不推算未核验实时收益',()=>{
  const portfolio=app.slice(app.indexOf('function Portfolio({'),app.indexOf('function Login({'));
  assert.match(portfolio,/登记剩余成本估算/);
  assert.match(portfolio,/非市值或盈亏/);
- assert.match(portfolio,/assessment\.last\?\.price/);
- assert.match(portfolio,/assessment\.rule\?\.levels/);
+ assert.match(portfolio,/holdingPlan\(position\)/);
+ assert.match(portfolio,/assessment\.levels/);
  assert.match(portfolio,/portfolio-secondary-accordions/);
  assert.doesNotMatch(portfolio,/实时盈亏|浮动盈亏|盈亏率/);
 });
@@ -116,12 +109,12 @@ test('板块趋势、买点、持仓和趋势验证的顶部指标统一采用�
  const trends=app.slice(app.indexOf('function Trends({'),app.indexOf('function PageIntro({'));
  const portfolio=app.slice(app.indexOf('function Portfolio({'),app.indexOf('function Login({'));
  assert.match(trends,/className="buy-summary trend-summary"/);
- assert.match(trends,/今日盘中有值/);
+ assert.match(trends,/趋势确认/);
  assert.match(trends,/来自正式趋势榜单名次/);
  assert.doesNotMatch(trends,/className="ranking-explainer"/);
  assert.match(portfolio,/className="portfolio-summary-strip"/);
  assert.match(portfolio,/portfolio-summary-cost/);
- assert.match(portfolio,/<ShieldAlert size=\{14\}\/>需要关注/);
+ assert.match(portfolio,/<ShieldAlert size=\{14\}\/>计划待完善/);
  assert.match(validation,/className="validation-observations"/);
  assert.match(refreshCss,/\.buy-summary>div:last-child\{[\s\S]*?min-height:86px/);
  assert.match(refreshCss,/\.portfolio-summary-strip>div\{[\s\S]*?min-height:86px/);
@@ -156,18 +149,13 @@ test('趋势验证去除冗余英文小标题与副标题，所有页面共用�
  assert.match(refreshCss,/\.validation-section-head h2\{margin:0\}/);
 });
 
-test('板块趋势把当日盘中覆盖与历史研究池分开呈现，缺值不视为异常',()=>{
- const table=app.slice(app.indexOf('function TrendTable({'),app.indexOf('function holdingIntradayPresentation('));
+test('趋势研究按核验日展示，不从复盘推导当期状态',()=>{
+ const table=app.slice(app.indexOf('function TrendTable({'),app.indexOf('function Overview({'));
  const trends=app.slice(app.indexOf('function Trends({'),app.indexOf('function PageIntro({'));
- assert.match(table,/盘中数值只覆盖当日候选/);
- assert.match(table,/board\?<div className="trend-intraday-cell"/);
- assert.match(table,/className="trend-no-snapshot"/);
- assert.doesNotMatch(table,/未覆盖<\/small>|盘中上涨占比<\/th>|当日广度变化<\/th>/);
+ assert.match(table,/最近核验/);
  assert.match(table,/className="trend-row-meta"/);
- assert.match(trends,/coveredCount=rows\.filter/);
- assert.match(trends,/board\?<div className="sector-chart-inset/);
- assert.match(trends,/本次没有盘中数值快照/);
- assert.match(trends,/onClick=\{\(\)=>setDetailView\('summary'\)\}/);
+ assert.match(trends,/confirmedCount=rows\.filter/);
+ assert.doesNotMatch(table+trends,/readReplay|focusBoard|报价/);
  assert.match(refreshCss,/\.trend-ranked-table\{table-layout:fixed;width:100%\}/);
 });
 

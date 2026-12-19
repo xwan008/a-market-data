@@ -29,38 +29,29 @@ class FocusTests(unittest.TestCase):
         self.assertEqual(len(rows),2)
         self.assertEqual(rows["sh601328"]["components"]["bad"]["status"],"failed")
         self.assertEqual(rows["sz000001"]["components"]["good"]["status"],"ok")
-    def test_slot_window(self):
+    def test_same_time_sample_quality(self):
+        points = [{"time": "0937", "volume_raw": 10}] * 239 + [{"time": "1500", "volume_raw": 1000}]
+        cs = {"minute": {"data": {"points": [{"time": "0937"}]}},
+              "daily": {"data": {"bars": [{"date": "a", "volume_raw": 1000},
+                                          {"date": "b", "volume_raw": 100},
+                                          {"date": "c", "volume_raw": 1000}]}},
+              "same_time_history": {"data": {"sessions": [
+                  {"date": "a", "points": points}, {"date": "b", "points": points},
+                  {"date": "c", "points": points[1:]}, {"date": "d", "points": []}]}}}
+        self.assertEqual(f.same_time_samples(cs), [10])
+
+    def test_previous_trading_session(self):
         # Synthetic calendar fixtures: these are not assertions about future holidays.
         sessions=tuple(dt.date.fromisoformat(x) for x in
                        ("2026-11-27","2026-11-30","2026-12-31","2027-01-04","2027-01-05"))
         with patch.object(f,"exchange_sessions",return_value=sessions):
-            self.assertEqual(f.planned_slot(dt.datetime(2026,11,30,9,37,30,tzinfo=f.p.TZ)).strftime("%H:%M"),"09:37")
-            self.assertIsNone(f.planned_slot(dt.datetime(2026,11,30,9,40,tzinfo=f.p.TZ)))
-            self.assertIsNone(f.planned_slot(dt.datetime(2026,12,5,9,37,tzinfo=f.p.TZ)))
-            self.assertEqual(f.planned_slot(dt.datetime(2027,1,4,9,37,tzinfo=f.p.TZ)).strftime("%H:%M"),"09:37")
             self.assertEqual(f.previous_session(dt.date(2026,11,30)),"2026-11-27")
             # Weekday holiday between sessions; baseline must be the real prior session.
-            self.assertIsNone(f.planned_slot(dt.datetime(2027,1,1,9,37,tzinfo=f.p.TZ)))
             self.assertEqual(f.previous_session(dt.date(2027,1,4)),"2026-12-31")
             with self.assertRaisesRegex(ValueError,"EXCHANGE_CALENDAR_DATE_UNVERIFIED"):
-                f.planned_slot(dt.datetime(2027,1,6,9,37,tzinfo=f.p.TZ))
+                f.previous_session(dt.date(2027,1,6))
             with self.assertRaisesRegex(ValueError,"REFERENCE_SESSION_NOT_IN_CALENDAR"):
                 f.previous_session(dt.date(2027,1,1))
-    def test_calendar_failure_blocks_collection(self):
-        with patch.object(f.p,"now",return_value=dt.datetime(2027,1,4,9,37,tzinfo=f.p.TZ)), \
-             patch.object(f,"exchange_sessions",side_effect=ValueError("EXCHANGE_CALENDAR_UNAVAILABLE")), \
-             patch.object(f,"collect") as collect:
-            with self.assertRaisesRegex(SystemExit,"FOCUS_CALENDAR_BLOCKED:EXCHANGE_CALENDAR_UNAVAILABLE"):
-                f.main()
-            collect.assert_not_called()
-    def test_out_of_slot_cannot_enter_collection(self):
-        with patch.object(f.p,"now",return_value=dt.datetime(2026,11,30,15,5,tzinfo=f.p.TZ)), \
-             patch.object(f,"planned_slot",return_value=None), \
-             patch.object(f,"holdings") as holdings, patch.object(f,"collect") as collect:
-            f.main()
-            holdings.assert_not_called()
-            collect.assert_not_called()
-
     def test_calendar_fetch_uses_published_sessions(self):
         from types import SimpleNamespace
         fake=SimpleNamespace(tool_trade_date_hist_sina=lambda:{"trade_date":["2027-01-05","2026-12-31","2027-01-04","2027-01-04"]})
@@ -591,7 +582,7 @@ class CompletedDailySuspensionTests(unittest.TestCase):
             self.assertEqual(f.suspension.provider_events(["sz000698"],"2026-12-02"),[])
 
     def test_replay_real_20261203_completed_daily_gap(self):
-        # Frozen public facts from the 09:37 production snapshot, not later prices.
+        # Use only the public facts known at 09:37, never later prices.
         # Calendar fixture covers the actual observed consecutive exchange sessions.
         import json
         from pathlib import Path

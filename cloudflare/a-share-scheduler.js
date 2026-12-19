@@ -1,11 +1,8 @@
-// A-share unified GitHub Actions scheduler: intraday + daily + weekly + global digest.
+// A-share unified GitHub Actions scheduler: daily + weekly + global digest.
 // GitHub Actions remains the data producer. This Worker only DISPATCHES.
 // Keep GH_TOKEN in Cloudflare Secrets; public HTTP requests NEVER trigger jobs.
 //
-// Cloudflare Cron Triggers use UTC; configure FIVE rules total:
-//   37 1,2 * * MON-FRI  => Beijing 09:37, 10:37 (intraday)
-//   17 5 * * MON-FRI    => Beijing 13:17 (intraday)
-//   27 6 * * MON-FRI    => Beijing 14:27 (intraday)
+// Cloudflare Cron Triggers use UTC; configure TWO rules total:
 //   0,5,10 9 * * *      => Beijing 17:00, 17:05, 17:10
 //   40 11,23 * * *     => Beijing 07:40, 19:40 (global digest, every day)
 // At 17:00/05/10: trading weekdays = daily; Sunday = weekly; Saturday = NO-OP.
@@ -14,12 +11,10 @@
 
 const API = "https://api.github.com/repos/xwan008/a-market-data";
 const WORKFLOWS = Object.freeze({
-  intraday: "update-intraday-snapshot.yml",
   daily: "update-data.yml",
   weekly: "update-weekly-research.yml",
   digest: "global-digest-source-research.yml"
 });
-const INTRADAY_SLOTS = new Set(["09:37", "10:37", "13:17", "14:27"]);
 const DIGEST_SLOTS = new Set(["07:40", "19:40"]);
 const FALLBACK_17 = new Set(["17:00", "17:05", "17:10"]);
 
@@ -99,25 +94,6 @@ async function dispatch(env, workflow, extraInputs) {
     event: "DISPATCHED", workflow,
     run_id: result.workflow_run_id, run_url: result.html_url
   }));
-}
-
-async function runIntraday(env, planned) {
-  const workflow = WORKFLOWS.intraday;
-  const runs = await recentWorkflowRuns(env, workflow, 15);
-  // Preserve the existing snapshot dedupe window (2 minutes before planned).
-  const existing = runs.find(run => {
-    const created = Date.parse(run.created_at);
-    return Number.isFinite(created) &&
-      created >= planned.getTime() - 120_000 &&
-      created <= Date.now() + 30_000;
-  });
-  if (existing) {
-    console.log(JSON.stringify({
-      event: "SKIP_EXISTING", workflow, run_id: existing.id
-    }));
-    return;
-  }
-  await dispatch(env, workflow);
 }
 
 async function runDigest(env, planned) {
@@ -217,7 +193,7 @@ export default {
     return Response.json({
       service: "a-share-scheduler",
       mode: "scheduled-only",
-      scope: ["intraday", "daily", "weekly", "global-digest"]
+      scope: ["daily", "weekly", "global-digest"]
     }, { headers: { "Cache-Control": "no-store" } });
   },
 
@@ -249,14 +225,7 @@ export default {
     }
     if (closed.has(cn.date)) return;
 
-    if (INTRADAY_SLOTS.has(cn.time)) {
-      if (Math.abs(Date.now() - planned.getTime()) > 90_000) {
-        console.warn("Skip late intraday Cron", cn);
-        return;
-      }
-      if (!env.GH_TOKEN) throw new Error("GH_TOKEN Secret is missing");
-      await runIntraday(env, planned);
-    } else if (FALLBACK_17.has(cn.time)) {
+    if (FALLBACK_17.has(cn.time)) {
       if (!in17Window(planned)) return;
       if (!env.GH_TOKEN) throw new Error("GH_TOKEN Secret is missing");
       await run17(env, cn);

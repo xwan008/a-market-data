@@ -18,37 +18,6 @@ def row(code="002815", dates=DATES, provider="tencent"):
 
 
 class FocusHistoryTests(unittest.TestCase):
-    def test_formal_snapshot_rejects_legacy_envelopes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "research").mkdir()
-            path = root / "research/intraday_focus_snapshot.json"
-            row = {"schema_version": h.FOCUS_SCHEMA_VERSION, "result_kind": h.FOCUS_RESULT_KIND,
-                   "mode": h.FOCUS_MODE, "research_only": True,
-                   "trade_date": "2026-12-01", "slot": "2026-12-01T09:37:00+08:00",
-                   "started_at": "2026-12-01T09:37:10+08:00",
-                   "finished_at": "2026-12-01T09:38:00+08:00", "run_id": "123-1", "stocks": {}}
-            def write(value):
-                path.write_text(json.dumps(value), encoding="utf-8")
-            write(row)
-            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), row)
-            self.assertEqual(h.previous_snapshot(root, "2026-11-30"), {})
-            write({**row, "research_only": False})
-            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), {})
-            legacy = {**row, "schema_version": 2, "result_kind": "a_share_intraday_focus_shadow",
-                      "mode": "SHADOW", "production_eligible": False}
-            legacy.pop("research_only")
-            write(legacy)
-            self.assertEqual(h.previous_snapshot(root, "2026-12-01"), {})
-            self.assertEqual(h.previous_snapshot(root), {})
-            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), {})
-            write(row)
-            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), row)
-            write(legacy)
-            self.assertIsNone(h.cached_history(legacy, "sz002815", DATES, "2026-12-02"))
-            write({**legacy, "production_eligible": True})
-            self.assertEqual(h.previous_snapshot(root, "2026-12-02"), {})
-
     def test_valid_partial_windows(self):
         x = h.checked_history(row(), "sz002815", DATES, "FORMAL_FROZEN_ADMISSION")
         self.assertEqual(x["coverage"], "PARTIAL")
@@ -113,82 +82,16 @@ class FocusHistoryTests(unittest.TestCase):
     def test_no_cross_provider_mixing_and_failure_isolation(self):
         old = h.checked_history(row(), "sz002815", DATES, "FORMAL_FROZEN_ADMISSION")
         with patch.object(h,"fetch_completed_history",side_effect=OSError("failed")):
-            self.assertEqual(h.resolve_history("sz002815",DATES,"2026-11-09",{"sz002815":old},{}),old)
+            self.assertEqual(h.resolve_history("sz002815",DATES,{"sz002815":old}),old)
             with self.assertRaisesRegex(ValueError,"HISTORY_SOURCE_UNAVAILABLE"):
-                h.resolve_history("sh600105",DATES,"2026-11-09",{},{})
+                h.resolve_history("sh600105",DATES,{})
 
     def test_complete_frozen_avoids_network(self):
         dates = [(dt.date(2026,10,1)+dt.timedelta(days=i)).isoformat() for i in range(20)]
         old = h.checked_history(row(dates=dates),"sz002815",dates,"FORMAL_FROZEN_ADMISSION")
         with patch.object(h,"fetch_completed_history") as fetch:
-            self.assertEqual(h.resolve_history("sz002815",dates,"2026-10-21",{"sz002815":old},{}),old)
+            self.assertEqual(h.resolve_history("sz002815",dates,{"sz002815":old}),old)
             fetch.assert_not_called()
-
-    def test_same_day_cache_only(self):
-        old = h.checked_history(row(provider="eastmoney"),"sz002815",DATES,"COMPLETED_SESSION_FETCH")
-        prev={"trade_date":"2026-11-09","expected_baseline_date":DATES[-1],"stocks":{"sz002815":{"historical_fund_flow":{"data":old}}}}
-        self.assertIsNotNone(h.cached_history(prev,"sz002815",DATES,"2026-11-09"))
-        self.assertIsNone(h.cached_history(prev,"sz002815",DATES,"2026-11-10"))
-
-    def test_archive_rejects_retired_fields_and_preserves_current_observations(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); (root/"research").mkdir()
-            path=root/"research/intraday_crossday_archive.json"
-            old={"schema_version":1,"result_kind":"a_share_intraday_crossday_archive","days":[
-                {"trade_date":"2026-11-05","trends":{},"stocks":{"002815":{"price_behavior":"normal","scan_at":"old","holding_action":"hold"}}}]}
-            path.write_text(json.dumps(old))
-            rejected, context, status=h.archive_context(root,{},"2026-11-09",["sz002815"])
-            self.assertIsNone(rejected)
-            self.assertEqual(status,"ARCHIVE_UNAVAILABLE")
-            self.assertEqual(context,{"sz002815":[]})
-            old["days"]=[{"trade_date":"2026-11-05","focus_stocks":{}}]
-            path.write_text(json.dumps(old))
-            previous={"trade_date":"2026-11-06","run_id":"run","slot":"2026-11-06T14:27:00+08:00","stocks":{
-                "sz002815":{"core_gate":"CORE_VALID","components":{"tencent_quote":{"data":{
-                    "quality":"LIVE","quote_at":"2026-11-06T14:27:30+08:00","price":10,"change_pct":1,"symbol":"sz002815"}}},
-                    "metrics":{"same_time_volume_ratio":1.1},"cost":9,"position":100},
-                "sh600105":{"core_gate":"QUOTE_UNAVAILABLE"}}}
-            archive, context, status=h.archive_context(root,previous,"2026-11-09",["sz002815","sh600105"])
-            self.assertEqual(status,"AVAILABLE")
-            self.assertEqual(archive["days"][0],old["days"][0])
-            self.assertEqual(len(context["sz002815"]),1)
-            self.assertEqual(context["sh600105"],[])
-            observation=archive["days"][1]["focus_stocks"]["002815"]
-            self.assertEqual(observation["basis"],"LAST_VALID_FOCUS_SCAN_NOT_OFFICIAL_CLOSE")
-            self.assertNotIn("cost",observation)
-            self.assertNotIn("position",observation)
-            self.assertNotIn("legacy_research",context["sz002815"][0])
-            self.assertEqual(context["sz002815"][0]["trade_date"],"2026-11-06")
-            self.assertEqual(json.loads(path.read_text()),old)
-
-    def test_neutral_research_is_hypothesis_and_today_is_not_crossday(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); (root/"research").mkdir()
-            def research(d):
-                return {"basis":"AI_MARKET_HYPOTHESIS_NOT_FACT","source_run_id":"run",
-                        "slot":d+"T14:27:00+08:00","scan_at":d+"T14:29:00+08:00",
-                        "trend_stage":"DIVERGING","hypothesis_update":"REVISED","flags":["VOLUME_CONFLICT"]}
-            old=research("2026-11-06"); today=research("2026-11-09")
-            archive={"schema_version":1,"result_kind":"a_share_intraday_crossday_archive","days":[
-                {"trade_date":"2026-11-06","focus_research":{"002815":old}},
-                {"trade_date":"2026-11-09","focus_research":{"002815":today}}]}
-            (root/"research/intraday_crossday_archive.json").write_text(json.dumps(archive))
-            updated, context, status=h.archive_context(root,{},"2026-11-09",["sz002815"])
-            self.assertEqual(updated,archive)
-            self.assertEqual(len(context["sz002815"]),1)
-            self.assertEqual(context["sz002815"][0]["focus_research"],old)
-            self.assertIsNone(h.checked_research({**old,"holding_action":"sell"},"2026-11-06"))
-            self.assertIsNone(h.checked_research(today,"2026-11-06"))
-
-    def test_archive_research_time_is_not_quote_age(self):
-        day="2026-12-01"
-        record={"basis":"AI_MARKET_HYPOTHESIS_NOT_FACT","source_run_id":"run",
-                "slot":day+"T13:17:00+08:00","scan_at":day+"T13:23:00+08:00",
-                "trend_stage":"CONTINUING","hypothesis_update":"CONFIRMED","flags":[]}
-        self.assertIsNotNone(h.checked_research(record,day))
-        for invalid in ("13:16:59","14:27:00","15:00:00"):
-            self.assertIsNone(h.checked_research({**record,"scan_at":day+"T"+invalid+"+08:00"},day))
-        self.assertIsNone(h.checked_research({**record,"slot":day+"T13:17:01+08:00"},day))
 
     def test_calendar_sessions_and_future_exclusion(self):
         days=tuple(dt.date.fromisoformat(d) for d in DATES+["2026-11-09"])

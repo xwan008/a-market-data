@@ -1,4 +1,4 @@
-"""Live market-provider transport and parsers for the scheduled collector."""
+"""Live market-provider transport and parsers for intraday research."""
 import datetime as dt
 import json
 import math
@@ -9,7 +9,6 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Shanghai")
-SLOTS = ("09:37", "10:37", "13:17", "14:27")
 
 def now():
     return dt.datetime.now(TZ)

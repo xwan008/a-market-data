@@ -505,19 +505,6 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 .monitor-expand summary::-webkit-details-marker,.monitor-all-list>summary::-webkit-details-marker{display:none}
 .monitor-expand summary svg,.monitor-all-list summary svg{transition:transform .25s var(--studio-ease)}
 .monitor-expand[open] summary svg,.monitor-all-list[open] summary svg{transform:rotate(180deg)}
-.snapshot-timeline{padding:4px 3px 18px}
-.snapshot-event{display:flex;gap:15px;position:relative;padding:10px 0 15px}
-.snapshot-event:before{content:"";position:absolute;left:17px;top:46px;bottom:-3px;border-left:1px solid rgba(180,211,184,.15)}
-.snapshot-event:last-child:before{display:none}
-.snapshot-marker{flex:none;display:grid;place-items:center;width:35px;height:35px;border:1px solid rgba(171,208,183,.2);border-radius:50%;color:#bbd6bf;background:#1c2926;font:600 11px 'IBM Plex Mono',monospace}
-.snapshot-event-main{flex:1;min-width:0}
-.snapshot-event-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;font-size:11px;color:#9daf9e}
-.snapshot-event-head strong{color:#e2ebe1;font-size:12px}
-.snapshot-event-figures{color:#aebead;font-size:11px;margin:11px 0}
-.snapshot-details{font-size:11px;color:#889f8d}
-.snapshot-details summary{padding:5px 0!important;font-weight:500;display:list-item;list-style:disclosure-closed;cursor:pointer}
-.snapshot-details[open] summary{list-style:disclosure-open}
-.snapshot-details p{margin:7px 0 0;line-height:1.9;color:#c1d0c0;white-space:pre-wrap}
 .monitor-all-list{padding:1px 26px 10px;margin-bottom:15px}
 .monitor-coverage{display:grid;grid-template-columns:1fr 2fr;gap:30px;border-top:1px solid var(--studio-line);padding:15px 0 12px}
 .monitor-coverage h3{font-size:12px;color:#c9d8c8;margin:5px 0 13px}
@@ -586,7 +573,7 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 .badge.badge-neutral,.badge.badge-verified{color:#a6b3ad}
 .market-up,.focus-switch button .market-up{color:var(--market-up)}
 .market-down,.focus-switch button .market-down{color:var(--market-down)}
-/* The line and marker reflect first-to-last real snapshot movement, never signal strength. */
+/* 折线颜色表示初判与复核之间的价格变化。 */
 .plot{--plot-stroke:#aebcb4}
 .plot-rise{--plot-stroke:var(--market-up)}
 .plot-fall{--plot-stroke:var(--market-down)}
@@ -799,20 +786,16 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 .rank-priority-chip{font:500 9px 'Noto Sans SC',sans-serif;color:#9faea5;white-space:nowrap}
 .trend-state-stack{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:104px}
 .trend-research-state{font-size:11px;color:#c9d3cc;font-weight:600}
-.trend-scan-status,.home-alert-state,.focus-signal{display:inline-flex;align-items:center;gap:6px;
+.home-alert-state,.focus-signal{display:inline-flex;align-items:center;gap:6px;
  font-size:10px;color:#96a59b;font-weight:500;line-height:1.5}
 .state-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 .state-fall{color:#81bd99}.state-caution{color:#cfb17e}.state-rise{color:#d8958d}
 .state-watch{color:#a2b7c4}.state-candidate{color:#c4a97b}
-.trend-scan-status{white-space:nowrap}
 .trend-ranked-table .data-table th{font-weight:500}
 .home-sector-state{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
 .home-study-text{font-size:10px;color:#adbcb1;font-weight:550}
 .home-sector-evidence{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 /* High-specificity price-breadth color: quiet auxiliary text must not override market direction. */
-.new-home .decision-row-meta small.intraday-breadth-change.market-up{color:var(--market-up);font-weight:600}
-.new-home .decision-row-meta small.intraday-breadth-change.market-down{color:var(--market-down);font-weight:600}
-.new-home .decision-row-meta small.intraday-breadth-change:not(.market-up):not(.market-down){color:var(--muted)}
 .focus-signal{font-size:10px}
 .focus-switch button{gap:8px}
 .monitor-selector-state{display:flex;align-items:center;gap:7px}
@@ -951,29 +934,12 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 }
 .login-brand .brand-mark,.boot-screen .brand-mark{width:44px;height:44px}
 .login-brand .brand-wordmark,.boot-screen .brand-wordmark{width:132px;height:43px}
-/* Verified holding + real intraday observations — low-noise, non-trading assessment. */
-.holding-risk-brief{display:block;font-size:11px;font-weight:600;line-height:1.6;color:#c9d5cb}
-.holding-risk-brief.risk-caution{color:#d9b27b}
-.holding-risk-brief.risk-fall{color:#8fcbab}
-.holding-assessment{margin:14px 0 0;padding:16px 0 6px;border-top:1px solid var(--studio-line);font-size:11px}
-.holding-assessment-title{display:flex;align-items:center;justify-content:space-between;gap:9px 12px;flex-wrap:wrap}
-.holding-assessment-title>span{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:#a8baad}
-.holding-assessment-title svg{stroke-width:1.6;color:#859b8d}
-.holding-assessment-title strong{font-size:11px;font-weight:600;color:#c9d4cb}
-.holding-assessment-caution .holding-assessment-title strong{color:#d9b27b}
-.holding-assessment-fall .holding-assessment-title strong{color:#8fcbab}
 .holding-rule{padding:11px 0;border-bottom:1px solid var(--studio-line)}
 .holding-rule>span{color:#d0dcd2;font-size:11px;font-weight:600}
 .holding-rule p{font-size:10px;line-height:1.85;color:#9aada0;margin:5px 0 0}
 .holding-evidence{margin:11px 0 7px;padding-left:17px;display:grid;gap:6px;color:#adbcaf}
 .holding-evidence li{font-size:10px;line-height:1.75;padding-left:1px}
 .holding-evidence li::marker{color:#879b8d}
-.holding-assessment-foot{font-size:9px;line-height:1.8;color:#7e9486;margin-top:11px}
-@media(max-width:760px){
- .holding-assessment{padding-top:13px}
- .holding-assessment-title{align-items:flex-start}
- .holding-risk-brief{font-size:10px}
-}
 
 /* w.x. 识势 — readable two-line login maxim on desktop and mobile. */
 .login-shell h1.login-slogan{font-size:clamp(29px,3.1vw,45px);line-height:1.48;letter-spacing:-1.2px}
@@ -1478,23 +1444,6 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
  .portfolio-level-row{padding:12px 10px}
  .portfolio-level-row>div:first-child>strong{font-size:16px}
 }
-
-/* Intraday board tabs: one active analytical dimension per page, with no extra vertical scrolling. */
-.intraday-tab-switch{
- display:inline-flex;align-items:center;gap:3px;
- margin:0 0 16px;padding:4px;
- background:rgba(184,211,188,.035);
- border:1px solid var(--studio-line);border-radius:9px;
-}
-.intraday-tab-switch button{
- border:0;border-radius:6px;background:transparent;color:#96ad9d;
- font-size:12px;font-weight:570;padding:10px 18px;line-height:1.4;white-space:nowrap;
-}
-.intraday-tab-switch button:hover{color:#d8e7da;background:rgba(190,218,196,.055)}
-.intraday-tab-switch button.active{
- background:rgba(193,215,190,.13);color:#f0f4ea;font-weight:650;
-}
-.intraday-tab-switch button:focus-visible{outline:2px solid rgba(173,205,184,.75);outline-offset:1px}
 .monitor-tab-switch{margin:1px 0 18px}
 .monitor-tab-switch button{min-width:123px}
 .monitor-tab-switch button span{margin-left:5px;font-size:10px;color:#a0b6a6;font-variant-numeric:tabular-nums}
@@ -1504,8 +1453,6 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 .monitor-stock-filters .monitor-stock-select{min-width:165px;flex:1 1 170px}
 .monitor-stock-filters .monitor-stock-select select{width:100%;max-width:none}
 @media(max-width:760px){
- .intraday-tab-switch{display:flex;width:100%;margin-bottom:14px}
- .intraday-tab-switch button{flex:1;padding:10px 8px;white-space:normal}
  .monitor-chart-top:has(.monitor-stock-filters){align-items:stretch;flex-direction:column}
  .monitor-stock-filters{width:100%;justify-content:stretch}
  .monitor-stock-filters .monitor-stock-select{flex:1 1 145px}
@@ -1513,12 +1460,11 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 }
 
 
-/* Holding overview: preserve the original two-column decision grid.
-   Both compact charts share the existing single chart cell. */
+/* 持仓摘要与趋势列表共用双栏布局。 */
 .new-home .decision-portfolio{grid-column:auto}
 .new-home .home-holding{
  display:grid;
- grid-template-columns:minmax(78px,.9fr) minmax(158px,1.8fr) minmax(78px,.85fr) 13px;
+ grid-template-columns:minmax(78px,.9fr) minmax(85px,1fr) minmax(78px,.85fr) 13px;
  align-items:center;gap:8px;min-width:0;padding:12px 7px
 }
 .new-home .home-holding .decision-row-main,
@@ -1527,14 +1473,6 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
 .new-home .home-holding .decision-row-main small{font-size:9px}
 .new-home .home-holding .decision-row-meta span{font-size:10px}
 .new-home .home-holding .decision-row-meta small{font-size:9px;line-height:1.4}
-.new-home .home-holding .home-holding-charts{
- flex:none;min-width:0;position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- align-items:center;gap:14px
-}
-.new-home .home-holding .home-holding-charts::before{
- content:"";position:absolute;left:50%;top:4px;bottom:4px;width:1px;
- transform:translateX(-50%);background:rgba(190,216,196,.12);pointer-events:none
-}
 .new-home .home-holding-chart{
  min-width:0;display:flex;flex-direction:column;justify-content:center;
  align-items:center;text-align:center;gap:3px
@@ -1557,59 +1495,7 @@ button{transition:color .2s var(--studio-ease),background-color .2s var(--studio
  .new-home .home-holding .decision-row-main{grid-column:1;grid-row:1}
  .new-home .home-holding .decision-row-meta{grid-column:2;grid-row:1;text-align:right}
  .new-home .home-holding>svg{grid-column:3;grid-row:1}
- .new-home .home-holding .home-holding-charts{
-  grid-column:1/-1;grid-row:2;gap:12px;max-width:250px;
-  padding-top:6px
- }
- .new-home .home-holding-chart svg{height:50px;max-height:50px}
-}
-
-
-/* Slim leader banner: desktop occupies one compact line; existing overview grid stays unchanged. */
-.new-home .today-leader{
- display:flex;align-items:center;gap:17px;min-width:0;min-height:60px;
- padding:7px 16px;border:1px solid rgba(191,212,195,.16);border-radius:9px;
- background:rgba(206,204,169,.025)
-}
-.today-leader-heading{display:flex;align-items:center;gap:7px;flex:none;white-space:nowrap;
- font-size:12px;font-weight:650;color:#d6dfd3}
-.today-leader-heading svg{color:#dabb7a;flex:none;stroke-width:1.8}
-.today-leader-identity{display:flex;flex:1 1 auto;min-width:0;flex-direction:column;justify-content:center;gap:2px}
-.today-leader-identity strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;
- white-space:nowrap;font-size:16px;line-height:1.3;color:#edf2e9}
-.today-leader-identity small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;
- white-space:nowrap;color:#94a99a;font-size:10px;line-height:1.3}
-.today-leader-waiting{flex:1 1 auto;min-width:0;font-size:12px;color:#9aad9e}
-.today-leader-return{display:flex;flex:none;flex-direction:column;align-items:flex-end;
- justify-content:center;gap:1px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.today-leader-return strong{font-size:20px;font-weight:700;letter-spacing:-.4px;line-height:1.15}
-.today-leader-return small{font-size:9px;color:#98ad9c;line-height:1.2}
-.today-leader-visual{flex:0 0 174px;min-width:0;display:flex;flex-direction:column;
- justify-content:center;gap:1px;border-left:1px solid rgba(190,216,196,.13);padding-left:13px}
-.today-leader-plot-head{display:flex;justify-content:space-between;align-items:center;gap:5px;
- height:12px;white-space:nowrap;color:#a4b9a7;font-size:9px}
-.today-leader-plot-head small{font-size:9px;color:#82988b}
-.today-leader-visual svg{display:block;width:100%;height:31px;max-height:31px;overflow:visible}
-.today-leader-chart-empty{display:flex;align-items:center;justify-content:center;
- height:31px;color:#6d8374;font-size:11px;letter-spacing:3px;white-space:nowrap}
-@media(max-width:1020px){
- .new-home .today-leader{gap:11px;padding:7px 12px}
- .today-leader-visual{flex-basis:145px;padding-left:9px}
- .today-leader-return strong{font-size:18px}
-}
-@media(max-width:620px){
- .new-home .today-leader{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
-  column-gap:12px;row-gap:3px;padding:9px 12px;min-height:0}
- .today-leader-heading{grid-column:1;grid-row:1;font-size:11px}
- .today-leader-identity,.today-leader-waiting{grid-column:2;grid-row:1}
- .today-leader-identity strong{font-size:14px}
- .today-leader-identity small{font-size:9px}
- .today-leader-return{grid-column:3;grid-row:1}
- .today-leader-visual{grid-column:2/4;grid-row:2;flex:none;display:flex;flex-direction:row;
-  align-items:center;gap:9px;padding-left:0;border-left:0;width:min(100%,245px)}
- .today-leader-plot-head{flex:none;gap:5px}
- .today-leader-visual svg{width:105px;height:26px;max-height:26px}
- .today-leader-chart-empty{height:26px;font-size:9px}
+ .new-home .home-holding .home-mini-chart{grid-column:1/3;grid-row:2;text-align:left}
 }
 
 /* Readability system v1
@@ -1674,27 +1560,7 @@ body,.main-content{color:var(--read-primary)}
 .new-home .home-holding .decision-row-main small,
 .new-home .home-holding .decision-row-meta small,
 .new-home .home-holding-chart>span:first-child{color:var(--read-muted)}
-
-/* Current holding risks */
 .new-home .home-holding .decision-row-meta span{color:var(--read-secondary)}
-/* Compact intraday holding signal: A-share red up, green down; timestamp stays neutral. */
-.new-home .home-holding .decision-row-meta span.holding-risk-brief.market-up,
-.new-home .home-holding .decision-row-meta .holding-intraday-change.market-up{color:var(--market-up)}
-.new-home .home-holding .decision-row-meta span.holding-risk-brief.market-down,
-.new-home .home-holding .decision-row-meta .holding-intraday-change.market-down{color:var(--market-down)}
-.new-home .home-holding .decision-row-meta .holding-intraday-meta{font-variant-numeric:tabular-nums}
-.new-home .home-holding .decision-row-meta .holding-intraday-change{font-weight:650}
-
-/* Leaderboard meta */
-.today-leader-waiting,
-.today-leader-identity small,
-.today-leader-return small,
-.today-leader-plot-head,
-.today-leader-plot-head small,
-.today-leader-chart-empty{color:var(--read-muted)}
-
-/* Leaderboard label */
-.new-home .today-leader-heading strong{color:var(--read-secondary)}
 
 /* Research table metadata */
 .panel-note,
@@ -1764,9 +1630,6 @@ body,.main-content{color:var(--read-primary)}
 .monitor-chart-top p,
 .monitor-latest,
 .monitor-stock-select label,
-.snapshot-event-head,
-.snapshot-event-figures,
-.snapshot-details,
 .monitor-coverage button small,
 .seven-context small,
 .seven-context p,
@@ -1777,16 +1640,13 @@ body,.main-content{color:var(--read-primary)}
 .monitor-selector button span,
 .feature-caption,
 .ranking-explainer,
-.monitor-tab-switch button span,
-.intraday-tab-switch button:not(.active){color:var(--read-muted)}
+.monitor-tab-switch button span{color:var(--read-muted)}
 
 /* Monitoring key facts */
 .focus-switch button strong,
 .monitor-selector button strong,
-.snapshot-event-head strong,
 .monitor-latest strong,
-.monitor-coverage button,
-.snapshot-details p{color:var(--read-secondary)}
+.monitor-coverage button{color:var(--read-secondary)}
 
 /* Monitoring stock names */
 .focus-switch button strong,
@@ -1824,10 +1684,8 @@ body,.main-content{color:var(--read-primary)}
 .portfolio-trades-foot,
 .portfolio-detail-foot,
 .portfolio-detail-empty,
-.holding-assessment-title>span,
 .holding-rule p,
 .holding-evidence,
-.holding-assessment-foot,
 .holding-level small,
 .portfolio-row-bottom svg{color:var(--read-muted)}
 
@@ -1873,15 +1731,14 @@ body,.main-content{color:var(--read-primary)}
  border-color:rgba(182,211,189,.13)
 }
 .trend-history-kind,.crossday-card>small,.history-disclaimer{font-size:10px}
-.monitor-stock-select label,.snapshot-details,.monitor-coverage button small,
+.monitor-stock-select label,.monitor-coverage button small,
 .seven-context small,.monitor-stat-pairs small{font-size:11px}
-.intraday-tab-switch button{font-size:12px;font-weight:600}
 .portfolio-overview small,.portfolio-list-head small,.portfolio-row-name>span,
 .portfolio-row-bottom>span,.portfolio-detail-head>div>span,
 .portfolio-position-stats span,.portfolio-detail-tabs button,
 .portfolio-level-row>div:first-child>span,.portfolio-level-row>div:last-child>small,
 .portfolio-plan-meta,.portfolio-evidence-foot,.portfolio-trade small,
-.portfolio-trades-foot,.portfolio-detail-foot,.holding-assessment-foot{
+.portfolio-trades-foot,.portfolio-detail-foot{
  font-size:10.5px;line-height:1.55
 }
 /* Price signals, risk colors, selected state badges and vivid focus outlines

@@ -3,7 +3,6 @@ name: Validate Intraday Continuity
 on:
   pull_request:
     paths:
-      - '.github/workflows/update-intraday-snapshot.yml'
       - '.github/workflows/validate-intraday-continuity.yml'
       - 'cloudflare/a-share-scheduler.js'
       - 'requirements.txt'
@@ -11,7 +10,7 @@ on:
       - 'scripts/intraday_context_quality.py'
       - 'scripts/intraday_focus_history.py'
       - 'scripts/intraday_focus_collector.py'
-      - 'scripts/intraday_focus_view.py'
+      - 'scripts/intraday_live.py'
       - 'scripts/intraday_suspension.py'
       - 'scripts/intraday_tencent_fund.py'
       - 'scripts/intraday_market_sources.py'
@@ -20,9 +19,9 @@ on:
       - 'skill/INTRADAY_FOCUS_PROTOCOL.md'
       - 'tests/test_intraday_focus_history.py'
       - 'tests/test_intraday_focus_collector.py'
-      - 'tests/test_intraday_focus_view.py'
+      - 'tests/test_intraday_live.py'
       - 'tests/test_intraday_tencent_fund.py'
-      - 'tests/test_trend_buy_snapshot_bridge.py'
+      - 'tests/test_trend_buy_intraday_handoff.py'
   workflow_dispatch:
 
 permissions:
@@ -37,68 +36,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify single formal entry and absence of retired path references
-        run: |
-          python - <<'PY'
-          import subprocess
-          from pathlib import Path
-          names = ["INTRADAY_FOCUS_UPGRADE_"+"DRAFT", "intraday_focus_"+"trial",
-                   "on_demand_market_"+"probe", "focus_"+"trial_", "FOCUS_"+"TRIAL_"]
-          for name in names:
-              result = subprocess.run(["git", "grep", "-n", "-F", name, "--",
-                  "scripts", "tests", "skill", ".github", "cloudflare", "dashboard", "docs", "README.md"],
-                  capture_output=True, text=True)
-              assert result.returncode == 1, result.stdout or result.stderr
-          assert Path("skill/INTRADAY_FOCUS_PROTOCOL.md").is_file()
-          assert Path("scripts/intraday_focus_collector.py").is_file()
-          assert Path("scripts/intraday_market_sources.py").is_file()
-          PY
-      - name: Verify unified Cloudflare scheduler (mocked dispatch only)
+      - name: Verify market scheduling stays independent (mocked requests)
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
           const code = readFileSync('cloudflare/a-share-scheduler.js', 'utf8');
           const worker = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
+          const requests = [];
+          globalThis.fetch = async url => {
+            requests.push(url);
+            return {ok: true, status: 200, json: async () => ({workflow_runs: [], workflow_run_id: 1})};
+          };
           const env = { GH_TOKEN: 'mock-token' };
-          const slots = [
-            ['01:37', '37 1,2 * * MON-FRI'],
-            ['02:37', '37 1,2 * * MON-FRI'],
-            ['05:17', '17 5 * * MON-FRI'],
-            ['06:27', '27 6 * * MON-FRI'],
-          ];
-          const realNow = Date.now, realFetch = globalThis.fetch;
-          try {
-            for (const [time, cron] of slots) {
-              const scheduledTime = Date.parse('2026-12-08T' + time + ':00Z');
-              let requests = [], existing = false;
-              Date.now = () => scheduledTime + 1000;
-              globalThis.fetch = async (url, options = {}) => {
-                requests.push({url, method: options.method || 'GET'});
-                if (url.endsWith('/runs?per_page=15')) {
-                  return {ok: true, json: async () => ({workflow_runs: existing ? [{id: 1, created_at: new Date(scheduledTime).toISOString()}] : []})};
-                }
-                assert.ok(url.endsWith('/update-intraday-snapshot.yml/dispatches'));
-                assert.equal(options.method, 'POST');
-                assert.equal(JSON.parse(options.body).ref, 'main');
-                return {status: 200, json: async () => ({workflow_run_id: 2})};
-              };
-              await worker.scheduled({scheduledTime, cron}, env);
-              assert.equal(requests.length, 2);
-              assert.ok(requests[0].url.endsWith('/update-intraday-snapshot.yml/runs?per_page=15'));
-              assert.equal(requests[1].method, 'POST');
-              requests = []; existing = true;
-              await worker.scheduled({scheduledTime, cron}, env);
-              assert.equal(requests.length, 1);
-              requests = []; existing = false;
-              Date.now = () => scheduledTime + 91000;
-              await worker.scheduled({scheduledTime, cron}, env);
-              assert.equal(requests.length, 0);
-            }
-            assert.deepEqual((await (await worker.fetch()).json()).scope, ['intraday', 'daily', 'weekly', 'global-digest']);
-          } finally {
-            Date.now = realNow; globalThis.fetch = realFetch;
+          const Clock = Date;
+          let now;
+          globalThis.Date = class extends Clock {
+            constructor(...args) { super(...(args.length ? args : [now])); }
+            static now() { return now; }
+          };
+          async function tick(utc, cron) {
+            const scheduledTime = Date.parse(utc);
+            now = scheduledTime + 1000;
+            await worker.scheduled({scheduledTime, cron}, env);
           }
+          for (const time of ['01:37', '02:37', '05:17', '06:27']) {
+            await tick('2026-12-08T' + time + ':00Z');
+          }
+          assert.deepEqual(requests, []);
+          assert.deepEqual((await (await worker.fetch()).json()).scope, ['daily', 'weekly', 'global-digest']);
+          await tick('2026-12-08T09:00:00Z', '0,5,10 9 * * *');
+          await tick('2026-12-13T09:00:00Z', '0,5,10 9 * * *');
+          await tick('2026-12-08T11:40:00Z', '40 11,23 * * *');
+          assert.deepEqual(requests.filter(u => u.endsWith('/dispatches')).map(u => u.split('/').at(-2)),
+            ['update-data.yml', 'update-weekly-research.yml', 'global-digest-source-research.yml']);
           JS
       - name: Verify live fund provider selection (public samples, no writes)
         if: github.event_name == 'workflow_dispatch'
@@ -150,22 +121,8 @@ jobs:
           assert result["coverage"]["sw2_resolved"]>0, "No valid SW2 evidence"
           PY
       - run: python -m pip install -r requirements.txt
-      - run: |
-          python -m compileall -q scripts/intraday_focus_history.py scripts/intraday_focus_collector.py scripts/intraday_suspension.py tests/test_intraday_focus_history.py tests/test_intraday_focus_collector.py
-          python -m unittest discover -s tests -p 'test_intraday_focus_history.py' -v
-          python -m unittest discover -s tests -p 'test_intraday_focus_collector.py' -v
-          python -m unittest discover -s tests -p 'test_intraday_tencent_fund.py' -v
-          python -m unittest discover -s tests -p 'test_trend_buy_snapshot_bridge.py' -v
-      - name: Replay exact published intraday snapshot without collection or writes
+      - name: Exercise both direct reads, frozen plan and upstream handoff
         run: |
-          git fetch --depth=1 origin d9192e1c8361f19f71918ce4716547396c0e335a
-          git show FETCH_HEAD:research/intraday_focus_snapshot.json > "$RUNNER_TEMP/intraday-view-fixture.json"
-          test "$(git hash-object "$RUNNER_TEMP/intraday-view-fixture.json")" = 3084d70061584a04b35efe3a6aa0ec8a9c14e41b
-          INTRADAY_VIEW_FIXTURE="$RUNNER_TEMP/intraday-view-fixture.json" python -m unittest discover -s tests -p 'test_intraday_focus_view.py' -v
-          git fetch --depth=1 origin 000e39531da299cf6faee70faef5bdaf37b484fb
-          git show FETCH_HEAD:research/intraday_focus_snapshot.json > "$RUNNER_TEMP/current-intraday-fixture.json"
-          git show FETCH_HEAD:research/intraday_crossday_archive.json > "$RUNNER_TEMP/current-intraday-archive.json"
-          test "$(git hash-object "$RUNNER_TEMP/current-intraday-fixture.json")" = a739c521b5e974c37353e645c0dd5371aeca2500
-          test "$(git hash-object "$RUNNER_TEMP/current-intraday-archive.json")" = ebc9182f066c28154c00ab17736696aee02edf4b
-          INTRADAY_CURRENT_FIXTURE="$RUNNER_TEMP/current-intraday-fixture.json" INTRADAY_ARCHIVE_FIXTURE="$RUNNER_TEMP/current-intraday-archive.json" python -m unittest discover -s tests -p 'test_intraday_focus_view.py' -v
+          python -m unittest discover -s tests -p 'test_intraday_*.py' -v
+          python -m unittest discover -s tests -p 'test_trend_buy_intraday_handoff.py' -v
           git diff --exit-code
