@@ -1,0 +1,208 @@
+"""No network, secrets or writes to the repository."""
+from contextlib import redirect_stdout, chdir
+import datetime as dt
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments/intraday_live"))
+import live
+from live import collector as c, market as p
+
+SYM = "sh600519"
+T = dt.datetime(2026, 12, 18, 9, 37, 10, tzinfo=p.TZ)
+
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        self.now = T
+        self.events = []
+        self.prices = {37: 10, 44: 10}
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        days = tuple(T.date() + dt.timedelta(days=i) for i in range(-45, 4)
+                     if (T.date() + dt.timedelta(days=i)).weekday() < 5)
+        self.days = days
+        self.enterContext(patch.object(p, "now", side_effect=lambda: self.now))
+        self.enterContext(patch.object(c, "exchange_sessions", return_value=days))
+        self.enterContext(patch.object(p, "get", side_effect=self.source))
+        self.enterContext(patch.object(c, "locked_flow", side_effect=ValueError("UNAVAILABLE")))
+        self.enterContext(patch.object(c.tencent_fund, "fetch", side_effect=ValueError("UNAVAILABLE")))
+        self.enterContext(patch.object(c.history, "resolve_history", return_value={}))
+        self.enterContext(patch.object(c.context_quality, "market_activity", return_value={}))
+        self.enterContext(patch.object(c, "resolve_board_context", return_value={}))
+        self.previous = self.enterContext(patch.object(c.history, "previous_snapshot", return_value={}))
+        self.cross = self.enterContext(patch.object(c.history, "archive_context", return_value=(None, {}, "ok")))
+        self.positions = self.enterContext(patch.object(c, "holdings", return_value={"symbols": [], "complete": True}))
+
+    def source(self, url, *args, **kwargs):
+        # Keep the actual quote / daily / minute parsers, selection and gate logic.
+        minute = self.now.minute
+        price = self.prices.get(minute, 10)
+        if url.endswith("q=" + SYM):
+            self.events.append(("quote", minute))
+            if price is None:
+                raise RuntimeError("unavailable")
+            fields = ["0"] * 52
+            fields[1:6] = ["sample", SYM[2:], str(price), "10", "10"]
+            fields[30] = self.now.strftime("%Y%m%d%H%M%S")
+            fields[33:39] = ["11", "9", "", str(10*(minute-29)), str(minute-29), "1"]
+            return 'v_' + SYM + '="' + '~'.join(fields) + '";', self.now
+        if "/minute/query" in url:
+            self.events.append(("minute", minute))
+            lines = [f"09{i} {self.prices.get(i, 10)} {(i-29)*10} {(i-29)*10000}"
+                     for i in range(30, minute+1)]
+            payload = {"data": {SYM: {"data": {"date": "20261218", "data": lines}}}}
+            return json.dumps(payload), self.now
+        if "/fqkline/" in url:
+            days = [d for d in self.days if d < self.now.date()][-30:]
+            bars = [[d.isoformat(), 10, 10, 11, 9, 9000] for d in days]
+            return json.dumps({"data": {SYM: {"qfqday": bars}}}), self.now
+        raise RuntimeError("unavailable")
+
+    def assess(self, data):
+        self.events.append("analysis")
+        self.assertFalse(list(self.tmp.glob("*.json")))
+        self.assertEqual(data["observations"][SYM]["quote"]["price"], 10)
+        self.now += dt.timedelta(minutes=7)
+        return {"round_id": data["round_id"], "checks": {SYM: {"price": [9.75, 10.25]}},
+                "draft": "NEVER_ARCHIVE_THIS"}
+
+    def execute(self, assess=None):
+        return live.run(assess or self.assess, ["600519", "600519"], self.tmp)
+
+    def test_real_parsers_two_reads_then_one_private_archive(self):
+        result = self.execute()
+        self.assertEqual(self.events, [("quote", 37), ("minute", 37), "analysis",
+                                       ("quote", 44), ("minute", 44)])
+        self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
+        self.assertEqual(result["reviews"][SYM]["latest"]["quote"]["quote_at"], self.now.isoformat())
+        self.previous.assert_not_called()
+        self.cross.assert_not_called()
+        self.positions.assert_not_called()
+        path, = self.tmp.glob("*.json")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        raw = path.read_text()
+        self.assertNotIn("NEVER_ARCHIVE_THIS", raw)
+        self.assertNotIn('"checks"', raw)
+        record = json.loads(raw)
+        self.assertEqual(record["mode"], "RESEARCH_ONLY")
+        self.assertLess(record["before"]["finished_at"], record["after"]["finished_at"])
+
+    def test_cross_and_recover(self):
+        self.prices[41] = 9.7
+        review = self.execute()["reviews"][SYM]
+        self.assertEqual(review["status"], "REASSESS")
+        self.assertIn("updated_evidence", review)
+
+    def test_touch_or_leave_range(self):
+        self.prices[44] = 10.25
+        self.assertEqual(self.execute()["reviews"][SYM]["status"], "REASSESS")
+
+    def test_no_rescue_and_no_analysis_on_failed_first_read(self):
+        self.prices[37] = None
+        self.assertEqual(self.execute()["status"], "BLOCKED_ORIGINAL")
+        self.assertNotIn("analysis", self.events)
+
+    def test_no_old_price_on_failed_second_read(self):
+        self.prices[44] = None
+        r = self.execute()["reviews"][SYM]
+        self.assertEqual(r["status"], "UNVERIFIED")
+        self.assertNotIn("quote", r["latest"])
+
+    def test_mandatory_condition_missing(self):
+        def assess(data):
+            draft = self.assess(data)
+            draft["checks"][SYM]["flow5"] = [0]
+            return draft
+        self.assertEqual(self.execute(assess)["reviews"][SYM]["status"], "UNVERIFIED")
+
+    def test_invalid_draft_never_refreshes(self):
+        with self.assertRaisesRegex(ValueError, "UNMATCHED_DRAFT"):
+            self.execute(lambda data: {"round_id": "another", "checks": {}})
+        self.assertEqual(self.events.count(("quote", 37)), 1)
+
+    def test_session_change_blocks_review(self):
+        def assess(data):
+            draft = self.assess(data)
+            self.now = self.now.replace(hour=13)
+            return draft
+        with self.assertRaisesRegex(ValueError, "SESSION_CHANGED"):
+            self.execute(assess)
+
+    def test_weekend_stops_before_requests(self):
+        self.now += dt.timedelta(days=1)
+        with self.assertRaisesRegex(ValueError, "OUTSIDE_MARKET_SESSION"):
+            self.execute()
+        self.assertFalse(self.events)
+
+    def test_bad_time_and_unadvanced_quote(self):
+        q = {"quality": "LIVE", "quote_at": T.isoformat(), "received_at": T.isoformat(), "prev_close": 10, "source": "tencent"}
+        self.assertFalse(live.fresh(q, T+dt.timedelta(seconds=61)))
+        self.assertFalse(live.fresh(q, T-dt.timedelta(seconds=1)))
+        self.assertFalse(live.fresh({**q, "quote_at": "09:37:00"}, T))
+        self.assertEqual(live.compare({"quote": q}, {"quote": q}, {}, [])[0], "UNVERIFIED")
+
+    def test_board_change_and_uncomparable_source(self):
+        def sample(at, code, pct):
+            return {"quote": {"quote_at": at.isoformat(), "prev_close": 10, "source": "tencent"},
+                    "minute_at": at.isoformat(),
+                    "signals": {"board_pct": {"source": code, "value": pct, "at": at.isoformat()}}}
+        first = sample(T, "abc", 1)
+        for code, want in [("abc","REASSESS"), ("xyz","UNVERIFIED")]:
+            second = sample(T+dt.timedelta(minutes=2), code, -1)
+            self.assertEqual(live.compare(first, second, {"board_pct": [0]}, [])[0], want)
+
+    def test_roster_union_and_no_personal_data_in_archive(self):
+        self.positions.return_value = {"symbols": [SYM], "complete": True, "extra": "PRIVATE_FIELD"}
+        with patch.object(c, "baseline", return_value={"symbols": [SYM]}) as upstream:
+            result = live.run(self.assess, archive=self.tmp)
+        upstream.assert_called_once_with("2026-12-17")
+        self.positions.assert_called_once()
+        self.assertEqual(list(result["reviews"]), [SYM])
+        self.assertEqual(len(self.events), 5)
+        self.assertNotIn("PRIVATE_FIELD", next(self.tmp.glob("*.json")).read_text())
+
+    def test_no_promotion_of_blocked_symbol_or_unspecified_check(self):
+        self.assertEqual(live.compare({"blocked": "MINUTE_UNAVAILABLE"}, {}, {}, [])[0], "BLOCKED_ORIGINAL")
+        self.assertEqual(self.execute(lambda req: {**self.assess(req), "checks": {}})["reviews"][SYM]["status"],
+                         "UNVERIFIED")
+
+    def test_conditions_can_change_even_with_missing_flow(self):
+        self.prices[44] = 10.4
+        def assess(req):
+            draft = self.assess(req)
+            draft["checks"][SYM]["flow5"] = [0]
+            return draft
+        review = self.execute(assess)["reviews"][SYM]
+        self.assertEqual(review["status"], "UNVERIFIED")
+        self.assertEqual(review["reasons"], ["unverified:flow5", "changed:price"])
+        self.assertIn("updated_evidence", review)
+
+    def test_jsonl_protocol_and_read_only_evidence(self):
+        def assess(req):
+            draft = self.assess(req)
+            req["observations"][SYM]["quote"]["source"] = "invalid"
+            self.assertIn("columns", req["evidence"]["stocks"][SYM]["components"]["minute"]["data"]["points"])
+            with patch.object(sys, "stdin", io.StringIO(json.dumps(draft)+"\n")), redirect_stdout(io.StringIO()) as out:
+                reply = live.exchange(req)
+            self.assertEqual(json.loads(out.getvalue())["round_id"], reply["round_id"])
+            return reply
+        self.assertEqual(self.execute(assess)["reviews"][SYM]["status"], "CHECKS_STABLE")
+
+    def test_existing_formal_entry_still_publishes(self):
+        with patch.object(c, "baseline", return_value={"symbols": [SYM]}), chdir(self.tmp), redirect_stdout(io.StringIO()):
+            c.main()
+        self.previous.assert_called_once()
+        self.cross.assert_called_once()
+        data = json.loads((self.tmp / "focus_formal_public.json").read_text())
+        self.assertEqual((data["mode"], data["schema_version"], data["live_core_valid_count"]), ("FORMAL", 3, 1))
+        self.assertIn("publication_prepared_at", data)
+        self.assertEqual(data["slot"], "2026-12-18T09:37:00+08:00")
+
+
+if __name__ == "__main__":
+    unittest.main()

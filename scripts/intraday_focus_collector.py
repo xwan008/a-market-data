@@ -860,41 +860,32 @@ def usable_fund_context(row):
     return (evidence.get("status") in ("LIVE_CROSSCHECKED_CANDIDATE","TENCENT_TURNOVER_BOUNDED_CANDIDATE")
             and bool(evidence.get("windows")))
 
-def main():
-    start=p.now()
-    try:
-        slot=planned_slot(start)
-        if slot is None:
-            print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
-            return
-        expected=previous_session(start.date())
-    except ValueError as exc:
-        raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
-    if not 0<=(p.now()-slot).total_seconds()<=150:
-        print("FOCUS_SKIP_SLOT_EXPIRED_AFTER_CALENDAR")
-        return
-    if not expected:
-        raise SystemExit("EXPECTED_BASELINE_DATE_REQUIRED")
+def gather(start,slot,expected,previous,*,scope=None,with_history=True):
+    """Return fresh observations without reading a snapshot or publishing anything.
+
+    previous=None also skips archive context. An explicit pair of source results
+    freezes the caller's target set for a second, independent market request.
+    """
     today=start.date().isoformat()
-    previous=history.previous_snapshot(ROOT,today)
     # History is optional context; run it in parallel with live quote collection
     # rather than extending the critical quote collection path serially.
     with cf.ThreadPoolExecutor(max_workers=6) as pool, cf.ThreadPoolExecutor(max_workers=4) as hist_pool:
-        bf=pool.submit(wrapped,lambda:baseline(expected))
-        hf=pool.submit(wrapped,holdings)
+        if scope is None:
+            bf=pool.submit(wrapped,lambda:baseline(expected))
+            hf=pool.submit(wrapped,holdings)
         breadthf=pool.submit(wrapped,market_breadth)
         activityf=pool.submit(wrapped,context_quality.market_activity)
         idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
-        b=bf.result(); h=hf.result()
+        b,h=scope if scope is not None else (bf.result(),hf.result())
         public=set(b.get("data",{}).get("symbols",[]))
         private=set(h.get("data",{}).get("symbols",[]))
         targets=sorted(public|private)
         try:
-            dates=history.session_dates(covered_sessions(dt.date.fromisoformat(expected)),expected)
-            frozen_rows=history.frozen_histories(ROOT,expected,targets,dates,b.get("data",{}).get("run_id"))
+            dates=history.session_dates(covered_sessions(dt.date.fromisoformat(expected)),expected) if with_history else []
+            frozen_rows=history.frozen_histories(ROOT,expected,targets,dates,b.get("data",{}).get("run_id")) if dates else {}
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
-        histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
+        histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous or {})) for sym in targets} if dates else {}
         opening_primaries={} if context_quality.opening_slot(slot) else None
         rows=collect(targets,opening_primaries=opening_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
@@ -905,8 +896,14 @@ def main():
         breadth=breadthf.result()
         board=boardf.result()
         for sym,row in rows.items():
-            row["historical_fund_flow"]=histories[sym].result() if sym in histories else {"status":"failed","error":"HISTORY_CALENDAR_UNAVAILABLE"}
-    archive,contexts,archive_status=history.archive_context(ROOT,previous,today,rows)
+            if with_history:
+                row["historical_fund_flow"]=histories[sym].result() if sym in histories else {"status":"failed","error":"HISTORY_CALENDAR_UNAVAILABLE"}
+            else:
+                row["historical_fund_flow"]={"status":"skipped","reason":"INTRADAY_RECHECK"}
+    if previous is None:
+        archive,contexts,archive_status=None,{},"NOT_REQUESTED"
+    else:
+        archive,contexts,archive_status=history.archive_context(ROOT,previous,today,rows)
     for sym,row in rows.items():
         row["crossday_context"]=contexts.get(sym,[])
         hist=row["historical_fund_flow"].get("data",{})
@@ -923,11 +920,6 @@ def main():
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
-    if archive is not None:
-        # Only public previous-scan observations; no new personalized research or orders.
-        target=ROOT/"research/intraday_crossday_archive.json"
-        if archive!=history.load(target):
-            Path("focus_formal_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
@@ -955,10 +947,7 @@ def main():
     if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status=history.FOCUS_COMPLETE_STATUS
     # The only portfolio metadata is source availability; never embed private records.
-    result={"schema_version":history.FOCUS_SCHEMA_VERSION,"result_kind":history.FOCUS_RESULT_KIND,"mode":history.FOCUS_MODE,
-            "slot":slot.isoformat(),"expected_baseline_date":expected,
-            "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
-            "started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
+    result={"started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
@@ -968,9 +957,49 @@ def main():
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
             "board_source_error":board.get("error") or board_data.get("error"),
             "related_boards":related,"status":status,"live_core_valid_count":valid_count,
-            "crossday_archive_status":archive_status,
-            "publication_prepared_at":p.now().isoformat(),"research_only":True}
+            "crossday_archive_status":archive_status}
     assert set(result["stocks"])==public|private
+    return result,archive
+
+def main():
+    start=p.now()
+    try:
+        slot=planned_slot(start)
+        if slot is None:
+            print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
+            return
+        expected=previous_session(start.date())
+    except ValueError as exc:
+        raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
+    if not 0<=(p.now()-slot).total_seconds()<=150:
+        print("FOCUS_SKIP_SLOT_EXPIRED_AFTER_CALENDAR")
+        return
+    if not expected:
+        raise SystemExit("EXPECTED_BASELINE_DATE_REQUIRED")
+    today=start.date().isoformat()
+    previous=history.previous_snapshot(ROOT,today)
+    raw,archive=gather(start,slot,expected,previous)
+    if archive is not None:
+        # Only public previous-scan observations; no new personalized research or orders.
+        target=ROOT/"research/intraday_crossday_archive.json"
+        if archive!=history.load(target):
+            Path("focus_formal_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+    # Explicit publication allowlist: new in-memory fields must not leak into GitHub.
+    result={"schema_version":history.FOCUS_SCHEMA_VERSION,"result_kind":history.FOCUS_RESULT_KIND,"mode":history.FOCUS_MODE,
+            "slot":slot.isoformat(),"expected_baseline_date":expected,
+            "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
+            "started_at":raw["started_at"],"finished_at":raw["finished_at"],"trade_date":raw["trade_date"],
+            "baseline":raw["baseline"],"holdings_source_status":raw["holdings_source_status"],
+            "stocks":raw["stocks"],"market_indexes":raw["market_indexes"],"market_breadth":raw["market_breadth"],
+            "market_activity_candidate":raw["market_activity_candidate"],"board_source_status":raw["board_source_status"],
+            "board_coverage":raw["board_coverage"],"flow_anchor_status":raw["flow_anchor_status"],
+            "flow_anchor_valid_count":raw["flow_anchor_valid_count"],
+            "flow_tencent_bounded_anchor_count":raw["flow_tencent_bounded_anchor_count"],
+            "board_source_error":raw["board_source_error"],"related_boards":raw["related_boards"],
+            "status":raw["status"],"live_core_valid_count":raw["live_core_valid_count"],
+            "crossday_archive_status":raw["crossday_archive_status"],
+            "publication_prepared_at":p.now().isoformat(),"research_only":True}
+    rows,indexes,related=result["stocks"],result["market_indexes"],result["related_boards"]
     text=json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(",",":"))
     assert json.loads(text)==result
     Path("focus_formal_public.json").write_text(text,encoding="utf-8")
