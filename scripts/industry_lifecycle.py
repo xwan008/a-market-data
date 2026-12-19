@@ -244,6 +244,9 @@ def _episode_errors(episode, code, day):
     stage = episode.get("d123_stage")
     decision = episode.get("d123_decision")
     decision_date = episode.get("d123_decision_trade_date")
+    if (stage == "D1" and trigger == day and episode.get("initial_discovery_basis") == "ONE_DAY_SURGE"
+            and state_by_date.get(day) != "观察"):
+        errors.append(f"{prefix}:industry_surge_must_observe")
     if stage not in {"D1", "D2", "D3"}:
         errors.append(f"{prefix}:industry_d123_stage_invalid")
     if decision not in {"PENDING", "CONFIRMED", "NOT_CONFIRMED"}:
@@ -367,6 +370,12 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     if (set(old_life) != {"episodes"} or not isinstance(old_episodes, list)
             or len(old_episodes) != 1):
         return errors + [f"{code}:previous_independent_episode_required"]
+
+    prior = old_episodes[0]
+    if (prior.get("d123_decision") == "CONFIRMED"
+            and prior.get("d123_decision_trade_date") != day
+            and prior.get("confirmation_evidence") != latest.get("confirmation_evidence")):
+        errors.append(f"{code}:industry_confirmation_evidence_rewritten")
 
     if same_day:
         if len(episodes) != len(old_episodes):

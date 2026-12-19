@@ -6,25 +6,25 @@ from datetime import datetime, timezone, timedelta
 
 try:
     from scripts.trend_health import AUDIT_PATH
-    from scripts.trend_priority import eligible_industries, selection_error
+    from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
+        DAY, SOURCE, confirmation_market_errors, industry_review_phase, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
         CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
-        active_baseline, canonical_registry, check_research_reasons,
+        active_baseline, canonical_registry, check_research_reasons, frozen_d3_verdict,
     )
 except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
-    from trend_priority import eligible_industries, selection_error
+    from trend_priority import selection_error
     from industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, industry_route_confirmed,
+        DAY, SOURCE, confirmation_market_errors, industry_review_phase, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
         CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
-        active_baseline, canonical_registry, check_research_reasons,
+        active_baseline, canonical_registry, check_research_reasons, frozen_d3_verdict,
     )
 
 STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
@@ -515,10 +515,11 @@ def _d123_stage_errors(item, previous, day):
         errors.append(f"{episode}:d123_decision_invalid")
     if stage == "D1" and decision not in {"PENDING", "CONFIRMED"}:
         errors.append(f"{episode}:d123_first_day_invalid_decision")
-    if stage == "D1" and decision == "CONFIRMED" and (
-            item.get("initial_discovery_basis", (item.get("confirmation_audit") or {}).get("discovery_basis")) == "ONE_DAY_SURGE"
-            or item.get("market_state") != "趋势确认"):
-        errors.append(f"{episode}:d123_day_one_surge_cannot_confirm")
+    if stage == "D1" and decision == "CONFIRMED":
+        if item.get("initial_discovery_basis") == "ONE_DAY_SURGE":
+            errors.append(f"{episode}:d123_day_one_surge_cannot_confirm")
+        if decision_day != trigger:
+            errors.append(f"{episode}:d123_day_one_date_mismatch")
     if stage == "D2" and decision not in {"PENDING", "CONFIRMED"}:
         errors.append(f"{episode}:d123_early_decision_invalid")
     if stage == "D3" and decision not in {"CONFIRMED", "NOT_CONFIRMED"}:
@@ -586,11 +587,46 @@ def _d123_stage_errors(item, previous, day):
     return errors
 
 
+def _container_errors(theme):
+    """A downgraded industry keeps its history, but loses today's route."""
+    if not frozen_d3_verdict(theme):
+        return []
+    episode = theme.get("episode_id")
+    if theme.get("market_state") == "趋势确认":
+        return [f"{episode}:unconfirmed_container_cannot_confirm"]
+    if not any(industry_tracking_active(row) and industry_review_phase(row)[1] == "CONFIRMED"
+               for row in theme.get("industry_assessments") or [] if isinstance(row, dict)):
+        return [f"{episode}:d3_not_confirmed_must_exit"]
+    return []
+
+
+def _container_exit_errors(prior, evidence, day):
+    """Do not close a retained theme on just one child's downgrade or another's evidence."""
+    errors = []
+    rows = [row for row in prior.get("industry_assessments", []) if industry_tracking_active(row)]
+    if not rows:
+        errors.append(f"{prior['episode_id']}:missing_container_industries")
+    for row in rows:
+        code = row["industry_code"]
+        scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
+        if not _market_state_evidence(scoped, "COUNTER", "0000-00-00"):
+            errors.append(f"{prior['episode_id']}:{code}:industry_exit_without_own_counter")
+    return errors
+
+
 def _d123_terminal_exit_errors(review, prior, day):
     """D3 research timeout is not a fabricated market-structure invalidation."""
     episode = prior.get("episode_id", "unknown")
     errors = []
     old_stage, old_decision = prior.get("d123_stage"), prior.get("d123_decision")
+    verdict = frozen_d3_verdict(prior)
+    if verdict:
+        # The original decision is linked by the immutable baseline. Never date it anew.
+        decided = verdict["d123_decision_trade_date"]
+        if (review.get("d123_final_audit") != verdict or review.get("proposed_market_state") != "失效"
+                or not isinstance(decided, str) or not DAY.fullmatch(decided) or decided >= day):
+            errors.append(f"{episode}:frozen_d3_verdict_mismatch")
+        return errors
     if not (old_stage == "D2" and old_decision == "PENDING"):
         return [f"{episode}:d3_timeout_prior_stage_invalid"]
     if review.get("proposed_market_state") != "失效":
@@ -860,6 +896,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                              "d123_backfill_audit"))
         if phase_changed:
             errors.append(str(eid) + ":same_day_d123_stage_or_verdict_changed")
+        errors.extend(_container_errors(cur))
         assessments = cur.get("industry_assessments")
         if not isinstance(assessments, list) or (
                 len(assessments) != len(cur.get("industry_codes") or [])):
@@ -1054,6 +1091,8 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         if len(valid) != len(evidence):
             errors.append(f"{episode}:exit_evidence_invalid")
         reason_code = review.get("exit_reason_code")
+        if frozen_d3_verdict(prior):
+            errors.extend(_container_exit_errors(prior, valid, day))
         if reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day))
         elif reason_code == "MARKET_INVALIDATED":
@@ -1128,13 +1167,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         errors.extend(_research_audit_errors(theme, day, prior))
         errors.extend(_surge_review_errors(theme, prior, day))
         errors.extend(_d123_stage_errors(theme, prior, day))
-        if (theme.get("d123_stage") == "D3" and
-                theme.get("d123_decision") == "NOT_CONFIRMED" and
-                not eligible_industries(theme)):
-            # The broad theme's D3 may fail while an independently verified
-            # CORE/DIRECT SW3 survives. Preserve only its container/route,
-            # never revive an otherwise expired broad theme without a child.
-            errors.append(f"{theme.get('episode_id')}:d3_not_confirmed_must_exit")
+        errors.extend(_container_errors(theme))
     for episode in continued:
         old, cur = prior_by_id[episode], curr_by_id[episode]
         old_assess = {x.get("industry_code"): x for x in

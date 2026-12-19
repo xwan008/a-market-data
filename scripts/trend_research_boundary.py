@@ -21,6 +21,13 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
+def frozen_d3_verdict(theme):
+    """Reference the closed theme verdict when only its industry tracking ends later."""
+    if theme.get("d123_stage") == "D3" and theme.get("d123_decision") == "NOT_CONFIRMED":
+        return {key: theme.get(key) for key in (
+            "d123_stage", "d123_trigger_trade_date", "d123_decision", "d123_decision_trade_date")}
+
+
 def canonical_registry(registry):
     """Copy the ledger, omitting only empty audit slots."""
     result = copy.deepcopy(registry)
@@ -246,6 +253,9 @@ def assemble(previous, draft, source_sha):
                 _append_surge(prior_surge, theme.get("surge_followup"), day)
     for review in gate.get("exits", []):
         prior = old.get(review.get("episode_id")) or {}
+        verdict = frozen_d3_verdict(prior)
+        if verdict and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
+            review.setdefault("d123_final_audit", verdict)
         surge = prior.get("surge_followup") or {}
         final = review.get("d123_final_audit")
         if (review.get("exit_reason_code") == "D3_NOT_CONFIRMED"

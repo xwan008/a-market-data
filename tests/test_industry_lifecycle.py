@@ -43,6 +43,14 @@ class IndustryLifecycleTests(unittest.TestCase):
         row = assessment()
         self.assertEqual(validate_industry_lifecycle(row, None, DAY1), [])
 
+    def test_surge_cannot_enter_candidate_on_first_day(self):
+        ep = episode(state="候选趋势")
+        ep["initial_discovery_basis"] = "ONE_DAY_SURGE"
+        row = assessment(state="候选趋势", life=ep)
+        self.assertIn("industry_surge_must_observe", str(validate_industry_lifecycle(row, None, DAY1)))
+        ep["initial_discovery_basis"] = "CONTINUING_STRUCTURE"
+        self.assertEqual(validate_industry_lifecycle(row, None, DAY1), [])
+
     def test_d1_to_d2_confirmation_is_independent_of_later_state(self):
         old = assessment()
         new = copy.deepcopy(old)
@@ -67,6 +75,9 @@ class IndustryLifecycleTests(unittest.TestCase):
         )
         later["market_state"] = "观察"
         self.assertEqual(validate_industry_lifecycle(later, new, DAY3), [])
+        e["confirmation_evidence"][0]["finding"] += "改写首确认依据"
+        self.assertIn("S330102:industry_confirmation_evidence_rewritten",
+                      validate_industry_lifecycle(later, new, DAY3))
 
     def test_d3_must_have_terminal_verdict(self):
         row = assessment()

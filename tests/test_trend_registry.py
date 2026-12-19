@@ -334,6 +334,13 @@ class TrendRegistryTests(unittest.TestCase):
                    d123_trigger_evidence=fact(
                        "MARKET_STRUCTURE", "SUPPORT", "STRUCTURAL", day))
         self.assertEqual(engine._d123_stage_errors(row, None, day), [])
+        later = dict(row, market_state="候选趋势")
+        self.assertEqual(engine._d123_stage_errors(later, row, "2026-10-29"), [])
+        self.assertIn(row["episode_id"] + ":d123_confirmation_state_mismatch",
+                      engine._d123_stage_errors(later, None, day))
+        later["d123_decision_trade_date"] = "2026-10-29"
+        self.assertIn(row["episode_id"] + ":d123_final_decision_rewritten",
+                      engine._d123_stage_errors(later, row, "2026-10-29"))
         row["initial_discovery_basis"] = "ONE_DAY_SURGE"
         self.assertIn(row["episode_id"] + ":d123_day_one_surge_cannot_confirm",
                       engine._d123_stage_errors(row, None, day))
@@ -342,6 +349,32 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(row["episode_id"] + ":fresh_d1_trigger_missing",
                       engine._d123_stage_errors(row, None, day))
 
+
+    def test_retained_theme_tracks_downgrade_without_a_route_and_closes_once(self):
+        child = dict(industry_code="S630601", market_state="候选趋势", benefit_level="CORE",
+                     industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
+        parent = dict(theme(), d123_stage="D3", d123_decision="NOT_CONFIRMED",
+                      d123_trigger_trade_date="2026-10-14", d123_decision_trade_date=OLD,
+                      industry_assessments=[child])
+        self.assertEqual(engine._container_errors(parent), [])
+        self.assertFalse(lifecycle.industry_route_confirmed(child))
+        self.assertTrue(engine._container_errors(dict(parent, market_state="趋势确认")))
+        self.assertTrue(engine._container_errors(dict(parent, industry_assessments=[])))
+        pending = copy.deepcopy(parent)
+        pending["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["d123_decision"] = "PENDING"
+        self.assertTrue(engine._container_errors(pending))
+        facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
+                 for k in ("MARKET_STRUCTURE", "MARKET_BREADTH")]
+        self.assertTrue(engine._container_exit_errors(parent, facts[:1], DAY))
+        self.assertEqual(engine._container_exit_errors(parent, facts, DAY), [])
+        self.assertTrue(engine._container_exit_errors(parent, facts, "2026-10-20"))
+        second = dict(child, industry_code="S630602")
+        self.assertTrue(engine._container_exit_errors(dict(parent, industry_assessments=[child, second]),
+                                                      facts, DAY))
+        review = {"proposed_market_state": "失效", "d123_final_audit": engine.frozen_d3_verdict(parent)}
+        self.assertEqual(engine._d123_terminal_exit_errors(review, parent, DAY), [])
+        review["d123_final_audit"]["d123_decision_trade_date"] = DAY
+        self.assertTrue(engine._d123_terminal_exit_errors(review, parent, DAY))
 
     def _foreign_commodity_price_case(self, state="候选趋势", d3=False):
         day = "2026-10-29"
