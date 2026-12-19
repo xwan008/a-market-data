@@ -214,7 +214,7 @@ class ProtectionReportTest(unittest.TestCase):
         self.health = {"trade_date": "2026-11-06", "status": "FORMAL_AUXILIARY_NON_BINDING",
                        "latest": [{"episode_id": t["episode_id"], "formal_market_state": "趋势确认",
                                    "confirmed_core_industry_codes": ["S720401"], "status": "ASSESSED",
-                                   "protection_status": "警戒", "protection_reason": "检查承接",
+                                   "health": "放缓", "protection_status": "警戒", "protection_reason": "检查承接",
                                    "signals": ["RELATIVE_STRENGTH_DECAY"],
                                    "protection_change_vs_previous_observation": "WORSENED"}]}
 
@@ -228,12 +228,12 @@ class ProtectionReportTest(unittest.TestCase):
                 with self.subTest(verified=verified):
                     result = render_report(self.registry, {}, health, verified)
                     self.assertEqual(result, formal + "\n\n" + self.render(self.registry, health, verified))
-                    self.assertIn("警戒" if verified else "TREND_HEALTH_UNAVAILABLE", result)
+                    self.assertIn("🟡 放缓 | 🟡 谨慎参与" if verified else "TREND_HEALTH_UNAVAILABLE", result)
             self.assertEqual(render_formal.call_count, 2)
 
     def test_verified_report(self):
         result = self.render(self.registry, self.health, True)
-        for expected in ("趋势保护状态｜2026-11-06", "游戏－游戏Ⅲ", "警戒", "恶化", "相对强度衰减"):
+        for expected in ("趋势健康度与应对建议｜2026-11-06", "游戏－游戏Ⅲ", "🟡 放缓 | 🟡 谨慎参与 | 恶化", "相对强度衰减"):
             self.assertIn(expected, result)
         self.assertNotIn("候选", result)
         self.assertNotIn("TREND_HEALTH_UNAVAILABLE", result)
@@ -246,18 +246,30 @@ class ProtectionReportTest(unittest.TestCase):
                 result = self.render(self.registry, health, verified)
                 self.assertIn("待评估", result)
                 self.assertIn("TREND_HEALTH_UNAVAILABLE", result)
-                self.assertNotIn("警戒", result)
+                self.assertNotIn("谨慎参与", result)
+                self.assertNotIn("🟡 放缓", result)
         self.health["latest"][0]["confirmed_core_industry_codes"] = ["OTHER"]
         self.assertIn("TREND_HEALTH_UNAVAILABLE", self.render(self.registry, self.health, True))
 
     def test_unassessed_is_not_hold(self):
         row = self.health["latest"][0]
-        row.update(status="INSUFFICIENT_HISTORY", protection_status="待评估", reason="历史不足")
+        row.update(status="INSUFFICIENT_HISTORY", health="待积累", protection_status="待评估", reason="历史不足")
         row.pop("protection_reason")
         row.pop("signals")
         result = self.render(self.registry, self.health, True)
-        self.assertIn("历史不足", result)
-        self.assertNotIn("持有", result)
+        self.assertIn("| 待评估 | 待评估 | 不可比较 | 历史不足 |", result)
+        self.assertNotIn("正常参与", result)
+
+    def test_incomplete_observation_never_shows_a_partial_recommendation(self):
+        for field in ("health", "protection_status"):
+            with self.subTest(field=field):
+                observation = self.health["latest"][0].copy()
+                del observation[field]
+                result = self.render(self.registry, dict(self.health, latest=[observation]), True)
+                self.assertIn("| 待评估 | 待评估 | 不可比较 |", result)
+                self.assertIn("TREND_HEALTH_UNAVAILABLE", result)
+                self.assertNotIn("谨慎参与", result)
+                self.assertNotIn("🟡 放缓", result)
 
     def test_commodity_and_empty_confirmed_set(self):
         self.registry["trends"][0]["trend_basis"] = "COMMODITY"

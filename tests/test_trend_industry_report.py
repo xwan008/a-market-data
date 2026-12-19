@@ -91,24 +91,37 @@ class PriorityReportTests(unittest.TestCase):
 
     def test_health_is_not_protection_and_pending_is_not_normal(self):
         report = render_report(self.registry, self.handoff, self.health, True)
-        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势保护状态")
-        self.assertIn("| 排名 | 方向 | 健康度 | 交接行业 |", priority)
-        self.assertIn("| 1 | 白酒消费修复 | 🟢 正常 | 白酒Ⅲ |", priority)
-        self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 线下药店 |", priority)
+        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势健康度与应对建议")
+        self.assertIn("| 排名 | 方向 | 趋势健康度 | 应对建议 | 交接行业 |", priority)
+        self.assertIn("| 1 | 白酒消费修复 | 🟢 正常 | 🟡 谨慎参与 | 白酒Ⅲ |", priority)
+        self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 待评估 | 线下药店 |", priority)
         self.assertNotIn("未触发", priority)
         self.assertNotIn("警戒", priority)
-        self.assertIn("🟡 警戒", protection)
+        self.assertIn("| 趋势健康度 | 应对建议 | 保护状态变化 | 判断依据 |", protection)
+        self.assertIn("| 白酒消费修复－白酒Ⅲ | 🟢 正常 | 🟡 谨慎参与 |", protection)
+        self.assertIn("| 待评估 | 待评估 | 不可比较 |", protection)
         self.assertNotIn("健康度辅助检查", report)
+        for field in ("趋势健康度", "应对建议", "🟡 谨慎参与"):
+            with self.assertRaisesRegex(ValueError, "TREND_REPORT_TABLES_MISMATCH"):
+                check_report(report.replace(field, "", 1), report)
 
     def test_report_displays_each_assessed_label_in_published_order(self):
-        for value, display in (("正常/未触发", "🟢 正常"), ("放缓", "🟡 放缓"),
-                               ("衰减", "🟠 衰减"), ("高风险", "🔴 高风险")):
-            with self.subTest(health=value):
-                self.health["latest"][0]["health"] = value
+        for value, status, display in (
+                ("正常/未触发", "持有", "🟢 正常 | 🟢 正常参与"),
+                ("放缓", "警戒", "🟡 放缓 | 🟡 谨慎参与"),
+                ("衰减", "防御", "🟠 衰减 | 🟠 暂缓参与"),
+                ("高风险", "防御", "🔴 高风险 | 🟠 暂缓参与"),
+                ("高风险", "退出", "🔴 高风险 | 🔴 退出预警")):
+            with self.subTest(health=value, protection=status):
+                self.health["latest"][0].update(health=value, protection_status=status)
                 handoff = build_handoff(self.registry, self.health)
+                inputs = (self.registry, handoff, self.health)
+                before = copy.deepcopy(inputs)
                 report = render_report(self.registry, handoff, self.health, True)
+                self.assertEqual(inputs, before)
                 self.assertIn(f"| 1 | 白酒消费修复 | {display} | 白酒Ⅲ |", report)
-                self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 线下药店 |", report)
+                self.assertIn(f"| 白酒消费修复－白酒Ⅲ | {display} |", report)
+                self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 待评估 | 线下药店 |", report)
 
     def test_unverified_or_mismatched_health_falls_back_in_both_tables(self):
         other = copy.deepcopy(self.health)
@@ -116,8 +129,10 @@ class PriorityReportTests(unittest.TestCase):
         for health, verified in [(self.health, False), (None, True), (other, True)]:
             with self.subTest(verified=verified, missing=health is None):
                 report = render_report(self.registry, self.handoff, health, verified)
-                self.assertIn("| 1 | 白酒消费修复 | 待评估 | 白酒Ⅲ |", report)
-                self.assertNotIn("🟡 警戒", report)
+                self.assertIn("| 1 | 白酒消费修复 | 待评估 | 待评估 | 白酒Ⅲ |", report)
+                self.assertIn("| 白酒消费修复－白酒Ⅲ | 待评估 | 待评估 | 不可比较 |", report)
+                self.assertNotIn("谨慎参与", report)
+                self.assertNotIn("🟢 正常", report)
                 self.assertIn("TREND_HEALTH_UNAVAILABLE", report)
 
     def test_one_row_per_direction_and_only_covered_industries(self):
@@ -128,16 +143,16 @@ class PriorityReportTests(unittest.TestCase):
         second["priority_exclusion_reason"] = "本轮未入新仓优先榜，仍保留保护观察。"
         handoff = build_handoff(self.registry, self.health)
         report = render_report(self.registry, handoff, self.health, True)
-        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势保护状态")
+        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势健康度与应对建议")
         self.assertEqual(priority.count("| 1 |"), 1)
-        self.assertIn("🟢 正常（仅白酒Ⅲ，其余待评估） | 白酒Ⅲ、线下药店 |", priority)
+        self.assertIn("🟢 正常 | 🟡 谨慎参与 | 白酒Ⅲ、线下药店（两项仅适用于白酒Ⅲ，其余待评估） |", priority)
         self.assertIn(second["trend_name"], protection)
         first["in_new_position_priority"] = False
         first["priority_exclusion_reason"] = second["priority_exclusion_reason"]
         empty = build_handoff(self.registry, self.health)
         report = render_report(self.registry, empty, self.health, True)
         self.assertIn("本轮无入选方向。", report)
-        self.assertIn("🟡 警戒", report)
+        self.assertIn("| 白酒消费修复－白酒Ⅲ | 🟢 正常 | 🟡 谨慎参与 |", report)
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
@@ -151,7 +166,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(tables.count("独立退出主题（整主题）"), 1)
         self.assertIn("D3未确认（2026-12-03），本轮结束行业跟踪", tables)
         check_report("收盘报告\n\n" + tables + "\n\n当日新增事实", tables)
-        for bad in (tables.replace("D阶段", "说明"), tables.split("### 趋势保护状态")[0],
+        for bad in (tables.replace("D阶段", "说明"), tables.split("### 趋势健康度与应对建议")[0],
                     tables.replace("独立退出主题", ""), tables+"\n\n"+tables):
             with self.assertRaisesRegex(ValueError, "TREND_REPORT_TABLES_MISMATCH"):
                 check_report(bad, tables)
