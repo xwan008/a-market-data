@@ -13,8 +13,7 @@ from pathlib import Path
 import sys
 import uuid
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+ROOT = Path(__file__).resolve().parents[1]
 import intraday_focus_collector as collector
 import intraday_market_sources as market
 
@@ -231,18 +230,24 @@ def save(record, directory):
         f.write(payload)
 
 
-def run(assess, codes=(), archive=DEFAULT_ARCHIVE):
+def run(assess, codes=(), archive=DEFAULT_ARCHIVE, *, planned_slot=None):
     """The only live inputs are fresh gather calls. The archive is write-only."""
     start = market.now()
     period = session(start)
     if not period:
         raise ValueError("OUTSIDE_MARKET_SESSION")
     expected = collector.previous_session(start.date())
+    slot = planned_slot or start.replace(second=0, microsecond=0)
+    if slot.tzinfo is None or session(slot.astimezone(market.TZ)) != period or slot > start:
+        raise ValueError("SLOT_MISMATCH")
     scope = scope_for(codes, expected)
     if not any(source.get("data", {}).get("symbols") for source in scope):
-        raise ValueError("NO_CONFIRMED_TARGETS")
+        baseline, positions = scope
+        complete = baseline["status"] == "ok" and positions.get("data", {}).get("complete")
+        return {"status": "NO_TARGETS" if complete else "NO_CONFIRMED_TARGETS",
+                "baseline": baseline, "holdings_status": positions["status"],
+                "holdings_error": positions.get("error")}
     round_id = uuid.uuid4().hex
-    slot = start.replace(second=0, microsecond=0)
     record = {"mode": "RESEARCH_ONLY", "round_id": round_id, "expected_baseline_date": expected}
     output = {"round_id": round_id, "mode": "RESEARCH_ONLY"}
 
@@ -250,8 +255,9 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE):
         now = market.now()
         if session(now) != period:
             raise ValueError("SESSION_CHANGED")
-        frame, _ = collector.gather(now, slot, expected, None, scope=scope, with_history=(phase == "before"))
+        frame = collector.gather(now, slot, expected, scope=scope, with_history=(phase == "before"))
         record[phase] = frame
+        output[phase + "_timing"] = {k: frame[k] for k in ("started_at", "finished_at")}
         at = market.now()
         if session(at) != period:
             raise ValueError("SESSION_CHANGED")
@@ -259,10 +265,17 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE):
 
     try:
         first = capture("before")
+        output["baseline_status"] = record["before"]["baseline"]["status"]
+        if scope[0].get("error"):
+            output["baseline_error"] = scope[0]["error"]
+        if scope[1].get("error"):
+            output["holdings_error"] = scope[1]["error"]
+        output["holdings_source_status"] = record["before"]["holdings_source_status"]
         if not any("quote" in item for item in first.values()):
             return {**output, "status": "BLOCKED_ORIGINAL", "observations": first}
         # Do not let the caller mutate the evidence used to check its draft.
-        request = {**output, "phase": "before", "observations": deepcopy(first),
+        request = {**deepcopy(output), "phase": "before", "observations": deepcopy(first),
+                   "confirmed_holdings": list(scope[1].get("data", {}).get("symbols", [])),
                    "evidence": project(record["before"])}
         draft = assess(request)
         if not isinstance(draft, dict) or draft.get("round_id") != round_id or not isinstance(draft.get("checks"), dict):
@@ -318,12 +331,15 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--sample", nargs="+", help="Explicit six-digit stock codes, no account lookup")
     group.add_argument("--roster", action="store_true", help="Use validated TOP1 and confirmed positions")
+    parser.add_argument("--slot", type=dt.time.fromisoformat, help="Planned Beijing time (HH:MM)")
     args = parser.parse_args()
     try:
-        result = run(exchange, args.sample or ())
+        slot = dt.datetime.combine(market.now().date(), args.slot, market.TZ) if args.slot else None
+        result = run(exchange, args.sample or (), planned_slot=slot)
         print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     except Exception as exc:
-        safe = {"OUTSIDE_MARKET_SESSION", "SESSION_CHANGED", "UNMATCHED_DRAFT", "UNEXPECTED_SYMBOL",
+        safe = {"SLOT_MISMATCH", "EXCHANGE_CALENDAR_DATE_UNVERIFIED", "PREVIOUS_SESSION_UNVERIFIED",
+                "OUTSIDE_MARKET_SESSION", "SESSION_CHANGED", "UNMATCHED_DRAFT", "UNEXPECTED_SYMBOL",
                 "NO_CONFIRMED_TARGETS", "EXCHANGE_CALENDAR_UNAVAILABLE", "REFERENCE_SESSION_NOT_IN_CALENDAR"}
         print(json.dumps({"status": "STOP", "reason": str(exc) if str(exc) in safe else type(exc).__name__}))
         sys.exit(1)

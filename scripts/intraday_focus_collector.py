@@ -1,4 +1,4 @@
-"""Scheduled intraday collector: real public quotes, private portfolio never printed."""
+"""Collect one live frame for the fixed roster of an intraday round."""
 from __future__ import annotations
 import concurrent.futures as cf
 import datetime as dt
@@ -15,7 +15,6 @@ import urllib.parse
 import urllib.request
 import intraday_market_sources as p
 import intraday_focus_history as history
-from intraday_focus_view import same_time_samples
 import intraday_suspension as suspension
 import intraday_context_quality as context_quality
 import intraday_tencent_fund as tencent_fund
@@ -199,6 +198,27 @@ def turnover_alignment(c):
     except (ValueError,TypeError,KeyError,OverflowError):
         return {**out,"reason":"TURNOVER_SCHEMA_INVALID"}
 
+def same_time_samples(components):
+    """Only complete sessions with matching daily volume and minute labels qualify."""
+    minute = components.get("minute", {}).get("data", {})
+    history = components.get("same_time_history", {}).get("data", {})
+    points = minute.get("points") or []
+    label = points[-1]["time"] if points else None
+    daily = {x["date"]: x["volume_raw"] for x in
+             components.get("daily", {}).get("data", {}).get("bars", [])}
+    samples = []
+    for session in history.get("sessions", []):
+        ps = session["points"]
+        end = ps[-1] if ps else None
+        hist = daily.get(session["date"])
+        matched = next((x for x in ps if x["time"] == label), None)
+        usable = bool(end and len(ps) >= 240 and end["time"] == "1500"
+                      and hist and abs(end["volume_raw"] - hist) / hist <= .02
+                      and matched and matched["volume_raw"] > 0)
+        if usable:
+            samples.append(matched["volume_raw"])
+    return samples
+
 def metrics(c):
     m=data(c,"minute")
     points=m.get("points") or []
@@ -225,7 +245,7 @@ def metrics(c):
         if all(label in by_time and label not in (m.get("missing_minutes") or []) for label in labels):
             result["window_volume_lots"][str(n)]=last["cumulative_volume_raw"]-by_time[labels[0]]["cumulative_volume_raw"]
     # Historical cumulative lots are checked against the same provider's last-day daily volume.
-    _,samples=same_time_samples(c)
+    samples=same_time_samples(c)
     result["same_time_sample_count"]=len(samples)
     if len(samples)>=3:
         result["same_time_volume_ratio"]=last["cumulative_volume_raw"]/statistics.median(samples)
@@ -369,21 +389,6 @@ def collect(symbols, *, opening_primaries=None):
         for job in jobs: job.result()
     return rows
 
-def summary(row):
-    cs=row["components"]
-    return {"components":{k:v["status"] for k,v in cs.items()},
-            "errors":{k:v.get("error") for k,v in cs.items() if v["status"]!="ok"},
-            "quote_quality":[data(cs,k).get("quality") for k in ("tencent_quote","sina_quote")],
-            "minute_points":len(data(cs,"minute").get("points",[])),
-            "minute_diagnostics":{k:data(cs,"minute").get(k) for k in ("received_at","last_minute_at","missing_minutes","excluded_future_times","excluded_invalid_times")},
-            "flow_points":len(data(cs,"fund_flow").get("points",[])),
-            "flow_diagnostics":{k:data(cs,"fund_flow").get(k) for k in ("received_at","last_minute_at","missing_minutes","excluded_future_times","excluded_invalid_times")},
-            "daily_bars":len(data(cs,"daily").get("bars",[])),
-            "metrics":row["metrics"],"historical_fund_flow_status":row.get("historical_fund_flow",{}).get("status"),
-            "historical_fund_flow_days":len(row.get("historical_fund_flow",{}).get("data",{}).get("daily",[])),
-            "crossday_records":len(row.get("crossday_context",[]))}
-
-
 @lru_cache(maxsize=1)
 def exchange_sessions():
     """Fetch the current published exchange-session calendar via existing Sina/AKShare source."""
@@ -403,15 +408,6 @@ def covered_sessions(day):
     if not sessions[0]<=day<=sessions[-1]:
         raise ValueError("EXCHANGE_CALENDAR_DATE_UNVERIFIED")
     return sessions
-
-def planned_slot(start):
-    if start.weekday()>=5:
-        return None
-    for slot in p.SLOTS:
-        scheduled=dt.datetime.combine(start.date(),dt.time.fromisoformat(slot),p.TZ)
-        if 0<=(start-scheduled).total_seconds()<=150:
-            return scheduled if start.date() in covered_sessions(start.date()) else None
-    return None
 
 def previous_session(day):
     sessions=covered_sessions(day)
@@ -860,23 +856,16 @@ def usable_fund_context(row):
     return (evidence.get("status") in ("LIVE_CROSSCHECKED_CANDIDATE","TENCENT_TURNOVER_BOUNDED_CANDIDATE")
             and bool(evidence.get("windows")))
 
-def gather(start,slot,expected,previous,*,scope=None,with_history=True):
-    """Return fresh observations without reading a snapshot or publishing anything.
-
-    previous=None also skips archive context. An explicit pair of source results
-    freezes the caller's target set for a second, independent market request.
-    """
+def gather(start,slot,expected,*,scope,with_history=True):
+    """Fetch live data. Only the first request needs completed-session funds."""
+    b,h=scope
     today=start.date().isoformat()
     # History is optional context; run it in parallel with live quote collection
     # rather than extending the critical quote collection path serially.
     with cf.ThreadPoolExecutor(max_workers=6) as pool, cf.ThreadPoolExecutor(max_workers=4) as hist_pool:
-        if scope is None:
-            bf=pool.submit(wrapped,lambda:baseline(expected))
-            hf=pool.submit(wrapped,holdings)
         breadthf=pool.submit(wrapped,market_breadth)
         activityf=pool.submit(wrapped,context_quality.market_activity)
         idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
-        b,h=scope if scope is not None else (bf.result(),hf.result())
         public=set(b.get("data",{}).get("symbols",[]))
         private=set(h.get("data",{}).get("symbols",[]))
         targets=sorted(public|private)
@@ -885,7 +874,7 @@ def gather(start,slot,expected,previous,*,scope=None,with_history=True):
             frozen_rows=history.frozen_histories(ROOT,expected,targets,dates,b.get("data",{}).get("run_id")) if dates else {}
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
-        histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous or {})) for sym in targets} if dates else {}
+        histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,frozen_rows)) for sym in targets} if dates else {}
         opening_primaries={} if context_quality.opening_slot(slot) else None
         rows=collect(targets,opening_primaries=opening_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
@@ -900,12 +889,7 @@ def gather(start,slot,expected,previous,*,scope=None,with_history=True):
                 row["historical_fund_flow"]=histories[sym].result() if sym in histories else {"status":"failed","error":"HISTORY_CALENDAR_UNAVAILABLE"}
             else:
                 row["historical_fund_flow"]={"status":"skipped","reason":"INTRADAY_RECHECK"}
-    if previous is None:
-        archive,contexts,archive_status=None,{},"NOT_REQUESTED"
-    else:
-        archive,contexts,archive_status=history.archive_context(ROOT,previous,today,rows)
     for sym,row in rows.items():
-        row["crossday_context"]=contexts.get(sym,[])
         hist=row["historical_fund_flow"].get("data",{})
         live=data(row["components"],"fund_flow")
         if row.get("fund_flow_evidence",{}).get("status")=="NOT_APPLICABLE":
@@ -920,8 +904,6 @@ def gather(start,slot,expected,previous,*,scope=None,with_history=True):
         row["fund_flow_comparability"]={"historical_provider":hist.get("provider"),"intraday_provider":live.get("source"),
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
-    # Publish public market quotes only, without position quantities, cost, personal plans,
-    # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
     # Keep the market baseline unchanged. Only a trailing per-stock gap can
@@ -941,11 +923,10 @@ def gather(start,slot,expected,previous,*,scope=None,with_history=True):
         for sym,row in rows.items():
             supplement_opening_flow(row,slot,opening_primaries.get(sym))
     valid_count=sum(row["core_gate"]=="CORE_VALID" for row in rows.values())
-    no_targets=not rows and b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"]
     suspended_count=sum(row["core_gate"]=="SUSPENDED" for row in rows.values())
-    status="NO_TARGETS" if no_targets else ("PARTIAL" if valid_count or suspended_count else "FAILED")
+    status="PARTIAL" if valid_count or suspended_count else "FAILED"
     if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
-        status=history.FOCUS_COMPLETE_STATUS
+        status="CORE_AND_CONTEXT_AVAILABLE"
     # The only portfolio metadata is source availability; never embed private records.
     result={"started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
@@ -956,56 +937,6 @@ def gather(start,slot,expected,previous,*,scope=None,with_history=True):
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
             "board_source_error":board.get("error") or board_data.get("error"),
-            "related_boards":related,"status":status,"live_core_valid_count":valid_count,
-            "crossday_archive_status":archive_status}
+            "related_boards":related,"status":status,"live_core_valid_count":valid_count}
     assert set(result["stocks"])==public|private
-    return result,archive
-
-def main():
-    start=p.now()
-    try:
-        slot=planned_slot(start)
-        if slot is None:
-            print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
-            return
-        expected=previous_session(start.date())
-    except ValueError as exc:
-        raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
-    if not 0<=(p.now()-slot).total_seconds()<=150:
-        print("FOCUS_SKIP_SLOT_EXPIRED_AFTER_CALENDAR")
-        return
-    if not expected:
-        raise SystemExit("EXPECTED_BASELINE_DATE_REQUIRED")
-    today=start.date().isoformat()
-    previous=history.previous_snapshot(ROOT,today)
-    raw,archive=gather(start,slot,expected,previous)
-    if archive is not None:
-        # Only public previous-scan observations; no new personalized research or orders.
-        target=ROOT/"research/intraday_crossday_archive.json"
-        if archive!=history.load(target):
-            Path("focus_formal_archive.json").write_text(json.dumps(archive,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
-    # Explicit publication allowlist: new in-memory fields must not leak into GitHub.
-    result={"schema_version":history.FOCUS_SCHEMA_VERSION,"result_kind":history.FOCUS_RESULT_KIND,"mode":history.FOCUS_MODE,
-            "slot":slot.isoformat(),"expected_baseline_date":expected,
-            "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
-            "started_at":raw["started_at"],"finished_at":raw["finished_at"],"trade_date":raw["trade_date"],
-            "baseline":raw["baseline"],"holdings_source_status":raw["holdings_source_status"],
-            "stocks":raw["stocks"],"market_indexes":raw["market_indexes"],"market_breadth":raw["market_breadth"],
-            "market_activity_candidate":raw["market_activity_candidate"],"board_source_status":raw["board_source_status"],
-            "board_coverage":raw["board_coverage"],"flow_anchor_status":raw["flow_anchor_status"],
-            "flow_anchor_valid_count":raw["flow_anchor_valid_count"],
-            "flow_tencent_bounded_anchor_count":raw["flow_tencent_bounded_anchor_count"],
-            "board_source_error":raw["board_source_error"],"related_boards":raw["related_boards"],
-            "status":raw["status"],"live_core_valid_count":raw["live_core_valid_count"],
-            "crossday_archive_status":raw["crossday_archive_status"],
-            "publication_prepared_at":p.now().isoformat(),"research_only":True}
-    rows,indexes,related=result["stocks"],result["market_indexes"],result["related_boards"]
-    text=json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(",",":"))
-    assert json.loads(text)==result
-    Path("focus_formal_public.json").write_text(text,encoding="utf-8")
-    assert json.loads(Path("focus_formal_public.json").read_text())==result
-    print("FOCUS_FORMAL_SUMMARY "+json.dumps({k:v for k,v in result.items() if k not in ("stocks","market_indexes","market_breadth","related_boards")},ensure_ascii=False))
-    print("FOCUS_FORMAL_COMPONENTS "+json.dumps({"stock_count":len(rows),"stock_components":{s:summary(r) for s,r in rows.items()},"indexes":{s:{"status":r["status"],"quality":r.get("data",{}).get("quality")} for s,r in indexes.items()},"board_status":{s:r["status"] for s,r in related.items()}},ensure_ascii=False))
-
-if __name__=="__main__":
-    main()
+    return result

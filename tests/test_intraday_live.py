@@ -1,5 +1,5 @@
 """No network, secrets or writes to the repository."""
-from contextlib import redirect_stdout, chdir
+from contextlib import redirect_stdout
 import datetime as dt
 import io
 import json
@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments/intraday_live"))
-import live
-from live import collector as c, market as p
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import intraday_live as live
+from intraday_live import collector as c, market as p
 
 SYM = "sh600519"
 T = dt.datetime(2026, 12, 18, 9, 37, 10, tzinfo=p.TZ)
@@ -34,8 +34,6 @@ class LiveTests(unittest.TestCase):
         self.enterContext(patch.object(c.history, "resolve_history", return_value={}))
         self.enterContext(patch.object(c.context_quality, "market_activity", return_value={}))
         self.enterContext(patch.object(c, "resolve_board_context", return_value={}))
-        self.previous = self.enterContext(patch.object(c.history, "previous_snapshot", return_value={}))
-        self.cross = self.enterContext(patch.object(c.history, "archive_context", return_value=(None, {}, "ok")))
         self.positions = self.enterContext(patch.object(c, "holdings", return_value={"symbols": [], "complete": True}))
 
     def source(self, url, *args, **kwargs):
@@ -81,8 +79,6 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
         self.assertEqual(result["reviews"][SYM]["entry_price_status"], "NO_PLAN")
         self.assertEqual(result["reviews"][SYM]["latest"]["quote"]["quote_at"], self.now.isoformat())
-        self.previous.assert_not_called()
-        self.cross.assert_not_called()
         self.positions.assert_not_called()
         path, = self.tmp.glob("*.json")
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
@@ -226,12 +222,17 @@ class LiveTests(unittest.TestCase):
     def test_roster_union_and_no_personal_data_in_archive(self):
         self.positions.return_value = {"symbols": [SYM], "complete": True, "extra": "PRIVATE_FIELD"}
         with patch.object(c, "baseline", return_value={"symbols": [SYM]}) as upstream:
-            result = live.run(self.assess, archive=self.tmp)
+            def assess(request):
+                self.assertEqual(request["confirmed_holdings"], [SYM])
+                return self.assess(request)
+            result = live.run(assess, archive=self.tmp)
         upstream.assert_called_once_with("2026-12-17")
         self.positions.assert_called_once()
         self.assertEqual(list(result["reviews"]), [SYM])
         self.assertEqual(len(self.events), 5)
-        self.assertNotIn("PRIVATE_FIELD", next(self.tmp.glob("*.json")).read_text())
+        raw = next(self.tmp.glob("*.json")).read_text()
+        self.assertNotIn("PRIVATE_FIELD", raw)
+        self.assertNotIn("confirmed_holdings", raw)
 
     def test_no_promotion_of_blocked_symbol_or_unspecified_check(self):
         self.assertEqual(live.compare({"blocked": "MINUTE_UNAVAILABLE"}, {}, {}, [])[0], "BLOCKED_ORIGINAL")
@@ -260,15 +261,47 @@ class LiveTests(unittest.TestCase):
             return reply
         self.assertEqual(self.execute(assess)["reviews"][SYM]["status"], "CHECKS_STABLE")
 
-    def test_existing_formal_entry_still_publishes(self):
-        with patch.object(c, "baseline", return_value={"symbols": [SYM]}), chdir(self.tmp), redirect_stdout(io.StringIO()):
-            c.main()
-        self.previous.assert_called_once()
-        self.cross.assert_called_once()
-        data = json.loads((self.tmp / "focus_formal_public.json").read_text())
-        self.assertEqual((data["mode"], data["schema_version"], data["live_core_valid_count"]), ("FORMAL", 3, 1))
-        self.assertIn("publication_prepared_at", data)
-        self.assertEqual(data["slot"], "2026-12-18T09:37:00+08:00")
+    def test_no_read_from_prior_records(self):
+        opened = []
+        real_open = Path.open
+        def observe_open(path, *args, **kwargs):
+            opened.append(path)
+            return real_open(path, *args, **kwargs)
+        with patch.object(Path, "open", observe_open):
+            self.execute()
+        self.assertEqual([p.name for p in opened if p.name.startswith("intraday_")],
+                         ["intraday_suspension_evidence.json"] * 2)
+        self.assertFalse([p for p in opened if self.tmp in p.parents])
+
+    def test_calendar_failure_precedes_roster_or_quotes(self):
+        with patch.object(c, "exchange_sessions", side_effect=ValueError("EXCHANGE_CALENDAR_UNAVAILABLE")):
+            with self.assertRaisesRegex(ValueError, "EXCHANGE_CALENDAR_UNAVAILABLE"):
+                live.run(self.assess, archive=self.tmp)
+        self.positions.assert_not_called()
+        self.assertFalse(self.events)
+
+    def test_late_start_keeps_planned_slot_for_both_reads(self):
+        self.now += dt.timedelta(minutes=1)
+        slot = T.replace(second=0)
+        with patch.object(c, "gather", wraps=c.gather) as reads:
+            result = live.run(self.assess, ["600519"], self.tmp, planned_slot=slot)
+        self.assertEqual([x.args[1] for x in reads.call_args_list], [slot, slot])
+        self.assertEqual(result["before_timing"]["started_at"], (T+dt.timedelta(minutes=1)).isoformat())
+        self.assertEqual(result["after_timing"]["finished_at"], self.now.isoformat())
+
+    def test_no_early_or_cross_session_sampling(self):
+        for slot in (T+dt.timedelta(minutes=1), T.replace(hour=13)):
+            with self.assertRaisesRegex(ValueError, "SLOT_MISMATCH"):
+                live.run(self.assess, archive=self.tmp, planned_slot=slot)
+        self.positions.assert_not_called()
+        self.assertFalse(self.events)
+
+    def test_empty_roster_requires_both_sources(self):
+        with patch.object(c, "baseline", return_value={"symbols": []}):
+            self.assertEqual(live.run(self.assess)["status"], "NO_TARGETS")
+            self.positions.side_effect = ValueError("PORTFOLIO_SCHEMA")
+            self.assertEqual(live.run(self.assess)["status"], "NO_CONFIRMED_TARGETS")
+        self.assertFalse(self.events)
 
 
 if __name__ == "__main__":
