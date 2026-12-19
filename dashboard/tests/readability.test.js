@@ -34,11 +34,11 @@ test('readability colors retain at least 7:1 contrast on core dark surfaces',()=
 test('historical cards are no longer dimmed at container level',()=>{
  assert.match(css,/\.trend-history-event,\.trend-history-event\.is-latest,\.crossday-card\{opacity:1\}/);
  assert.match(css,/\.new-home \.home-holding\s*\{/);
- assert.match(css,/\.new-home \.today-leader\s*\{/);
+ assert.match(css,/\.plot-canvas\s*\{/);
 });
 test('A-share up and down color meanings are unchanged',()=>{
  assert.equal(getLastToken('--market-up'),'#e68178');
  assert.equal(getLastToken('--market-down'),'#6fbd99');
- assert.match(css,/\.new-home \.decision-row-meta small\.intraday-breadth-change\.market-up/);
- assert.match(css,/\.new-home \.decision-row-meta small\.intraday-breadth-change\.market-down/);
+ assert.match(css,/\.plot-line-rise\{stroke:var\(--market-up\)/);
+ assert.match(css,/\.plot-line-fall\{stroke:var\(--market-down\)/);
 });
