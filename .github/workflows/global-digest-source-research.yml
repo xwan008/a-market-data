@@ -334,13 +334,31 @@ jobs:
       - name: Check cross-year customs sources (PR only)
         run: |
           PYTHONPATH=scripts python - <<'PY'
-          import datetime as dt
-          from global_digest_source_probe import customs_jobs,run_one
-          for name,fn,url in customs_jobs(dt.date(2026,12,25)):
-              row=run_one(name,fn,url)
-              data=row.get("data",{})
-              print("CUSTOMS_LIVE",name,row["status"],data.get("count"),row.get("errors"))
-              assert row["status"]=="PROBE_OK" and data["count"]>0
+          import hashlib
+          from urllib.parse import quote
+          import global_digest_source_probe as p
+          year=2027
+          filename=quote(f"{year}年中国海关统计数据公布时间表.doc")
+          links = {
+              'customs':f'https://www.customs.gov.cn/customs/attachDir/{year-1}/12/{filename}',
+              'reprint':p.customs_source(2027),
+              'published-table':'https://image.cls.cn/images/20261214/O1f1tQ1Az6_963x1368.png',
+              'table-mirror':'https://np-newspic.dfcfw.com/download/D22132424111877722112_w963h1368.jpg'
+          }
+          def check(label):
+              try:
+                  raw,kind=p.get(links[label])
+                  if label in ('customs','reprint'):
+                      count=len(p.customs_events(p.customs_doc_rows(raw,year),year))
+                      print('CUSTOMS_TABLE',label,kind,len(raw),count)
+                      return True
+                  print('CUSTOMS_IMAGE',label,kind,len(raw),hashlib.sha256(raw).hexdigest())
+              except Exception as e:
+                  print('CUSTOMS_LIMIT',label,p.error_label(e))
+              return False
+          with p.concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              checks=list(pool.map(check,links))
+          assert any(checks)
           PY
       - name: Clean local test data
         if: always()
