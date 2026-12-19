@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import hashlib
 import json
 import math
 import re
@@ -466,8 +467,27 @@ def fed_press():
 CUSTOMS_REPRINTS = {
     2026: ("https://www.yntw.com/2026/03/37321.html",
            "https://www.mofcom.gov.cn/zcfb/zgdwjjmywg/art/2026/art_f1be0183462142a28dbd9fd727220e3e.html"),
-    2027: ("https://www.hunan.gov.cn/zqt/zcsd/202612/34126645/files/3cffe7e6de8342718706f0ec825ba559.doc",
+    2027: ("https://np-newspic.dfcfw.com/download/D22132424111877722112_w963h1368.jpg",
            "https://www.hunan.gov.cn/zqt/zcsd/202612/t20261215_34126645.html"),
+}
+# https://finance.eastmoney.com/a/202612143954817957.html
+# Printed fields in the published table, in CUSTOMS_HEADER order. Keep the
+# weekdays for independent validation. No event time is published.
+CUSTOMS_IMAGE_TABLES = {
+    2027: ("f4368223f3c0cb7cda00fdea0665dbacf67d776e7f3738399a6c9e9c0e390aea", (
+        ("1月", "14日星期四", "18日星期一", "20日星期三", ""),
+        ("2月", "", "", "", ""),
+        ("3月", "10日星期三", "18日星期四", "20日星期六", ""),
+        ("4月", "14日星期三", "18日星期日", "20日星期二", ""),
+        ("5月", "10日星期一", "18日星期二", "20日星期四", ""),
+        ("6月", "9日星期三", "18日星期五", "20日星期日", ""),
+        ("7月", "14日星期三", "18日星期日", "20日星期二", ""),
+        ("8月", "9日星期一", "18日星期三", "20日星期五", ""),
+        ("9月", "8日星期三", "18日星期六", "20日星期一", "30日星期四"),
+        ("10月", "14日星期四", "18日星期一", "20日星期三", ""),
+        ("11月", "8日星期一", "18日星期四", "20日星期六", ""),
+        ("12月", "8日星期三", "18日星期六", "20日星期一", ""),
+    )),
 }
 CUSTOMS_HEADER = ["时间", "快讯", "月刊", "在线查询数据", "年鉴"]
 FED_CAL="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
@@ -509,12 +529,15 @@ def customs_doc_rows(raw, year):
     title = f"{year}年中国海关统计数据公布时间表"
     header = "\x07".join(CUSTOMS_HEADER) + "\x07\x07"
     compact = "".join(text.split())
-    if compact.count(header) != 1 or not compact.split(header)[0].endswith(title):
+    prefix, sep, body = compact.partition(header)
+    if not sep or header in body or not prefix.endswith(title):
         raise ValueError("CUSTOMS_DOC_IDENTITY")
-    cells = compact.split(header, 1)[1].split("\x07", 72)
-    if len(cells) != 73 or any(cells[5:72:6]):
+    width = len(CUSTOMS_HEADER) + 1
+    total = 12 * width
+    cells = body.split("\x07", total)
+    if len(cells) != total+1 or any(cells[width-1:total:width]):
         raise ValueError("CUSTOMS_DOC_COLUMNS")
-    yield [cells[i:i+5] for i in range(0, 72, 6)]
+    yield [cells[i:i+width-1] for i in range(0, total, width)]
 
 
 def customs_events(tables, year):
@@ -551,7 +574,12 @@ def customs_events(tables, year):
 def customs_calendar(year):
     url = customs_source(year)
     raw, kind = get(url)
-    if url.endswith(".doc"):
+    if year in CUSTOMS_IMAGE_TABLES:
+        digest, rows = CUSTOMS_IMAGE_TABLES[year]
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError("CUSTOMS_IMAGE_CHANGED")
+        tables = [rows]
+    elif url.endswith(".doc"):
         tables = customs_doc_rows(raw, year)
     else:
         text = raw.decode("utf-8", errors="replace")

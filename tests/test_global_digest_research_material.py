@@ -1,5 +1,6 @@
 """Regression tests for bounded RSS material and the single digest handoff."""
 import datetime as dt
+import hashlib
 import json
 import sys
 import unittest
@@ -212,22 +213,39 @@ class CalendarTests(unittest.TestCase):
             self.assertTrue(all(row[1] is None for row in view["calendar"]))
             self.assertEqual(view["calendar_status"], {name:status for name,status,_ in entries})
 
+    def test_reprinted_calendar_is_bound_to_the_verified_image(self):
+        digest, rows = probe.CUSTOMS_IMAGE_TABLES[2027]
+        self.assertEqual(len(digest), 64)
+        with patch.object(probe,"get",return_value=(b"changed","image/jpeg")):
+            with self.assertRaisesRegex(ValueError,"CUSTOMS_IMAGE_CHANGED"):
+                probe.customs_calendar(2027)
+            fixture = (hashlib.sha256(b"changed").hexdigest(),rows)
+            with patch.dict(probe.CUSTOMS_IMAGE_TABLES, {2027:fixture}):
+                data = probe.customs_calendar(2027)
+        self.assertEqual(len(data["events"]), 34)
+        self.assertEqual(data["schedule_kind"], "reprinted_annual_calendar")
+        self.assertFalse(any(e["beijing_date"].startswith("2027-02") for e in data["events"]))
+        _, view = self.handoff("2027-01-07T11:40:00+00:00", [("customs_annual_schedule","PROBE_OK",data)])
+        self.assertEqual(len(view["calendar"]),1)
+        self.assertEqual(view["calendar"][0][6]["beijing_date"],"2027-01-14")
+        self.assertIsNone(view["calendar"][0][1])
+
     def test_word_calendar_identity_and_complete_table(self):
         rows = [probe.CUSTOMS_HEADER] + [[f"{m}月","","","",""] for m in range(1,13)]
-        rows[1][1] = "1日 星期五"
+        rows[1][1] = "1日 星期六"
         def doc(year, rows):
             table = "".join("\x07".join(row)+"\x07\x07" for row in rows)
             return bytes.fromhex("d0cf11e0a1b11ae1") + (f"{year}年中国海关统计数据公布时间表\r"+table).encode("utf-16le")
-        with patch.object(probe,"get",return_value=(doc(2027,rows),"application/msword")):
-            result = probe.customs_calendar(2027)
-        self.assertEqual(result["events"], [dict(title="中国海关统计快讯",beijing_date="2027-01-01",time_precision="date")])
-        self.assertNotIn("37321.html",result["source_url"])
-        for raw in (doc(2026,rows), doc(2027,rows[:-1]), doc(2027,rows+rows)):
+        with patch.object(probe,"get",return_value=(doc(2028,rows),"application/msword")):
+            result = probe.customs_calendar(2028)
+        self.assertEqual(result["events"], [dict(title="中国海关统计快讯",beijing_date="2028-01-01",time_precision="date")])
+        self.assertIn("/2027/12/2028", result["source_url"])
+        for raw in (doc(2027,rows), doc(2028,rows[:-1]), doc(2028,rows+rows)):
             with self.assertRaises(ValueError):
-                probe.customs_events(probe.customs_doc_rows(raw,2027),2027)
+                probe.customs_events(probe.customs_doc_rows(raw,2028),2028)
         rows[1][1] = "1日星期一"
         with self.assertRaisesRegex(ValueError,"WEEKDAY_MISMATCH"):
-            probe.customs_events(probe.customs_doc_rows(doc(2027,rows),2027),2027)
+            probe.customs_events(probe.customs_doc_rows(doc(2028,rows),2028),2028)
 
 if __name__=="__main__":
     unittest.main()
