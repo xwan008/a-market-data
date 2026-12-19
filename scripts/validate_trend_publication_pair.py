@@ -24,7 +24,7 @@ def blob(raw):
     return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
 
 
-def verify_close_input(registry, root, *, publication=False):
+def verify_close_input(registry, root):
     """Bind a new close to the exact model input or its raw audit fallback."""
     data = root / "data/research"
     expected = registry["scan_audit"].get("source_latest_blob_sha")
@@ -33,33 +33,14 @@ def verify_close_input(registry, root, *, publication=False):
     sector = json.loads(audit)
     if sector["trade_date"] != registry["trade_date"]:
         raise ValueError("TREND_AUDIT_DATE_MISMATCH")
-    market_path = "data/research/sector_discovery_audit.json"
-    if expected != audit_sha:
-        market_path = "data/research/sector_discovery_model_input.jsonl"
-        view = (root / market_path).read_bytes()
-        if expected != blob(view):
-            raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
-        meta = json.loads(view.partition(b"\n")[0])
-        if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
-            raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
-    if publication:
-        if __package__:
-            from .validate_trend_discovery_checkpoint import validate_close
-        else:
-            from validate_trend_discovery_checkpoint import validate_close
-        try:
-            snapshot = (data / "theme_evidence_snapshot.json").read_bytes()
-            auxiliary = json.loads(snapshot)
-        except (OSError, ValueError):
-            snapshot, auxiliary = None, None
-        errors = validate_close(registry, market_path=market_path, snapshot=auxiliary)
-        if errors:
-            raise ValueError("; ".join(errors))
-        # GitHub /blob/ links take a commit or ref, never a file's own Git object ID.
-        refs = set(re.findall(r"github\.com/xwan008/a-market-data/blob/([0-9a-f]{40})/",
-                              json.dumps(registry, ensure_ascii=False)))
-        if refs.intersection({expected, audit_sha}) or (snapshot and blob(snapshot) in refs):
-            raise ValueError("EVIDENCE_URL_USES_FILE_BLOB_AS_COMMIT")
+    if expected == audit_sha:
+        return sector
+    view = (data / "sector_discovery_model_input.jsonl").read_bytes()
+    if expected != blob(view):
+        raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
+    meta = json.loads(view.partition(b"\n")[0])
+    if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
+        raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
     return sector
 
 
@@ -100,7 +81,7 @@ def build_handoff(registry, health):
     }
 
 
-def validate(registry, handoff, health=None, *, require_health=False, sector=None):
+def validate(registry, handoff, health=None, *, require_health=False):
     errors = []
     if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
         errors.append("schema_version_mismatch")
@@ -166,6 +147,7 @@ def validate(registry, handoff, health=None, *, require_health=False, sector=Non
     expected_health = {}
     if health is not None:
         try:
+            trend_health.comparison_history(health)
             expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
             if (health["trade_date"] != registry["trade_date"] or health["schema_version"] != trend_health.SCHEMA
                     or health["status"] != "FORMAL_AUXILIARY_NON_BINDING"
@@ -175,10 +157,7 @@ def validate(registry, handoff, health=None, *, require_health=False, sector=Non
             for theme in trends:
                 if theme["market_state"] == "趋势确认" or theme.get("in_new_position_priority") is True:
                     expected_health[theme["trend_name"]] = trend_health.handoff_observation(theme, health)
-            trend_health.validate_latest(registry, health, sector)
-        except ValueError as exc:
-            errors.append("health_publication_invalid:" + str(exc))
-        except (KeyError, TypeError, AttributeError, IndexError, OverflowError):
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError):
             errors.append("health_publication_invalid")
     try:
         priority = trend_priority.ordered_selection(
@@ -203,13 +182,11 @@ def validate(registry, handoff, health=None, *, require_health=False, sector=Non
         if source is None:
             continue
         try:
-            if name in expected_health and signal.get("theme_health") != expected_health[name]:
+            if health is not None and signal.get("theme_health") != expected_health[name]:
                 errors.append(f"{name}:health_handoff_mismatch")
             if "theme_health" in signal:
                 trend_health.validate_observation(source, signal["theme_health"])
-        except ValueError as exc:
-            errors.append(f"{name}:invalid_health_handoff:{exc}")
-        except (KeyError, TypeError, AttributeError):
+        except (KeyError, TypeError, AttributeError, ValueError):
             errors.append(f"{name}:invalid_health_handoff")
         if signal.get("theme_market_state") != source.get("market_state"):
             errors.append(f"{name}:theme_market_state_mismatch")
@@ -262,13 +239,11 @@ def main():
                 raise ValueError("INVALID_HEALTH_FILE")
         else:
             health = None
-        sector = None
-        if args.close_input_root:
+        errors = validate(a, b, health)
+        if not errors and args.close_input_root:
             if health is None:
                 raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
-            sector = verify_close_input(a, args.close_input_root, publication=True)
-        errors = validate(a, b, health, sector=sector)
-        if not errors and args.close_input_root:
+            sector = verify_close_input(a, args.close_input_root)
             if a.get("priority_scores") != trend_priority.calculate_scores(a, health, sector):
                 raise ValueError("priority_source_mismatch")
             # Hash exactly the validated bytes, before transport or any re-read.

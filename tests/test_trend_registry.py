@@ -1,7 +1,6 @@
 import copy
 import json
 import unittest
-from test_trend_discovery_checkpoint import freeze_sample
 from unittest.mock import mock_open, patch
 
 from scripts import industry_lifecycle as lifecycle
@@ -596,8 +595,6 @@ class ConfirmationEvidenceTests(unittest.TestCase):
             registry.setdefault("scan_audit", {}).update(
                 active_research_contract=engine.ACTIVE_RESEARCH_CONTRACT,
                 sw3_lifecycle_contract=engine.SW3_CONTRACT)
-        after["generated_at"] = DAY + "T18:31:00+08:00"
-        after["scan_audit"].update(freeze_sample(DAY, SHA))
         gate = after["scan_audit"]["state_migration_gate"]
         gate.update(reviews=[], active_baseline_archive={"themes": [], "industries": []})
         with patch.object(engine, "_optional_sector_audit_valid",

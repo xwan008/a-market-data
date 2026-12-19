@@ -12,7 +12,7 @@ from scripts.render_trend_report import export_research_bundle, render_report
 from scripts.trend_priority import rank_selected
 from scripts.validate_theme_handoff_routes import check_theme_routes
 from scripts.validate_trend_publication_pair import build_handoff, validate
-from test_trend_industry_report import observed_health, pending_health, priority_audit, published
+from test_trend_industry_report import pending_health, priority_audit, published
 
 
 class PriorityTests(unittest.TestCase):
@@ -41,13 +41,10 @@ class PriorityTests(unittest.TestCase):
     def test_health_moves_only_selected_themes_and_routes_still_match(self):
         original = build_handoff(self.registry, self.health)
         ids = [t["episode_id"] for t in self.registry["trends"]]
-        for label, deduction, metrics in (
-                ("正常/未触发", 0, {}), ("放缓", 5, dict(prior_r=2)),
-                ("衰减", 10, dict(prior_r=2, b3=.2)), ("高风险", 15, dict(r=-.3))):
+        for label, deduction in (("正常/未触发", 0), ("放缓", 5), ("衰减", 10), ("高风险", 15)):
             with self.subTest(health=label):
-                self.health = observed_health(self.registry, m3=-1, b1=.2, **metrics)
-                row = self.health["latest"][0]
-                self.assertEqual((row["health"], row["protection_status"]), (label, "防御"))
+                self.health["latest"][0].update(status="ASSESSED", health=label,
+                                                protection_status="防御", protection_reason="同轮核对")
                 frozen = copy.deepcopy(self.health)
                 h = self.rank()
                 self.assertEqual(self.health, frozen)

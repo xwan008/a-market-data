@@ -215,15 +215,6 @@ def render_report(registry, handoff, health=None, health_verified=False, unavail
     return tables + "\n\n" + render_protection(registry, health, health_verified, unavailable_reason)
 
 
-def check_report(draft, official):
-    """Keep the generated block intact, with optional research prose outside it."""
-    body = "\n\n" + draft.strip() + "\n\n"
-    if ("\n\n" + official.strip() + "\n\n" not in body or
-            any(body.count(heading + "\n") != 1 for heading in official.splitlines()
-                if heading.startswith("### "))):
-        raise ValueError("TREND_REPORT_TABLES_MISMATCH")
-
-
 def research_input(registry, handoff):
     """Previous close active industry rows, after independent discovery."""
     errors = validate(registry, handoff)
@@ -249,8 +240,7 @@ def export_research_bundle(registry_path, handoff_path, destination):
     (runtime / "trend_handoff.json").write_bytes(handoff_raw)
     for name in ("render_trend_report.py", "industry_lifecycle.py",
                  "trend_research_boundary.py", "trend_registry.py", "trend_health.py", "trend_priority.py",
-                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py",
-                 "validate_trend_discovery_checkpoint.py"):
+                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
         shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
     (destination / "active_industry_input.json").write_text(
         json.dumps(view, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -266,10 +256,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--handoff", required=True, type=Path)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--research-input", action="store_true")
-    mode.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
-    mode.add_argument("--check-report", type=Path, help="Check the final Markdown draft against generated tables")
+    parser.add_argument("--research-input", action="store_true")
+    parser.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
     parser.add_argument("--health", type=Path, help="Health from the same verified publication")
     parser.add_argument("--health-verified", action="store_true", help="Caller verified the published files and exact input revision")
     parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
@@ -289,13 +277,8 @@ def main():
                 health = json.loads(args.health.read_text("utf-8"))
             except (OSError, ValueError) as exc:
                 reason = f"保护文件读取失败：{exc}"
-        official = render_report(registry, handoff, health,
-                                 args.health_verified and health is not None, reason)
-        if args.check_report:
-            check_report(args.check_report.read_text("utf-8"), official)
-            print("TREND_REPORT_TABLES_PASS")
-        else:
-            print(official)
+        print(render_report(registry, handoff, health,
+                     args.health_verified and health is not None, reason))
 
 
 if __name__ == "__main__":

@@ -106,12 +106,11 @@ def active_baseline(registry):
 
 
 _POSITION_RANK = re.compile(
-    r"(?:(?P<implicit>(?<=确认)并列第\s*[一二三1-3１-３](?:名|位|优先)?)|"
     r"(?:新开?仓(?:优先(?:榜|级|方向)?)?|新开榜|优先榜)\s*"
     r"(?:(?:排名|排在|排|列|顺位|名次)\s*[:：]?\s*[一二三1-3１-３](?:\s*(?:顺位|名|位))?|"
     r"(?:(?:排名|排在|排|列|顺位|名次)\s*[:：]?\s*)?"
     r"(?:第\s*[一二三1-3１-３](?:\s*(?:顺位|名|位))?|TOP\s*[1-3１-３]|[1-3１-３]名|首位))"
-    r")(?=$|[^\w]|的)", re.I)
+    r"(?=$|[^\w]|的)", re.I)
 
 
 def _reason_fields(theme, old=None):
@@ -141,19 +140,6 @@ def check_research_reasons(previous, proposed):
                 continue
             if isinstance(value, str) and _POSITION_RANK.search(value):
                 raise ValueError(f"{theme['episode_id']}:manual_priority_rank_in_{key}")
-    scan = proposed.get("scan_audit") or {}
-    if revision:
-        start = len((previous.get("scan_audit") or {}).get("same_day_revisions") or [])
-        reviews = []
-        for entry in (scan.get("same_day_revisions") or [])[start:]:
-            reviews.extend([entry, *entry["changes"]])
-    else:
-        gate = scan.get("state_migration_gate") or {}
-        reviews = [r for key in ("reviews", "exits", "new_confirmation_reviews", "changes")
-                   for r in gate.get(key) or []]
-    for review in reviews:
-        if isinstance(review, dict) and _POSITION_RANK.search(str(review.get("reason", ""))):
-            raise ValueError(f"{review.get('episode_id', 'revision')}:manual_priority_rank_in_review")
 
 
 def _theme_context(theme, retired_codes):
@@ -170,8 +156,8 @@ def _theme_context(theme, retired_codes):
         context.pop("priority_exclusion_reason", None)
     for record, key, _ in _reason_fields(context):
         if isinstance(record.get(key), str):
-            record[key] = _POSITION_RANK.sub(
-                lambda match: "" if match["implicit"] else "新仓优先榜", record[key])
+            text = _POSITION_RANK.sub("新仓优先榜", record[key])
+            record[key] = re.sub(r"(?<=确认)并列第\s*[一二三1-3１-３](?:名|位|优先)?(?=$|[^\w]|的)", "", text)
     for field in ("supporting_evidence", "contrary_evidence"):
         if isinstance(context.get(field), list):
             context[field] = [

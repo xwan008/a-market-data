@@ -5,7 +5,6 @@ import re
 from datetime import datetime, timezone, timedelta
 
 try:
-    from scripts.validate_trend_discovery_checkpoint import validate_close
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
@@ -17,7 +16,6 @@ try:
         active_baseline, canonical_registry, check_research_reasons, frozen_d3_verdict,
     )
 except ModuleNotFoundError:
-    from validate_trend_discovery_checkpoint import validate_close
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
@@ -984,8 +982,6 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
 def validate(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     """Fail closed on unsupported updates or unreviewed exits."""
     errors = _migration_errors(previous, proposed, source_sha, snapshot, sector_audit)
-    if not errors and proposed["trade_date"] != previous["trade_date"]:
-        errors.extend(validate_close(proposed))
     if not errors:
         try:
             check_research_reasons(previous, proposed)

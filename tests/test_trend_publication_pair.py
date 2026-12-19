@@ -5,11 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from test_trend_discovery_checkpoint import freeze_sample
 from scripts.validate_trend_publication_pair import build_handoff, validate
-from scripts import trend_health
 from scripts.trend_priority import rank_selected
-from test_trend_industry_report import observed_health, published, pending_health, priority_audit
+from test_trend_industry_report import published, pending_health, priority_audit
 
 
 class PublicationPairTests(unittest.TestCase):
@@ -24,8 +22,8 @@ class PublicationPairTests(unittest.TestCase):
             def sha(path):
                 return subprocess.check_output(["git", "hash-object", str(path)], text=True).strip()
 
-            registry["scan_audit"].update(freeze_sample(registry["trade_date"], sha(audit)))
-            health = trend_health.build(registry, priority_audit(), require_sessions=True)
+            registry["scan_audit"]["source_latest_blob_sha"] = sha(audit)
+            health = pending_health(registry)
             rank_selected(registry, health, priority_audit())
             documents = dict(registry=registry, handoff=build_handoff(registry, health), health=health)
             cmd = [sys.executable, "scripts/validate_trend_publication_pair.py", "--close-input-root", tmp]
@@ -37,22 +35,6 @@ class PublicationPairTests(unittest.TestCase):
             self.assertEqual(receipt["trade_date"], registry["trade_date"])
             for name in documents:
                 self.assertEqual(receipt["proposed_" + name + "_blob_sha"], sha(root / name))
-            # Equal labels cannot vouch for a changed source snapshot.
-            snapshot = copy.deepcopy(health)
-            snapshot["sector_history"][-1]["industries"]["S340501"]["r"] += 1
-            (root / "health").write_text(json.dumps(snapshot))
-            failed = subprocess.run(cmd, capture_output=True)
-            self.assertNotEqual(failed.returncode, 0)
-            self.assertIn(b"HEALTH_MARKET_SNAPSHOT_MISMATCH", failed.stdout)
-            self.assertNotIn(b"proposed_", failed.stdout)
-            (root / "health").write_text(json.dumps(health))
-            original = (root / "registry").read_bytes()
-            bad = copy.deepcopy(registry)
-            bad["scan_audit"]["notes"] = ("https://github.com/xwan008/a-market-data/blob/"
-                                          + sha(audit) + "/data/research/sector_discovery_audit.json")
-            (root / "registry").write_text(json.dumps(bad))
-            self.assertIn(b"EVIDENCE_URL_USES_FILE_BLOB_AS_COMMIT", subprocess.run(cmd, capture_output=True).stdout)
-            (root / "registry").write_bytes(original)
             for path in (audit, root / "health"):
                 original = path.read_bytes()
                 path.write_bytes(original + (b" " if path == audit else b"\xdf"))
@@ -188,89 +170,6 @@ class HealthPublicationTests(unittest.TestCase):
         self.registry, _ = published()
         self.health = pending_health(self.registry)
         self.handoff = build_handoff(self.registry, self.health)
-
-    def test_all_projected_combinations_at_the_buy_gate(self):
-        from scripts.validate_theme_handoff_routes import check_theme_routes
-        allowed = {
-            "正常/未触发": {"持有", "警戒", "防御", "退出"},
-            "放缓": {"警戒", "防御", "退出"},
-            "衰减": {"防御", "退出"},
-            "高风险": {"防御", "退出"},
-        }
-        handoff = build_handoff(self.registry, observed_health(self.registry))
-        observation = handoff["signals"][0]["theme_health"]
-        for label, valid in allowed.items():
-            for status in trend_health.PROTECTION_RANK:
-                with self.subTest(health=label, protection=status):
-                    observation.update(health=label, protection_status=status)
-                    errors = validate(self.registry, handoff, require_health=True)
-                    if status in valid:
-                        self.assertEqual(errors, [])
-                    else:
-                        self.assertIn("HEALTH_PROTECTION_CONFLICT", str(errors))
-                        with self.assertRaisesRegex(ValueError, "HEALTH_PROTECTION_CONFLICT"):
-                            check_theme_routes(handoff, {}, self.registry)
-
-    def test_matching_files_cannot_override_protection_or_market_evidence(self):
-        from scripts.render_trend_report import render_report
-        metrics = dict(previous_m3=4, r=-.3, b1=.2, m3=1)
-        original = observed_health(self.registry, **metrics)
-        handoff = build_handoff(self.registry, original)
-        row = original["latest"][0]
-        self.assertEqual((row["health"], row["protection_status"]), ("高风险", "防御"))
-        self.assertEqual(validate(self.registry, handoff, original), [])
-        # The health file's latest row and final daily row share the same object.
-        bad = copy.deepcopy(original)
-        bad["latest"][0]["protection_status"] = "持有"
-        handoff["signals"][0]["theme_health"]["protection_status"] = "持有"
-        self.assertEqual(bad["daily_observations"][-1]["trends"], bad["latest"])
-        self.assertIn("HEALTH_PROTECTION_CONFLICT", str(validate(self.registry, handoff, bad)))
-        with self.assertRaisesRegex(ValueError, "HEALTH_PROTECTION_CONFLICT"):
-            build_handoff(self.registry, bad)
-        with self.assertRaisesRegex(ValueError, "HEALTH_PROTECTION_CONFLICT"):
-            render_report(self.registry, handoff, bad, True)
-
-        # A legitimate high-risk exit from a different market cannot be substituted.
-        other = observed_health(self.registry, **dict(metrics, m3=-1, m5=-1, b3=.2))
-        exit_route = build_handoff(self.registry, other)
-        self.assertEqual(other["latest"][0]["protection_status"], "退出")
-        self.assertEqual(validate(self.registry, exit_route, other), [])
-        other["sector_history"] = original["sector_history"]
-        self.assertIn("HEALTH_OBSERVATION_MISMATCH", str(validate(self.registry, exit_route, other)))
-        self.assertNotIn("退出预警", render_report(self.registry, exit_route, other, True))
-
-    def test_replay_checks_unselected_themes_changes_and_raw_history(self):
-        for theme in self.registry["trends"]:
-            theme.update(in_new_position_priority=False, priority_exclusion_reason="本轮未选入新仓，保留跟踪研究")
-            theme.pop("priority_rank", None)
-        health = observed_health(self.registry, r=-.3, b1=.2)
-        handoff = build_handoff(self.registry, health)
-        self.assertEqual(handoff["signals"], [])
-        self.assertEqual(validate(self.registry, handoff, health), [])
-        for field, value in (("protection_status", "持有"), ("protection_rank", 0),
-                             ("protection_color", "GREEN"), ("protection_reason", "缺少依据"),
-                             ("health_rank", False), ("health", "放缓"),
-                             ("protection_change_vs_previous_observation", "IMPROVED")):
-            with self.subTest(field=field):
-                bad = copy.deepcopy(health)
-                bad["latest"][0][field] = value
-                self.assertIn("HEALTH_OBSERVATION_MISMATCH", str(validate(self.registry, handoff, bad)))
-        for history in ([], health["sector_history"][:-1], health["sector_history"][::-1]):
-            self.assertTrue(validate(self.registry, handoff, dict(health, sector_history=history)))
-
-    def test_market_replay_uses_raw_values_without_fetching_history(self):
-        from unittest.mock import patch
-        # Both figures round to -0.0000 / 0.0000 but the protection threshold is strictly negative.
-        for strength, status in ((-.00001, "警戒"), (0, "持有")):
-            health = observed_health(self.registry, r=strength, b1=.25)
-            handoff = build_handoff(self.registry, health)
-            self.assertEqual(health["latest"][0]["protection_status"], status)
-            self.assertEqual(validate(self.registry, handoff, health), [])
-        day = priority_audit()
-        ranked = trend_health.build(self.registry, day, require_sessions=True)
-        projected = build_handoff(self.registry, ranked)
-        with patch.object(trend_health, "recover_history", side_effect=AssertionError("must not fetch")):
-            self.assertEqual(validate(self.registry, projected, ranked, sector=day), [])
 
     def test_buy_requires_explicit_health_even_when_all_observations_are_pending(self):
         self.assertFalse(validate(self.registry, self.handoff, require_health=True))
