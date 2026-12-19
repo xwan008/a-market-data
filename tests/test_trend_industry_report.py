@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import unittest
+from test_trend_discovery_checkpoint import freeze_sample
 from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
@@ -422,6 +423,8 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             seed.write_text(json.dumps(pending_health(previous)))
             audit = Path(temp) / "sector.json"
             audit.write_text(json.dumps(priority_audit()))
+            draft["scan_audit"].update(freeze_sample(draft["trade_date"],
+                subprocess.check_output(["git", "hash-object", str(audit)], text=True).strip()))
             draft_path.write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
             command = [sys.executable, str(root / "scripts" / "trend_research_boundary.py"),
                        "--previous", str(previous_path), "--previous-handoff", str(previous_handoff),

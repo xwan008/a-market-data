@@ -24,7 +24,7 @@ def blob(raw):
     return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
 
 
-def verify_close_input(registry, root):
+def verify_close_input(registry, root, *, publication=False):
     """Bind a new close to the exact model input or its raw audit fallback."""
     data = root / "data/research"
     expected = registry["scan_audit"].get("source_latest_blob_sha")
@@ -33,14 +33,33 @@ def verify_close_input(registry, root):
     sector = json.loads(audit)
     if sector["trade_date"] != registry["trade_date"]:
         raise ValueError("TREND_AUDIT_DATE_MISMATCH")
-    if expected == audit_sha:
-        return sector
-    view = (data / "sector_discovery_model_input.jsonl").read_bytes()
-    if expected != blob(view):
-        raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
-    meta = json.loads(view.partition(b"\n")[0])
-    if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
-        raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
+    market_path = "data/research/sector_discovery_audit.json"
+    if expected != audit_sha:
+        market_path = "data/research/sector_discovery_model_input.jsonl"
+        view = (root / market_path).read_bytes()
+        if expected != blob(view):
+            raise ValueError("TREND_CLOSE_INPUT_SHA_MISMATCH")
+        meta = json.loads(view.partition(b"\n")[0])
+        if meta["trade_date"] != registry["trade_date"] or meta["source_blob"] != audit_sha:
+            raise ValueError("TREND_MODEL_AUDIT_MISMATCH")
+    if publication:
+        if __package__:
+            from .validate_trend_discovery_checkpoint import validate_close
+        else:
+            from validate_trend_discovery_checkpoint import validate_close
+        try:
+            snapshot = (data / "theme_evidence_snapshot.json").read_bytes()
+            auxiliary = json.loads(snapshot)
+        except (OSError, ValueError):
+            snapshot, auxiliary = None, None
+        errors = validate_close(registry, market_path=market_path, snapshot=auxiliary)
+        if errors:
+            raise ValueError("; ".join(errors))
+        # GitHub /blob/ links take a commit or ref, never a file's own Git object ID.
+        refs = set(re.findall(r"github\.com/xwan008/a-market-data/blob/([0-9a-f]{40})/",
+                              json.dumps(registry, ensure_ascii=False)))
+        if refs.intersection({expected, audit_sha}) or (snapshot and blob(snapshot) in refs):
+            raise ValueError("EVIDENCE_URL_USES_FILE_BLOB_AS_COMMIT")
     return sector
 
 
@@ -243,7 +262,7 @@ def main():
         if not errors and args.close_input_root:
             if health is None:
                 raise ValueError("TREND_CLOSE_HEALTH_REQUIRED")
-            sector = verify_close_input(a, args.close_input_root)
+            sector = verify_close_input(a, args.close_input_root, publication=True)
             if a.get("priority_scores") != trend_priority.calculate_scores(a, health, sector):
                 raise ValueError("priority_source_mismatch")
             # Hash exactly the validated bytes, before transport or any re-read.

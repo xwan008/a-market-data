@@ -218,7 +218,8 @@ def export_research_bundle(registry_path, handoff_path, destination):
     (runtime / "trend_handoff.json").write_bytes(handoff_raw)
     for name in ("render_trend_report.py", "industry_lifecycle.py",
                  "trend_research_boundary.py", "trend_registry.py", "trend_health.py", "trend_priority.py",
-                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
+                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py",
+                 "validate_trend_discovery_checkpoint.py"):
         shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
     (destination / "active_industry_input.json").write_text(
         json.dumps(view, ensure_ascii=False, indent=2), encoding="utf-8")

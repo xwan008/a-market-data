@@ -76,9 +76,19 @@
 
 ### 1.2 18:30｜正式收盘研究
 
-确认交易日期、既定沪深主板股票池收盘行情完成度与申万三级行业覆盖。客观扫描输入只使用当期申万三级行业及其已映射股票，**不读取概念板块成员名单**、不统计概念成员覆盖、不以概念数据缺失阻断正式发布；跨行业主题仍依真实产业链研究。辅助扫描`COMPLETE`仅表示既定数据范围在Gate内处理完成。扫描及发布质量按第4节。
+收盘研究开始时创建当轮独立临时目录 `RUN_DIR`，用执行环境的 `date -Iseconds` 记录实际开始时刻 `STARTED_AT`。确认交易日期、既定沪深主板股票池收盘行情完成度与申万三级行业覆盖。客观扫描输入只使用当期申万三级行业及其已映射股票，**不读取概念板块成员名单**、不统计概念成员覆盖、不以概念数据缺失阻断正式发布；跨行业主题仍依真实产业链研究。辅助扫描`COMPLETE`仅表示既定数据范围在Gate内处理完成。扫描及发布质量按第4节。
 
 1. **独立发现**：先覆盖全量申万三级行业客观数据，再按第0节统一研究标准及第0.1—0.3节独立研究；不能因旧池或热门板块限制扫描范围。对重点方向按其真实商业模式主动检索领先/经营事实及反证。在首次冻结前只可阅读本协议及当期客观证据，不读取上一轮registry/handoff/历史名单、旧候选转述或程序候选排名；冻结方向、当前证据与反证后才进入下一步。独立发现允许为空。
+
+   **冻结凭据**：在读取辅助提示或旧池前生成 `$RUN_DIR/firstpass.json`。填 `schema_version=1`、`result_kind=a_share_firstpass_checkpoint`、`phase=PRE_HISTORY_PRE_PYTHON`、`trade_date`、带时区的实际资料截止点 `data_cutoff`（不晚于18:30及冻结时刻）、`read_previous_registry=false`、`read_python_candidates=false`。`market_coverage` 与 `industry_fact_coverage` 各列 `scope` 和 `gaps[]`。`inputs[].source` 列实际来源，其中行业扫描输入只填第0.1节选用的视图或原始行情之一的仓库相对路径。`candidates[]` 每项含唯一的 `direction`、`evidence[]`（`source`、`finding`）及 `counter_or_gap`，无方向填空数组。
+
+   ~~~bash
+   python scripts/validate_trend_discovery_checkpoint.py --checkpoint "$RUN_DIR/firstpass.json" \
+     --started-at "$STARTED_AT" --freeze-output "$RUN_DIR/frozen.json"
+   ~~~
+
+   仅程序读取同一提交的输入原始字节，记录实际冻结时刻、方向数、来源文件标识和内容摘要。通过后才进入第2步。将 `frozen.json` 的字段原样并入草案 `scan_audit`，不得覆盖、回填时间或补写方向。生成时刻 `generated_at` 填实际组装时间。冻结凭据可核对时间顺序及内容一致性，无法单独证明模型所见内容。
+
 2. **辅助交叉验证与连续复核**：冻结后读取同日`data/research/theme_evidence_snapshot.json#crosscheck_shortlist`。程序按申万二级及已核验主题聚合去重，评分：相对强度30%、上涨广度20%、跨三级共振25%、成交参与15%、近期结构10%；0—10个主题（通常5个综合位、最多5个多三级持续结构补漏位，不足按综合补齐），同主题一位并保留三级代码/证据。仅是辅助优先级，非Gate；下探所有触发有效信号的三级行业，按第0节独立研究，不以聚合替代判断。重合核对、遗漏补查、冲突解释，不排除模型已发现的方向、不为补漏预留名额，不把未完成说成否决、同源行情说成独立证据、程序补漏说成首次发现；名单无效/缺失标辅助缺口，不阻断独立研究。
 
    **三级行业独立分化复核**：读取同日`data/research/theme_evidence_snapshot.json#sw3_independent_review_hints`（触发STRONG/EMERGING且强于所属二级聚合），不参与综合排名/新增名额。辅助线索与独立发现采用同一研究标准（第0节），核查逐日结构，不得因其来自辅助发现、容量延期或上级弱而降低深度/直接否定，也不机械纳入观察。已有行业合并复核，符合第2.2节进唯一池，否则按第1.3节解释。
@@ -92,11 +102,12 @@
 
 18:30独立发现冻结后、正式发布前，须逐一说明三类未进入或未覆盖正式池的方向：模型独立发现、当日`crosscheck_shortlist`、尚无正式行业记录覆盖的`sw3_independent_review_hints`。记录程序线索是否已独立覆盖及一致/补漏/冲突的结论；核实同一研究对象后才合并并保留原信号。其余超出最多10个主题复核名额的普通信号保留客观排序/容量事实，不冒充已研究或否决；无有效信号的普通行业不需逐项列举。
 
-落选按第0节说明可溯源正向量价及产业证据、实际反证或缺口、不入池的决定性事实及下轮可验证触发。区分新异动未确认、产业/结构证据不足、过热衰退、资料不足或未完成研究；不得以涨幅、排名、未入选或等待3/5日转正代替判断。缺证须写具体缺项及其为何影响当前阶段，区分反证、已查无可靠证据、尚未核验。
+**领先证据遗漏审计**：入榜用 `supporting_evidence`、`confirmation_audit`。当轮去向写入 `scan_audit.candidate_disposition_audit[]`，无待解释方向填空数组。每个冻结方向对应同名入池主题或去向记录的 `candidate_name`。合并、改名时在去向记录中用 `discovery_directions[]` 列出冻结原名。保留 `origin`、`decision`、涉及的三级行业代码数组 `covered_industries` 和实际 `supporting_evidence[]`（`source`、`finding`）。有同日有效辅助快照时，未入池的三级提示须按代码对应，交叉清单按方向原名或涉及行业对应。
 
-**领先证据遗漏审计**：入榜用`supporting_evidence`、`confirmation_audit`；落选用`supporting_evidence`、`industry_assessment`、`missing_evidence`，记录领先事实、原始来源、发布时间、传导缺口；区分有来源且已核验、已搜索但未找到可靠证据、资料未覆盖/研究尚未完成，后两者非COUNTER。落选审计仅用于发现证据缺口及记录理由；正式状态、D1—D3及handoff资格按第2节和第3.3节判断。
+- `market_assessment` 写逐日结构和参与度，`industry_assessment` 写经营或领先事实、检索范围与受益传导，`decisive_reason` 写真正影响去留的证据或缺口。三者分开记录，不复写同一段话。按行业说明 `recheck_trigger` 中可核查的变化，不以涨幅、排名、等待累计转正或通用模板代替。
+- `industry_evidence_status` 分为有来源且已核验（`VERIFIED`，产业证据另含 `kind=INDUSTRY` 和带时区的真实可得时间 `available_at`）、已搜索但未找到可靠证据（`UNVERIFIED`）、资料未覆盖/研究尚未完成（`INCOMPLETE`，`decision` 同填 `INCOMPLETE`）。后两者写明 `missing_evidence` 及影响，不作 COUNTER。已有反证与未核验部分分别说明。
 
-落选解释快照保存在`scan_audit.candidate_disposition_audit`（建议字段：`candidate_name`、`covered_industries`、`origin`、`decision`、`supporting_evidence`、`market_assessment`、`industry_assessment`、`decisive_reason`、`missing_evidence`、`recheck_trigger`），报告按重要性摘要。落选审计仅记录本轮发现及落选理由；连续复核使用第4节有效研究工作集。
+落选审计仅用于发现证据缺口及记录理由，报告按重要性摘要。正式状态、D1—D3及handoff资格按第2节和第3.3节判断。连续复核使用第4节有效研究工作集。
 
 ## 2. 趋势生命周期与状态迁移
 
@@ -170,7 +181,9 @@
 
 **存量行业连续承接**：使用`active_industries`提供的有效状态、身份及连续证据，D阶段由`scripts/industry_lifecycle.py#industry_review_phase`计算。已确认行业不重新计时；期限内未确认行业按真实有效收盘推进剩余期限，首次确认须本行业独立证据。
 
-**交接资格与入选范围**：模型按研究顺序在 Registry 草案中列出主题，从至少有一个合格行业的主题中选出0—3个方向，填写 `in_new_position_priority`。当轮研究理由只记录事实和入选或落选依据，名次由第3.6节统一生成。合格未选须填写 `priority_exclusion_reason`。合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。父主题处于观察或候选时，其合格子行业仍可参与。
+**交接资格与入选范围**：合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。父主题处于观察或候选时，其合格子行业仍可参与。模型在至少有一个合格行业的主题中选出0—3个方向，按研究原序列入草案，填写 `in_new_position_priority`。
+
+**取舍依据**：沿用第0节同一时点的核心结构与承接、相对强弱、广度和成交参与、产业传导及最强反证。先判断是否有充分的新仓优势，再比较边界方向。入选在 `change_reason` 说明关键优势及何种变化会推翻判断。合格未选在 `priority_exclusion_reason` 说明具体不足。有取舍时点明入选与落选方向之间决定性的差异，优势不足可少选或空榜。只记录当轮依据，不预写名次，不根据第3.6节得分倒推名单。
 
 **主题D3未确认后的处理**：存在曾独立确认且仍在跟踪的子行业时，主题仅作为研究容器存续，原D3结论和日期冻结。子行业降级后继续逐日复核，当期停止交接，重新确认后按本节恢复资格。只有待确认行业不得维持容器。最后一个有效行业真正失效时，按`D3_NOT_CONFIRMED`结束该容器，逐一提交各存续行业当日同代码的结构性反证和广度或相对强弱反证。组装程序从上一正式账本引用原D3阶段、触发日、结论和结论日作为`d123_final_audit`，不得重新裁决或改写日期。此处只结束行业跟踪。判定商品自身市场失效仍须满足第2.1节。
 
@@ -178,7 +191,7 @@
 
 ### 3.4 数据校验与事实判断的责任边界
 
-**责任边界**：`scripts/trend_registry.py` 与 `scripts/industry_lifecycle.py` 共用证据字段校验，来源限 HTTP(S) 网址或 `data/`、`research/` 下的仓库路径。程序核对时间、行业身份与状态及结构反证，`scripts/validate_trend_publication_pair.py` 核对交接一致性。模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
+**责任边界**：`scripts/trend_registry.py` 与 `scripts/industry_lifecycle.py` 共用证据字段校验，来源限 HTTP(S) 网址或 `data/`、`research/` 下的仓库路径。同仓库行情优先使用仓库相对路径。GitHub 文件链接的 `/blob/` 后填来源提交 SHA，文件 blob SHA 只用于内容核验。程序核对时间、行业身份与状态及结构反证，`scripts/validate_trend_publication_pair.py` 核对交接一致性。模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
 
 **首次确认的三项校验**（含当日改证，按主题与三级行业各自的确认日执行；不重审存量持有，不改变D1–D3及商品第一锚）：
 
@@ -223,7 +236,7 @@ python scripts/render_trend_report.py \
 
 `active_industries`为唯一行业连续复核工作集，`active_themes`提供有效主题及独立商品锚的研究上下文，排除上轮新仓名次。配对或程序契约核验失败报告REGISTRY_BASELINE_UNAVAILABLE，不得静默继承。
 
-**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含入选名单及行业范围）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`，新主题当日直接确认另在`state_migration_gate.new_confirmation_reviews[]`按`episode_id`提交独立`evidence`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。组装程序按第1.2节执行。联合校验按来源 SHA 绑定的当日行情复算得分及名次。两项校验均须 PASS。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。草案的 `scan_audit.source_latest_blob_sha` 填实际使用的 `sector_discovery_model_input.jsonl` 的 Git blob SHA，回退原始行情时填 `sector_discovery_audit.json` 的 Git blob SHA。在仓库根目录执行，草案及输出使用本轮独立的临时目录。
+**收盘发布**：模型依据有效工作集与本轮独立发现仅生成当轮Registry草案（含入选名单及行业范围）；有效主题在`reviews`或`exits`中必须且只能出现一次。新主题写入本轮`state_history`，新主题当日直接确认另在`state_migration_gate.new_confirmation_reviews[]`按`episode_id`提交独立`evidence`；连续主题仅提交本轮`state_history_append`，进行中的单日爆发复核仅提交`surge_followup.sessions_append`及当轮结论。组装程序按第1.2节执行。联合校验按来源 SHA 绑定的当日行情复算得分及名次。两项校验均须 PASS。在同一 main 源提交核对三份源文件、当日行情、模型输入和程序版本，使用已冻结的健康度历史。来源文件的 `scan_audit.source_latest_blob_sha` 由第1.2节生成。仓库根目录下执行以下命令，沿用当轮 `RUN_DIR`。
 
 ~~~bash
 set -eu
@@ -296,7 +309,7 @@ python scripts/render_trend_report.py --registry "$RUN_DIR/proposed_registry.jso
 - [ ] 第3.5/4节：上一收盘程序表格和保护状态（标日期）、增量研究及建议；不执行当轮正式迁移、发布Gate、提交或正式发布READBACK。
 
 **18:30｜正式收盘研究与发布**
-- [ ] 第1.2/1.3节：完整扫描、冻结独立发现、辅助查漏、连续复核、落选审计。
+- [ ] 第1.2/1.3节：完整扫描、核验冻结凭据与方向去向、辅助查漏、连续复核、落选审计。
 - [ ] 第2节：迁移及D1–D3、退出、历史连续性。
 - [ ] 第3节：行业资格与入选范围、同轮健康度和保护状态、榜内评分与交接名次（含空榜）。
 - [ ] 第4/4.1节：联合校验、三文件原子提交、READBACK、新仓优先榜健康度列与独立保护表。同日修订按专节，失败如实报告。

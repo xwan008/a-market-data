@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from test_trend_discovery_checkpoint import freeze_sample
 from scripts.validate_trend_publication_pair import build_handoff, validate
 from scripts.trend_priority import rank_selected
 from test_trend_industry_report import published, pending_health, priority_audit
@@ -22,7 +23,7 @@ class PublicationPairTests(unittest.TestCase):
             def sha(path):
                 return subprocess.check_output(["git", "hash-object", str(path)], text=True).strip()
 
-            registry["scan_audit"]["source_latest_blob_sha"] = sha(audit)
+            registry["scan_audit"].update(freeze_sample(registry["trade_date"], sha(audit)))
             health = pending_health(registry)
             rank_selected(registry, health, priority_audit())
             documents = dict(registry=registry, handoff=build_handoff(registry, health), health=health)
@@ -35,6 +36,13 @@ class PublicationPairTests(unittest.TestCase):
             self.assertEqual(receipt["trade_date"], registry["trade_date"])
             for name in documents:
                 self.assertEqual(receipt["proposed_" + name + "_blob_sha"], sha(root / name))
+            original = (root / "registry").read_bytes()
+            bad = copy.deepcopy(registry)
+            bad["scan_audit"]["notes"] = ("https://github.com/xwan008/a-market-data/blob/"
+                                          + sha(audit) + "/data/research/sector_discovery_audit.json")
+            (root / "registry").write_text(json.dumps(bad))
+            self.assertIn(b"EVIDENCE_URL_USES_FILE_BLOB_AS_COMMIT", subprocess.run(cmd, capture_output=True).stdout)
+            (root / "registry").write_bytes(original)
             for path in (audit, root / "health"):
                 original = path.read_bytes()
                 path.write_bytes(original + (b" " if path == audit else b"\xdf"))
