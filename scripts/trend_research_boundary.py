@@ -12,13 +12,20 @@ import re
 from pathlib import Path
 
 try:
-    from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
+    from scripts.industry_lifecycle import industry_review_phase, industry_route_confirmed, industry_tracking_active
 except ModuleNotFoundError:
-    from industry_lifecycle import industry_review_phase, industry_tracking_active
+    from industry_lifecycle import industry_review_phase, industry_route_confirmed, industry_tracking_active
 
 CONTRACT = "ACTIVE_ONLY_V1"
 CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
+
+
+def frozen_d3_verdict(theme):
+    """Reference the closed theme verdict when only its industry tracking ends later."""
+    if theme.get("d123_stage") == "D3" and theme.get("d123_decision") == "NOT_CONFIRMED":
+        return {key: theme.get(key) for key in (
+            "d123_stage", "d123_trigger_trade_date", "d123_decision", "d123_decision_trade_date")}
 
 
 def canonical_registry(registry):
@@ -144,9 +151,13 @@ def _theme_context(theme, retired_codes):
     context = copy.deepcopy(theme)
     context.pop("industry_assessments", None)
     context.pop("priority_rank", None)
+    if theme.get("in_new_position_priority") or not any(
+            industry_route_confirmed(row) for row in theme.get("industry_assessments") or []):
+        context.pop("priority_exclusion_reason", None)
     for record, key, _ in _reason_fields(context):
         if isinstance(record.get(key), str):
-            record[key] = _POSITION_RANK.sub("新仓优先榜", record[key])
+            text = _POSITION_RANK.sub("新仓优先榜", record[key])
+            record[key] = re.sub(r"(?<=确认)并列第\s*[一二三1-3１-３](?:名|位|优先)?(?=$|[^\w]|的)", "", text)
     for field in ("supporting_evidence", "contrary_evidence"):
         if isinstance(context.get(field), list):
             context[field] = [
@@ -246,6 +257,9 @@ def assemble(previous, draft, source_sha):
                 _append_surge(prior_surge, theme.get("surge_followup"), day)
     for review in gate.get("exits", []):
         prior = old.get(review.get("episode_id")) or {}
+        verdict = frozen_d3_verdict(prior)
+        if verdict and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
+            review.setdefault("d123_final_audit", verdict)
         surge = prior.get("surge_followup") or {}
         final = review.get("d123_final_audit")
         if (review.get("exit_reason_code") == "D3_NOT_CONFIRMED"

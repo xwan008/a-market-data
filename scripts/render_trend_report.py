@@ -20,6 +20,18 @@ except ModuleNotFoundError:
     from trend_research_boundary import research_view
 
 
+HEALTH_LABELS = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓",
+                 "衰减": "🟠 衰减", "高风险": "🔴 高风险"}
+ADVICE_LABELS = {"持有": "🟢 正常参与", "警戒": "🟡 谨慎参与",
+                 "防御": "🟠 暂缓参与", "退出": "🔴 退出预警"}
+PENDING = ("待评估", "待评估")
+
+
+def _observation_labels(row):
+    """Read both fields from a verified, assessed observation."""
+    return HEALTH_LABELS[row["health"]], ADVICE_LABELS[row["protection_status"]]
+
+
 def _cell(value):
     return str(value or "—").replace("|", "｜").replace("\n", " ").replace("\r", " ")
 
@@ -54,13 +66,12 @@ def _change(row):
     return "维持" if before == after else f"{before} → {after}"
 
 
-
 def render_protection(registry, health=None, health_verified=False, unavailable_reason=None):
     """Project verified auxiliary results only; never alter the formal report."""
-    heading = f"### 趋势保护状态｜{registry['trade_date']}"
+    heading = f"### 趋势健康度与应对建议｜{registry['trade_date']}"
     confirmed = [t for t in registry["trends"] if t.get("market_state") == "趋势确认"]
     if not confirmed:
-        return heading + "\n\n本轮无已确认主题，不适用保护状态评估。"
+        return heading + "\n\n本轮无已确认主题。"
 
     reason = unavailable_reason or "未取得已核验的同轮保护结果"
     usable = (health_verified and isinstance(health, dict)
@@ -70,8 +81,6 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
     if health_verified and not usable:
         reason = "保护文件日期、格式或来源状态不匹配"
     latest = health["latest"] if usable else []
-    labels = {"持有": "🟢 持有", "警戒": "🟡 警戒", "防御": "🟠 防御",
-              "退出": "🔴 退出", "待评估": "待评估"}
     changes = {"WORSENED": "恶化", "IMPROVED": "改善", "UNCHANGED": "不变",
                "NOT_COMPARABLE": "不可比较"}
     signals = {"RELATIVE_STRENGTH_DECAY": "相对强度衰减",
@@ -86,7 +95,7 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
                  if a.get("market_state") == "趋势确认" and a.get("industry_code") in core}
         display = theme["trend_name"] + ("－" + "、".join(names[c] for c in sorted(names)) if names else "")
         if theme.get("trend_basis", "A_SHARE") != "A_SHARE":
-            rows.append((display, "待评估", "不可比较", "商品第一锚未评估"))
+            rows.append((display, *PENDING, "不可比较", "商品第一锚未评估"))
             continue
         matches = [x for x in latest if isinstance(x, dict)
                    and x.get("episode_id") == theme.get("episode_id")]
@@ -96,45 +105,47 @@ def render_protection(registry, health=None, health_verified=False, unavailable_
         valid = (isinstance(row.get("confirmed_core_industry_codes"), list)
                  and sorted(row["confirmed_core_industry_codes"]) == sorted(names)
                  and row.get("formal_market_state") == "趋势确认"
-                 and status in labels
-                 and ((row.get("status") == "ASSESSED" and status != "待评估"
+                 and ((row.get("status") == "ASSESSED" and status in ADVICE_LABELS
+                       and row.get("health") in HEALTH_LABELS
                        and bool(names) and bool(row.get("protection_reason")))
                       or (row.get("status") in {"NO_CONFIRMED_CORE_SW3", "INSUFFICIENT_HISTORY",
                                                 "INCOMPLETE_CORE_COVERAGE", "TREND_HEALTH_UNAVAILABLE"}
                           and status == "待评估" and bool(row.get("reason")))))
         if not valid:
             missing = True
-            rows.append((display, "待评估", "不可比较",
+            rows.append((display, *PENDING, "不可比较",
                          "保护结果缺失、重复或核心行业不匹配" if usable else reason))
             continue
-        trigger = row.get("protection_reason") or row.get("reason")
+        if row["status"] != "ASSESSED":
+            rows.append((display, *PENDING, "不可比较", row["reason"]))
+            continue
+        trigger = row["protection_reason"]
         flags = row.get("signals") or []
         if isinstance(flags, list) and flags:
             trigger = "、".join(signals.get(flag, str(flag)) for flag in flags) + "；" + trigger
-        rows.append((display, labels[status],
+        rows.append((display, *_observation_labels(row),
                      changes.get(row.get("protection_change_vs_previous_observation"), "不可比较"),
                      trigger))
-    parts = [heading, _table(["主题－核心三级行业", "保护状态", "较前次观察", "触发依据"], rows)]
+    parts = [heading, _table(["主题－核心三级行业", "趋势健康度", "应对建议", "保护状态变化", "判断依据"], rows)]
     if not usable or missing:
         parts.append("TREND_HEALTH_UNAVAILABLE：全部或部分当轮保护结果不可用。")
     return "\n\n".join(parts)
 
 
-def _priority_health(signal):
-    """Show theme health only for covered routes, never infer it from protection."""
-    row = signal.get("theme_health") or {}
-    if row.get("status") != "ASSESSED":
-        return "待评估"
-    core = set(row["confirmed_core_industry_codes"])
+def _priority_summary(signal, health_verified):
+    """Scope both columns to the same covered industries without changing route order."""
+    industries = "、".join(signal["industry_names"])
+    observation = signal.get("theme_health") or {}
+    if not health_verified or observation.get("status") != "ASSESSED":
+        return (*PENDING, industries)
+    core = set(observation["confirmed_core_industry_codes"])
     covered = [name for code, name in zip(signal["industry_codes"], signal["industry_names"])
                if code in core]
     if not covered:
-        return "待评估"
-    label = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓", "衰减": "🟠 衰减",
-             "高风险": "🔴 高风险"}[row["health"]]
+        return (*PENDING, industries)
     if len(covered) != len(signal["industry_codes"]):
-        label += "（仅" + "、".join(covered) + "，其余待评估）"
-    return label
+        industries += "（两项仅适用于" + "、".join(covered) + "，其余待评估）"
+    return (*_observation_labels(observation), industries)
 
 
 def render(registry, handoff, *, health_verified=False):
@@ -158,20 +169,31 @@ def _render_tables(registry, handoff, health_verified):
                     expired.append((display, phase, evidence))
                 continue
             active.append((display, row["market_state"], phase, evidence, _change(row)))
+    # Whole themes disappear from trends on the close they exit. A later
+    # container closure must retain the date of the original D3 verdict.
+    gate = registry["scan_audit"]["state_migration_gate"]
+    for exit_row in gate.get("exits") or []:
+        if exit_row.get("exit_reason_code") != "D3_NOT_CONFIRMED":
+            continue
+        day = exit_row["d123_final_audit"]["d123_decision_trade_date"]
+        name = exit_row["episode_id"].rsplit("#", 1)[0]
+        phase = f"D3未确认（{day}）"
+        if day != registry["trade_date"]:
+            phase += "，本轮结束行业跟踪"
+        expired.append((name + "（整主题）", phase, exit_row["reason"]))
     order = {"趋势确认": 0, "候选趋势": 1, "观察": 2}
     active.sort(key=lambda row: order[row[1]])
     parts = [f"### 完整趋势池｜{registry['trade_date']}",
              _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
     if expired:
-        parts += ["### 验证期限退出", _table(["主题－三级行业", "D阶段结论", "依据"], expired)]
+        parts += ["### 验证期限退出", _table(["退出对象", "D阶段结论", "依据"], expired)]
     scores = registry.get("priority_scores") if health_verified else None
-    headers = ["排名", "方向", "健康度", "交接行业"]
+    headers = ["排名", "方向", "趋势健康度", "应对建议", "交接行业"]
     if scores:
         headers.extend(["综合分", "健康扣分", "最终分"])
     priority = []
     for signal in handoff["signals"]:
-        label = _priority_health(signal) if health_verified else "待评估"
-        row = [signal["rank"], signal["trend_name"], label, "、".join(signal["industry_names"])]
+        row = [signal["rank"], signal["trend_name"], *_priority_summary(signal, health_verified)]
         if scores:
             score = scores[signal["theme_health"]["episode_id"]]
             row.extend([f"{score['base']:.2f}", str(score["health_penalty"]), f"{score['total']:.2f}"])
