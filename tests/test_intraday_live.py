@@ -79,6 +79,7 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(self.events, [("quote", 37), ("minute", 37), "analysis",
                                        ("quote", 44), ("minute", 44)])
         self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
+        self.assertEqual(result["reviews"][SYM]["entry_price_status"], "NO_PLAN")
         self.assertEqual(result["reviews"][SYM]["latest"]["quote"]["quote_at"], self.now.isoformat())
         self.previous.assert_not_called()
         self.cross.assert_not_called()
@@ -91,6 +92,72 @@ class LiveTests(unittest.TestCase):
         record = json.loads(raw)
         self.assertEqual(record["mode"], "RESEARCH_ONLY")
         self.assertLess(record["before"]["finished_at"], record["after"]["finished_at"])
+
+    def entry_draft(self, data):
+        draft = self.assess(data)
+        draft["checks"][SYM] = {"entry": {"low": 9.75, "high": 10.25, "max_price": 10.4}}
+        return draft
+
+    def test_entry_frozen_before_second_fetch_even_if_draft_mutates(self):
+        shared = {}
+        self.prices[44] = 10.6
+
+        def assess(data):
+            shared.update(self.entry_draft(data))
+            return shared
+
+        def fetch(*args, **kwargs):
+            if shared:
+                shared["checks"][SYM]["entry"].update(low=10.5, high=11, max_price=11)
+                shared["checks"][SYM]["price"] = [11]
+            return self.source(*args, **kwargs)
+
+        with patch.object(p, "get", side_effect=fetch):
+            result = self.execute(assess)
+        review = result["reviews"][SYM]
+        self.assertEqual(shared["checks"][SYM]["entry"]["high"], 11)
+        self.assertEqual(review["frozen_entry"], {"low": 9.75, "high": 10.25, "max_price": 10.4})
+        self.assertEqual(review["entry_price_status"], "ABOVE_CAP")
+        self.assertEqual(review["status"], "REASSESS")
+        self.assertNotIn("max_price", next(self.tmp.glob("*.json")).read_text())
+
+    def test_price_cap_never_extends_range_or_raises_lower_bound(self):
+        plan = live.Entry(9.75, 10.25, 10.4)
+        for price, status in [(9.7, "BELOW_RANGE"), (9.75, "IN_RANGE"), (10.25, "IN_RANGE"),
+                              (10.3, "ABOVE_RANGE"), (10.4, "ABOVE_RANGE"), (10.41, "ABOVE_CAP")]:
+            self.assertEqual(plan.classify(price), status)
+        self.assertEqual(live.Entry(9.75, 10.25, 10.1).classify(10.2), "ABOVE_CAP")
+
+    def test_no_price_chasing_when_both_prices_above_range(self):
+        def assess(data):
+            draft = self.entry_draft(data)
+            draft["checks"][SYM]["entry"].update(low=9.2, high=9.8)
+            return draft
+        r = self.execute(assess)["reviews"][SYM]
+        self.assertEqual(r["status"], "CHECKS_STABLE")
+        self.assertEqual(r["entry_price_status"], "ABOVE_RANGE")
+
+    def test_invalid_entry_is_not_sorted_or_inferred(self):
+        def assess(data):
+            draft = self.entry_draft(data)
+            draft["checks"][SYM]["entry"]["high"] = 9.5
+            return draft
+        r = self.execute(assess)["reviews"][SYM]
+        self.assertEqual(r["status"], "UNVERIFIED")
+        self.assertIn("INVALID_ENTRY", r["reasons"])
+        self.assertNotIn("frozen_entry", r)
+
+    def test_entry_survives_failed_refresh_without_price_confirmation(self):
+        self.prices[44] = None
+        r = self.execute(self.entry_draft)["reviews"][SYM]
+        self.assertEqual(r["entry_price_status"], "UNVERIFIED")
+        self.assertEqual(r["frozen_entry"]["low"], 9.75)
+
+    def test_recovery_does_not_clear_review_requirement(self):
+        self.prices[41] = 9.7
+        r = self.execute(self.entry_draft)["reviews"][SYM]
+        self.assertEqual(r["entry_price_status"], "IN_RANGE")
+        self.assertEqual(r["status"], "REASSESS")
 
     def test_cross_and_recover(self):
         self.prices[41] = 9.7

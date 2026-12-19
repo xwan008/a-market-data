@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from dataclasses import asdict, dataclass
 import datetime as dt
 import json
 import math
@@ -115,6 +116,45 @@ def observations(frame, at):
         except (KeyError, TypeError, ValueError, OverflowError):
             out[sym] = {"blocked": "INVALID_EVIDENCE"}
     return out
+
+
+@dataclass(frozen=True)
+class Entry:
+    low: float
+    high: float
+    max_price: float
+
+    def classify(self, price):
+        if price < self.low:
+            return "BELOW_RANGE"
+        if price > self.max_price:
+            return "ABOVE_CAP"
+        if price > self.high:
+            return "ABOVE_RANGE"
+        return "IN_RANGE"
+
+
+def freeze_checks(first, submitted):
+    """Bind a private copy to this round before any second fetch."""
+    checks = deepcopy(submitted)
+    entries = {}
+    for sym, item in checks.items():
+        if not isinstance(item, dict) or "entry" not in item:
+            continue
+        raw = item.pop("entry")
+        if "blocked" in first[sym]:
+            continue
+        if (not isinstance(raw, dict) or set(raw) != {"low", "high", "max_price"}
+                or not all(type(v) in (int, float) and 0 < v < math.inf for v in raw.values())
+                or raw["low"] > min(raw["high"], raw["max_price"])):
+            entries[sym] = None
+            continue
+        entry = entries[sym] = Entry(**raw)
+        # Additional triggers can demand review but cannot override the entry.
+        bounds = item.setdefault("price", [])
+        if isinstance(bounds, list):
+            bounds.extend([entry.low, entry.high, entry.max_price])
+    return checks, entries
 
 
 def compare(before, after, checks, points):
@@ -229,15 +269,28 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE):
             raise ValueError("UNMATCHED_DRAFT")
         if set(draft["checks"]) - first.keys():
             raise ValueError("UNEXPECTED_SYMBOL")
+        checks, entries = freeze_checks(first, draft["checks"])
         record["assessment_finished_at"] = market.now().isoformat()
+        output["frozen_at"] = record["assessment_finished_at"]
         last = capture("after")
         reviews = {}
         for sym, original in first.items():
             current = last.get(sym, {"blocked": "TARGET_MISSING"})
             cs = record["after"]["stocks"].get(sym, {}).get("components", {})
             points = collector.data(cs, "minute").get("points", [])
-            status, reasons = compare(original, current, draft["checks"].get(sym), points)
-            reviews[sym] = {"status": status, "reasons": reasons, "latest": current}
+            status, reasons = compare(original, current, checks.get(sym), points)
+            if sym in entries and entries[sym] is None:
+                status, reasons = "UNVERIFIED", ["INVALID_ENTRY", *reasons]
+            review = reviews[sym] = {"status": status, "reasons": reasons, "latest": current}
+            entry = entries.get(sym)
+            if entry is not None:
+                review["frozen_entry"] = asdict(entry)
+                review["entry_price_status"] = (
+                    entry.classify(current["quote"]["price"])
+                    if status in ("CHECKS_STABLE", "REASSESS") else "UNVERIFIED"
+                )
+            else:
+                review["entry_price_status"] = "NO_PLAN"
             if status == "REASSESS" or any(k.startswith("changed:") for k in reasons):
                 updated = record["after"]["stocks"][sym]
                 reviews[sym]["updated_evidence"] = project({"stocks": {sym: updated}})["stocks"][sym]
