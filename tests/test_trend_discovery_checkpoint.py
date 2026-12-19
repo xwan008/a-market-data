@@ -112,7 +112,7 @@ class FirstpassCheckpointTests(unittest.TestCase):
         day = "2026-10-14"
         scan = freeze_sample(day, "a" * 40, ["方向甲", "方向乙"])
         registry = dict(scan_audit=scan, trade_date=day, generated_at=day+"T18:31:00+08:00", trends=[])
-        record = dict(candidate_name="合并方向", origin="MODEL_ONLY", decision="REVIEWED_NOT_ADMITTED",
+        record = dict(candidate_name="合并方向", origin="MODEL_ONLY", decision="REVIEWED_NOT_ADMITTED", covered_industries=[],
                       discovery_directions=["方向甲", "方向乙"], market_assessment="当日上涨集中在少数企业",
                       industry_assessment="已查公告但没有交付数据", decisive_reason="新增订单缺乏实际交付佐证",
                       missing_evidence="客户验收进度", recheck_trigger="客户披露验收数量", industry_evidence_status="UNVERIFIED",
@@ -128,6 +128,7 @@ class FirstpassCheckpointTests(unittest.TestCase):
         self.assertEqual(mod.validate_close(registry, snapshot=snapshot), [])
         for change in (dict(industry_assessment=record["market_assessment"]), dict(industry_evidence_status="VERIFIED"),
                        dict(industry_evidence_status="INCOMPLETE"), dict(missing_evidence=""),
+                       dict(covered_industries="S123456"), dict(covered_industries=["行业名"]),
                        dict(discovery_directions=["方向甲", "方向丙"])):
             scan["candidate_disposition_audit"] = [dict(record, **change)]
             self.assertTrue(mod.validate_close(registry), change)
@@ -140,6 +141,20 @@ class FirstpassCheckpointTests(unittest.TestCase):
         self.assertEqual(mod.validate_close(registry), [])
         record["supporting_evidence"][-1]["available_at"] = day+"T18:31:00+08:00"
         self.assertIn("industry_source_or_time_missing", str(mod.validate_close(registry)))
+
+    def test_malformed_auxiliary_items_do_not_veto_or_hide_usable_items(self):
+        day = "2026-10-14"
+        registry = dict(scan_audit=freeze_sample(day, "a"*40), trade_date=day,
+                        generated_at=day+"T18:31:00+08:00", trends=[])
+        snapshot = dict(trade_date=day, status="COMPLETE", auxiliary_only=True, point_in_time_eligible=True,
+                        sw3_independent_review_hints=[None, {}, {"industry_code": []}],
+                        crosscheck_shortlist=[{}, {"name": "损坏", "industry_codes": None}])
+        self.assertEqual(mod.validate_close(registry, snapshot=snapshot), [])
+        snapshot["sw3_independent_review_hints"].append({"industry_code": "S123456"})
+        self.assertIn("unaccounted_assisted_research:S123456", str(mod.validate_close(registry, snapshot=snapshot)))
+        snapshot["sw3_independent_review_hints"] = None
+        snapshot["crosscheck_shortlist"].append(dict(name="有效方向", industry_codes=["S123457"]))
+        self.assertIn("unaccounted_assisted_research:有效方向", str(mod.validate_close(registry, snapshot=snapshot)))
 
 
 if __name__ == "__main__":

@@ -144,12 +144,19 @@ def _cited(item):
             and _text(item.get("source")) and SOURCE.fullmatch(item["source"]))
 
 
+def _sw3(value):
+    return isinstance(value, str) and re.fullmatch(r"S\d{6}", value) is not None
+
+
 def _check_disposition(row, day):
     fields = ("candidate_name", "origin", "decision", "market_assessment",
               "industry_assessment", "decisive_reason", "recheck_trigger")
     if not isinstance(row, dict) or not all(_text(row.get(k)) for k in fields):
         raise ValueError("incomplete_candidate_disposition")
     name = row["candidate_name"]
+    codes = row.get("covered_industries")
+    if not isinstance(codes, list) or not all(map(_sw3, codes)):
+        raise ValueError(name + ":invalid_covered_industries")
     assessments = {re.sub(r"[\W_]", "", row[k]) for k in fields[3:6]}
     if len(assessments) != 3 or "" in assessments:
         raise ValueError(name + ":duplicated_disposition_reasons")
@@ -176,12 +183,21 @@ def _check_assisted(snapshot, registry, rows):
         return
     codes = {code for t in registry["trends"] for code in t.get("industry_codes", [])}
     for row in rows:
-        codes.update(row.get("covered_industries", []))
-    hints = {h["industry_code"] for h in snapshot.get("sw3_independent_review_hints", [])}
-    names = {row["candidate_name"] for row in rows}
+        codes.update(row["covered_industries"])
+    # A broken optional entry cannot veto a close or hide another valid lead.
+    def entries(field):
+        items = snapshot.get(field)
+        return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+    hints = {h["industry_code"] for h in entries("sw3_independent_review_hints")
+             if _sw3(h.get("industry_code"))}
+    names = {row["candidate_name"] for row in rows} | {t["trend_name"] for t in registry["trends"]}
     missing = hints - codes
-    for lead in snapshot.get("crosscheck_shortlist", []):
-        if lead["name"] not in names and codes.isdisjoint(lead["industry_codes"]):
+    for lead in entries("crosscheck_shortlist"):
+        industries = lead.get("industry_codes")
+        if not _text(lead.get("name")) or not isinstance(industries, list) or not industries or not all(map(_sw3, industries)):
+            continue
+        if lead["name"] not in names and codes.isdisjoint(industries):
             missing.add(lead["name"])
     if missing:
         raise ValueError("unaccounted_assisted_research:" + ",".join(sorted(missing)))

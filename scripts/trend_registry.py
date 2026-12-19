@@ -603,10 +603,13 @@ def _container_errors(theme):
 
 
 def _container_exit_errors(prior, evidence, day):
-    """Do not close a retained theme on just one child's downgrade or another's evidence."""
+    """A theme timeout cannot silently remove an independently confirmed child."""
     errors = []
     rows = [row for row in prior.get("industry_assessments", []) if industry_tracking_active(row)]
-    if not rows:
+    if not frozen_d3_verdict(prior):
+        # The ordinary first D3 audit already covers unconfirmed candidates.
+        rows = [row for row in rows if industry_review_phase(row)[1] == "CONFIRMED"]
+    elif not rows:
         errors.append(f"{prior['episode_id']}:missing_container_industries")
     for row in rows:
         code = row["industry_code"]
@@ -1099,7 +1102,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         if len(valid) != len(evidence):
             errors.append(f"{episode}:exit_evidence_invalid")
         reason_code = review.get("exit_reason_code")
-        if frozen_d3_verdict(prior):
+        if reason_code == "D3_NOT_CONFIRMED" or frozen_d3_verdict(prior):
             errors.extend(_container_exit_errors(prior, valid, day))
         if reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day))

@@ -351,6 +351,17 @@ class TrendRegistryTests(unittest.TestCase):
                       engine._d123_stage_errors(row, None, day))
 
 
+    def test_first_theme_timeout_does_not_expire_confirmed_industry(self):
+        child = dict(industry_code="S630601", market_state="候选趋势",
+                     industry_lifecycle={"episodes": [{"d123_decision": "PENDING"}]})
+        parent = dict(theme(), d123_stage="D2", d123_decision="PENDING", industry_assessments=[child])
+        self.assertEqual(engine._container_exit_errors(parent, [], DAY), [])
+        child["industry_lifecycle"]["episodes"][0]["d123_decision"] = "CONFIRMED"
+        self.assertIn("S630601:industry_exit_without_own_counter", str(engine._container_exit_errors(parent, [], DAY)))
+        facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
+                 for k in ("MARKET_STRUCTURE", "RELATIVE_STRENGTH")]
+        self.assertEqual(engine._container_exit_errors(parent, facts, DAY), [])
+
     def test_retained_theme_tracks_downgrade_without_a_route_and_closes_once(self):
         child = dict(industry_code="S630601", market_state="候选趋势", benefit_level="CORE",
                      industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
