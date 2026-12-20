@@ -4,7 +4,6 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import re
-from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from global_digest_research_material import clean
@@ -20,9 +19,9 @@ SOURCES = {
     "eurostat": ("EU", "Europe/Luxembourg", "https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=2"),
     "ecb": ("EU", "Europe/Berlin", "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"),
     "boj": ("Japan", "Asia/Tokyo", "https://www.boj.or.jp/en/about/calendar/"),
-    "ons": ("UK", UK, "https://www.ons.gov.uk/releasecalendar?release-type=type-upcoming&limit=100&sort=date-oldest"),
+    "ons": ("UK", UK, "https://www.ons.gov.uk/releasecalendar?page=1&release-type=type-upcoming&limit=100"),
     "boe": ("UK", UK, "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates/"),
-    "un": ("UN", None, "https://www.un.org/calendar/en/conferences"),
+    "un": ("UN", "Europe/Zurich", "https://www.ungeneva.org/en/news-media/calendar-major-meetings"),
     "itu": ("ITU", None, "https://www.itu.int/en/events/Pages/Calendar-Events.aspx"),
 }
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
@@ -154,7 +153,11 @@ def policy(key, html, today):
                 yield event(key, title, day, exact)
 
 
-def conferences(key, html):
+def conferences(key, html, today):
+    if key == "un":
+        year = re.search(r"HELD AT UNOG IN (20\d\d)", flat(html), re.I)
+        if not year or int(year[1]) != today.year:
+            raise ValueError("WRONG_UN_CALENDAR_YEAR")
     for cells in table(html):
         if key == "itu":
             for i, value in enumerate(cells):
@@ -164,12 +167,10 @@ def conferences(key, html):
                         yield event(key, " / ".join(x for x in (sector, group, title) if x),
                                     dt.date.fromisoformat(start), end=dt.date.fromisoformat(end))
                     break
-        else:
-            when = [i for i, c in enumerate(cells) if re.fullmatch(r"\d+ \w+ 20\d\d", c)]
-            if len(when) == 2 and when[0] >= 2:
-                a, b = when
-                yield event(key, " — ".join(c for c in cells[a-2:a] if c),
-                            date(cells[a], "%d %b %Y"), end=date(cells[b], "%d %b %Y"))
+        elif len(cells) >= 3 and re.fullmatch(r"\d{1,2}-\w{3}", cells[1]):
+            start = date(cells[1] + year[1], "%d-%b%Y")
+            end = date(cells[2] + year[1], "%d-%b%Y") if cells[2] else start
+            yield event(key, cells[0], start, end=end)
 
 
 def parse(key, raw, today):
@@ -179,11 +180,11 @@ def parse(key, raw, today):
     elif key in ("ecb", "boe", "boj", "ons"):
         events = policy(key, html, today)
     elif key in ("un", "itu"):
-        events = conferences(key, html)
+        events = conferences(key, html, today)
     else:
         events = us_releases(key, html)
     rows = list(events)
-    if not rows and not (key == "un" and re.search(r"No (?:results|conferences|meetings) found", flat(html), re.I)):
+    if not rows:
         raise ValueError("UNRECOGNIZED_CALENDAR")
     if key == "itu":
         rows = [r for r in rows if "rapporteur group meeting" not in r["title"].lower()]
@@ -192,10 +193,6 @@ def parse(key, raw, today):
 
 def jobs(today, get):
     for key, (_, _, url) in SOURCES.items():
-        if key == "un":
-            url += "?" + urlencode({"uw_conf_date[min]": (today - dt.timedelta(days=1)).isoformat(),
-                                    "uw_conf_date[max]": (today + dt.timedelta(days=7)).isoformat()})
-
         def collect(key=key, url=url):
             raw, _ = get(url)
             try:

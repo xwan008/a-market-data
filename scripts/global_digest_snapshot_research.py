@@ -211,10 +211,9 @@ def normalize(probe, cutoff, expected_dates=None):
                         "counts":data["counts"],"items":data["items"],
                         "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff}
     supplemental_domestic=[]
-    for name in ("baidu_hot_fallback",):
-        rr=source(name)
-        if rr:
-            supplemental_domestic.append({"name":name,"data":rr["data"],"source":rr["source"],
+    rr=source("baidu_hot_fallback")
+    if rr:
+        supplemental_domestic.append({"name":rr["name"],"data":rr["data"],"source":rr["source"],
                                          "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
@@ -333,6 +332,9 @@ def normalize(probe, cutoff, expected_dates=None):
             feeds.append({**item,"source":rr["data"].get("source_url",rr["source"]),"source_id":name,"discovery_scope":scope,"observed_at":rr["finished_at"],
                           "within_window_candidate":eligible,"content_verified":False})
 
+    feed_scopes["hot_aggregate"]="society_cn"
+    if "baidu_hot_fallback" in rows:
+        feed_scopes["baidu_hot_fallback"]="society_cn"
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
     return {"schema_version":1,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
@@ -345,8 +347,7 @@ def normalize(probe, cutoff, expected_dates=None):
             "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
                                         "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
                                         "primary_error":rows.get(name,{}).get("data",{}).get("primary_error")}
-                                       for name,scope in [*feed_scopes.items(), ("hot_aggregate","society_cn")]\
-                                       + ([("baidu_hot_fallback","society_cn")] if "baidu_hot_fallback" in rows else [])],
+                                       for name,scope in feed_scopes.items()],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],

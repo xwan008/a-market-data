@@ -103,12 +103,17 @@ def self_test():
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
+    p.add_argument("--discussions",action="store_true")
     p.add_argument("--snapshot",type=Path)
     p.add_argument("--output",type=Path,default=Path("global_digest_model_handoff.json"))
     a=p.parse_args()
     if a.self_test: self_test(); return
     snapshot=json.loads(a.snapshot.read_text(encoding="utf-8"))
     out=build(snapshot)
+    if a.discussions:
+        from global_digest_discussions import sample
+        out["discussion"] = sample(out)
+        attach_view(out)
     a.output.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf-8")
     print("DIGEST_DATA",len(out["markets"]),"/",out["required_markets"],"markets",len(out["current_window_feed_candidates"]),"news")
 

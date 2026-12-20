@@ -128,6 +128,12 @@ def make_view(snapshot):
         "undated_clues": len(snapshot["unverified_feed_clues"]),
     }
 
+    discussion = snapshot.get("discussion")
+    reserve = 0
+    if discussion:
+        common["discussion"] = discussion
+        if discussion["refs"]:
+            reserve = max(0, 10_000 - len(compact_json(discussion)))
     def pack(limit):
         # Full titles and all original IDs survive; group labels are shared.
         # Avoid serializing empty fields on hundreds of individual rows.
@@ -157,7 +163,7 @@ def make_view(snapshot):
     baseline = pack(0)
     baseline_chars = len(compact_json(baseline))
     stats = {"version": 1, "hard_limit": HARD_LIMIT, "target_view": TARGET_VIEW,
-             "max_view": MAX_VIEW, "receipt_reserve": RECEIPT_RESERVE,
+             "max_view": MAX_VIEW, "receipt_reserve": RECEIPT_RESERVE, "discussion_reserve": reserve,
              "feed_raw": feed_total, "feed_unique": unique_feed,
              "hot_raw": hot_total, "hot_unique": unique_hot, "title_only_chars": baseline_chars}
     if baseline_chars > MAX_VIEW:
@@ -168,7 +174,7 @@ def make_view(snapshot):
     while lo <= hi:
         mid = (lo + hi) // 2
         candidate = pack(mid)
-        if len(compact_json(candidate)) <= TARGET_VIEW:
+        if len(compact_json(candidate)) <= TARGET_VIEW - reserve:
             view = candidate
             lo = mid + 1
         else:
@@ -177,8 +183,9 @@ def make_view(snapshot):
     # final measured size is authoritative even if another cap might fit.
     size = len(compact_json(view))
     assert size <= MAX_VIEW
+    stats["discussion_reserve"] = min(reserve, MAX_VIEW - size)
     return view, {**stats, "status": "OK", "view_chars": size,
-                  "reference_budget": HARD_LIMIT - size - RECEIPT_RESERVE,
+                  "reference_budget": HARD_LIMIT - size - RECEIPT_RESERVE - stats["discussion_reserve"],
                   "description_limit": view["description_limit"]}
 
 

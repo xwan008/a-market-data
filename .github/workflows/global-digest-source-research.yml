@@ -151,6 +151,7 @@ jobs:
           python scripts/global_digest_snapshot_research.py --self-test
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
+          python tests/test_global_digest_sources.py
           if test -s research/global_digest_latest.json; then
             PYTHONPATH=scripts python - <<'PY'
           import json
@@ -202,7 +203,11 @@ jobs:
         run: python scripts/global_digest_snapshot_research.py --probe global_digest_probe.json
       - name: Prepare digest data
         if: github.event_name == 'workflow_dispatch'
-        run: python scripts/global_digest_model_handoff.py --snapshot global_digest_snapshot_research.json
+        env:
+          ZHIHU_ACCESS_SECRET: ${{ secrets.ZHIHU_ACCESS_SECRET }}
+          DIGEST_PRIVATE_REPO: ${{ vars.DIGEST_PRIVATE_REPO }}
+          DIGEST_PRIVATE_TOKEN: ${{ secrets.DIGEST_PRIVATE_TOKEN }}
+        run: python scripts/global_digest_model_handoff.py --discussions --snapshot global_digest_snapshot_research.json
       - name: Attach current edition
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -284,7 +289,7 @@ jobs:
         run: |
           python scripts/global_digest_source_probe.py --output "$RUNNER_TEMP/global_digest_probe.json"
           python scripts/global_digest_snapshot_research.py --probe "$RUNNER_TEMP/global_digest_probe.json" --output "$RUNNER_TEMP/global_digest_snapshot.json"
-          python scripts/global_digest_model_handoff.py --snapshot "$RUNNER_TEMP/global_digest_snapshot.json" --output "$RUNNER_TEMP/global_digest_handoff.json"
+          python scripts/global_digest_model_handoff.py --discussions --snapshot "$RUNNER_TEMP/global_digest_snapshot.json" --output "$RUNNER_TEMP/global_digest_handoff.json"
       - name: Verify actual handoff and print only aggregate counts
         run: |
           python - <<'PY'
@@ -314,7 +319,7 @@ jobs:
           budget=d['research_budget']; view=d['research_view']
           assert budget['status']=='OK', budget
           assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=70000
-          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']==80000
+          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']+budget['discussion_reserve']==80000
           feed=[r for group in view['feed'].values() for r in group]
           hot=[r for group in view['hot'].values() for r in group]
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
@@ -332,6 +337,10 @@ jobs:
           assert set(view['hot']) <= {'zhihu','baidu'}
           assert {'intl_'+k for k in SOURCES} <= view['calendar_status'].keys()
           print('CALENDAR_SOURCES', json.dumps(view['calendar_status'],sort_keys=True))
+          print('DISCUSSION_STATUS',view['discussion']['status'],len(view['discussion']['refs']))
+          assert view['discussion']['status']['zhihu']=='NOT_CONFIGURED'
+          assert all(len(ref)==3 for ref in view['discussion']['refs'])
+          print('CALENDAR_PARSED', {r['name']:len((r['data'] or {}).get('events',[])) for r in s['calendar_sources']})
           print('CALENDAR_COUNTS',json.dumps(Counter(x[2] for x in view['calendar'])))
           print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
