@@ -95,7 +95,7 @@ class ResearchMaterialTests(unittest.TestCase):
         groups=[r for rows in view["feed"].values() for r in rows]
         self.assertEqual(groups[0][0],["F1","F2"])
         self.assertEqual(groups[1][1],"Another topic")
-        self.assertEqual(len(groups[0][2][1:]),100)
+        self.assertEqual(len(groups[0][2][1:]),180)
         self.assertEqual(set(references(out,["F1","F2"])),{"F1","F2"})
 
     def test_adaptive_budget_keeps_titles_and_reference_ids(self):
@@ -112,8 +112,8 @@ class ResearchMaterialTests(unittest.TestCase):
         rows=[r for batch in view["feed"].values() for r in batch]
         self.assertEqual(len(rows),400)
         self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
-        self.assertTrue(all(len(r[2][1:])<=100 for r in rows))
-        self.assertLess(budget["description_limit"],100)
+        self.assertTrue(all(len(r[2][1:])<=180 for r in rows))
+        self.assertLess(budget["description_limit"],180)
         for kind in ("feed","hot"):
             for group, ranges in view["batch_manifest"][kind].items():
                 source=view[kind][group]
@@ -155,7 +155,7 @@ class ResearchMaterialTests(unittest.TestCase):
     def test_title_overflow_is_explicit_and_raw_data_survives(self):
         s=fixture()
         row=s["rss_candidates"][0]
-        s["rss_candidates"]=[dict(row,title=f"{i}"+("完整标题"*50),url=f"https://example.test/{i}") for i in range(300)]
+        s["rss_candidates"]=[dict(row,title=f"{i}"+("完整标题"*70),url=f"https://example.test/{i}") for i in range(300)]
         out=build(s)
         self.assertEqual(out["research_budget"]["status"],"TITLE_BUDGET_EXCEEDED")
         self.assertIsNone(out["research_view"])
