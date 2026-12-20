@@ -5,10 +5,10 @@ import json
 from collections import Counter
 from global_digest_research_material import BOUNDARY
 
-HARD_LIMIT = 50_000
-TARGET_VIEW = 40_000
-MAX_VIEW = 42_000
-MAX_DESCRIPTION = 100
+HARD_LIMIT = 80_000
+TARGET_VIEW = 65_000
+MAX_VIEW = 70_000
+MAX_DESCRIPTION = 180
 RECEIPT_RESERVE = 1_000
 BATCH_MAX_CHARS = 5_000
 BATCH_MAX_ROWS = 20

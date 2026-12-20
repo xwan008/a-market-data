@@ -14,6 +14,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'scripts/global_digest_calendars.py'
+      - 'scripts/global_digest_discussions.py'
+      - 'tests/test_global_digest_sources.py'
       - 'scripts/global_digest_source_probe.py'
       - 'scripts/global_digest_snapshot_research.py'
       - 'scripts/global_digest_session_review.py'
@@ -165,7 +168,7 @@ jobs:
           print('SAVED_SNAPSHOT_SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
           b=d['research_budget']; v=d['research_view']
           assert b['status']=='OK', b
-          assert len(compact_json(v))==b['view_chars']<=42000
+          assert len(compact_json(v))==b['view_chars']<=70000
           for kind, prefix, original in [('feed','F',d['current_window_feed_candidates']),('hot','H',d['domestic_topic_candidates'])]:
               all_ids=[]
               for key, ranges in v['batch_manifest'][kind].items():
@@ -310,13 +313,13 @@ jobs:
           assert d['material_coverage']['candidate_count']==len(rows)
           budget=d['research_budget']; view=d['research_view']
           assert budget['status']=='OK', budget
-          assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=42000
-          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']==50000
+          assert len(json.dumps(view,ensure_ascii=False,separators=(',', ':')))==budget['view_chars']<=70000
+          assert budget['view_chars']+budget['reference_budget']+budget['receipt_reserve']==80000
           feed=[r for group in view['feed'].values() for r in group]
           hot=[r for group in view['hot'].values() for r in group]
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
           assert sorted(i for r in hot for i in r[0])==sorted(f'H{i}' for i in range(1,len(d['domestic_topic_candidates'])+1))
-          assert all(len(r[2][1:])<=100 for r in feed)
+          assert all(len(r[2][1:])<=180 for r in feed)
           assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
           assert len(view['calendar'])==len(d['calendar_candidates'])
           for packed, original in zip(view['calendar'], d['calendar_candidates']):
@@ -325,6 +328,11 @@ jobs:
               for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
                   assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
           print('CALENDAR_PRECISION_OK',len(view['calendar']),sum(r[1] is None for r in view['calendar']))
+          from global_digest_calendars import SOURCES
+          assert set(view['hot']) <= {'zhihu','baidu'}
+          assert {'intl_'+k for k in SOURCES} <= view['calendar_status'].keys()
+          print('CALENDAR_SOURCES', json.dumps(view['calendar_status'],sort_keys=True))
+          print('CALENDAR_COUNTS',json.dumps(Counter(x[2] for x in view['calendar'])))
           print('RESEARCH_BUDGET '+json.dumps(budget,sort_keys=True))
           by_scope=Counter(r['discovery_scope'] for r in rows)
           with_text=Counter(r['discovery_scope'] for r in rows if r['research_material']['text'])

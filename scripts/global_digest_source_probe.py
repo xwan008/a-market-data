@@ -8,6 +8,7 @@ import json
 import math
 import re
 from html.parser import HTMLParser
+from global_digest_calendars import jobs as calendar_jobs
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
@@ -282,15 +283,15 @@ class Links(HTMLParser):
 def parse_aggregate(raw,base=HOT_AGG):
     parser=Links()
     parser.feed(raw.decode("utf-8",errors="replace"))
-    results={"weibo":[],"zhihu":[]}
+    results={"zhihu":[]}
     seen=set()
     for href,title in parser.links:
         u=urlsplit(urljoin(base,href))
         host=u.hostname or ""
-        provider="weibo" if host=="s.weibo.com" else "zhihu" if host=="www.zhihu.com" and u.path.startswith("/question/") else None
+        question=host=="www.zhihu.com" and re.fullmatch(r"/question/\d+/?",u.path)
         # Only outbound topic links, not generic entry/navigation links.
-        if provider and u.scheme=="https" and len(title)>=5 and (provider!="weibo" or u.query) and u.geturl() not in seen:
-            results[provider].append({"title_raw":title[:250],"url":u.geturl()})
+        if question and u.scheme=="https" and len(title)>=5 and u.geturl() not in seen:
+            results["zhihu"].append({"title_raw":title[:250],"url":u.geturl()})
             seen.add(u.geturl())
     if not any(results.values()):
         raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
@@ -630,15 +631,7 @@ def nbs_release_candidates():
     return {"source_url":url,"count":len(items),"items":items[:100]}
 
 
-WEIBO_HOT="https://s.weibo.com/top/summary"
 BAIDU_HOT="https://top.baidu.com/board?tab=realtime"
-def weibo_fallback():
-    raw,kind=get(WEIBO_HOT)
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    data=parse_aggregate(raw,WEIBO_HOT)
-    if not data["counts"]["weibo"]: raise ValueError("NO_WEIBO_TOPIC_LINKS")
-    return data
-
 def baidu_fallback():
     raw,kind=get(BAIDU_HOT)
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
@@ -749,7 +742,7 @@ def self_test():
     try: parse_yahoo(json.dumps(fixture).encode(),"nasdaq_composite",obs)
     except ValueError: pass
     else: raise AssertionError("ETF substitution")
-    assert parse_aggregate(b'<a href="https://s.weibo.com/weibo?q=test">test topic</a>')["counts"]["weibo"]==1
+    assert parse_aggregate(b'<a href="https://www.zhihu.com/question/123">test topic</a>')["counts"]["zhihu"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
     print("6 source parser checks passed")
     assert len(YAHOO)==14 and YAHOO["hsi"][0]=="^HSI"
@@ -816,6 +809,7 @@ def main():
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss")]
+    jobs.extend(calendar_jobs(dt.datetime.fromisoformat(started).astimezone(ZoneInfo("Asia/Shanghai")).date(), get))
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
@@ -833,16 +827,9 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
-    # Only investigate fallback paths for the affected module. A partially
-    # readable aggregator is not evidence of both platforms being scanned.
     agg=next((r for r in results if r["name"]=="hot_aggregate"),{})
     counts=agg.get("data",{}).get("counts",{})
-    if not counts.get("weibo"):
-        backup=run_one("weibo_direct",weibo_fallback,WEIBO_HOT)
-        results.append(backup)
-        if backup.get("status")=="PROBE_OK":
-            counts={**counts,"weibo":backup["data"]["counts"]["weibo"]}
-    if not counts.get("weibo") or not counts.get("zhihu"):
+    if not counts.get("zhihu"):
         results.append(run_one("baidu_hot_fallback",baidu_fallback,BAIDU_HOT))
     report = {"schema_version": 3, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),

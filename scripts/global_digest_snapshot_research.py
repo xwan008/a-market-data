@@ -211,14 +211,14 @@ def normalize(probe, cutoff, expected_dates=None):
                         "counts":data["counts"],"items":data["items"],
                         "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff}
     supplemental_domestic=[]
-    for name in ("weibo_direct","baidu_hot_fallback"):
+    for name in ("baidu_hot_fallback",):
         rr=source(name)
         if rr:
             supplemental_domestic.append({"name":name,"data":rr["data"],"source":rr["source"],
                                          "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
-                      for k,v in rows.items() if k.startswith(("bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
+                      for k,v in rows.items() if k.startswith(("intl_","bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
 
     # BLS published release times use Eastern local time.
     import re
@@ -232,7 +232,13 @@ def normalize(probe, cutoff, expected_dates=None):
             continue
         timed_start, dated_start = len(upcoming), len(dated_only)
         try:
-            if row["name"]=="nbs_annual_schedule":
+            if row["name"].startswith("intl_"):
+                if data.get("parse_error"):
+                    raise ValueError("CALENDAR_PARSE_FAILED")
+                for event in data["events"]:
+                    dest = upcoming if event.get("beijing_at") else dated_only
+                    dest.append({**event, "observed_at":row["observed_at"]})
+            elif row["name"]=="nbs_annual_schedule":
                 for e in data["events"]:
                     t=stamp(e["beijing_at"])
                     upcoming.append({"title":e["title"],"beijing_at":t.astimezone(BJ).isoformat(),
@@ -288,7 +294,7 @@ def normalize(probe, cutoff, expected_dates=None):
         e["observed_by_cutoff"]=stamp(e["observed_at"])<=cutoff
         e["adjustments_verified"]=False
     # Dates without times must not acquire a guessed Beijing timestamp.
-    # For US date-only ranges, preserve the original local dates; include if
+    # For local date-only ranges, preserve the original local dates; include if
     # any part overlaps the seven-day Beijing window, using local midnight
     # only for overlap arithmetic, not as an event time.
     date_candidates=[]
@@ -300,7 +306,7 @@ def normalize(probe, cutoff, expected_dates=None):
         else:
             first=dt.date.fromisoformat(e["local_start_date"])
             last=dt.date.fromisoformat(e["local_end_date"])
-            zone=ZoneInfo(e["timezone"])
+            zone=ZoneInfo(e["timezone"]) if e["timezone"] else BJ
         begin=dt.datetime.combine(first,dt.time.min,tzinfo=zone)
         end=dt.datetime.combine(last+dt.timedelta(days=1),dt.time.min,tzinfo=zone)
         if end>cutoff_local and begin<=until:
@@ -339,7 +345,8 @@ def normalize(probe, cutoff, expected_dates=None):
             "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
                                         "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
                                         "primary_error":rows.get(name,{}).get("data",{}).get("primary_error")}
-                                       for name,scope in feed_scopes.items()],
+                                       for name,scope in [*feed_scopes.items(), ("hot_aggregate","society_cn")]\
+                                       + ([("baidu_hot_fallback","society_cn")] if "baidu_hot_fallback" in rows else [])],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],

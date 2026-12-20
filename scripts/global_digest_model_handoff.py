@@ -65,12 +65,11 @@ def build(snapshot):
     domestic=[]
     if hot.get("observed_by_cutoff"):
         for platform,items in hot.get("items",{}).items():
+            if platform != "zhihu": continue
             domestic.extend({"platform":platform,**x,"source":hot["source"],"observed_at":hot["observed_at"]} for x in items)
     for extra in snapshot.get("supplemental_domestic_candidates",[]):
         if not extra.get("observed_by_cutoff"): continue
-        if extra["name"]=="weibo_direct":
-            domestic.extend({"platform":"weibo",**x,"source":extra["source"],"observed_at":extra["observed_at"]} for x in extra["data"].get("items",{}).get("weibo",[]))
-        elif extra["name"]=="baidu_hot_fallback":
+        if extra["name"]=="baidu_hot_fallback":
             domestic.extend({"platform":"baidu",**x,"source":extra["source"],"observed_at":extra["observed_at"]} for x in extra["data"].get("items",[]))
     feeds=snapshot.get("rss_candidates",[])
     eligible,huxiu_selection=limit_huxiu([x for x in feeds if x.get("within_window_candidate")])
