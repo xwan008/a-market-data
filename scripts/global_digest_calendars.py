@@ -153,6 +153,14 @@ def policy(key, html, today):
                 yield event(key, title, day, exact)
 
 
+def geneva_date(label, year):
+    # The annual table mixes "26-June", "28 Sept." and "9 November".
+    parsed = re.fullmatch(r"(\d{1,2})-?([A-Za-z]{3,})\.*", label.replace(" ", ""))
+    if not parsed:
+        raise ValueError("UN_DATE")
+    return dt.date(year, MONTH[parsed[2][:3].lower()], int(parsed[1]))
+
+
 def conferences(key, html, today):
     if key == "un":
         year = re.search(r"HELD AT UNOG IN (20\d\d)", flat(html), re.I)
@@ -167,9 +175,9 @@ def conferences(key, html, today):
                         yield event(key, " / ".join(x for x in (sector, group, title) if x),
                                     dt.date.fromisoformat(start), end=dt.date.fromisoformat(end))
                     break
-        elif len(cells) >= 3 and re.fullmatch(r"\d{1,2}-\w{3}", cells[1]):
-            start = date(cells[1] + year[1], "%d-%b%Y")
-            end = date(cells[2] + year[1], "%d-%b%Y") if cells[2] else start
+        elif len(cells) >= 2 and re.match(r"\d", cells[1]):
+            start = geneva_date(cells[1], today.year)
+            end = geneva_date(cells[2], today.year) if len(cells) > 2 and cells[2] else start
             yield event(key, cells[0], start, end=end)
 
 

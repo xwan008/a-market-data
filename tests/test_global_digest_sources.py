@@ -36,7 +36,7 @@ class Calendars(unittest.TestCase):
             "boe": "2026 confirmed dates Thursday 24 December December MPC Summary and minutes",
             "boj": table(["Dec. 21", "8:50", "Statistics"], ["23", "8:50", "Minutes"], ["", "around 14:00", "Report"]),
             "ons": "<li><a>GDP</a><p>Release date: 22 December 2026 7:00am | Confirmed</p></li>",
-            "un": "Meetings to be held at UNOG in 2026" + table(["Conference", "21-Dec", "23-Dec"]),
+            "un": "Meetings to be held at UNOG in 2026" + table(["Conference", "21-Dec", "23 December"], ["Forum", "28 Sept.", "2-Oct"], ["Meeting", "9 November"]),
             "itu": table(["1", "", "2026-12-22", "2026-12-22", "ITU", "Forum", "Standards", "", "Confirmed"])
         }
         self.assertEqual(set(cal.SOURCES), set(samples))
