@@ -46,12 +46,12 @@
 
 范围为上一实际交易日各行业正式有效 TOP1 与 Airtable 已确认实际持仓，按证券代码去重。重合走持仓分支，跟踪至确认清仓。不扫描行业全量成分。上游异常只阻断候选，持仓读取失败不阻断 TOP1 的非个性化研究。行情源、各股、指数、历史和辅助数据分别处理故障。
 
-`baseline.status=failed` 表示上游异常，不能称为空榜或沿用旧候选。`baseline.status=ok` 时按 `baseline.data.scope_status` 区分。
+`baseline.status=failed` 表示上游异常，不能称空榜或沿用旧候选。`baseline.status=ok` 时按 `baseline.data.scope_status` 区分。
 
 | 状态 | 配对事实与候选范围 |
 |---|---|
 | `TOP1_AVAILABLE` | 正式买点榜配对通过，接收全部有效 TOP1。 |
-| `NO_ELIGIBLE_TREND` | 仅需核对趋势榜配对，signals 为空。买点榜 run_id 为 null，不要求买点榜 SHA，不读旧榜。 |
+| `NO_ELIGIBLE_TREND` | 仅需核对趋势榜配对，signals 为空。买点榜 run_id 为 null，不要求买点榜 SHA，不读取旧买点榜。 |
 | `NO_TOP1` | 仍须核对对应交易日正式买点榜配对，items 为空。 |
 
 - **候选来源**。核对 `baseline.data.trade_date` 和买点榜的 `baseline.data.run_id`，与快照顶层本轮 run_id 分开。优先按 `baseline.data` 中适用的 `registry_blob_sha`、`sector_handoff_blob_sha`、`buy_handoff_blob_sha`、`formal_result_blob_sha` 定位并核对同轮上游原文。
