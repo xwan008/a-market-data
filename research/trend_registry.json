@@ -3,418 +3,236 @@
   "result_kind": "a_share_trend_registry",
   "status": "COMPLETE",
   "timezone": "Asia/Shanghai",
-  "trade_date": "2026-12-18",
-  "previous_trade_date": "2026-12-17",
-  "generated_at": "2026-12-18T18:30:00+08:00",
+  "trade_date": "2026-12-21",
+  "previous_trade_date": "2026-12-18",
+  "generated_at": "2026-12-21T18:30:00+08:00",
   "scan_audit": {
     "full_market_scan_completed": true,
-    "trade_date": "2026-12-18",
+    "trade_date": "2026-12-21",
     "mode": "full_close",
     "prior_baseline_mode": "FORMAL_PREVIOUS_CLOSE",
-    "independent_discovery_count": 8,
-    "independent_discovery_frozen_at": "2026-12-18T18:05:00+08:00",
+    "independent_discovery_count": 1,
+    "independent_discovery_frozen_at": "2026-12-21T18:31:51+08:00",
     "industry_mapped_count": 331,
     "quote_universe_count": 3138,
     "valid_quote_count": 3138,
-    "source_latest_blob_sha": "b9406583a6b019d0eb512e1021610339de17869f",
+    "source_latest_blob_sha": "1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678",
     "auxiliary_snapshot_status": "COMPLETE",
-    "auxiliary_snapshot_trade_date": "2026-12-18",
-    "notes": "完整读取331个申万三级行业与1,655条逐日观察；先冻结8组模型方向，再逐项复核同日程序交叉清单、三级提示及上一正式账本全部有效主题。",
+    "auxiliary_snapshot_trade_date": "2026-12-21",
+    "notes": "完整扫描331个申万三级行业；18:31:51先冻结1组独立模型候选，再读取同日程序快照并逐项复核11个主题、17个活跃三级行业。",
     "candidate_disposition_audit": [
       {
-        "candidate_name": "水产饲料",
+        "candidate_name": "国家数据基础设施与国产软件",
         "covered_industries": [
-          "水产饲料"
+          "横向通用软件",
+          "垂直应用软件",
+          "IT服务Ⅲ"
+        ],
+        "origin": "BOTH",
+        "decision": "ADMITTED_OBSERVATION",
+        "supporting_evidence": [
+          {
+            "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+            "finding": "国家数据局公开征求行动计划意见，相关三级行业3日和5日结构同步为正；政策仍处征求意见阶段且订单、盈利传导尚待验证。"
+          }
+        ],
+        "market_assessment": "国家数据局公开征求行动计划意见，相关三级行业3日和5日结构同步为正；政策仍处征求意见阶段且订单、盈利传导尚待验证。",
+        "industry_assessment": "国家数据局公开征求行动计划意见，相关三级行业3日和5日结构同步为正；政策仍处征求意见阶段且订单、盈利传导尚待验证。",
+        "decisive_reason": "国家数据局公开征求行动计划意见，相关三级行业3日和5日结构同步为正；政策仍处征求意见阶段且订单、盈利传导尚待验证。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+      },
+      {
+        "candidate_name": "照明设备",
+        "covered_industries": [
+          "照明设备Ⅲ"
         ],
         "origin": "BOTH",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日中位+5.122%、上涨4/4，但5日中位-2.540%且样本仅4只，单日脉冲不足以证明景气反转。"
+            "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+            "finding": "当日与3日结构强，但量比0.720，价格调整对境内产业链订单和利润的传导不足。"
           }
         ],
-        "market_assessment": "当日中位+5.122%、上涨4/4，但5日中位-2.540%且样本仅4只，单日脉冲不足以证明景气反转。",
-        "industry_assessment": "当日中位+5.122%、上涨4/4，但5日中位-2.540%且样本仅4只，单日脉冲不足以证明景气反转。",
-        "decisive_reason": "当日中位+5.122%、上涨4/4，但5日中位-2.540%且样本仅4只，单日脉冲不足以证明景气反转。",
-        "missing_evidence": "缺原料价差、养殖需求、订单及利润传导闭环。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "当日与3日结构强，但量比0.720，价格调整对境内产业链订单和利润的传导不足。",
+        "industry_assessment": "当日与3日结构强，但量比0.720，价格调整对境内产业链订单和利润的传导不足。",
+        "decisive_reason": "当日与3日结构强，但量比0.720，价格调整对境内产业链订单和利润的传导不足。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "旅游景区与酒店餐饮",
+        "candidate_name": "公交",
         "covered_industries": [
-          "旅游景区",
-          "自然景区",
-          "人工景区",
-          "酒店",
-          "餐饮"
-        ],
-        "origin": "BOTH",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "旅游及餐饮当日走强，但多数子行业3日或5日结构仍弱，尚未形成持续扩散。"
-          }
-        ],
-        "market_assessment": "旅游及餐饮当日走强，但多数子行业3日或5日结构仍弱，尚未形成持续扩散。",
-        "industry_assessment": "旅游及餐饮当日走强，但多数子行业3日或5日结构仍弱，尚未形成持续扩散。",
-        "decisive_reason": "旅游及餐饮当日走强，但多数子行业3日或5日结构仍弱，尚未形成持续扩散。",
-        "missing_evidence": "缺客流、客单价、预订和盈利的同向验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "塑料包装",
-        "covered_industries": [
-          "塑料包装"
-        ],
-        "origin": "BOTH",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日中位+1.652%、上涨4/5且量比1.243，但尚无产品价差、订单和利润改善证据。"
-          }
-        ],
-        "market_assessment": "当日中位+1.652%、上涨4/5且量比1.243，但尚无产品价差、订单和利润改善证据。",
-        "industry_assessment": "当日中位+1.652%、上涨4/5且量比1.243，但尚无产品价差、订单和利润改善证据。",
-        "decisive_reason": "当日中位+1.652%、上涨4/5且量比1.243，但尚无产品价差、订单和利润改善证据。",
-        "missing_evidence": "缺产品价差、订单与产能利用率证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "国有大型银行",
-        "covered_industries": [
-          "国有大型银行"
-        ],
-        "origin": "BOTH",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日中位+1.161%、上涨6/6，但5日中位-1.915%、广度0，防御反弹尚未形成持续趋势。"
-          }
-        ],
-        "market_assessment": "当日中位+1.161%、上涨6/6，但5日中位-1.915%、广度0，防御反弹尚未形成持续趋势。",
-        "industry_assessment": "当日中位+1.161%、上涨6/6，但5日中位-1.915%、广度0，防御反弹尚未形成持续趋势。",
-        "decisive_reason": "当日中位+1.161%、上涨6/6，但5日中位-1.915%、广度0，防御反弹尚未形成持续趋势。",
-        "missing_evidence": "缺息差、资产质量与盈利上修的同步证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "教育出版",
-        "covered_industries": [
-          "教育出版"
-        ],
-        "origin": "BOTH",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日中位+0.903%、5日中位+2.620%，但量比0.630且缺订单、政策增量与盈利验证。"
-          }
-        ],
-        "market_assessment": "当日中位+0.903%、5日中位+2.620%，但量比0.630且缺订单、政策增量与盈利验证。",
-        "industry_assessment": "当日中位+0.903%、5日中位+2.620%，但量比0.630且缺订单、政策增量与盈利验证。",
-        "decisive_reason": "当日中位+0.903%、5日中位+2.620%，但量比0.630且缺订单、政策增量与盈利验证。",
-        "missing_evidence": "缺政策增量、订单和利润传导。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "钨",
-        "covered_industries": [
-          "钨"
-        ],
-        "origin": "BOTH",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日中位+0.821%、3日/5日结构为正，但未取得同日可核验商品价格、库存与供需第一锚。"
-          }
-        ],
-        "market_assessment": "当日中位+0.821%、3日/5日结构为正，但未取得同日可核验商品价格、库存与供需第一锚。",
-        "industry_assessment": "当日中位+0.821%、3日/5日结构为正，但未取得同日可核验商品价格、库存与供需第一锚。",
-        "decisive_reason": "当日中位+0.821%、3日/5日结构为正，但未取得同日可核验商品价格、库存与供需第一锚。",
-        "missing_evidence": "缺商品价格、库存、供需和利润闭环。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "数字芯片与消费电子",
-        "covered_industries": [
-          "数字芯片设计",
-          "品牌消费电子"
-        ],
-        "origin": "MODEL_ONLY",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "3日与5日结构强但当日回撤；首次发现日未取得独立订单和终端需求改善证据。"
-          }
-        ],
-        "market_assessment": "3日与5日结构强但当日回撤；首次发现日未取得独立订单和终端需求改善证据。",
-        "industry_assessment": "3日与5日结构强但当日回撤；首次发现日未取得独立订单和终端需求改善证据。",
-        "decisive_reason": "3日与5日结构强但当日回撤；首次发现日未取得独立订单和终端需求改善证据。",
-        "missing_evidence": "缺订单、终端出货和盈利验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "航空机场",
-        "covered_industries": [
-          "航空运输",
-          "机场"
-        ],
-        "origin": "PYTHON_ONLY",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序交叉清单显示相对强势，但多日结构和行业盈利驱动尚未同时成立。"
-          }
-        ],
-        "market_assessment": "程序交叉清单显示相对强势，但多日结构和行业盈利驱动尚未同时成立。",
-        "industry_assessment": "程序交叉清单显示相对强势，但多日结构和行业盈利驱动尚未同时成立。",
-        "decisive_reason": "程序交叉清单显示相对强势，但多日结构和行业盈利驱动尚未同时成立。",
-        "missing_evidence": "缺客运量、票价、油价与利润验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "航运港口",
-        "covered_industries": [
-          "航运",
-          "港口"
-        ],
-        "origin": "PYTHON_ONLY",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序交叉清单提示当日强势，尚无运价、吞吐量和盈利传导的同日闭环。"
-          }
-        ],
-        "market_assessment": "程序交叉清单提示当日强势，尚无运价、吞吐量和盈利传导的同日闭环。",
-        "industry_assessment": "程序交叉清单提示当日强势，尚无运价、吞吐量和盈利传导的同日闭环。",
-        "decisive_reason": "程序交叉清单提示当日强势，尚无运价、吞吐量和盈利传导的同日闭环。",
-        "missing_evidence": "缺运价、吞吐量及利润验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "燃气",
-        "covered_industries": [
-          "燃气Ⅲ"
-        ],
-        "origin": "PYTHON_ONLY",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序交叉清单提示反弹，但上一周期已在D3未确认，当前没有新的独立触发器。"
-          }
-        ],
-        "market_assessment": "程序交叉清单提示反弹，但上一周期已在D3未确认，当前没有新的独立触发器。",
-        "industry_assessment": "程序交叉清单提示反弹，但上一周期已在D3未确认，当前没有新的独立触发器。",
-        "decisive_reason": "程序交叉清单提示反弹，但上一周期已在D3未确认，当前没有新的独立触发器。",
-        "missing_evidence": "缺新的价格、供需和持续市场结构。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "铁路公路",
-        "covered_industries": [
-          "铁路运输",
-          "高速公路",
           "公交"
         ],
-        "origin": "PYTHON_ONLY",
+        "origin": "BOTH",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序交叉清单显示防御性相对收益，但产业增长和盈利上修证据不足。"
+            "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+            "finding": "当日中位+4.885%、量比2.990，但缺新增订单、客运量和盈利上修信息。"
           }
         ],
-        "market_assessment": "程序交叉清单显示防御性相对收益，但产业增长和盈利上修证据不足。",
-        "industry_assessment": "程序交叉清单显示防御性相对收益，但产业增长和盈利上修证据不足。",
-        "decisive_reason": "程序交叉清单显示防御性相对收益，但产业增长和盈利上修证据不足。",
-        "missing_evidence": "缺客货运、收费和盈利增长闭环。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "当日中位+4.885%、量比2.990，但缺新增订单、客运量和盈利上修信息。",
+        "industry_assessment": "当日中位+4.885%、量比2.990，但缺新增订单、客运量和盈利上修信息。",
+        "decisive_reason": "当日中位+4.885%、量比2.990，但缺新增订单、客运量和盈利上修信息。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "白色家电",
+        "candidate_name": "机床工具",
         "covered_industries": [
-          "冰洗",
-          "空调",
-          "厨电"
+          "机床工具"
         ],
-        "origin": "PYTHON_ONLY",
+        "origin": "BOTH",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序交叉清单提示结构改善，尚未与内外销订单及利润率形成独立互证。"
+            "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+            "finding": "3日与5日结构为正，但未取得订单、产能利用率或利润改善的同日产业事实。"
           }
         ],
-        "market_assessment": "程序交叉清单提示结构改善，尚未与内外销订单及利润率形成独立互证。",
-        "industry_assessment": "程序交叉清单提示结构改善，尚未与内外销订单及利润率形成独立互证。",
-        "decisive_reason": "程序交叉清单提示结构改善，尚未与内外销订单及利润率形成独立互证。",
-        "missing_evidence": "缺分品类订单、出口和利润验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "3日与5日结构为正，但未取得订单、产能利用率或利润改善的同日产业事实。",
+        "industry_assessment": "3日与5日结构为正，但未取得订单、产能利用率或利润改善的同日产业事实。",
+        "decisive_reason": "3日与5日结构为正，但未取得订单、产能利用率或利润改善的同日产业事实。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "涤纶",
+        "candidate_name": "通信终端及配件",
         "covered_industries": [
-          "涤纶"
+          "通信终端及配件"
         ],
-        "origin": "PYTHON_ONLY",
+        "origin": "BOTH",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "当日相对走强，但3日中位仍为负且缺产品价差和库存第一锚。"
+            "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+            "finding": "当日及多日结构较强，但终端订单与盈利传导缺乏独立验证。"
           }
         ],
-        "market_assessment": "当日相对走强，但3日中位仍为负且缺产品价差和库存第一锚。",
-        "industry_assessment": "当日相对走强，但3日中位仍为负且缺产品价差和库存第一锚。",
-        "decisive_reason": "当日相对走强，但3日中位仍为负且缺产品价差和库存第一锚。",
-        "missing_evidence": "缺价差、库存和供需证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "当日及多日结构较强，但终端订单与盈利传导缺乏独立验证。",
+        "industry_assessment": "当日及多日结构较强，但终端订单与盈利传导缺乏独立验证。",
+        "decisive_reason": "当日及多日结构较强，但终端订单与盈利传导缺乏独立验证。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "钢管",
+        "candidate_name": "文化传媒与影视院线",
         "covered_industries": [
-          "钢管"
+          "影视动漫制作",
+          "院线",
+          "营销代理"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，未取得需求、库存、价差及利润改善闭环。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "程序提示广度扩张，但5日结构仍弱且缺票房、广告订单和盈利持续性验证。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，未取得需求、库存、价差及利润改善闭环。",
-        "industry_assessment": "程序三级行业提示已复核，未取得需求、库存、价差及利润改善闭环。",
-        "decisive_reason": "程序三级行业提示已复核，未取得需求、库存、价差及利润改善闭环。",
-        "missing_evidence": "缺需求、库存、价差及利润证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "程序提示广度扩张，但5日结构仍弱且缺票房、广告订单和盈利持续性验证。",
+        "industry_assessment": "程序提示广度扩张，但5日结构仍弱且缺票房、广告订单和盈利持续性验证。",
+        "decisive_reason": "程序提示广度扩张，但5日结构仍弱且缺票房、广告订单和盈利持续性验证。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "小家电与厨电",
+        "candidate_name": "CRO/医疗研发外包",
         "covered_industries": [
-          "厨房小家电",
-          "厨房电器"
+          "医疗研发外包"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，样本与持续性不足，未取得订单和盈利共同验证。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "程序提示3日、5日结构为正，但缺新增订单、产能利用率和利润改善事实。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，样本与持续性不足，未取得订单和盈利共同验证。",
-        "industry_assessment": "程序三级行业提示已复核，样本与持续性不足，未取得订单和盈利共同验证。",
-        "decisive_reason": "程序三级行业提示已复核，样本与持续性不足，未取得订单和盈利共同验证。",
-        "missing_evidence": "缺分品类订单与利润验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "程序提示3日、5日结构为正，但缺新增订单、产能利用率和利润改善事实。",
+        "industry_assessment": "程序提示3日、5日结构为正，但缺新增订单、产能利用率和利润改善事实。",
+        "decisive_reason": "程序提示3日、5日结构为正，但缺新增订单、产能利用率和利润改善事实。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "啤酒",
+        "candidate_name": "有机硅",
         "covered_industries": [
-          "啤酒"
+          "有机硅"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，尚无销量、吨价和成本改善的同步证据。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "权益结构转强但量比仅0.625，缺产品价差、库存和供需第一锚。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，尚无销量、吨价和成本改善的同步证据。",
-        "industry_assessment": "程序三级行业提示已复核，尚无销量、吨价和成本改善的同步证据。",
-        "decisive_reason": "程序三级行业提示已复核，尚无销量、吨价和成本改善的同步证据。",
-        "missing_evidence": "缺销量、吨价及成本改善证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "权益结构转强但量比仅0.625，缺产品价差、库存和供需第一锚。",
+        "industry_assessment": "权益结构转强但量比仅0.625，缺产品价差、库存和供需第一锚。",
+        "decisive_reason": "权益结构转强但量比仅0.625，缺产品价差、库存和供需第一锚。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "印染",
+        "candidate_name": "CPO/光模块",
         "covered_industries": [
-          "印染"
+          "通信网络设备及器件"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，缺订单、加工费与产能利用率的独立验证。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "仅呈温和启动，量比0.611，缺新增订单与盈利验证。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，缺订单、加工费与产能利用率的独立验证。",
-        "industry_assessment": "程序三级行业提示已复核，缺订单、加工费与产能利用率的独立验证。",
-        "decisive_reason": "程序三级行业提示已复核，缺订单、加工费与产能利用率的独立验证。",
-        "missing_evidence": "缺订单、加工费及产能利用率。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "仅呈温和启动，量比0.611，缺新增订单与盈利验证。",
+        "industry_assessment": "仅呈温和启动，量比0.611，缺新增订单与盈利验证。",
+        "decisive_reason": "仅呈温和启动，量比0.611，缺新增订单与盈利验证。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "公用事业",
+        "candidate_name": "风电设备",
         "covered_industries": [
-          "火力发电",
-          "水力发电"
+          "风电整机"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，防御性相对表现不足以替代电价、煤价和来水盈利验证。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "当日回升但5日中位为负，缺招标、交付与盈利改善闭环。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，防御性相对表现不足以替代电价、煤价和来水盈利验证。",
-        "industry_assessment": "程序三级行业提示已复核，防御性相对表现不足以替代电价、煤价和来水盈利验证。",
-        "decisive_reason": "程序三级行业提示已复核，防御性相对表现不足以替代电价、煤价和来水盈利验证。",
-        "missing_evidence": "缺电价、成本、来水及盈利闭环。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "当日回升但5日中位为负，缺招标、交付与盈利改善闭环。",
+        "industry_assessment": "当日回升但5日中位为负，缺招标、交付与盈利改善闭环。",
+        "decisive_reason": "当日回升但5日中位为负，缺招标、交付与盈利改善闭环。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       },
       {
-        "candidate_name": "供应链与快递电商",
+        "candidate_name": "数字媒体",
         "covered_industries": [
-          "供应链服务",
-          "快递",
-          "电商服务"
+          "数字媒体"
         ],
         "origin": "PYTHON_ONLY",
         "decision": "REVIEWED_NOT_ADMITTED",
         "supporting_evidence": [
           {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，未取得业务量、价格和利润率的同步上修信号。"
+            "source": "https://github.com/xwan008/a-market-data/blob/03829f0e364e36b785677afd012cdd1bc2410ff1/data/research/theme_evidence_snapshot.json",
+            "finding": "程序样本提示单日强势但多日统计不完整，不能据此确认持续趋势。"
           }
         ],
-        "market_assessment": "程序三级行业提示已复核，未取得业务量、价格和利润率的同步上修信号。",
-        "industry_assessment": "程序三级行业提示已复核，未取得业务量、价格和利润率的同步上修信号。",
-        "decisive_reason": "程序三级行业提示已复核，未取得业务量、价格和利润率的同步上修信号。",
-        "missing_evidence": "缺业务量、价格及利润率证据。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
-      },
-      {
-        "candidate_name": "资产管理",
-        "covered_industries": [
-          "资产管理"
-        ],
-        "origin": "PYTHON_ONLY",
-        "decision": "REVIEWED_NOT_ADMITTED",
-        "supporting_evidence": [
-          {
-            "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-            "finding": "程序三级行业提示已复核，缺管理规模、费率和盈利增速的持续验证。"
-          }
-        ],
-        "market_assessment": "程序三级行业提示已复核，缺管理规模、费率和盈利增速的持续验证。",
-        "industry_assessment": "程序三级行业提示已复核，缺管理规模、费率和盈利增速的持续验证。",
-        "decisive_reason": "程序三级行业提示已复核，缺管理规模、费率和盈利增速的持续验证。",
-        "missing_evidence": "缺AUM、费率及盈利验证。",
-        "recheck_trigger": "出现新的产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
+        "market_assessment": "程序样本提示单日强势但多日统计不完整，不能据此确认持续趋势。",
+        "industry_assessment": "程序样本提示单日强势但多日统计不完整，不能据此确认持续趋势。",
+        "decisive_reason": "程序样本提示单日强势但多日统计不完整，不能据此确认持续趋势。",
+        "missing_evidence": "仍需订单、供需或盈利传导与多日市场结构共同验证。",
+        "recheck_trigger": "出现新增产业第一锚、订单或盈利事实并与多日市场结构同步后重研。"
       }
     ],
     "state_migration_gate": {
@@ -426,87 +244,87 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "电机、机器人和工控当日普遍回撤，但5日中位仍分别为+2.945%、+1.395%和+1.390%，5日广度77.78%、83.33%和58.33%；产业产量驱动未被推翻，维持趋势确认并列新仓第一。",
+          "reason": "电机、机器人与工控当日中位分别上涨2.165%、3.307%和2.549%，三组广度均不低于83.33%，5日结构保持为正；既有产量增长证据未被推翻，维持趋势确认并继续进入新仓比较。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S630101"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S630101"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S630101"
             },
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "机器人有效样本6只：当日中位-3.011%、相对主板映射样本中位-2.680%、上涨0/6；3日中位-1.015%/广度16.67%，5日中位+1.395%/广度83.33%，量比1.071，高于前一日高点0只、低于前一日低点6只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S640701"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "机器人有效样本6只：当日中位-3.011%、相对主板映射样本中位-2.680%、上涨0/6；3日中位-1.015%/广度16.67%，5日中位+1.395%/广度83.33%，量比1.071，高于前一日高点0只、低于前一日低点6只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S640701"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "机器人有效样本6只：当日中位-3.011%、相对主板映射样本中位-2.680%、上涨0/6；3日中位-1.015%/广度16.67%，5日中位+1.395%/广度83.33%，量比1.071，高于前一日高点0只、低于前一日低点6只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S640701"
             },
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "工控设备有效样本12只：当日中位-2.261%、相对主板映射样本中位-1.929%、上涨2/12；3日中位-0.510%/广度33.33%，5日中位+1.390%/广度58.33%，量比0.914，高于前一日高点0只、低于前一日低点7只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S640702"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "工控设备有效样本12只：当日中位-2.261%、相对主板映射样本中位-1.929%、上涨2/12；3日中位-0.510%/广度33.33%，5日中位+1.390%/广度58.33%，量比0.914，高于前一日高点0只、低于前一日低点7只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S640702"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "工控设备有效样本12只：当日中位-2.261%、相对主板映射样本中位-1.929%、上涨2/12；3日中位-0.510%/广度33.33%，5日中位+1.390%/广度58.33%，量比0.914，高于前一日高点0只、低于前一日低点7只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S640702"
             }
           ]
@@ -518,33 +336,33 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "PCB当日中位-2.082%、上涨1/24且19只收于前一日低点下方，3日中位回落至0；5日中位仍为+1.110%且产业订单逻辑未被推翻，维持确认但退出本轮新仓。",
+          "reason": "PCB当日中位仅上涨0.688%、相对市场-0.662个百分点，3日中位-0.150%、量比0.481；5日结构仍为正且产业订单逻辑未被实质反证，维持确认但不列本轮新仓。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
               "industry_code": "S270202"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
               "industry_code": "S270202"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
               "industry_code": "S270202"
             }
           ]
@@ -556,33 +374,33 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "模拟芯片3日/5日中位+2.050%/+6.390%、广度60%/80%，独立确认仍有效；设备与材料未形成一致扩散，父主题维持观察，模拟芯片进入新仓第二。",
+          "reason": "模拟芯片当日中位+2.111%、3日/5日中位+3.250%/+7.150%、量比1.237，独立三级行业确认继续有效；父主题扩散仍不足，父主题维持观察，子行业进入新仓比较。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S270105"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S270105"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S270105"
             }
           ]
@@ -594,33 +412,33 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "餐饮当日中位+1.950%、相对市场+2.282个百分点且量比1.408，但5日中位-1.635%、广度25%，仍仅视为反弹，维持观察。",
+          "reason": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "餐饮有效样本4只：当日中位+1.950%、相对主板映射样本中位+2.282%、上涨3/4；3日中位+0.500%/广度50.00%，5日中位-1.635%/广度25.00%，量比1.408，高于前一日高点2只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S460902"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "餐饮有效样本4只：当日中位+1.950%、相对主板映射样本中位+2.282%、上涨3/4；3日中位+0.500%/广度50.00%，5日中位-1.635%/广度25.00%，量比1.408，高于前一日高点2只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S460902"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "餐饮有效样本4只：当日中位+1.950%、相对主板映射样本中位+2.282%、上涨3/4；3日中位+0.500%/广度50.00%，5日中位-1.635%/广度25.00%，量比1.408，高于前一日高点2只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
               "industry_code": "S460902"
             }
           ]
@@ -632,33 +450,33 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "品牌化妆品3日/5日中位-4.060%/-4.580%，当日亦未明显跑赢，需求与盈利传导仍不足，维持观察。",
+          "reason": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S770202"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S770202"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S770202"
             }
           ]
@@ -670,152 +488,152 @@
           "proposed_market_state": "候选趋势",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。",
+          "reason": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电网自动化设备有效样本10只：当日中位+0.133%、相对主板映射样本中位+0.465%、上涨6/10；3日中位-2.630%/广度20.00%，5日中位+0.435%/广度70.00%，量比0.738，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
               "industry_code": "S630803"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电网自动化设备有效样本10只：当日中位+0.133%、相对主板映射样本中位+0.465%、上涨6/10；3日中位-2.630%/广度20.00%，5日中位+0.435%/广度70.00%，量比0.738，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
               "industry_code": "S630803"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "SUPPORT",
+              "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电网自动化设备有效样本10只：当日中位+0.133%、相对主板映射样本中位+0.465%、上涨6/10；3日中位-2.630%/广度20.00%，5日中位+0.435%/广度70.00%，量比0.738，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
               "industry_code": "S630803"
             }
           ]
         },
         {
           "episode_id": "汽车出口与新能源结构增长#2026-12-14",
-          "decision": "CHANGE",
-          "previous_market_state": "趋势确认",
+          "decision": "HOLD",
+          "previous_market_state": "候选趋势",
           "proposed_market_state": "候选趋势",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。",
+          "reason": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S280501"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S280501"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S280501"
             },
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "综合乘用车有效样本5只：当日中位-0.933%、相对主板映射样本中位-0.602%、上涨1/5；3日中位-2.280%/广度25.00%，5日中位+0.160%/广度50.00%，量比1.036，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S280502"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "综合乘用车有效样本5只：当日中位-0.933%、相对主板映射样本中位-0.602%、上涨1/5；3日中位-2.280%/广度25.00%，5日中位+0.160%/广度50.00%，量比1.036，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S280502"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "综合乘用车有效样本5只：当日中位-0.933%、相对主板映射样本中位-0.602%、上涨1/5；3日中位-2.280%/广度25.00%，5日中位+0.160%/广度50.00%，量比1.036，高于前一日高点1只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S280502"
             },
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载货车有效样本7只：当日中位-0.785%、相对主板映射样本中位-0.453%、上涨3/7；3日中位-3.450%/广度14.29%，5日中位-1.700%/广度42.86%，量比0.753，高于前一日高点0只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S280601"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载货车有效样本7只：当日中位-0.785%、相对主板映射样本中位-0.453%、上涨3/7；3日中位-3.450%/广度14.29%，5日中位-1.700%/广度42.86%，量比0.753，高于前一日高点0只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S280601"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载货车有效样本7只：当日中位-0.785%、相对主板映射样本中位-0.453%、上涨3/7；3日中位-3.450%/广度14.29%，5日中位-1.700%/广度42.86%，量比0.753，高于前一日高点0只、低于前一日低点4只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
               "industry_code": "S280601"
             },
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
               "industry_code": "S280602"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
               "industry_code": "S280602"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
               "industry_code": "S280602"
             }
           ]
@@ -827,71 +645,71 @@
           "proposed_market_state": "观察",
           "previous_trend_state": "T0",
           "proposed_trend_state": "T0",
-          "reason": "白酒3日/5日中位-2.260%/-3.530%，广度均约10%，当日仅略跑赢市场，消费修复仍缺持续市场确认，维持观察。",
+          "reason": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
               "industry_code": "S340501"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
               "industry_code": "S340501"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
               "industry_code": "S340501"
             }
           ]
         },
         {
           "episode_id": "线下药店盈利改善#2026-12-04",
-          "decision": "CHANGE",
-          "previous_market_state": "趋势确认",
+          "decision": "HOLD",
+          "previous_market_state": "候选趋势",
           "proposed_market_state": "候选趋势",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。",
+          "reason": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S370403"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S370403"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
               "industry_code": "S370403"
             }
           ]
@@ -903,60 +721,60 @@
           "proposed_market_state": "趋势确认",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "锂电池和电池化学品当日均回撤且3日结构转负，但5日中位仍为+0.600%/+1.025%、广度55.56%/71.43%；需求驱动未失效，维持确认并列新仓第三。",
+          "reason": "锂电池与电池化学品当日中位+1.732%/+1.692%、上涨广度均100%，5日中位保持为正；需求增长逻辑未被推翻，维持趋势确认并进入新仓比较。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S630701"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S630701"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
               "industry_code": "S630701"
             },
             {
               "dimension": "MARKET_STRUCTURE",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S630702"
             },
             {
               "dimension": "MARKET_BREADTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S630702"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
-              "direction": "COUNTER",
+              "direction": "SUPPORT",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
               "industry_code": "S630702"
             }
           ]
@@ -968,65 +786,52 @@
           "proposed_market_state": "候选趋势",
           "previous_trend_state": "T1",
           "proposed_trend_state": "T1",
-          "reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。",
+          "reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。",
           "evidence": [
             {
               "dimension": "MARKET_STRUCTURE",
               "direction": "COUNTER",
               "impact": "STRUCTURAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
               "industry_code": "S240401"
             },
             {
               "dimension": "MARKET_BREADTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
               "industry_code": "S240401"
             },
             {
               "dimension": "RELATIVE_STRENGTH",
               "direction": "COUNTER",
               "impact": "NORMAL",
-              "trade_date": "2026-12-18",
-              "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-              "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
+              "trade_date": "2026-12-21",
+              "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+              "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
               "industry_code": "S240401"
             }
           ]
         }
       ],
       "exits": [],
-      "changes": [],
       "new_confirmation_reviews": [],
       "mode": "full_close",
-      "previous_registry_trade_date": "2026-12-17",
-      "current_trade_date": "2026-12-18",
-      "previous_registry_blob_sha": "1f395400f3837bda8a67a6e6e854980c598efc58",
+      "previous_registry_trade_date": "2026-12-18",
+      "current_trade_date": "2026-12-21",
+      "previous_registry_blob_sha": "5e5951b1be96f414ac9b97183e0af85bc61b8cd9",
       "active_baseline_archive": {
         "themes": [],
-        "industries": [
-          {
-            "theme_episode_id": "半导体设备与材料景气线索#2026-12-15",
-            "industry_code": "S270108",
-            "decision_trade_date": "2026-12-17"
-          },
-          {
-            "theme_episode_id": "半导体设备与材料景气线索#2026-12-15",
-            "industry_code": "S270103",
-            "decision_trade_date": "2026-12-17"
-          }
-        ]
+        "industries": []
       }
     },
     "sw3_lifecycle_contract": "SW3_V1",
     "active_research_contract": "ACTIVE_ONLY_V1"
   },
-  "recheck_queue": [],
   "trends": [
     {
       "episode_id": "工业自动化与机器人设备景气#2026-12-15",
@@ -1053,9 +858,9 @@
           "industry_name": "电机Ⅲ",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "电机Ⅲ为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。",
+          "market_reason": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1099,6 +904,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1142,9 +954,9 @@
           "industry_name": "机器人",
           "benefit_level": "DIRECT",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "机器人为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "机器人有效样本6只：当日中位-3.011%、相对主板映射样本中位-2.680%、上涨0/6；3日中位-1.015%/广度16.67%，5日中位+1.395%/广度83.33%，量比1.071，高于前一日高点0只、低于前一日低点6只。",
+          "market_reason": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1188,6 +1000,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "机器人有效样本6只：当日中位-3.011%、相对主板映射样本中位-2.680%、上涨0/6；3日中位-1.015%/广度16.67%，5日中位+1.395%/广度83.33%，量比1.071，高于前一日高点0只、低于前一日低点6只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1231,9 +1050,9 @@
           "industry_name": "工控设备",
           "benefit_level": "DIRECT",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "工控设备为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "工控设备有效样本12只：当日中位-2.261%、相对主板映射样本中位-1.929%、上涨2/12；3日中位-0.510%/广度33.33%，5日中位+1.390%/广度58.33%，量比0.914，高于前一日高点0只、低于前一日低点7只。",
+          "market_reason": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1277,6 +1096,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "工控设备有效样本12只：当日中位-2.261%、相对主板映射样本中位-1.929%、上涨2/12；3日中位-0.510%/广度33.33%，5日中位+1.390%/广度58.33%，量比0.914，高于前一日高点0只、低于前一日低点7只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1561,6 +1387,87 @@
           "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
           "finding": "工控设备有效样本12只：当日中位+0.811%、相对主板映射样本中位+1.016%、上涨9/12；3日中位+4.385%/广度91.67%，5日中位+1.945%/广度83.33%，量比0.826，高于前一日高点4只、低于前一日低点1只。",
           "industry_code": "S640702"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S630101"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S630101"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S630101"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S640701"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S640701"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "机器人有效样本6只：当日中位+3.307%、相对主板映射样本中位+1.957%、上涨5/6；3日中位+0.325%/广度66.67%，5日中位+3.650%/广度83.33%，量比0.983，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S640701"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S640702"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S640702"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "工控设备有效样本12只：当日中位+2.549%、相对主板映射样本中位+1.200%、上涨11/12；3日中位+1.220%/广度58.33%，5日中位+4.130%/广度100.00%，量比0.754，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S640702"
         }
       ],
       "contrary_evidence": [
@@ -1683,13 +1590,12 @@
         }
       ],
       "in_new_position_priority": true,
-      "priority_rank": 1,
-      "change_reason": "电机、机器人和工控当日普遍回撤，但5日中位仍分别为+2.945%、+1.395%和+1.390%，5日广度77.78%、83.33%和58.33%；产业产量驱动未被推翻，维持趋势确认并列新仓第一。",
+      "change_reason": "电机、机器人与工控当日中位分别上涨2.165%、3.307%和2.549%，三组广度均不低于83.33%，5日结构保持为正；既有产量增长证据未被推翻，维持趋势确认并继续进入新仓比较。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -1701,8 +1607,8 @@
           "S640701",
           "S640702"
         ],
-        "strongest_counter": "电机Ⅲ有效样本18只：当日中位-1.593%、相对主板映射样本中位-1.262%、上涨0/18；3日中位-0.810%/广度33.33%，5日中位+2.945%/广度77.78%，量比0.932，高于前一日高点0只、低于前一日低点12只。",
-        "decision_reason": "电机、机器人和工控当日普遍回撤，但5日中位仍分别为+2.945%、+1.395%和+1.390%，5日广度77.78%、83.33%和58.33%；产业产量驱动未被推翻，维持趋势确认并列新仓第一。",
+        "strongest_counter": "电机Ⅲ有效样本18只：当日中位+2.165%、相对主板映射样本中位+0.815%、上涨18/18；3日中位+1.135%/广度77.78%，5日中位+4.095%/广度83.33%，量比0.913，高于前一日高点2只、低于前一日低点0只。",
+        "decision_reason": "电机、机器人与工控当日中位分别上涨2.165%、3.307%和2.549%，三组广度均不低于83.33%，5日结构保持为正；既有产量增长证据未被推翻，维持趋势确认并继续进入新仓比较。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-12-15"
       },
@@ -1721,7 +1627,7 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-15",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
+      "last_verified_trade_date": "2026-12-21",
       "state_history": [
         {
           "trade_date": "2026-12-15",
@@ -1757,8 +1663,16 @@
           "to": "趋势确认",
           "event": "market_state_review",
           "reason": "电机、机器人和工控当日普遍回撤，但5日中位仍分别为+2.945%、+1.395%和+1.390%，5日广度77.78%、83.33%和58.33%；产业产量驱动未被推翻，维持趋势确认并列新仓第一。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "趋势确认",
+          "to": "趋势确认",
+          "event": "market_state_review",
+          "reason": "电机、机器人与工控当日中位分别上涨2.165%、3.307%和2.549%，三组广度均不低于83.33%，5日结构保持为正；既有产量增长证据未被推翻，维持趋势确认并继续进入新仓比较。"
         }
-      ]
+      ],
+      "priority_rank": 2
     },
     {
       "episode_id": "AI算力硬件与PCB景气#2026-12-16",
@@ -1781,9 +1695,9 @@
           "industry_name": "印制电路板",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "PCB为AI服务器、高速通信和电子终端的直接硬件受益环节，设备订单提供资本开支验证。",
-          "market_reason": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
+          "market_reason": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -1820,6 +1734,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。"
                   }
                 ],
                 "d123_stage": "D1",
@@ -1960,15 +1881,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
           "industry_code": "S270202"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
+          "industry_code": "S270202"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
+          "industry_code": "S270202"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
+          "industry_code": "S270202"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "PCB当日中位-2.082%、上涨1/24且19只收于前一日低点下方，3日中位回落至0；5日中位仍为+1.110%且产业订单逻辑未被推翻，维持确认但退出本轮新仓。",
+      "change_reason": "PCB当日中位仅上涨0.688%、相对市场-0.662个百分点，3日中位-0.150%、量比0.481；5日结构仍为正且产业订单逻辑未被实质反证，维持确认但不列本轮新仓。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -1978,8 +1926,8 @@
         "core_industry_codes": [
           "S270202"
         ],
-        "strongest_counter": "印制电路板有效样本24只：当日中位-2.082%、相对主板映射样本中位-1.750%、上涨1/24；3日中位+0.000%/广度47.83%，5日中位+1.110%/广度60.87%，量比0.638，高于前一日高点0只、低于前一日低点19只。",
-        "decision_reason": "PCB当日中位-2.082%、上涨1/24且19只收于前一日低点下方，3日中位回落至0；5日中位仍为+1.110%且产业订单逻辑未被推翻，维持确认但退出本轮新仓。",
+        "strongest_counter": "印制电路板有效样本24只：当日中位+0.688%、相对主板映射样本中位-0.662%、上涨15/24；3日中位-0.150%/广度39.13%，5日中位+1.610%/广度69.57%，量比0.481，高于前一日高点0只、低于前一日低点4只。",
+        "decision_reason": "PCB当日中位仅上涨0.688%、相对市场-0.662个百分点，3日中位-0.150%、量比0.481；5日结构仍为正且产业订单逻辑未被实质反证，维持确认但不列本轮新仓。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-12-16"
       },
@@ -1998,8 +1946,8 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-16",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "PCB当日中位-2.082%、上涨1/24且19只收于前一日低点下方，3日中位回落至0；5日中位仍为+1.110%且产业订单逻辑未被推翻，维持确认但退出本轮新仓。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "PCB当日中位仅上涨0.688%、相对市场-0.662个百分点，3日中位-0.150%、量比0.481；5日结构仍为正且产业订单逻辑未被实质反证，维持确认但不列本轮新仓。",
       "state_history": [
         {
           "trade_date": "2026-12-16",
@@ -2028,6 +1976,13 @@
           "to": "趋势确认",
           "event": "market_state_review",
           "reason": "PCB当日中位-2.082%、上涨1/24且19只收于前一日低点下方，3日中位回落至0；5日中位仍为+1.110%且产业订单逻辑未被推翻，维持确认但退出本轮新仓。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "趋势确认",
+          "to": "趋势确认",
+          "event": "market_state_review",
+          "reason": "PCB当日中位仅上涨0.688%、相对市场-0.662个百分点，3日中位-0.150%、量比0.481；5日结构仍为正且产业订单逻辑未被实质反证，维持确认但不列本轮新仓。"
         }
       ]
     },
@@ -2052,9 +2007,9 @@
           "industry_name": "模拟芯片设计",
           "benefit_level": "DIRECT",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "模拟芯片设计为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。",
+          "market_reason": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2098,6 +2053,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D3",
@@ -2346,6 +2308,33 @@
           "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
           "finding": "模拟芯片设计有效样本5只：当日中位+1.281%、相对主板映射样本中位+1.486%、上涨4/5；3日中位+6.240%/广度80.00%，5日中位+5.620%/广度80.00%，量比1.908，高于前一日高点1只、低于前一日低点1只。",
           "industry_code": "S270105"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S270105"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S270105"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S270105"
         }
       ],
       "contrary_evidence": [
@@ -2441,13 +2430,12 @@
         }
       ],
       "in_new_position_priority": true,
-      "priority_rank": 2,
-      "change_reason": "模拟芯片3日/5日中位+2.050%/+6.390%、广度60%/80%，独立确认仍有效；设备与材料未形成一致扩散，父主题维持观察，模拟芯片进入新仓第二。",
+      "change_reason": "模拟芯片当日中位+2.111%、3日/5日中位+3.250%/+7.150%、量比1.237，独立三级行业确认继续有效；父主题扩散仍不足，父主题维持观察，子行业进入新仓比较。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "ONE_DAY_SURGE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -2457,10 +2445,10 @@
         "core_industry_codes": [
           "S270105"
         ],
-        "strongest_counter": "模拟芯片设计有效样本5只：当日中位-1.317%、相对主板映射样本中位-0.985%、上涨2/5；3日中位+2.050%/广度60.00%，5日中位+6.390%/广度80.00%，量比1.582，高于前一日高点1只、低于前一日低点1只。",
-        "decision_reason": "模拟芯片3日/5日中位+2.050%/+6.390%、广度60%/80%，独立确认仍有效；设备与材料未形成一致扩散，父主题维持观察，模拟芯片进入新仓第二。",
+        "strongest_counter": "模拟芯片设计有效样本5只：当日中位+2.111%、相对主板映射样本中位+0.761%、上涨4/5；3日中位+3.250%/广度80.00%，5日中位+7.150%/广度80.00%，量比1.237，高于前一日高点0只、低于前一日低点0只。",
+        "decision_reason": "模拟芯片当日中位+2.111%、3日/5日中位+3.250%/+7.150%、量比1.237，独立三级行业确认继续有效；父主题扩散仍不足，父主题维持观察，子行业进入新仓比较。",
         "decision_state": "观察",
-        "specific_blocker": "模拟芯片3日/5日中位+2.050%/+6.390%、广度60%/80%，独立确认仍有效；设备与材料未形成一致扩散，父主题维持观察，模拟芯片进入新仓第二。",
+        "specific_blocker": "模拟芯片当日中位+2.111%、3日/5日中位+3.250%/+7.150%、量比1.237，独立三级行业确认继续有效；父主题扩散仍不足，父主题维持观察，子行业进入新仓比较。",
         "first_sufficient_evidence_trade_date": null
       },
       "initial_discovery_basis": "ONE_DAY_SURGE",
@@ -2582,7 +2570,7 @@
         ],
         "trigger_trade_date": "2026-12-15"
       },
-      "last_verified_trade_date": "2026-12-18",
+      "last_verified_trade_date": "2026-12-21",
       "state_history": [
         {
           "trade_date": "2026-12-15",
@@ -2618,8 +2606,16 @@
           "to": "观察",
           "event": "market_state_review",
           "reason": "模拟芯片3日/5日中位+2.050%/+6.390%、广度60%/80%，独立确认仍有效；设备与材料未形成一致扩散，父主题维持观察，模拟芯片进入新仓第二。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "观察",
+          "to": "观察",
+          "event": "market_state_review",
+          "reason": "模拟芯片当日中位+2.111%、3日/5日中位+3.250%/+7.150%、量比1.237，独立三级行业确认继续有效；父主题扩散仍不足，父主题维持观察，子行业进入新仓比较。"
         }
-      ]
+      ],
+      "priority_rank": 1
     },
     {
       "episode_id": "到店餐饮需求修复#2026-12-08",
@@ -2642,9 +2638,9 @@
           "industry_name": "餐饮",
           "benefit_level": "CORE",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "餐饮为该方向直接经营受益的申万三级行业，盈利仍需后续经营数据验证。",
-          "market_reason": "餐饮有效样本4只：当日中位+1.950%、相对主板映射样本中位+2.282%、上涨3/4；3日中位+0.500%/广度50.00%，5日中位-1.635%/广度25.00%，量比1.408，高于前一日高点2只、低于前一日低点1只。",
+          "market_reason": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -2723,6 +2719,13 @@
                     "to": "观察",
                     "event": "daily_review",
                     "reason": "餐饮有效样本4只：当日中位+1.950%、相对主板映射样本中位+2.282%、上涨3/4；3日中位+0.500%/广度50.00%，5日中位-1.635%/广度25.00%，量比1.408，高于前一日高点2只、低于前一日低点1只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "观察",
+                    "to": "观察",
+                    "event": "daily_review",
+                    "reason": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D3",
@@ -2971,16 +2974,43 @@
           "source": "https://github.com/xwan008/a-market-data/blob/209f1b2faae3f7db80c01254e35fb655f55d536d/data/research/sector_discovery_audit.json",
           "finding": "餐饮有效样本4只：当日中位-3.626%、相对主板映射样本中位-2.568%、上涨0/4；3日中位-4.805%/广度0.00%，5日中位+1.925%/广度75.00%，量比0.908，高于前一日高点0只、低于前一日低点3只。",
           "industry_code": "S460902"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S460902"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S460902"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
+          "industry_code": "S460902"
         }
       ],
       "in_new_position_priority": false,
-      "priority_exclusion_reason": "餐饮4只样本全部下跌、3只跌破前低且相对市场-2.086个百分点；11月限额以上餐饮下降2.4%，降为候选。",
-      "change_reason": "餐饮当日中位+1.950%、相对市场+2.282个百分点且量比1.408，但5日中位-1.635%、广度25%，仍仅视为反弹，维持观察。",
+      "priority_exclusion_reason": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。",
+      "change_reason": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "OTHER",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -2988,11 +3018,11 @@
         "catalyst_source": "https://www.stats.gov.cn/sj/zxfbhjd/202611/t20261116_1965839.html",
         "catalyst_available_at": "2026-11-16T10:00:00+08:00",
         "core_industry_codes": [],
-        "strongest_counter": "当前量价结构虽偏强，但产业盈利传导与持续性仍需下一交易日继续核验。",
-        "decision_reason": "餐饮当日中位+1.950%、相对市场+2.282个百分点且量比1.408，但5日中位-1.635%、广度25%，仍仅视为反弹，维持观察。",
+        "strongest_counter": "餐饮有效样本4只：当日中位+1.348%、相对主板映射样本中位-0.002%、上涨4/4；3日中位+4.940%/广度75.00%，5日中位-1.615%/广度25.00%，量比2.114，高于前一日高点1只、低于前一日低点0只。",
+        "decision_reason": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。",
         "decision_state": "观察",
         "first_sufficient_evidence_trade_date": "2026-12-10",
-        "specific_blocker": "餐饮当日中位+1.950%、相对市场+2.282个百分点且量比1.408，但5日中位-1.635%、广度25%，仍仅视为反弹，维持观察。"
+        "specific_blocker": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -3009,7 +3039,7 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-10",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
+      "last_verified_trade_date": "2026-12-21",
       "state_history": [
         {
           "trade_date": "2026-12-08",
@@ -3080,6 +3110,13 @@
           "to": "观察",
           "event": "market_state_review",
           "reason": "餐饮当日中位+1.950%、相对市场+2.282个百分点且量比1.408，但5日中位-1.635%、广度25%，仍仅视为反弹，维持观察。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "观察",
+          "to": "观察",
+          "event": "market_state_review",
+          "reason": "餐饮当日中位+1.348%与市场基本持平，3日中位+4.940%但5日中位-1.615%、5日广度25%；仍属短期修复而非持续盈利趋势，维持观察。"
         }
       ]
     },
@@ -3104,9 +3141,9 @@
           "industry_name": "品牌化妆品",
           "benefit_level": "CORE",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "品牌化妆品为该方向直接经营受益的申万三级行业，盈利仍需后续经营数据验证。",
-          "market_reason": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
+          "market_reason": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -3185,6 +3222,13 @@
                     "to": "观察",
                     "event": "daily_review",
                     "reason": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "观察",
+                    "to": "观察",
+                    "event": "daily_review",
+                    "reason": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D3",
@@ -3433,15 +3477,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
           "industry_code": "S770202"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S770202"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S770202"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S770202"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "品牌化妆品3日/5日中位-4.060%/-4.580%，当日亦未明显跑赢，需求与盈利传导仍不足，维持观察。",
+      "change_reason": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "OTHER",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -3449,11 +3520,11 @@
         "catalyst_source": "https://www.stats.gov.cn/sj/zxfbhjd/202611/t20261116_1965839.html",
         "catalyst_available_at": "2026-11-16T10:00:00+08:00",
         "core_industry_codes": [],
-        "strongest_counter": "品牌化妆品有效样本5只：当日中位-0.363%、相对主板映射样本中位-0.032%、上涨1/5；3日中位-4.060%/广度0.00%，5日中位-4.580%/广度40.00%，量比0.703，高于前一日高点0只、低于前一日低点1只。",
-        "decision_reason": "品牌化妆品3日/5日中位-4.060%/-4.580%，当日亦未明显跑赢，需求与盈利传导仍不足，维持观察。",
+        "strongest_counter": "品牌化妆品有效样本5只：当日中位+0.990%、相对主板映射样本中位-0.359%、上涨4/5；3日中位-0.140%/广度20.00%，5日中位-3.710%/广度0.00%，量比0.700，高于前一日高点0只、低于前一日低点0只。",
+        "decision_reason": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。",
         "decision_state": "观察",
         "first_sufficient_evidence_trade_date": "2026-12-10",
-        "specific_blocker": "品牌化妆品3日/5日中位-4.060%/-4.580%，当日亦未明显跑赢，需求与盈利传导仍不足，维持观察。"
+        "specific_blocker": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -3470,8 +3541,8 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-10",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "品牌化妆品5只样本全部下跌、相对市场-0.847个百分点且1只跌破前低；11月限额以上化妆品零售额同比下降3.3%，由确认降为候选。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。",
       "state_history": [
         {
           "trade_date": "2026-12-08",
@@ -3542,6 +3613,13 @@
           "to": "观察",
           "event": "market_state_review",
           "reason": "品牌化妆品3日/5日中位-4.060%/-4.580%，当日亦未明显跑赢，需求与盈利传导仍不足，维持观察。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "观察",
+          "to": "观察",
+          "event": "market_state_review",
+          "reason": "品牌化妆品当日中位+0.990%但相对市场-0.359个百分点，3日/5日中位-0.140%/-3.710%，需求与盈利传导仍不足，维持观察。"
         }
       ]
     },
@@ -3566,9 +3644,9 @@
           "industry_name": "电网自动化设备",
           "benefit_level": "DIRECT",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "电网自动化设备为该方向的真实主营受益行业；本轮仅确认政策/需求与市场共振，订单及利润传导仍待公司经营数据验证。",
-          "market_reason": "电网自动化设备有效样本10只：当日中位+0.133%、相对主板映射样本中位+0.465%、上涨6/10；3日中位-2.630%/广度20.00%，5日中位+0.435%/广度70.00%，量比0.738，高于前一日高点1只、低于前一日低点4只。",
+          "market_reason": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -3619,6 +3697,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "电网自动化设备有效样本10只：当日中位+0.133%、相对主板映射样本中位+0.465%、上涨6/10；3日中位-2.630%/广度20.00%，5日中位+0.435%/广度70.00%，量比0.738，高于前一日高点1只、低于前一日低点4只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -3994,15 +4079,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
           "finding": "电网自动化设备有效样本10只：当日中位-0.509%、相对主板映射样本中位-0.305%、上涨2/10；3日中位-1.380%/广度10.00%，5日中位+0.405%/广度50.00%，量比0.734，高于前一日高点1只、低于前一日低点5只。",
           "industry_code": "S630803"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
+          "industry_code": "S630803"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
+          "industry_code": "S630803"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
+          "industry_code": "S630803"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。",
+      "change_reason": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -4012,10 +4124,10 @@
         "core_industry_codes": [
           "S630803"
         ],
-        "strongest_counter": "当前量价结构虽偏强，但产业盈利传导与持续性仍需下一交易日继续核验。",
-        "decision_reason": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。",
+        "strongest_counter": "电网自动化设备有效样本10只：当日中位+1.019%、相对主板映射样本中位-0.331%、上涨8/10；3日中位+0.050%/广度50.00%，5日中位-0.445%/广度10.00%，量比0.752，高于前一日高点3只、低于前一日低点2只。",
+        "decision_reason": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。",
         "decision_state": "候选趋势",
-        "specific_blocker": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。"
+        "specific_blocker": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -4032,8 +4144,8 @@
       "d123_decision": "NOT_CONFIRMED",
       "d123_decision_trade_date": "2026-12-16",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。",
       "state_history": [
         {
           "trade_date": "2026-12-14",
@@ -4076,6 +4188,13 @@
           "to": "候选趋势",
           "event": "market_state_review",
           "reason": "电网自动化设备当日跑赢市场，但3日中位-2.630%、广度20%，5日结构尚正；独立行业确认保留，父主题维持候选并不列新仓。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "候选趋势",
+          "to": "候选趋势",
+          "event": "market_state_review",
+          "reason": "电网自动化设备当日中位+1.019%、相对市场-0.331个百分点，3日中位+0.050%且5日中位-0.445%；存量产业驱动未被结构性推翻，维持候选但不列新仓。"
         }
       ]
     },
@@ -4106,9 +4225,9 @@
           "industry_name": "电动乘用车",
           "benefit_level": "CORE",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "电动乘用车为该方向的真实主营受益行业；本轮仅确认政策/需求与市场共振，订单及利润传导仍待公司经营数据验证。",
-          "market_reason": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。",
+          "market_reason": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -4159,6 +4278,13 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -4202,9 +4328,9 @@
           "industry_name": "综合乘用车",
           "benefit_level": "DIRECT",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "综合乘用车为该方向的真实主营受益行业；本轮仅确认政策/需求与市场共振，订单及利润传导仍待公司经营数据验证。",
-          "market_reason": "综合乘用车有效样本5只：当日中位-0.933%、相对主板映射样本中位-0.602%、上涨1/5；3日中位-2.280%/广度25.00%，5日中位+0.160%/广度50.00%，量比1.036，高于前一日高点1只、低于前一日低点4只。",
+          "market_reason": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -4255,6 +4381,13 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "综合乘用车有效样本5只：当日中位-0.933%、相对主板映射样本中位-0.602%、上涨1/5；3日中位-2.280%/广度25.00%，5日中位+0.160%/广度50.00%，量比1.036，高于前一日高点1只、低于前一日低点4只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -4298,9 +4431,9 @@
           "industry_name": "商用载货车",
           "benefit_level": "DIRECT",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "商用载货车为该方向的真实主营受益行业；本轮仅确认政策/需求与市场共振，订单及利润传导仍待公司经营数据验证。",
-          "market_reason": "商用载货车有效样本7只：当日中位-0.785%、相对主板映射样本中位-0.453%、上涨3/7；3日中位-3.450%/广度14.29%，5日中位-1.700%/广度42.86%，量比0.753，高于前一日高点0只、低于前一日低点4只。",
+          "market_reason": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -4351,6 +4484,13 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "商用载货车有效样本7只：当日中位-0.785%、相对主板映射样本中位-0.453%、上涨3/7；3日中位-3.450%/广度14.29%，5日中位-1.700%/广度42.86%，量比0.753，高于前一日高点0只、低于前一日低点4只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -4394,9 +4534,9 @@
           "industry_name": "商用载客车",
           "benefit_level": "DIRECT",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "商用载客车为该方向的真实主营受益行业；本轮仅确认政策/需求与市场共振，订单及利润传导仍待公司经营数据验证。",
-          "market_reason": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。",
+          "market_reason": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -4447,6 +4587,13 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -4658,6 +4805,33 @@
           "source": "https://www.news.cn/tech/20261211/d1b31245bde64af89d44632a4dff5ac8/c.html",
           "finding": "11月汽车出口103.2万辆、同比增长41.8%；新能源汽车出口56.2万辆、同比增长86.9%。",
           "industry_code": "S280501"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
+          "industry_code": "S280602"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
+          "industry_code": "S280602"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载客车有效样本5只：当日中位+3.091%、相对主板映射样本中位+1.741%、上涨5/5；3日中位+1.120%/广度80.00%，5日中位-0.430%/广度40.00%，量比0.875，高于前一日高点3只、低于前一日低点0只。",
+          "industry_code": "S280602"
         }
       ],
       "contrary_evidence": [
@@ -5002,15 +5176,96 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "商用载客车有效样本5只：当日中位-1.310%、相对主板映射样本中位-0.979%、上涨1/5；3日中位-3.420%/广度0.00%，5日中位-3.000%/广度20.00%，量比0.708，高于前一日高点0只、低于前一日低点3只。",
           "industry_code": "S280602"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S280501"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S280501"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S280501"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S280502"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S280502"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "综合乘用车有效样本5只：当日中位+1.429%、相对主板映射样本中位+0.079%、上涨5/5；3日中位-0.525%/广度25.00%，5日中位-2.720%/广度25.00%，量比1.027，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S280502"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S280601"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S280601"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "商用载货车有效样本7只：当日中位+1.129%、相对主板映射样本中位-0.221%、上涨5/7；3日中位-1.270%/广度14.29%，5日中位-2.310%/广度28.57%，量比0.751，高于前一日高点3只、低于前一日低点1只。",
+          "industry_code": "S280601"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。",
+      "change_reason": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -5023,11 +5278,11 @@
           "S280601",
           "S280602"
         ],
-        "strongest_counter": "电动乘用车有效样本3只：当日中位-1.630%、相对主板映射样本中位-1.299%、上涨0/3；3日中位-7.420%/广度0.00%，5日中位+1.490%/广度66.67%，量比1.030，高于前一日高点0只、低于前一日低点3只。",
-        "decision_reason": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。",
+        "strongest_counter": "电动乘用车有效样本3只：当日中位+0.981%、相对主板映射样本中位-0.369%、上涨3/3；3日中位-3.150%/广度33.33%，5日中位-2.550%/广度33.33%，量比1.019，高于前一日高点0只、低于前一日低点0只。",
+        "decision_reason": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。",
         "decision_state": "候选趋势",
         "first_sufficient_evidence_trade_date": "2026-12-15",
-        "specific_blocker": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。"
+        "specific_blocker": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -5044,8 +5299,8 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-15",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。",
       "state_history": [
         {
           "trade_date": "2026-12-14",
@@ -5095,6 +5350,13 @@
           "to": "候选趋势",
           "event": "market_state_review",
           "reason": "四个汽车核心行业3日中位均为负，电动乘用车3日中位-7.420%、广度0，商用载客车5日中位-3.000%；产业出口驱动未失效，但市场结构退化，降为候选趋势。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "候选趋势",
+          "to": "候选趋势",
+          "event": "market_state_review",
+          "reason": "乘用车与商用载货车3日、5日结构仍偏弱，仅商用载客车当日与3日结构较强；出口与新能源结构增长证据尚在但市场未形成一致扩散，维持候选且不列新仓。"
         }
       ]
     },
@@ -5119,9 +5381,9 @@
           "industry_name": "白酒Ⅲ",
           "benefit_level": "CORE",
           "market_state": "观察",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "白酒制造直接受终端需求、渠道库存和产品价格影响。",
-          "market_reason": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
+          "market_reason": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -5214,6 +5476,13 @@
                     "to": "观察",
                     "event": "daily_review",
                     "reason": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "观察",
+                    "to": "观察",
+                    "event": "daily_review",
+                    "reason": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -5471,15 +5740,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
           "industry_code": "S340501"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
+          "industry_code": "S340501"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
+          "industry_code": "S340501"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
+          "industry_code": "S340501"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "白酒3日/5日中位-2.260%/-3.530%，广度均约10%，当日仅略跑赢市场，消费修复仍缺持续市场确认，维持观察。",
+      "change_reason": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -5487,11 +5783,11 @@
         "catalyst_source": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649896.PDF",
         "catalyst_available_at": "2026-10-31T08:00:00+08:00",
         "core_industry_codes": [],
-        "strongest_counter": "白酒Ⅲ有效样本19只：当日中位-0.103%、相对主板映射样本中位+0.229%、上涨7/19；3日中位-2.260%/广度10.53%，5日中位-3.530%/广度10.53%，量比0.641，高于前一日高点1只、低于前一日低点3只。",
-        "decision_reason": "白酒3日/5日中位-2.260%/-3.530%，广度均约10%，当日仅略跑赢市场，消费修复仍缺持续市场确认，维持观察。",
+        "strongest_counter": "白酒Ⅲ有效样本19只：当日中位-0.152%、相对主板映射样本中位-1.502%、上涨9/19；3日中位-0.230%/广度42.11%，5日中位-4.560%/广度5.26%，量比0.600，高于前一日高点1只、低于前一日低点4只。",
+        "decision_reason": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。",
         "decision_state": "观察",
         "first_sufficient_evidence_trade_date": "2026-12-07",
-        "specific_blocker": "白酒3日/5日中位-2.260%/-3.530%，广度均约10%，当日仅略跑赢市场，消费修复仍缺持续市场确认，维持观察。"
+        "specific_blocker": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。"
       },
       "initial_discovery_basis": "CONTINUING_STRUCTURE",
       "d123_trigger_evidence": {
@@ -5508,8 +5804,8 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-07",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "白酒仅1/19上涨、10只跌破前低，3日中位-2.17%、广度5.26%；虽烟酒零售增长，市场结构已破坏，降为观察。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。",
       "state_history": [
         {
           "trade_date": "2026-12-04",
@@ -5587,6 +5883,13 @@
           "to": "观察",
           "event": "market_state_review",
           "reason": "白酒3日/5日中位-2.260%/-3.530%，广度均约10%，当日仅略跑赢市场，消费修复仍缺持续市场确认，维持观察。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "观察",
+          "to": "观察",
+          "event": "market_state_review",
+          "reason": "白酒当日中位-0.152%、相对市场-1.502个百分点，5日中位-4.560%、5日广度5.26%；缺乏新的需求和批价证据，维持观察并继续等待产业第一锚。"
         }
       ]
     },
@@ -5611,9 +5914,9 @@
           "industry_name": "线下药店",
           "benefit_level": "CORE",
           "market_state": "候选趋势",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "线下药店直接受客流、门店效率、医保政策与品类结构影响。",
-          "market_reason": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
+          "market_reason": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -5706,6 +6009,13 @@
                     "to": "候选趋势",
                     "event": "daily_review",
                     "reason": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "候选趋势",
+                    "to": "候选趋势",
+                    "event": "daily_review",
+                    "reason": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -5963,15 +6273,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
           "industry_code": "S370403"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S370403"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S370403"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
+          "industry_code": "S370403"
         }
       ],
       "in_new_position_priority": false,
-      "change_reason": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。",
+      "change_reason": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -5981,11 +6318,11 @@
         "core_industry_codes": [
           "S370403"
         ],
-        "strongest_counter": "线下药店有效样本6只：当日中位-0.082%、相对主板映射样本中位+0.249%、上涨2/6；3日中位-2.510%/广度0.00%，5日中位-1.240%/广度33.33%，量比0.635，高于前一日高点0只、低于前一日低点2只。",
-        "decision_reason": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。",
+        "strongest_counter": "线下药店有效样本6只：当日中位+0.427%、相对主板映射样本中位-0.922%、上涨3/6；3日中位-1.675%/广度33.33%，5日中位-1.215%/广度16.67%，量比0.643，高于前一日高点2只、低于前一日低点0只。",
+        "decision_reason": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。",
         "decision_state": "候选趋势",
         "first_sufficient_evidence_trade_date": "2026-12-07",
-        "specific_blocker": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。"
+        "specific_blocker": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。"
       },
       "initial_discovery_basis": "ONE_DAY_SURGE",
       "d123_trigger_evidence": {
@@ -6106,8 +6443,8 @@
         "decision": "CONFIRMED",
         "decision_trade_date": "2026-12-07"
       },
-      "last_verified_trade_date": "2026-12-18",
-      "priority_exclusion_reason": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。",
+      "last_verified_trade_date": "2026-12-21",
+      "priority_exclusion_reason": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。",
       "state_history": [
         {
           "trade_date": "2026-12-04",
@@ -6185,6 +6522,13 @@
           "to": "候选趋势",
           "event": "market_state_review",
           "reason": "线下药店3日中位-2.510%、广度0，5日中位-1.240%；产业改善逻辑尚未证伪，但市场承接连续不足，降为候选趋势并继续排除新仓。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "候选趋势",
+          "to": "候选趋势",
+          "event": "market_state_review",
+          "reason": "线下药店当日中位+0.427%、相对市场-0.922个百分点，3日/5日中位均为负；盈利改善证据尚未被实质反证但市场承接不足，维持候选且不列新仓。"
         }
       ]
     },
@@ -6211,9 +6555,9 @@
           "industry_name": "锂电池",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "锂电池为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。",
+          "market_reason": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -6257,6 +6601,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -6300,9 +6651,9 @@
           "industry_name": "电池化学品",
           "benefit_level": "DIRECT",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "电池化学品为真实主营受益行业，利润兑现仍需后续经营数据跟踪。",
-          "market_reason": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。",
+          "market_reason": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -6346,6 +6697,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。"
                   }
                 ],
                 "d123_stage": "D2",
@@ -6513,6 +6871,33 @@
           "source": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966090.html",
           "finding": "11月汽车用动力电池、储能用锂离子电池产量同比增长36.0%和31.6%。",
           "industry_code": "S630701"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S630702"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S630702"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "电池化学品有效样本14只：当日中位+1.692%、相对主板映射样本中位+0.343%、上涨14/14；3日中位+0.035%/广度50.00%，5日中位+1.440%/广度92.86%，量比0.705，高于前一日高点4只、低于前一日低点0只。",
+          "industry_code": "S630702"
         }
       ],
       "contrary_evidence": [
@@ -6632,16 +7017,42 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "电池化学品有效样本14只：当日中位-1.136%、相对主板映射样本中位-0.805%、上涨2/14；3日中位-1.135%/广度7.14%，5日中位+1.025%/广度71.43%，量比0.674，高于前一日高点0只、低于前一日低点10只。",
           "industry_code": "S630702"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S630701"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S630701"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
+          "industry_code": "S630701"
         }
       ],
       "in_new_position_priority": true,
-      "priority_rank": 3,
-      "change_reason": "锂电池和电池化学品当日均回撤且3日结构转负，但5日中位仍为+0.600%/+1.025%、广度55.56%/71.43%；需求驱动未失效，维持确认并列新仓第三。",
+      "change_reason": "锂电池与电池化学品当日中位+1.732%/+1.692%、上涨广度均100%，5日中位保持为正；需求增长逻辑未被推翻，维持趋势确认并进入新仓比较。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "INDUSTRIAL_GROWTH",
         "discovery_basis": "CONTINUING_STRUCTURE",
         "catalyst_kind": "SUSTAINED_DRIVER",
@@ -6652,8 +7063,8 @@
           "S630701",
           "S630702"
         ],
-        "strongest_counter": "锂电池有效样本9只：当日中位-1.368%、相对主板映射样本中位-1.037%、上涨0/9；3日中位-1.240%/广度22.22%，5日中位+0.600%/广度55.56%，量比0.746，高于前一日高点0只、低于前一日低点8只。",
-        "decision_reason": "锂电池和电池化学品当日均回撤且3日结构转负，但5日中位仍为+0.600%/+1.025%、广度55.56%/71.43%；需求驱动未失效，维持确认并列新仓第三。",
+        "strongest_counter": "锂电池有效样本9只：当日中位+1.732%、相对主板映射样本中位+0.382%、上涨9/9；3日中位-0.380%/广度33.33%，5日中位+1.050%/广度55.56%，量比0.730，高于前一日高点0只、低于前一日低点0只。",
+        "decision_reason": "锂电池与电池化学品当日中位+1.732%/+1.692%、上涨广度均100%，5日中位保持为正；需求增长逻辑未被推翻，维持趋势确认并进入新仓比较。",
         "decision_state": "趋势确认",
         "first_sufficient_evidence_trade_date": "2026-12-16"
       },
@@ -6672,7 +7083,7 @@
       "d123_decision": "CONFIRMED",
       "d123_decision_trade_date": "2026-12-16",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
+      "last_verified_trade_date": "2026-12-21",
       "state_history": [
         {
           "trade_date": "2026-12-15",
@@ -6708,8 +7119,16 @@
           "to": "趋势确认",
           "event": "market_state_review",
           "reason": "锂电池和电池化学品当日均回撤且3日结构转负，但5日中位仍为+0.600%/+1.025%、广度55.56%/71.43%；需求驱动未失效，维持确认并列新仓第三。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "趋势确认",
+          "to": "趋势确认",
+          "event": "market_state_review",
+          "reason": "锂电池与电池化学品当日中位+1.732%/+1.692%、上涨广度均100%，5日中位保持为正；需求增长逻辑未被推翻，维持趋势确认并进入新仓比较。"
         }
-      ]
+      ],
+      "priority_rank": 3
     },
     {
       "episode_id": "黄金价格与黄金矿业景气#2026-12-08",
@@ -6738,9 +7157,9 @@
           "industry_name": "黄金",
           "benefit_level": "CORE",
           "market_state": "趋势确认",
-          "evidence_trade_date": "2026-12-18",
+          "evidence_trade_date": "2026-12-21",
           "benefit_reason": "黄金为该方向直接经营受益的申万三级行业，盈利仍需后续经营数据验证。",
-          "market_reason": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
+          "market_reason": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
           "industry_lifecycle": {
             "episodes": [
               {
@@ -6819,6 +7238,13 @@
                     "to": "趋势确认",
                     "event": "daily_review",
                     "reason": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。"
+                  },
+                  {
+                    "trade_date": "2026-12-21",
+                    "from": "趋势确认",
+                    "to": "趋势确认",
+                    "event": "daily_review",
+                    "reason": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。"
                   }
                 ],
                 "d123_stage": "D3",
@@ -7067,16 +7493,43 @@
           "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
           "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
           "industry_code": "S240401"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "COUNTER",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
+          "industry_code": "S240401"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
+          "industry_code": "S240401"
+        },
+        {
+          "dimension": "RELATIVE_STRENGTH",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
+          "industry_code": "S240401"
         }
       ],
       "in_new_position_priority": false,
-      "priority_exclusion_reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。",
-      "change_reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。",
+      "priority_exclusion_reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。",
+      "change_reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。",
       "confirmation_audit": {
-        "asof_trade_date": "2026-12-18",
-        "market_environment": "MIXED",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-0.332%；餐饮、旅游、银行、包装及部分资源方向相对占优，机器人、PCB、汽车和电池链回撤，属于MIXED结构环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
         "driver_type": "COMMODITY",
         "discovery_basis": "COMMODITY_STRUCTURE",
         "catalyst_kind": "COMMODITY_SUPPLY",
@@ -7086,10 +7539,10 @@
         "core_industry_codes": [
           "S240401"
         ],
-        "strongest_counter": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
-        "decision_reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。",
+        "strongest_counter": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
+        "decision_reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。",
         "decision_state": "候选趋势",
-        "specific_blocker": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。",
+        "specific_blocker": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。",
         "commodity_price_review": {
           "reference_status": "AVAILABLE",
           "completed_reference": {
@@ -7154,7 +7607,7 @@
       "d123_decision": "NOT_CONFIRMED",
       "d123_decision_trade_date": "2026-12-10",
       "surge_followup": null,
-      "last_verified_trade_date": "2026-12-18",
+      "last_verified_trade_date": "2026-12-21",
       "state_history": [
         {
           "trade_date": "2026-12-08",
@@ -7225,8 +7678,149 @@
           "to": "候选趋势",
           "event": "market_state_review",
           "reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。"
+        },
+        {
+          "trade_date": "2026-12-21",
+          "from": "候选趋势",
+          "to": "候选趋势",
+          "event": "market_state_review",
+          "reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。"
+        }
+      ]
+    },
+    {
+      "episode_id": "国家数据基础设施与国产软件#2026-12-21",
+      "trend_name": "国家数据基础设施与国产软件",
+      "first_seen_trade_date": "2026-12-21",
+      "trend_state": "T0",
+      "market_state": "观察",
+      "trend_basis": "A_SHARE",
+      "commodity_anchor": null,
+      "lifecycle_status": "有效",
+      "industry_codes": [],
+      "industry_names": [],
+      "industry_assessments": [],
+      "supporting_evidence": [
+        {
+          "dimension": "MAJOR_CATALYST",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://www.nda.gov.cn/sjj/hdjl/yjzq/yjzqform/list/index_pc.html?code=ff808081-a22a1167-01a2-91ce04d0-5e1f",
+          "finding": "国家数据局12月20日公开征求《国家数据基础设施建设行动计划》意见，政策目标覆盖数据供给、流通、应用设施及互联互通。"
+        },
+        {
+          "dimension": "MARKET_STRUCTURE",
+          "direction": "SUPPORT",
+          "impact": "STRUCTURAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "横向通用软件有效样本8只：当日中位+9.626%、相对主板映射样本中位+8.277%、上涨8/8；3日中位+6.895%/广度100.00%，5日中位+8.215%/广度100.00%，量比1.386，高于前一日高点8只、低于前一日低点0只。",
+          "industry_code": "S710402"
+        },
+        {
+          "dimension": "MARKET_BREADTH",
+          "direction": "SUPPORT",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+          "finding": "IT服务Ⅲ有效样本48只：当日中位+4.933%、相对主板映射样本中位+3.583%、上涨45/48；3日中位+5.570%/广度85.42%，5日中位+2.210%/广度58.33%，量比1.107，高于前一日高点33只、低于前一日低点0只。",
+          "industry_code": "S710301"
+        }
+      ],
+      "contrary_evidence": [
+        {
+          "dimension": "MAJOR_CATALYST",
+          "direction": "COUNTER",
+          "impact": "NORMAL",
+          "trade_date": "2026-12-21",
+          "source": "https://www.nda.gov.cn/sjj/hdjl/yjzq/yjzqform/list/index_pc.html?code=ff808081-a22a1167-01a2-91ce04d0-5e1f",
+          "finding": "该文件当前仍处2026年12月20日至26日公开征求意见阶段，并非已落地的采购、订单或企业盈利事实。"
+        }
+      ],
+      "in_new_position_priority": false,
+      "priority_exclusion_reason": "国家数据基础设施行动计划征求意见与软件、IT服务多日强势形成共振；但政策仍处征求意见阶段，订单、盈利及核心三级行业持续承接尚未验证，D1仅列观察。",
+      "change_reason": "国家数据基础设施行动计划征求意见与软件、IT服务多日强势形成共振；但政策仍处征求意见阶段，订单、盈利及核心三级行业持续承接尚未验证，D1仅列观察。",
+      "confirmation_audit": {
+        "asof_trade_date": "2026-12-21",
+        "market_environment": "NORMAL",
+        "market_environment_reason": "主板映射样本3,138只，当日收益中位+1.350%；软件、IT服务、传媒、公交和部分设备方向领涨，黄金、白酒及部分存量趋势相对偏弱，属于结构分化的NORMAL环境。",
+        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+        "driver_type": "INDUSTRIAL_GROWTH",
+        "discovery_basis": "CONTINUING_STRUCTURE",
+        "catalyst_kind": "EVENT",
+        "catalyst_fact": "国家数据局12月20日公开征求《国家数据基础设施建设行动计划》意见，政策目标覆盖数据供给、流通、应用设施及互联互通。",
+        "catalyst_source": "https://www.nda.gov.cn/sjj/hdjl/yjzq/yjzqform/list/index_pc.html?code=ff808081-a22a1167-01a2-91ce04d0-5e1f",
+        "catalyst_available_at": "2026-12-20T10:00:00+08:00",
+        "core_industry_codes": [],
+        "strongest_counter": "该文件当前仍处2026年12月20日至26日公开征求意见阶段，并非已落地的采购、订单或企业盈利事实。",
+        "decision_reason": "国家数据基础设施行动计划征求意见与软件、IT服务多日强势形成共振；但政策仍处征求意见阶段，订单、盈利及核心三级行业持续承接尚未验证，D1仅列观察。",
+        "decision_state": "观察",
+        "specific_blocker": "政策尚未形成可核验订单和盈利传导，且三级行业持续承接需后续有效收盘确认。"
+      },
+      "initial_discovery_basis": "CONTINUING_STRUCTURE",
+      "d123_trigger_evidence": {
+        "dimension": "MARKET_STRUCTURE",
+        "direction": "SUPPORT",
+        "impact": "STRUCTURAL",
+        "trade_date": "2026-12-21",
+        "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
+        "finding": "横向通用软件有效样本8只：当日中位+9.626%、相对主板映射样本中位+8.277%、上涨8/8；3日中位+6.895%/广度100.00%，5日中位+8.215%/广度100.00%，量比1.386，高于前一日高点8只、低于前一日低点0只。",
+        "industry_code": "S710402"
+      },
+      "d123_stage": "D1",
+      "d123_trigger_trade_date": "2026-12-21",
+      "d123_decision": "PENDING",
+      "d123_decision_trade_date": null,
+      "surge_followup": null,
+      "last_verified_trade_date": "2026-12-21",
+      "state_history": [
+        {
+          "trade_date": "2026-12-21",
+          "from": null,
+          "to": "观察",
+          "event": "new_observed_trend",
+          "reason": "国家数据基础设施行动计划征求意见与软件、IT服务多日强势形成共振；但政策仍处征求意见阶段，订单、盈利及核心三级行业持续承接尚未验证，D1仅列观察。；横向通用软件有效样本8只：当日中位+9.626%、相对主板映射样本中位+8.277%、上涨8/8；3日中位+6.895%/广度100.00%，5日中位+8.215%/广度100.00%，量比1.386，高于前一日高点8只、低于前一日低点0只。"
         }
       ]
     }
-  ]
+  ],
+  "priority_scores": {
+    "工业自动化与机器人设备景气#2026-12-15": {
+      "factors": {
+        "structure": 78.63636363636364,
+        "relative": 62.95454545454545,
+        "breadth": 79.16499999999999,
+        "price_volume": 49.31818181818181,
+        "industry": 75
+      },
+      "base": 70.06027272727272,
+      "health_penalty": 5,
+      "total": 65.06027272727272
+    },
+    "半导体设备与材料景气线索#2026-12-15": {
+      "factors": {
+        "structure": 95.9090909090909,
+        "relative": 84.77272727272728,
+        "breadth": 80.0,
+        "price_volume": 92.5,
+        "industry": 75
+      },
+      "base": 87.3409090909091,
+      "health_penalty": 0,
+      "total": 87.3409090909091
+    },
+    "锂电池与储能电池需求增长#2026-12-15": {
+      "factors": {
+        "structure": 51.53409090909091,
+        "relative": 22.727272727272727,
+        "breadth": 57.9375,
+        "price_volume": 24.09090909090909,
+        "industry": 87.5
+      },
+      "base": 45.09318181818182,
+      "health_penalty": 5,
+      "total": 40.09318181818182
+    }
+  }
 }
