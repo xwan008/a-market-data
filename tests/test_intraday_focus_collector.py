@@ -460,6 +460,34 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         req.assert_not_called()
         self.assertEqual(result["status"],"not_needed")
 
+    def test_sw2_breadth_deduplicates_and_isolates_missing_or_corrupt_rows(self):
+        at=dt.datetime(2026,12,21,13,17,5,tzinfo=f.p.TZ)
+        def board(code,name):
+            return {"status":"ok","data":dict(board_code=code,name=name,quality="LIVE",
+                    sw_level=2,price=100,volume=350,quote_at=at.isoformat())}
+        board_map={"coverage":{"sw2_requested":3},"related":{
+            "a":board("801737","电池"),"b":board("801737","电池"),"c":board("801731","电机Ⅱ"),
+            "d":{"status":"PROXY_ONLY","data":{"sw_level":1}}}}
+        battery=dict(code="pt01801737",name="电池",stock_type="BK-HY-2",zxj="100",volume="350",zgb="95/97")
+        motor=dict(battery,code="pt01801731",name="电机",zgb="24/26")
+        def parse(rows):
+            return f.board_breadth({"status":"ok","data":(rows,at),"elapsed_ms":30},board_map)
+        valid=parse([battery,motor,dict(motor,code="pt01801055",name="工业金属")])
+        self.assertEqual(set(valid["boards"]),{"801737","801731"})
+        self.assertEqual(valid["boards"]["801731"]["up_ratio"],24/26)
+        for bad in ([],[motor,motor],[dict(motor,stock_type="BK-HY-1")],[dict(motor,name="元件")],
+                    [dict(motor,zgb="0/0")],[dict(motor,zgb="27/26")],[dict(motor,zgb="24")],
+                    [dict(motor,volume="nan")]):
+            result=parse([battery,*bad])
+            self.assertEqual(result["status"],"partial")
+            self.assertEqual(set(result["boards"]),{"801737"})
+            self.assertIn("801731",result["errors"])
+        with patch.object(f.p,"get",side_effect=RuntimeError("HTTP_FAILED:HTTPError:502")):
+            result=f.board_breadth(f.fetch_board_rank(),board_map)
+        self.assertIn("502",result["error"])
+        self.assertEqual(result["boards"],{})
+        self.assertEqual(result["requested"],3)
+
     def test_activity_scope_and_timestamp(self):
         html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>
         <tr><td>涨停</td><td>50</td><td>跌停</td><td>10</td><td>停牌</td><td>10</td></tr></table>

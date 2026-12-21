@@ -298,6 +298,62 @@ class LiveTests(unittest.TestCase):
             second = sample(T+dt.timedelta(minutes=2), code, -1)
             self.assertEqual(live.compare(first, second, {"board_pct": [0]}, [])[0], want)
 
+    def test_sw2_rank_is_auxiliary_for_both_live_reads(self):
+        calls = []
+        def provider(url, *args, **kwargs):
+            if "/rank/pt/getRank?" not in url:
+                return self.source(url, *args, **kwargs)
+            calls.append(url)
+            row = dict(code="pt01801083", stock_type="BK-HY-2", name="元件", zxj="101",
+                       volume=str(self.now.minute * 100), zgb="55/61" if len(calls)==1 else "0/61")
+            return json.dumps({"code": 0, "data": {"rank_list": [row]}}), self.now
+
+        def boards(*args):
+            quote = dict(board_code="801083", name="元件", quality="LIVE", sw_level=2,
+                         quote_at=self.now.isoformat(), received_at=self.now.isoformat(),
+                         price=101, volume=self.now.minute * 100, change_pct_candidate=1)
+            return {"coverage": {"sw2_requested": 1}, "related": {SYM: {"status": "ok", "data": quote}}}
+
+        def assess(req):
+            item = req["evidence"]["board_breadth"]["boards"]["801083"]
+            self.assertEqual(item["up_ratio"], 55/61)
+            self.assertEqual(item["timing"], "INDEX_MATCH_ONLY")
+            self.assertNotIn("up_ratio", req["observations"][SYM]["signals"])
+            return self.assess(req)
+
+        with patch.object(p, "get", side_effect=provider), patch.object(c, "resolve_board_context", side_effect=boards):
+            result = self.execute(assess)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all("board_type=hy2" in url and SYM not in url for url in calls))
+        evidence = result["board_breadth"]
+        self.assertEqual(evidence["status"], "ok")
+        self.assertIsNone(evidence["quote_at"])
+        updated = evidence["boards"]["801083"]
+        self.assertEqual(updated["up_ratio"], 0)
+        self.assertTrue(updated["index_advanced"] and updated["count_changed"])
+        self.assertEqual(updated["refresh"], "VOLUME_ADVANCED")
+        self.assertTrue(updated["comparable"])
+        self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
+
+    def test_rank_clock_and_volume_are_not_counts_timestamps(self):
+        def sample(offset, volume, total=61):
+            at = (T+dt.timedelta(seconds=offset)).isoformat()
+            return {"received_at": at, "boards": {"801083": dict(name="元件", up=55, total=total,
+                    index_quote_at=at, index_match=False, rank_volume=volume)}}
+        initial = sample(0, 100)
+        live.review_board_breadth(initial, None, T)
+        for volume, total, want in [(110,61,"VOLUME_ADVANCED"), (100,61,"NO_VOLUME_ADVANCE"),
+                                    (99,61,"VOLUME_REGRESSED"), (110,62,"NOT_COMPARABLE")]:
+            current = sample(20, volume, total)
+            live.review_board_breadth(current, initial, T+dt.timedelta(seconds=21))
+            item = current["boards"]["801083"]
+            self.assertEqual(item["refresh"], want)
+            self.assertEqual(item["comparable"], want=="VOLUME_ADVANCED")
+            self.assertEqual(item["timing"], "UNCONFIRMED")
+            self.assertFalse(item.get("count_changed"))
+        live.review_board_breadth(initial, None, T+dt.timedelta(seconds=61))
+        self.assertEqual(initial["boards"]["801083"]["timing"], "STALE_REFERENCE")
+
     def test_roster_union_and_no_personal_data_in_archive(self):
         self.positions.return_value = {"symbols": [SYM], "complete": True, "extra": "PRIVATE_FIELD"}
         with patch.object(c, "baseline", return_value={"symbols": [SYM]}) as upstream:

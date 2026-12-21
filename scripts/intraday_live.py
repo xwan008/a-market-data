@@ -200,6 +200,36 @@ def compare(before, after, checks, points):
     return ("REASSESS", changed) if changed else ("CHECKS_STABLE", [])
 
 
+def review_board_breadth(current, previous, at):
+    """Annotate auxiliary evidence only. No rank fields enter threshold checks."""
+    for code, item in current["boards"].items():
+        index_time = stamp(item["index_quote_at"])
+        received = stamp(current["received_at"])
+        item["index_age_seconds"] = round((at - index_time).total_seconds(), 3)
+        if (session(index_time) != session(at) or session(received) != session(at)
+                or not 0 <= item["index_age_seconds"] <= 60 or not 0 <= (at - received).total_seconds() <= 60):
+            item["timing"] = "STALE_REFERENCE"
+        else:
+            item["timing"] = "INDEX_MATCH_ONLY" if item["index_match"] else "UNCONFIRMED"
+        if previous is None:
+            continue
+        item["comparable"] = False
+        prior = previous["boards"].get(code)
+        if not prior or prior["total"] != item["total"] or prior["name"] != item["name"]:
+            item["refresh"] = "NOT_COMPARABLE"
+            continue
+        item["count_changed"] = item["up"] != prior["up"]
+        item["index_advanced"] = index_time > stamp(prior["index_quote_at"])
+        if item["rank_volume"] < prior["rank_volume"]:
+            item["refresh"] = "VOLUME_REGRESSED"
+        elif item["rank_volume"] == prior["rank_volume"]:
+            item["refresh"] = "NO_VOLUME_ADVANCE"
+        else:
+            item["refresh"] = "VOLUME_ADVANCED"
+            item["comparable"] = (item["index_advanced"] and item["timing"] != "STALE_REFERENCE"
+                                  and prior["timing"] != "STALE_REFERENCE")
+
+
 def project(frame):
     """Keep price paths and verified fund windows. Raw series stay in memory for replay."""
     view = deepcopy(frame)
@@ -261,6 +291,8 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE, *, planned_slot=None):
         at = market.now()
         if session(at) != period:
             raise ValueError("SESSION_CHANGED")
+        prior = record["before"]["board_breadth"] if phase == "after" else None
+        review_board_breadth(frame["board_breadth"], prior, at)
         return observations(frame, at)
 
     try:
@@ -272,7 +304,8 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE, *, planned_slot=None):
             output["holdings_error"] = scope[1]["error"]
         output["holdings_source_status"] = record["before"]["holdings_source_status"]
         if not any("quote" in item for item in first.values()):
-            return {**output, "status": "BLOCKED_ORIGINAL", "observations": first}
+            return {**output, "status": "BLOCKED_ORIGINAL", "observations": first,
+                    "board_breadth": record["before"]["board_breadth"]}
         # Do not let the caller mutate the evidence used to check its draft.
         request = {**deepcopy(output), "phase": "before", "observations": deepcopy(first),
                    "confirmed_holdings": list(scope[1].get("data", {}).get("symbols", [])),
@@ -311,6 +344,7 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE, *, planned_slot=None):
                       market_indexes=record["after"]["market_indexes"],
                       market_breadth=record["after"]["market_breadth"],
                       market_activity_candidate=record["after"]["market_activity_candidate"],
+                      board_breadth=record["after"]["board_breadth"],
                       related_boards=record["after"]["related_boards"])
         return output
     finally:

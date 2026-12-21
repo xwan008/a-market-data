@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import statistics
 import threading
+import time
 import urllib.parse
 import urllib.request
 import intraday_market_sources as p
@@ -731,6 +732,7 @@ def parse_tencent_board_quotes(raw,received,wanted,today):
             if min(price,prev,high,low,volume,amount)<=0 or not low<=price<=high or abs((price/prev-1)*100-pct)>.015:
                 continue
             out[code]={"source":"tencent","board_code":code,"name":name,"sw_level":level,
+                       "price":price,"volume":volume,
                        "change_pct_candidate":pct,"quote_at":stamp.isoformat(),"received_at":received.isoformat(),
                        "quality":"LIVE","lookup":"sw2021_parent_index_identity_checked"}
         except (ValueError,TypeError,IndexError,OverflowError):
@@ -775,6 +777,68 @@ def resolve_board_context(rows,formal,today):
     return {"related":related,"status":status,"error":";".join(errors) or None,
             "coverage":{"targets":len(rows),"mapped":len(targets),"sw2_requested":requested[2],
                         "sw2_resolved":resolved[2],"sw1_requested":requested[1],"sw1_resolved":resolved[1]}}
+
+
+def fetch_board_rank():
+    """One public industry list per capture. No roster or constituent requests."""
+    url=("https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank"
+         "?board_type=hy2&sort_type=priceChange&direct=down&offset=0&count=150")
+    def read():
+        raw,received=p.get(url)
+        body=json.loads(raw)
+        rows=(body.get("data") or {}).get("rank_list")
+        if body.get("code")!=0 or not isinstance(rows,list) or not rows:
+            raise ValueError("BOARD_RANK_UNAVAILABLE")
+        return rows,received
+    start=time.monotonic()
+    response=wrapped(read)
+    response["elapsed_ms"]=round((time.monotonic()-start)*1000)
+    return response
+
+
+def board_breadth(response,board):
+    """Keep only matched SW2 aggregates, separate from validated index quotes."""
+    expected=board.get("coverage",{}).get("sw2_requested",0)
+    result={"source":"tencent_hy2","requested":expected,"elapsed_ms":response["elapsed_ms"],
+            "boards":{},"errors":{},"quote_at":None}
+    if response["status"]!="ok":
+        return {**result,"status":"failed","error":response["error"]}
+    rows,received=response["data"]
+    result["received_at"]=received.isoformat()
+    quotes={item["data"]["board_code"]:item["data"] for item in board.get("related",{}).values()
+            if item["status"]=="ok" and item["data"]["sw_level"]==2 and item["data"]["quality"]=="LIVE"}
+    for code,q in quotes.items():
+        matches=[r for r in rows if isinstance(r,dict) and r.get("code")=="pt01"+code]
+        if len(matches)!=1:
+            result["errors"][code]="MISSING" if not matches else "DUPLICATE"
+            continue
+        row=matches[0]
+        if row.get("stock_type")!="BK-HY-2" or board_name(row.get("name"))!=board_name(q["name"]):
+            result["errors"][code]="IDENTITY_MISMATCH"
+            continue
+        match=re.fullmatch(r"([0-9]{1,6})/([0-9]{1,6})",str(row.get("zgb")))
+        if not match:
+            result["errors"][code]="INVALID_ZGB"
+            continue
+        up,total=map(int,match.groups())
+        if not total or up>total:
+            result["errors"][code]="INVALID_ZGB"
+            continue
+        try:
+            price,volume=p.number(row["zxj"]),p.number(row["volume"])
+            if min(price,volume)<=0:
+                raise ValueError
+        except (KeyError,TypeError,ValueError,OverflowError):
+            result["errors"][code]="INVALID_RANK_QUOTE"
+            continue
+        # An agreeing quote is corroboration only. Rank rows have no provider time.
+        result["boards"][code]={"name":q["name"],"up":up,"total":total,"up_ratio":up/total,
+                                "index_quote_at":q["quote_at"],"rank_volume":volume,
+                                "index_match":price==q["price"] and volume==q["volume"]}
+    covered=len(result["boards"])
+    result["status"]=("not_needed" if not expected else "ok" if covered==expected
+                      else "partial" if covered else "unavailable")
+    return result
 
 
 def parse_flow_anchor(x,received,fields,stamp_field,source):
@@ -931,6 +995,7 @@ def gather(start,slot,expected,*,scope,with_history=True):
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         indexes={sym:f.result() for sym,f in idxf.items()}
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
+        rankf=pool.submit(fetch_board_rank) if rows else None
         activity=activityf.result()
         anchors=anchorf.result()
         breadth=breadthf.result()
@@ -956,6 +1021,7 @@ def gather(start,slot,expected,*,scope,with_history=True):
             "same_provider":bool(hist and live and hist.get("provider")==live.get("source")),
             "merge_allowed":False,"reason":"Completed-session and intraday semantics separate; live cumulative semantics not yet verified"}
     board_data=board.get("data",{})
+    participation=board_breadth(rankf.result(),board_data) if rankf else {"status":"not_needed","boards":{}}
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
     # Keep the market baseline unchanged. Only a trailing per-stock gap can
     # qualify, with independent, dated full-session suspension evidence.
@@ -984,7 +1050,7 @@ def gather(start,slot,expected,*,scope,with_history=True):
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
             "market_activity_candidate":activity,"board_source_status":board_data.get("status","failed"),
-            "board_coverage":board_data.get("coverage",{}),
+            "board_coverage":board_data.get("coverage",{}),"board_breadth":participation,
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
             "board_source_error":board.get("error") or board_data.get("error"),
