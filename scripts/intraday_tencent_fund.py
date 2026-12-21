@@ -199,31 +199,43 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
     if not out["anchor_matches"]:
         out["reason"]="ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER"
         return out
+    # Do not use the latest candidate minute as a window endpoint.
+    stable=(clock(end)-dt.timedelta(minutes=1)).strftime("%H%M")
+
+    def window(length):
+        start=(clock(stable)-dt.timedelta(minutes=length)).strftime("%H%M")
+        seq=[(clock(start)+dt.timedelta(minutes=i)).strftime("%H%M") for i in range(length+1)]
+        if not same(start,stable) or not all(x in mp and x in fp for x in seq):
+            return None
+        if any((a,b) in bad or amount(a,b)<=0 for a,b in zip(seq,seq[1:])):
+            return None
+        total=amount(start,stable)
+        delta=diff(start,stable)
+        if total<=0 or any(abs(v)>total*1.05 for v in delta.values()):
+            return None
+        return {"net_cny_candidate":delta,"turnover_cny":total,
+            "main_net_pct_candidate":100*delta["main_net"]/total,"start":fp[start]["time"],"end":fp[stable]["time"]}
+
     if insufficient:
         out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
-        return context_quality.opening_cumulative(slot,minute,flow,anchor,extra+2,out,provider="tencent")
+        out=context_quality.opening_cumulative(slot,minute,flow,anchor,extra+2,out,provider="tencent")
+        if out["status"]==context_quality.CUMULATIVE_ONLY:
+            # Research only. Formal coverage continues to use windows.
+            candidate=window(5)
+            if candidate:
+                out["research_5m_candidate"]=candidate
+        return out
     out["reason"]=None
     # This is lower than LIVE_CROSSCHECKED_CANDIDATE: the anchor has no
     # provider timestamp, and the most recent completed minute can be revised.
     out["status"]="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
     out["anchor_endpoint_asof"]=fp[end]["time"]
-    # Do not use the latest candidate minute as a window endpoint.
-    stable=(clock(end)-dt.timedelta(minutes=1)).strftime("%H%M")
     if stable not in fp or stable not in mp or not same(stable,end):
         return out
     out["asof"]=fp[stable]["time"]
     out["latest_minute_excluded_from_windows"]=fp[end]["time"]
     for length in (5,15):
-        start=(clock(stable)-dt.timedelta(minutes=length)).strftime("%H%M")
-        seq=[(clock(start)+dt.timedelta(minutes=i)).strftime("%H%M") for i in range(length+1)]
-        if not same(start,stable) or not all(x in mp and x in fp for x in seq):
-            continue
-        if any((a,b) in bad or amount(a,b)<=0 for a,b in zip(seq,seq[1:])):
-            continue
-        total=amount(start,stable)
-        delta=diff(start,stable)
-        if total<=0 or any(abs(v)>total*1.05 for v in delta.values()):
-            continue
-        out["windows"][str(length)]={"net_cny_candidate":delta,"turnover_cny":total,
-            "main_net_pct_candidate":100*delta["main_net"]/total,"start":fp[start]["time"],"end":fp[stable]["time"]}
+        candidate=window(length)
+        if candidate:
+            out["windows"][str(length)]=candidate
     return out

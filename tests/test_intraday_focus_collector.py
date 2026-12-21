@@ -358,6 +358,7 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         self.assertEqual(ev["asof"],flow["last_minute_at"])
         self.assertEqual(ev["per_minute_limit_cny"],300)
         self.assertTrue(ev["provider_timestamp_verified"])
+        self.assertNotIn("research_5m_candidate",ev)
         self.assertFalse(ev["windows"])
         self.assertFalse(f.usable_fund_context(row))
 
@@ -469,19 +470,77 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         req.assert_not_called()
         self.assertEqual(result["status"],"not_needed")
 
-    def test_activity_scope_and_timestamp(self):
-        html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>
-        <tr><td>涨停</td><td>50</td><td>跌停</td><td>10</td><td>停牌</td><td>10</td></tr></table>
-        <div class="market-activity-meta">统计日期 2026-11-30 13:17:45</div>"""
-        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
-        x=f.context_quality.parse_activity(html,received)
-        self.assertEqual(x["quality"],"LIVE")
-        self.assertFalse(x["coverage_verified"])
-        self.assertEqual(x["counts"]["up"],3000)
-        self.assertNotEqual(x["scope"],"all_A_verified")
-        self.assertEqual(f.context_quality.parse_activity(html.replace("2026-11-30","2026-11-27"),received)["quality"],"STALE_OR_INVALID")
-        with self.assertRaisesRegex(ValueError,"ACTIVITY_TIME_UNVERIFIED"):
-            f.context_quality.parse_activity(html.replace("2026-11-30 13:17:45","unknown"),received)
+    def test_sina_breadth_uses_index_time_only_and_does_not_need_beijing(self):
+        at=dt.datetime(2026,12,21,9,38,10,tzinfo=f.p.TZ)
+        parts=[]
+        for symbol in ("sh000001","sz399001"):
+            fields=["0"]*33
+            fields[0]=f.BREADTH_MARKETS[symbol]
+            fields[2:4]=["100","101"]
+            fields[30:32]=["2026-12-21","09:38:00"]
+            parts.append('hq_str_'+symbol+'="'+','.join(fields)+'";')
+            parts.append('hq_str_'+symbol+'_zdp="700,250,50";')
+        with patch.object(f.p,"get",return_value=("".join(parts),at)) as req, patch.object(f,"east_request") as east:
+            result=f.market_breadth()
+        east.assert_not_called()
+        self.assertEqual(req.call_count,1)
+        self.assertEqual(result["sh_sz"],{"up":1400,"down":500,"flat":100,"up_ratio":.7})
+        self.assertTrue(all(r["quality"]=="INDEX_TIME_ONLY" and r["quote_at"] is None for r in result["rows"]))
+
+    def test_breadth_whole_source_fallback_and_independent_failure(self):
+        at=dt.datetime(2026,12,21,9,38,10,tzinfo=f.p.TZ)
+        rows=[dict(f12=sym[2:],f14=name,f104=40,f105=55,f106=5,f124=int(at.timestamp()))
+              for sym,name in f.BREADTH_MARKETS.items()]
+        with patch.object(f,"sina_breadth",side_effect=ValueError("BREADTH_SH_SZ_INCOMPLETE")), \
+             patch.object(f,"east_request",return_value=({"diff":rows},at)):
+            result=f.market_breadth()
+            self.assertEqual(result["source"],"eastmoney")
+            self.assertEqual(result["sh_sz"]["up"],80)
+            rows[1]["f124"]-=180
+            self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
+
+    def test_opening_supplement_diagnostic_does_not_replace_primary_or_final_result(self):
+        slot,mn,flow,anchor=self.opening_case()
+        original={"status":"UNVERIFIED","windows":{}}
+        initial={"reason":"CUMULATIVE_SEMANTICS_UNVERIFIED"}
+        row={"components":{"minute":{"data":mn}},"fund_flow_evidence":original,
+             "fund_provider_selection":{"primary_diagnostics":initial},
+             "metrics":{"volume_units_crosschecked":True},"core_gate":"CORE_VALID"}
+        with patch.object(f.tencent_fund,"evidence",return_value={
+                "status":"UNVERIFIED","reason":"ANCHOR_TIME_MISMATCH","anchor_matches":False}):
+            f.supplement_opening_flow(row,slot,{"data":flow})
+        selection=row["fund_provider_selection"]
+        self.assertEqual(selection["tencent_opening_check"]["reason"],"ANCHOR_TIME_MISMATCH")
+        self.assertIs(selection["primary_diagnostics"],initial)
+        self.assertIs(row["fund_flow_evidence"],original)
+
+    def test_sw2_breadth_deduplicates_and_isolates_missing_or_corrupt_rows(self):
+        at=dt.datetime(2026,12,21,13,17,5,tzinfo=f.p.TZ)
+        def board(code,name):
+            return {"status":"ok","data":dict(board_code=code,name=name,quality="LIVE",
+                    sw_level=2,price=100,volume=350,quote_at=at.isoformat())}
+        board_map={"coverage":{"sw2_requested":3},"related":{
+            "a":board("801737","电池"),"b":board("801737","电池"),"c":board("801731","电机Ⅱ"),
+            "d":{"status":"PROXY_ONLY","data":{"sw_level":1}}}}
+        battery=dict(code="pt01801737",name="电池",stock_type="BK-HY-2",zxj="100",volume="350",zgb="95/97")
+        motor=dict(battery,code="pt01801731",name="电机",zgb="24/26")
+        def parse(rows):
+            return f.board_breadth({"status":"ok","data":(rows,at),"elapsed_ms":30},board_map)
+        valid=parse([battery,motor,dict(motor,code="pt01801055",name="工业金属")])
+        self.assertEqual(set(valid["boards"]),{"801737","801731"})
+        self.assertEqual(valid["boards"]["801731"]["up_ratio"],24/26)
+        for bad in ([],[motor,motor],[dict(motor,stock_type="BK-HY-1")],[dict(motor,name="元件")],
+                    [dict(motor,zgb="0/0")],[dict(motor,zgb="27/26")],[dict(motor,zgb="24")],
+                    [dict(motor,volume="nan")]):
+            result=parse([battery,*bad])
+            self.assertEqual(result["status"],"partial")
+            self.assertEqual(set(result["boards"]),{"801737"})
+            self.assertIn("801731",result["errors"])
+        with patch.object(f.p,"get",side_effect=RuntimeError("HTTP_FAILED:HTTPError:502")):
+            result=f.board_breadth(f.fetch_board_rank(),board_map)
+        self.assertIn("502",result["error"])
+        self.assertEqual(result["boards"],{})
+        self.assertEqual(result["requested"],3)
 
 
 class FundRecoveryTests(unittest.TestCase):

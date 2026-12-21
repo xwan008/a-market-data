@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import statistics
 import threading
+import time
 import urllib.parse
 import urllib.request
 import intraday_market_sources as p
@@ -447,7 +448,45 @@ def stock_gate(row,expected,sym=None,sessions=(),events=()):
             return "DAILY_UNAVAILABLE"
     return "CORE_VALID"
 
-def market_breadth():
+BREADTH_MARKETS={"sh000001":"上证指数","sz399001":"深证成指","bj899050":"北证50"}
+
+def breadth_result(source,received,rows):
+    # The two providers count different universes. Never fill a gap across providers.
+    by_code={r["code"]:r for r in rows}
+    if not {"000001","399001"} <= by_code.keys():
+        raise ValueError("BREADTH_SH_SZ_INCOMPLETE")
+    totals={k:sum(by_code[code][k] for code in ("000001","399001")) for k in ("up","down","flat")}
+    totals["up_ratio"]=totals["up"]/sum(totals.values())
+    return {"source":source,"scope":"provider_index_market_counts_not_all_A_verified",
+            "received_at":received.isoformat(),"rows":rows,"sh_sz":totals}
+
+def sina_breadth():
+    symbols=list(BREADTH_MARKETS)
+    query=",".join(symbols+[sym+"_zdp" for sym in symbols])
+    text,received=p.get("https://hq.sinajs.cn/list="+query,"gb18030","https://finance.sina.com.cn/")
+    rows=[]
+    for sym,name in BREADTH_MARKETS.items():
+        try:
+            index=p.parse_sina(text,sym)
+            stamp=dt.datetime.fromisoformat(index["quote_at"])
+            if index["name"]!=name or p.classify(stamp,received)!="LIVE":
+                raise ValueError("BREADTH_INDEX_INVALID")
+            counts=re.findall(r'hq_str_'+sym+r'_zdp="([^"]*)"',text)
+            if len(counts)!=1 or not re.fullmatch(r"[0-9]+,[0-9]+,[0-9]+",counts[0]):
+                raise ValueError("BREADTH_COUNTS_INVALID")
+            up,down,flat=map(int,counts[0].split(","))
+            if up+down+flat==0:
+                raise ValueError("BREADTH_EMPTY")
+        except ValueError:
+            if sym=="bj899050":
+                continue
+            raise
+        # _zdp carries no timestamp. The co-fetched index cannot date the counts.
+        rows.append({"code":sym[2:],"name":name,"up":up,"down":down,"flat":flat,
+                     "quote_at":None,"index_quote_at":index["quote_at"],"quality":"INDEX_TIME_ONLY"})
+    return breadth_result("sina",received,rows)
+
+def east_breadth():
     d,received=east_request("ulist.np/get",{"secids":"1.000001,0.399001,0.899050","fltt":2,"fields":"f12,f14,f104,f105,f106,f124"})
     rows=d.get("diff")
     if isinstance(rows,dict):
@@ -455,18 +494,31 @@ def market_breadth():
     if not isinstance(rows,list) or not rows:
         raise ValueError("BREADTH_SCHEMA")
     out=[]
-    for row in rows:
-        if not all(type(row.get(k)) is int and row[k]>=0 for k in ("f104","f105","f106")):
+    for sym,name in BREADTH_MARKETS.items():
+        matches=[r for r in rows if isinstance(r,dict) and r.get("f12")==sym[2:]]
+        if len(matches)!=1 or matches[0].get("f14")!=name:
+            continue
+        row=matches[0]
+        counts=[row.get(k) for k in ("f104","f105","f106")]
+        if not all(type(v) is int and v>=0 for v in counts) or not sum(counts):
             continue
         try:
             ts=provider_stamp(row.get("f124"))
         except (ValueError,TypeError,OverflowError,OSError):
-            ts=None
-        out.append({"code":row.get("f12"),"name":row.get("f14"),"up":row["f104"],"down":row["f105"],"flat":row["f106"],
-                    "quote_at":ts.isoformat() if ts else None,"quality":p.classify(ts,received) if ts else "TIME_UNVERIFIED"})
-    if not out:
-        raise ValueError("BREADTH_EMPTY")
-    return {"source":"eastmoney","scope":"provider_index_market_counts_not_all_A_verified","received_at":received.isoformat(),"rows":out}
+            continue
+        if p.classify(ts,received)=="LIVE":
+            out.append({"code":sym[2:],"name":name,"up":counts[0],"down":counts[1],"flat":counts[2],
+                        "quote_at":ts.isoformat(),"quality":"LIVE"})
+    return breadth_result("eastmoney",received,out)
+
+def market_breadth():
+    primary=wrapped(sina_breadth)
+    if primary["status"]=="ok":
+        return primary["data"]
+    fallback=wrapped(east_breadth)
+    if fallback["status"]!="ok":
+        raise ValueError(f"sina:{primary['error']};eastmoney:{fallback['error']}")
+    return {**fallback["data"],"fallback_reason":primary["error"]}
 
 # SW2021 classification codes mapped to index identities. Every requested
 # quote must pass the current code, name, level, time and turnover checks.
@@ -684,6 +736,7 @@ def parse_tencent_board_quotes(raw,received,wanted,today):
             if min(price,prev,high,low,volume,amount)<=0 or not low<=price<=high or abs((price/prev-1)*100-pct)>.015:
                 continue
             out[code]={"source":"tencent","board_code":code,"name":name,"sw_level":level,
+                       "price":price,"volume":volume,
                        "change_pct_candidate":pct,"quote_at":stamp.isoformat(),"received_at":received.isoformat(),
                        "quality":"LIVE","lookup":"sw2021_parent_index_identity_checked"}
         except (ValueError,TypeError,IndexError,OverflowError):
@@ -728,6 +781,68 @@ def resolve_board_context(rows,formal,today):
     return {"related":related,"status":status,"error":";".join(errors) or None,
             "coverage":{"targets":len(rows),"mapped":len(targets),"sw2_requested":requested[2],
                         "sw2_resolved":resolved[2],"sw1_requested":requested[1],"sw1_resolved":resolved[1]}}
+
+
+def fetch_board_rank():
+    """One public industry list per capture. No roster or constituent requests."""
+    url=("https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank"
+         "?board_type=hy2&sort_type=priceChange&direct=down&offset=0&count=150")
+    def read():
+        raw,received=p.get(url)
+        body=json.loads(raw)
+        rows=(body.get("data") or {}).get("rank_list")
+        if body.get("code")!=0 or not isinstance(rows,list) or not rows:
+            raise ValueError("BOARD_RANK_UNAVAILABLE")
+        return rows,received
+    start=time.monotonic()
+    response=wrapped(read)
+    response["elapsed_ms"]=round((time.monotonic()-start)*1000)
+    return response
+
+
+def board_breadth(response,board):
+    """Keep only matched SW2 aggregates, separate from validated index quotes."""
+    expected=board.get("coverage",{}).get("sw2_requested",0)
+    result={"source":"tencent_hy2","requested":expected,"elapsed_ms":response["elapsed_ms"],
+            "boards":{},"errors":{},"quote_at":None}
+    if response["status"]!="ok":
+        return {**result,"status":"failed","error":response["error"]}
+    rows,received=response["data"]
+    result["received_at"]=received.isoformat()
+    quotes={item["data"]["board_code"]:item["data"] for item in board.get("related",{}).values()
+            if item["status"]=="ok" and item["data"]["sw_level"]==2 and item["data"]["quality"]=="LIVE"}
+    for code,q in quotes.items():
+        matches=[r for r in rows if isinstance(r,dict) and r.get("code")=="pt01"+code]
+        if len(matches)!=1:
+            result["errors"][code]="MISSING" if not matches else "DUPLICATE"
+            continue
+        row=matches[0]
+        if row.get("stock_type")!="BK-HY-2" or board_name(row.get("name"))!=board_name(q["name"]):
+            result["errors"][code]="IDENTITY_MISMATCH"
+            continue
+        match=re.fullmatch(r"([0-9]{1,6})/([0-9]{1,6})",str(row.get("zgb")))
+        if not match:
+            result["errors"][code]="INVALID_ZGB"
+            continue
+        up,total=map(int,match.groups())
+        if not total or up>total:
+            result["errors"][code]="INVALID_ZGB"
+            continue
+        try:
+            price,volume=p.number(row["zxj"]),p.number(row["volume"])
+            if min(price,volume)<=0:
+                raise ValueError
+        except (KeyError,TypeError,ValueError,OverflowError):
+            result["errors"][code]="INVALID_RANK_QUOTE"
+            continue
+        # An agreeing quote is corroboration only. Rank rows have no provider time.
+        result["boards"][code]={"name":q["name"],"up":up,"total":total,"up_ratio":up/total,
+                                "index_quote_at":q["quote_at"],"rank_volume":volume,
+                                "index_match":price==q["price"] and volume==q["volume"]}
+    covered=len(result["boards"])
+    result["status"]=("not_needed" if not expected else "ok" if covered==expected
+                      else "partial" if covered else "unavailable")
+    return result
 
 
 def parse_flow_anchor(x,received,fields,stamp_field,source):
@@ -844,7 +959,14 @@ def supplement_opening_flow(row,slot,primary):
         return
     flow=primary["data"]
     result=wrapped(lambda:tencent_fund.evidence(minute,flow,units,data(cs,"tencent_quote"),slot=slot))
-    if result.get("data",{}).get("status")!=context_quality.CUMULATIVE_ONLY:
+    # Keep the outcome of the second check distinct from the primary diagnostic.
+    # Do not publish rejected raw points or reinterpret them as a time window.
+    check=result.get("data",{})
+    row["fund_provider_selection"]["tencent_opening_check"]={
+        "status":check.get("status","UNVERIFIED"),
+        "reason":check.get("reason") if check else "CHECK_FAILED",
+        "anchor_matches":check.get("anchor_matches",False)}
+    if check.get("status")!=context_quality.CUMULATIVE_ONLY:
         return
     # Restore the whole source together, never pair Tencent points with an Eastmoney anchor.
     cs["fund_flow"]=primary
@@ -883,7 +1005,6 @@ def main():
         bf=pool.submit(wrapped,lambda:baseline(expected))
         hf=pool.submit(wrapped,holdings)
         breadthf=pool.submit(wrapped,market_breadth)
-        activityf=pool.submit(wrapped,context_quality.market_activity)
         idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
         b=bf.result(); h=hf.result()
         public=set(b.get("data",{}).get("symbols",[]))
@@ -900,7 +1021,7 @@ def main():
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         indexes={sym:f.result() for sym,f in idxf.items()}
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
-        activity=activityf.result()
+        rankf=pool.submit(fetch_board_rank) if rows else None
         anchors=anchorf.result()
         breadth=breadthf.result()
         board=boardf.result()
@@ -931,6 +1052,7 @@ def main():
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
+    participation=board_breadth(rankf.result(),board_data) if rankf else {"status":"not_needed","boards":{}}
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
     # Keep the market baseline unchanged. Only a trailing per-stock gap can
     # qualify, with independent, dated full-session suspension evidence.
@@ -962,7 +1084,7 @@ def main():
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
-            "market_activity_candidate":activity,"board_source_status":board_data.get("status","failed"),
+            "board_breadth":participation,"board_source_status":board_data.get("status","failed"),
             "board_coverage":board_data.get("coverage",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),
@@ -975,7 +1097,7 @@ def main():
     assert json.loads(text)==result
     Path("focus_formal_public.json").write_text(text,encoding="utf-8")
     assert json.loads(Path("focus_formal_public.json").read_text())==result
-    print("FOCUS_FORMAL_SUMMARY "+json.dumps({k:v for k,v in result.items() if k not in ("stocks","market_indexes","market_breadth","related_boards")},ensure_ascii=False))
+    print("FOCUS_FORMAL_SUMMARY "+json.dumps({k:v for k,v in result.items() if k not in ("stocks","market_indexes","market_breadth","board_breadth","related_boards")},ensure_ascii=False))
     print("FOCUS_FORMAL_COMPONENTS "+json.dumps({"stock_count":len(rows),"stock_components":{s:summary(r) for s,r in rows.items()},"indexes":{s:{"status":r["status"],"quality":r.get("data",{}).get("quality")} for s,r in indexes.items()},"board_status":{s:r["status"] for s,r in related.items()}},ensure_ascii=False))
 
 if __name__=="__main__":
