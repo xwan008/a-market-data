@@ -124,7 +124,7 @@ def baseline(expected):
     provenance=f.get("fresh_mainline_provenance")
     if not isinstance(provenance,dict) or provenance.get("industry_handoff_sha")!=sector_sha:
         raise ValueError("BASELINE_BUY_UPSTREAM_VERSION_MISMATCH")
-    # Formal identity and provenance only; prediction is not a monitoring input.
+    # Formal identity and provenance only.
     return {**source,"scope_status":"TOP1_AVAILABLE" if rows else "NO_TOP1",
             "run_id":h["source_run_id"],"buy_handoff_blob_sha":h_sha,"formal_result_blob_sha":formal_sha,
             "symbols":[symbol(x["code"]) for x in rows],

@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import patch
 
 from scripts import trend_buy_publication as pub
-from scripts.trend_buy_price_prediction import predict
 
 
 def git(cwd, *args):
@@ -111,14 +110,3 @@ class PublicationTests(unittest.TestCase):
             pub.publish_pair(self.job)
         self.assertEqual(self.window.call_count, 3)
         self.assertEqual((self.remote / pub.FORMAL).read_text(), "prior")
-
-
-class PredictionTests(unittest.TestCase):
-    def test_exact_published_float_on_both_python_versions(self):
-        features = [7.488256424426631, 7.875762617859117, 0.1788708052427294,
-                    -0.25527505350798396, 0.8153846153846149, 0.9838239193847781,
-                    1.2065765049058605, 0.7722089631397501, 0.38239193847785774,
-                    0.8130469371519483, 0.06924348145427837, 1, -1.058, 1.1014459874537612]
-        result = predict("603920", "2026-12-16", 38.9, 2.6935714285714285, features)
-        self.assertEqual(result["center_atr"], -0.24389956879809693)
-        self.assertEqual(result["prediction_zone"], [37.23294980433027, 39.25312837575884])

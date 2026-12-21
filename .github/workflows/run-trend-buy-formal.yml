@@ -93,7 +93,7 @@ jobs:
             --admission research/trend_buy_candidates/latest.json \
             --structure-output /tmp/mainline-scoped-structure.json \
             --output /tmp/mainline-fresh-research.json
-      - name: Verify locked TOP1, predict prices and finalize cross-industry priority
+      - name: Verify locked TOP1 eligibility and finalize cross-industry priority
         if: steps.admission.outputs.should_run == 'true'
         run: |
           python scripts/run_model_top1_formal.py \
@@ -127,7 +127,7 @@ jobs:
           assert res['production_eligible'] and res['selection_policy']==POLICY
           res['fresh_mainline_provenance']={
               'source_trade_date':res['trade_date'],
-              'run':'frozen_top5_locked_model_top1_unified_prediction',
+              'run':'frozen_top5_locked_model_top1_priority',
               'old_formal_or_replay_used_as_input':False,
               'github_actions_run_id':os.environ['GITHUB_RUN_ID'],
               'technical_rebuilt_at':technical['generated_at']}

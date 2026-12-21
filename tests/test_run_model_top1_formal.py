@@ -110,7 +110,7 @@ class FormalTop1Tests(unittest.TestCase):
         del cell["frozen_fund_ref"]
         base = copy.deepcopy(self.evidence)
         def rejected(evidence, pattern):
-            with patch.object(formal.model, "price_only_decision") as evaluate:
+            with patch.object(formal.model, "evaluate_eligibility") as evaluate:
                 with self.assertRaisesRegex(ValueError, pattern):
                     formal.generate(f.raw,f.research,f.structure,evidence,"synthetic-run")
                 evaluate.assert_not_called()
@@ -135,9 +135,8 @@ class FormalTop1Tests(unittest.TestCase):
         base["top1_selection"]["source_blob"] = formal.model.git_blob_sha(f.raw)
         rejected(base, "FUND_SNAPSHOT_REQUIRED")
 
-    def test_price_only_top1_and_roster_retained(self):
-        self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
-        with patch.object(formal.model,"price_only_decision",wraps=formal.model.price_only_decision) as evaluate:
+    def test_top1_eligibility_and_roster_retained(self):
+        with patch.object(formal.model,"evaluate_eligibility",wraps=formal.model.evaluate_eligibility) as evaluate:
             result=self.run_formal()
         evaluate.assert_called_once()
         self.assertEqual(evaluate.call_args.args[0]["code"],"601328")
@@ -155,7 +154,11 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual([x["code"] for x in h["items"]],["601328"])
         self.assertEqual(h["selection_policy"],formal.POLICY)
         self.assertEqual(h["schema_version"],"trend_buy_handoff_v3")
-        self.assertEqual(h["items"][0]["prediction"]["prediction_status"],"AVAILABLE")
+        fields = {"code", "company_name", "industry_code", "industry_name", "trend_name",
+                  "market_state", "trend_state", "current_price", "trend_phase", "transmission",
+                  "research_falsifier", "selection_reason", "strongest_counter", "falsifier"}
+        self.assertEqual(set(result["top1_decisions"][0]["candidate"]), fields)
+        self.assertEqual(set(h["items"][0]), fields | {"rank", "trade_date"})
         self.assertNotIn("entry_zone",h["items"][0])
         self.assertNotIn("status",h["items"][0])
 
@@ -199,7 +202,7 @@ class FormalTop1Tests(unittest.TestCase):
         f.research["selected_company_count"]=0
         self.evidence["reviews"]=[]
         bind()
-        with patch.object(formal.model,"price_only_decision") as evaluate:
+        with patch.object(formal.model,"evaluate_eligibility") as evaluate:
             result=self.run_formal()
         evaluate.assert_not_called()
         self.assertEqual(handoff.project(result,"synthetic-sha")["items"],[])
@@ -208,14 +211,14 @@ class FormalTop1Tests(unittest.TestCase):
         del self.f.admission["fund_flow"]
         self.f.raw=json.dumps(self.f.admission).encode()
         self.f.selections["source_blob"]=formal.model.git_blob_sha(self.f.raw)
-        with patch.object(formal.model,"price_only_decision") as evaluate:
+        with patch.object(formal.model,"evaluate_eligibility") as evaluate:
             with self.assertRaisesRegex(ValueError,"FUND_SNAPSHOT_REQUIRED"):
                 self.run_formal()
             evaluate.assert_not_called()
 
     def test_abstention_empty_handoff(self):
         self.f.pick.update(status="INCOMPLETE",top1_code=None)
-        with patch.object(formal.model,"price_only_decision") as evaluate:
+        with patch.object(formal.model,"evaluate_eligibility") as evaluate:
             result=self.run_formal()
         evaluate.assert_not_called()
         self.assertEqual(result["coverage"]["judged"],0)
@@ -232,13 +235,6 @@ class FormalTop1Tests(unittest.TestCase):
                 self.assertEqual(result["summary"][status],1)
                 company.clear()
                 company.update(original)
-
-    def test_missing_prediction_does_not_block_monitoring(self):
-        result=self.run_formal()
-        item=handoff.project(result,"synthetic-sha")["items"][0]
-        self.assertEqual(item["code"],"601328")
-        self.assertEqual(item["prediction"]["prediction_status"],"UNAVAILABLE")
-        self.assertIsNone(item["prediction"]["prediction_zone"])
 
     def test_reject_inconsistent_top1_handoff(self):
         result=self.run_formal()
@@ -258,8 +254,7 @@ class FormalTop1Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"invalid_selection_policy"):
                     handoff.project(result,"synthetic-sha")
 
-    def test_producer_rejects_invalid_prediction_and_identity(self):
-        self.f.structure["prediction_inputs"]={"601328":{"code":"601328","as_of_date":self.f.day,"close":9,"atr":.3,"features":[0]*14,"market_source_blob":"a"*40,"history_source_blob":"b"*40}}
+    def test_producer_rejects_invalid_fields_and_identity(self):
         result=self.run_formal()
         published=handoff.project(result,"synthetic-sha")
         mutations=[
@@ -267,9 +262,6 @@ class FormalTop1Tests(unittest.TestCase):
             lambda x:x.update(market_state="候选趋势"),
             lambda x:x.update(code="invalid"),
             lambda x:x.update(entry_zone=[9,10]),
-            lambda x:x["prediction"].update(prediction_zone=[8,9]),
-            lambda x:x["prediction"].update(model_source_blob="bad"),
-            lambda x:x["prediction"].update(not_buy_order=False),
         ]
         for mutate in mutations:
             with self.subTest(mutation=mutate):
@@ -277,6 +269,14 @@ class FormalTop1Tests(unittest.TestCase):
                 mutate(tampered["items"][0])
                 with self.assertRaises(ValueError):
                     handoff.validate_items(tampered)
+
+    def test_ineligible_locked_candidate_cannot_republish_extra_fields(self):
+        self.f.research["companies"][1]["filter_passed"]=False
+        result=self.run_formal()
+        self.assertEqual(result["eligible"],[])
+        result["top1_decisions"][0]["candidate"]["extra"]=True
+        with self.assertRaisesRegex(ValueError,"invalid_formal_candidate_fields"):
+            handoff.project(result,"synthetic-sha",for_publication=True)
 
     def test_unexpected_formal_result_field_rejected(self):
         result=self.run_formal()
@@ -317,7 +317,7 @@ class FormalTop1Tests(unittest.TestCase):
                 pattern = "INVALID_REVIEW_SOURCE:" + code + ":B:0:" + reason
                 with self.assertRaisesRegex(ValueError, pattern):
                     formal.validate_review_records(self.evidence, f.day, f.codes)
-                with patch.object(formal.model, "price_only_decision") as evaluate:
+                with patch.object(formal.model, "evaluate_eligibility") as evaluate:
                     with self.assertRaisesRegex(ValueError, pattern):
                         self.run_formal()
                     evaluate.assert_not_called()
@@ -341,42 +341,6 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(self.evidence, before)
 
 
-class PricePredictionTests(unittest.TestCase):
-    def test_invalid_price_and_features_are_unavailable(self):
-        from scripts import trend_buy_price_prediction as prediction
-        for features in (None, [], [0]*13, [0]*13+[float("nan")], [0]*13+[True]):
-            result = prediction.predict("600000", "2026-12-04", 10, .3, features)
-            self.assertEqual(result["prediction_status"], "UNAVAILABLE")
-            self.assertIsNone(result["prediction_zone"])
-        self.assertIsNone(prediction.predict("600000", "2026-12-04", 10, 0, [0]*14)["prediction_zone"])
-        for code, day in (("bad", "2026-12-04"), ("600000", "2026-13-99")):
-            with self.assertRaises(ValueError):
-                prediction.predict(code, day, 10, .3, [0]*14)
-
-    def test_completed_day_features_and_source_gates(self):
-        from datetime import date, timedelta
-        from scripts import trend_buy_price_prediction as prediction
-        bars = [dict(date=(date(2026,11,1)+timedelta(days=i)).isoformat(),
-                     open=10+i*.1, high=10.3+i*.1, low=9.8+i*.1,
-                     close=10.1+i*.1, volume=1000) for i in range(21)]
-        day, close = bars[-1]["date"], bars[-1]["close"]
-        result = prediction.stock_features(bars, day, close)
-        self.assertAlmostEqual(result["atr"], .5)
-        self.assertEqual(len(result["features"]), 12)
-        for bad in (bars[:-1], bars+[dict(bars[-1], date="2099-01-01")],
-                    bars[:-1]+[dict(bars[-1], volume=0)],
-                    bars[:-1]+[dict(bars[-1], low=close+1)]):
-            self.assertIsNone(prediction.stock_features(bad, day, close))
-        self.assertIsNone(prediction.stock_features(bars, day, close+1))
-        market = dict(trade_date=day, benchmark_scope="VALID_QUOTED_MAPPED_MAIN_BOARD_STOCKS",
-                      scan_scope="MAPPED_SW_LEVEL3_ONLY", industry_count=2,
-                      market_median_return_1d_pct=.5,
-                      sectors=[dict(id="a", median_1d_pct=-1), dict(id="b", median_1d_pct=2)])
-        self.assertEqual(prediction.market_features(market, day), [.5, 1.5])
-        self.assertIsNone(prediction.market_features(market, "2099-01-01"))
-        self.assertIsNone(prediction.market_features(dict(market, industry_count=3), day))
-
-
 class PriorityTests(unittest.TestCase):
     def setUp(self):
         from trend_buy_priority_fixture import add_priority
@@ -390,8 +354,7 @@ class PriorityTests(unittest.TestCase):
     def project(self, eligible=None):
         return formal.model.project_priority(self.evidence, self.eligible if eligible is None else eligible)
 
-    def test_scope_and_missing_prediction(self):
-        self.eligible[0]["prediction"] = {"prediction_status": "UNAVAILABLE"}
+    def test_priority_scope_and_order(self):
         before = copy.deepcopy(self.evidence)
         self.assertIsNone(self.project([]))
         self.assertIsNone(self.project(self.eligible[:1]))
@@ -416,7 +379,7 @@ class PriorityTests(unittest.TestCase):
 
     def test_invalid_payloads(self):
         for change in ({"tier": True}, {"tier": None}, {"tier": 5}, {"watch_only": True},
-                       {"watch_only": 1}, {"code": "000003"}, {"risk": " "}, {"prediction": 1}):
+                       {"watch_only": 1}, {"code": "000003"}, {"risk": " "}, {"unexpected": 1}):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "PRIORITY"):
                 evidence = copy.deepcopy(self.evidence)
                 evidence["priority_assessment"]["items"][0].update(change)

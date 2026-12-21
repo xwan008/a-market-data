@@ -1,4 +1,4 @@
-"""Sole production adapter: locked TOP1, one price prediction and cross-industry priority, no trade plan."""
+"""Sole production adapter: locked TOP1 eligibility and cross-industry priority, no trade plan."""
 from __future__ import annotations
 import argparse
 import json

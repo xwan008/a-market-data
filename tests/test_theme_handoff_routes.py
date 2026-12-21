@@ -274,10 +274,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
                  "industry_name": "种子", "trend_name": "测试方向", "market_state": "趋势确认",
                  "trend_state": "T1", "current_price": 10.0, "trend_phase": "INITIATING",
                  "transmission": "SUPPORTED", "research_falsifier": "结构失效",
-                 "selection_reason": "合成选择", "strongest_counter": "合成反证", "falsifier": "结构失效",
-                 "prediction": {"code": "600105", "as_of_date": day, "method": "AD_MID_075_ATR_V1",
-                                "not_buy_order": True, "prediction_status": "UNAVAILABLE",
-                                "prediction_zone": None, "reason": "INCOMPLETE_FEATURES"}}
+                 "selection_reason": "合成选择", "strongest_counter": "合成反证", "falsifier": "结构失效"}
         formal = {"schema_version": "trend_buy_result_v3", "result_kind": "a_share_trend_buy_result",
                   "status": "COMPLETE", "mode": "FORMAL", "production_eligible": True,
                   "selection_policy": TOP1_POLICY, "trade_date": day, "run_id": "fixture-run",

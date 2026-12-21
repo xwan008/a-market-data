@@ -23,7 +23,7 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
             self.skipTest("no_current_confirmed_sw3_to_run_positive_admission_cases")
         return handoff["trade_date"]
 
-    def test_frozen_candidates_and_funds_reach_price_only_top1(self):
+    def test_frozen_candidates_and_funds_reach_top1_eligibility(self):
         self.require_current_paired_working_set()
         # Tests contract wiring only, NOT real issuer evidence or an executable
         # financial recommendation. All synthetic inputs live in /tmp.

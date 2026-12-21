@@ -13,17 +13,12 @@ import trend_buy_handoff as handoff
 
 DAY="2026-11-27"
 
-def formal_result(available=True):
-    from scripts import trend_buy_price_prediction as predictor
-    pred=predictor.predict("600001",DAY,20 if available else None,.3,[0]*14)
-    pred.update(market_source_blob="a"*40,history_source_blob="b"*40,
-                model_source_blob=predictor.SOURCE_MODEL_BLOB,
-                source_close=20 if available else None,source_atr=.3,source_features=[0]*14)
+def formal_result():
     row={"code":"600001","company_name":"合成","industry_code":"S630702",
          "industry_name":"示例行业","trend_name":"示例","market_state":"趋势确认",
          "trend_state":"T1","transmission":"SUPPORTED","research_falsifier":None,
          "current_price":20,"trend_phase":"COOLING","selection_reason":"合成",
-         "strongest_counter":"合成","falsifier":"合成","prediction":pred}
+         "strongest_counter":"合成","falsifier":"合成"}
     return {"schema_version":"trend_buy_result_v3","result_kind":"a_share_trend_buy_result",
             "status":"COMPLETE","mode":"FORMAL","production_eligible":True,
             "selection_policy":handoff.TOP1_POLICY,"run_id":"formal-test","trade_date":DAY,
@@ -70,29 +65,15 @@ class CurrentBridgeTests(unittest.TestCase):
         self.assertEqual(result["run_id"],"formal-test")
         self.assertEqual(result["formal_result_blob_sha"],self.handoff["source_formal_blob_sha"])
 
-    def test_forecast_is_display_only(self):
-        import copy
-        for available in (True,False):
-            self.publish(formal_result(available))
-            original=focus.baseline(DAY)
-            for prediction in (None,{"prediction_zone":None},"unreadable",
-                               {"prediction_zone":[1.0,2.0]},
-                               {"prediction_zone":[1.0000000000000002,2.0]},
-                               {"prediction_zone":[150.0,160.0]}):
-                with self.subTest(available=available,prediction=prediction):
-                    changed=copy.deepcopy(self.handoff)
-                    changed["items"][0].pop("prediction",None)
-                    if prediction is not None:
-                        changed["items"][0]["prediction"]=prediction
-                    sha=self.put("trend_buy_handoff.json",changed)
-                    result=focus.baseline(DAY)
-                    self.assertEqual(result,{**original,"buy_handoff_blob_sha":sha})
-                    self.assertNotIn("prediction",json.dumps(result))
-                    saved=json.loads((self.root/"research/trend_buy_handoff.json").read_text())
-                    self.assertEqual(saved["items"],changed["items"])
-                    # Consumer isolation must not loosen the producer's full validation.
-                    with self.assertRaises(ValueError):
-                        handoff.validate_items(changed)
+    def test_monitoring_uses_identity_only_and_preserves_archived_pair(self):
+        original=focus.baseline(DAY)
+        self.handoff["items"][0]["archived_metadata"]={"extra":"read-only"}
+        sha=self.put("trend_buy_handoff.json",self.handoff)
+        self.assertEqual(focus.baseline(DAY),{**original,"buy_handoff_blob_sha":sha})
+        saved=json.loads((self.root/"research/trend_buy_handoff.json").read_text())
+        self.assertEqual(saved,self.handoff)
+        with self.assertRaises(ValueError):
+            handoff.validate_items(self.handoff)
 
     def test_upstream_revision_rejects_locked_old_buy_pair(self):
         # A registry-only edit must not invalidate the unchanged handoff.

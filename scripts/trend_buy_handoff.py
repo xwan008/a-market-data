@@ -21,20 +21,13 @@ FORMAL_RESULT_FIELDS = {
 # Previously published snapshots are read-only. Their extra metadata cannot be republished.
 READABLE_RESULT_FIELDS = FORMAL_RESULT_FIELDS | {"focus_watchlist"}
 
-HANDOFF_ITEM_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
+CANDIDATE_FIELDS={"code","company_name","industry_code","industry_name","trend_name",
            "market_state","trend_state","current_price","trend_phase","transmission",
-           "research_falsifier","selection_reason","strongest_counter","falsifier",
-           "prediction","rank","trade_date"}
-PREDICTION_FIELDS={"code","as_of_date","method","prediction_status","prediction_zone",
-                      "not_buy_order","center_atr","width_atr","reason","market_source_blob",
-                      "history_source_blob","model_source_blob","source_close","source_atr","source_features"}
+           "research_falsifier","selection_reason","strongest_counter","falsifier"}
+HANDOFF_ITEM_FIELDS=CANDIDATE_FIELDS | {"rank","trade_date"}
+
 
 def _validate_handoff(h):
-    import math
-    try:
-        from . import trend_buy_price_prediction as predictor
-    except ImportError:
-        import trend_buy_price_prediction as predictor
     if (h.get("status")!="COMPLETE" or h.get("selection_policy")!=TOP1_POLICY
         or h.get("shadow") is not False or not isinstance(h.get("items"),list)
         or not h.get("source_run_id") or not h.get("source_formal_blob_sha")):
@@ -49,27 +42,6 @@ def _validate_handoff(h):
             or item.get("market_state")!="趋势确认" or set(item)!=HANDOFF_ITEM_FIELDS):
             raise ValueError("invalid_handoff_identity_or_fields")
         seen.add(code); industries.add(industry)
-        p=item.get("prediction")
-        if (not isinstance(p,dict) or not set(p)<=PREDICTION_FIELDS
-            or p.get("code")!=code or p.get("as_of_date")!=h.get("trade_date")
-            or p.get("method")!=predictor.VERSION or p.get("not_buy_order") is not True):
-            raise ValueError("invalid_price_prediction")
-        z=p.get("prediction_zone")
-        if p.get("prediction_status")=="UNAVAILABLE":
-            if z is not None or not p.get("reason"):
-                raise ValueError("invalid_missing_prediction")
-        elif p.get("prediction_status")=="AVAILABLE":
-            if (not isinstance(z,list) or len(z)!=2 or not all(type(x) in (int,float) and math.isfinite(x) and x>0 for x in z)
-                or z[0]>=z[1] or p.get("width_atr")!=.75):
-                raise ValueError("invalid_prediction_zone")
-            if (p.get("model_source_blob")!=predictor.SOURCE_MODEL_BLOB
-                or not all(isinstance(p.get(k),str) and len(p[k])==40 for k in ("market_source_blob","history_source_blob"))):
-                raise ValueError("invalid_prediction_provenance")
-            verified=predictor.predict(code,h["trade_date"],p.get("source_close"),p.get("source_atr"),p.get("source_features"))
-            if any(p.get(k)!=verified.get(k) for k in ("prediction_status","prediction_zone","center_atr","width_atr")):
-                raise ValueError("prediction_recomputation_mismatch")
-        else:
-            raise ValueError("invalid_prediction_status")
     return h["items"]
 
 def _top1_identity(row):
@@ -114,6 +86,12 @@ def _top1_rows(result, *, identity_only=False):
         raise ValueError("top1_handoff_scope_mismatch")
     return rows
 
+def research_fields(candidate):
+    """Read archived candidates through the current research contract."""
+    if not isinstance(candidate, dict) or set(candidate) - {"prediction"} != CANDIDATE_FIELDS:
+        raise ValueError("invalid_handoff_identity_or_fields")
+    return {k:v for k,v in candidate.items() if k in CANDIDATE_FIELDS}
+
 def project(result, formal_sha, *, for_publication=False):
     """Project an existing pair or enforce the current contract for a new publication."""
     if (result.get("schema_version")!=RESULT_SCHEMA
@@ -128,8 +106,14 @@ def project(result, formal_sha, *, for_publication=False):
         raise ValueError("unexpected_formal_result_fields")
     if not isinstance(formal_sha,str) or not formal_sha:
         raise ValueError("source_blob_sha_required")
-    rows=[{**candidate,"rank":rank,"trade_date":result["trade_date"]}
-          for rank,candidate in enumerate(_top1_rows(result),1)]
+    candidates = _top1_rows(result)
+    if for_publication:
+        for decision in result["top1_decisions"]:
+            candidate = decision.get("candidate")
+            if candidate is not None and (not isinstance(candidate, dict) or set(candidate) != CANDIDATE_FIELDS):
+                raise ValueError("invalid_formal_candidate_fields")
+    rows=[{**research_fields(candidate),"rank":rank,"trade_date":result["trade_date"]}
+          for rank,candidate in enumerate(candidates,1)]
     if for_publication and ("cross_industry_priority" in result) != (len(rows) >= 2):
         raise ValueError("PRIORITY_SCOPE_MISMATCH")
     payload={"schema_version":HANDOFF_SCHEMA,"status":"COMPLETE","trade_date":result["trade_date"],
@@ -139,7 +123,7 @@ def project(result, formal_sha, *, for_publication=False):
     return payload
 
 def monitoring_items(result, formal_sha, handoff):
-    """Verify the formal TOP1 roster without inspecting its forecasts."""
+    """Verify the formal TOP1 roster using identities and publication provenance."""
     if (result.get("schema_version")!=RESULT_SCHEMA
             or result.get("result_kind")!="a_share_trend_buy_result"
             or result.get("status")!="COMPLETE" or result.get("mode")!="FORMAL"

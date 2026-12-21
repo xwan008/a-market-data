@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate frozen TOP5 evidence and evaluate only the locked TOP1.
 
-Produces research eligibility and a single price forecast; publication is separate.
+Determines research eligibility. Publication is separate.
 """
 from __future__ import annotations
 
@@ -293,13 +293,8 @@ def validate_published_priority(result, evidence):
             == json.dumps(expected, sort_keys=True, allow_nan=False), "PRIORITY_RESULT_MISMATCH")
 
 
-def price_only_decision(c, s, day, packet, pick):
+def evaluate_eligibility(c, s, day, pick):
     """Retain only research eligibility/data gates; never assess trade admission."""
-    try:
-        from . import trend_buy_price_prediction as predictor
-    except ImportError:
-        import trend_buy_price_prediction as predictor
-    code = c["code"]
     s = s or {}
     transmission = c.get("transmission")
     if transmission == "NOT_SUPPORTED" or c.get("filter_passed") is False:
@@ -320,7 +315,7 @@ def price_only_decision(c, s, day, packet, pick):
     elif s.get("trend_phase") == "FAILED":
         status, reason = "EXCLUDED", "已验证核心趋势结构破坏"
     else:
-        status, reason = "ELIGIBLE", "研究证据与硬资格有效；价格预测不授权交易"
+        status, reason = "ELIGIBLE", "研究证据与硬资格有效"
     candidate = {k: c.get(k) for k in (
         "code","company_name","industry_code","industry_name","trend_name","market_state",
         "trend_state","transmission","research_falsifier")}
@@ -329,22 +324,6 @@ def price_only_decision(c, s, day, packet, pick):
     candidate["selection_reason"] = pick["reason"]
     candidate["strongest_counter"] = pick["strongest_counter"]
     candidate["falsifier"] = pick["falsifier"]
-    candidate["prediction"] = None
-    if status == "ELIGIBLE":
-        p = packet if isinstance(packet, dict) else {}
-        if p.get("as_of_date") != day or p.get("code") != code:
-            p = {}
-        if (not positive(p.get("close")) or abs(p["close"]-c["asof_price"]) > max(.011,p["close"]*.001)
-            or not all(isinstance(p.get(k), str) and len(p[k])==40 for k in ("market_source_blob","history_source_blob"))):
-            p = {}
-        prediction = predictor.predict(code,day,p.get("close"),p.get("atr"),p.get("features"))
-        prediction["market_source_blob"] = p.get("market_source_blob")
-        prediction["history_source_blob"] = p.get("history_source_blob")
-        prediction["model_source_blob"] = predictor.SOURCE_MODEL_BLOB
-        prediction["source_close"] = p.get("close")
-        prediction["source_atr"] = p.get("atr")
-        prediction["source_features"] = p.get("features")
-        candidate["prediction"] = prediction
     return {"candidate_status":status, "candidate_reason":reason, "candidate":candidate,
             "monitoring_eligible":status=="ELIGIBLE"}
     
@@ -391,7 +370,7 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
     picks = selections["items"]
     lookup = {p["industry_code"]: p for p in picks}
     require(len(lookup) == len(picks) and set(lookup) == set(by_industry), "SELECTION_GROUP_MISMATCH")
-    # Validate all selections before calculating any forecast.
+    # Validate all selections before evaluating eligibility.
     for industry, roster in by_industry.items():
         validate_pick(lookup[industry], roster)
         require(not any(k in lookup[industry] for k in ("entry_assessment","prediction","prediction_zone")), "MODEL_MUST_NOT_SUPPLY_ENTRY_FIELDS")
@@ -418,8 +397,8 @@ def run(admission_raw, research, structure, selections, *, protected_decisions=N
                "candidate_status":None, "candidate_reason":None, "candidate":None,
                "monitoring_eligible":False}
         if code is not None:
-            out.update(price_only_decision(reviewed[code], (structure.get("companies") or {}).get(code),
-                       day, (structure.get("prediction_inputs") or {}).get(code), pick))
+            out.update(evaluate_eligibility(reviewed[code], (structure.get("companies") or {}).get(code),
+                       day, pick))
         items.append(out)
     return {"schema_version":"model_top1_research_v2","prompt_version":VERSION,
             "trade_date":day,"source_blob":selections["source_blob"],"research_only":True,

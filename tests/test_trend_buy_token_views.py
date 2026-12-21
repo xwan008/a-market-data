@@ -40,12 +40,14 @@ class TestTrendBuyTokenViews(unittest.TestCase):
         self.assertEqual(evidence, json.loads(evidence_raw))
         p.funds.validate_selections(json.loads(raw), normalized["top1_selection"])
         # Recreate a publication whose provenance binds the original model
-        # submission, without altering the selection, decisions or prediction.
+        # submission, without altering the selection or decisions.
         f = json.loads(p.git_bytes(published, p.FORMAL))
         original = copy.deepcopy(f)
         f["fresh_mainline_provenance"]["company_review_sha"] = p.blob(evidence_raw)
         f_raw = json.dumps(f,ensure_ascii=False).encode()
-        h_raw = json.dumps(p.handoff.project(f,p.blob(f_raw)),ensure_ascii=False).encode()
+        handoff = json.loads(p.git_bytes(published, p.HANDOFF))
+        handoff["source_formal_blob_sha"] = p.blob(f_raw)
+        h_raw = json.dumps(handoff,ensure_ascii=False).encode()
         report = p.publication_view(f_raw,h_raw,raw,evidence_raw,
             upstream_raw=p.git_bytes(published,"research/trend_handoff.json"),
             index_raw=p.git_bytes(published,"data/low_risk/index.json"))
@@ -159,7 +161,11 @@ class TestTrendBuyTokenViews(unittest.TestCase):
             self.assertEqual(group["dynamic_comparison"], item.get("dynamic_comparison"))
             self.assertEqual(group["comparison_reasons"], item.get("comparison_reasons"))
             self.assertEqual(group["strongest_counter"], item.get("strongest_counter"))
-            self.assertEqual(group["candidate"], decision["candidate"])
+            candidate = dict(decision["candidate"])
+            candidate.pop("prediction")
+            self.assertEqual(group["candidate"], candidate)
+        self.assertNotIn("prediction", p.compact(r))
+        self.assertNotIn("价格预测", p.compact(r))
 
 
 if __name__ == "__main__":
