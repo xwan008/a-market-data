@@ -120,7 +120,7 @@ class IntradayViewTest(unittest.TestCase):
             "schema_version", "result_kind", "mode", "slot", "expected_baseline_date",
             "run_id", "started_at", "finished_at", "trade_date", "baseline",
             "holdings_source_status", "stocks", "market_indexes", "market_breadth",
-            "market_activity_candidate", "board_source_status", "board_coverage", "board_breadth",
+            "board_source_status", "board_coverage", "board_breadth",
             "flow_anchor_status", "flow_anchor_valid_count", "flow_tencent_bounded_anchor_count",
             "board_source_error", "related_boards", "status", "live_core_valid_count",
             "crossday_archive_status", "publication_prepared_at", "research_only",

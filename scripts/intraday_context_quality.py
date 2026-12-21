@@ -1,8 +1,6 @@
 """Independent auxiliary evidence checks. No trading decisions or synthetic data."""
 import datetime as dt
 import math
-import re
-from html.parser import HTMLParser
 import intraday_market_sources as p
 
 FLOW_KEYS=("main_net","small_net","mid_net","large_net","super_net")
@@ -144,76 +142,3 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
                                 "main_net_pct_candidate":100*delta["main_net"]/total,
                                 "start":fp[start]["time"],"end":fp[end]["time"]}
     return out
-
-class _ActivityHTML(HTMLParser):
-    """Extract the first table and the dedicated timestamp element without optional libraries."""
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.rows=[]; self.meta=[]; self.table_depth=0
-        self.table_done=False; self.row=None; self.cell=None; self.meta_depth=0
-
-    def handle_starttag(self, tag, attrs):
-        if tag=="div":
-            if self.meta_depth:
-                self.meta_depth+=1
-            elif "market-activity-meta" in dict(attrs).get("class","").split():
-                self.meta_depth=1
-        if tag=="table" and not self.table_done:
-            self.table_depth+=1
-        if self.table_depth==1:
-            if tag=="tr":
-                self.row=[]
-            elif tag in ("td","th") and self.row is not None:
-                self.cell=[]
-
-    def handle_data(self, data):
-        if self.meta_depth:
-            self.meta.append(data)
-        if self.cell is not None:
-            self.cell.append(data)
-
-    def handle_endtag(self, tag):
-        if tag=="div" and self.meta_depth:
-            self.meta_depth-=1
-        if self.table_depth==1:
-            if tag in ("td","th") and self.cell is not None and self.row is not None:
-                self.row.append("".join(self.cell).strip()); self.cell=None
-            elif tag=="tr" and self.row is not None:
-                self.rows.append(self.row); self.row=None
-        if tag=="table" and self.table_depth:
-            self.table_depth-=1
-            if not self.table_depth:
-                self.table_done=True
-
-def parse_activity(html, received):
-    """Legu describes its scope as Shanghai/Shenzhen; never relabel it as all A."""
-    parser=_ActivityHTML(); parser.feed(html); parser.close()
-    values={}
-    names={"上涨":"up","下跌":"down","平盘":"flat","停牌":"suspended",
-           "涨停":"limit_up","跌停":"limit_down"}
-    for row in parser.rows:
-        for i in range(0,min(len(row)-1,6),2):
-            key=names.get(row[i])
-            if key:
-                num=float(row[i+1].replace(",",""))
-                if not math.isfinite(num) or num<0 or not num.is_integer():
-                    raise ValueError("ACTIVITY_COUNT_INVALID")
-                if key in values and values[key]!=int(num):
-                    raise ValueError("ACTIVITY_DUPLICATE")
-                values[key]=int(num)
-    if set(values)!=set(names.values()) or sum(values[k] for k in ("up","down","flat","suspended"))<3000:
-        raise ValueError("ACTIVITY_COVERAGE_INVALID")
-    if values["limit_up"]>values["up"] or values["limit_down"]>values["down"]:
-        raise ValueError("ACTIVITY_COUNT_CONFLICT")
-    match=re.search(r"\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}"," ".join(parser.meta))
-    if not match:
-        raise ValueError("ACTIVITY_TIME_UNVERIFIED")
-    stamp=dt.datetime.fromisoformat(match.group()).replace(tzinfo=p.TZ)
-    return {"source":"legulegu","scope":"provider_shanghai_shenzhen_scope_not_all_A_verified",
-            "quote_at":stamp.isoformat(),"received_at":received.isoformat(),
-            "quality":p.classify(stamp,received),"counts":values,
-            "coverage_verified":False}
-
-def market_activity():
-    html,received=p.get("https://legulegu.com/stockdata/market-activity",referer="https://legulegu.com/")
-    return parse_activity(html,received)

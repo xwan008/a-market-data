@@ -1005,7 +1005,6 @@ def main():
         bf=pool.submit(wrapped,lambda:baseline(expected))
         hf=pool.submit(wrapped,holdings)
         breadthf=pool.submit(wrapped,market_breadth)
-        activityf=pool.submit(wrapped,context_quality.market_activity)
         idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
         b=bf.result(); h=hf.result()
         public=set(b.get("data",{}).get("symbols",[]))
@@ -1023,7 +1022,6 @@ def main():
         indexes={sym:f.result() for sym,f in idxf.items()}
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
         rankf=pool.submit(fetch_board_rank) if rows else None
-        activity=activityf.result()
         anchors=anchorf.result()
         breadth=breadthf.result()
         board=boardf.result()
@@ -1086,7 +1084,7 @@ def main():
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,
-            "market_activity_candidate":activity,"board_breadth":participation,"board_source_status":board_data.get("status","failed"),
+            "board_breadth":participation,"board_source_status":board_data.get("status","failed"),
             "board_coverage":board_data.get("coverage",{}),
             "flow_anchor_status":anchors["status"],"flow_anchor_valid_count":len(anchors.get("data",{})),
             "flow_tencent_bounded_anchor_count":sum(r.get("fund_flow_evidence",{}).get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE" for r in rows.values()),

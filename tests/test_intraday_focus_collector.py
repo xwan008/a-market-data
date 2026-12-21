@@ -358,6 +358,7 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         self.assertEqual(ev["asof"],flow["last_minute_at"])
         self.assertEqual(ev["per_minute_limit_cny"],300)
         self.assertTrue(ev["provider_timestamp_verified"])
+        self.assertNotIn("research_5m_candidate",ev)
         self.assertFalse(ev["windows"])
         self.assertFalse(f.usable_fund_context(row))
 
@@ -540,20 +541,6 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         self.assertIn("502",result["error"])
         self.assertEqual(result["boards"],{})
         self.assertEqual(result["requested"],3)
-
-    def test_activity_scope_and_timestamp(self):
-        html="""<table><tr><td>上涨</td><td>3000</td><td>下跌</td><td>1900</td><td>平盘</td><td>100</td></tr>
-        <tr><td>涨停</td><td>50</td><td>跌停</td><td>10</td><td>停牌</td><td>10</td></tr></table>
-        <div class="market-activity-meta">统计日期 2026-11-30 13:17:45</div>"""
-        received=dt.datetime(2026,11,30,13,17,49,tzinfo=f.p.TZ)
-        x=f.context_quality.parse_activity(html,received)
-        self.assertEqual(x["quality"],"LIVE")
-        self.assertFalse(x["coverage_verified"])
-        self.assertEqual(x["counts"]["up"],3000)
-        self.assertNotEqual(x["scope"],"all_A_verified")
-        self.assertEqual(f.context_quality.parse_activity(html.replace("2026-11-30","2026-11-27"),received)["quality"],"STALE_OR_INVALID")
-        with self.assertRaisesRegex(ValueError,"ACTIVITY_TIME_UNVERIFIED"):
-            f.context_quality.parse_activity(html.replace("2026-11-30 13:17:45","unknown"),received)
 
 
 class FundRecoveryTests(unittest.TestCase):

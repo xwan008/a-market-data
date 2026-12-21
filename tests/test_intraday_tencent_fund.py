@@ -50,7 +50,9 @@ class OpeningEvidenceTests(unittest.TestCase):
     def test_tencent_only_supplements_planned_opening_and_excludes_tail(self):
         mn,flow,q=opening()
         for slot in (None,stamp("0938"),stamp("1037"),stamp("1317"),stamp("1427")):
-            self.assertEqual(m.evidence(mn,flow,True,q,slot=slot)["status"],"UNVERIFIED")
+            rejected=m.evidence(mn,flow,True,q,slot=slot)
+            self.assertEqual(rejected["status"],"UNVERIFIED")
+            self.assertNotIn("research_5m_candidate",rejected)
         ev=m.evidence(mn,flow,True,q,slot=stamp("0937"))
         self.assertEqual(ev["status"],"CUMULATIVE_ONLY_CANDIDATE")
         self.assertEqual(ev["main_net_cny_candidate"],700)
@@ -58,6 +60,28 @@ class OpeningEvidenceTests(unittest.TestCase):
         self.assertFalse(ev["provider_timestamp_verified"])
         self.assertEqual(ev["windows"],{})
         self.assertFalse(collector.usable_fund_context({"fund_flow_evidence":ev}))
+
+    def test_opening_research_window_ignores_provisional_revision(self):
+        mn,flow,q=opening()
+        for tail in (800,910):
+            flow["points"][-1].update(net(tail))
+            ev=m.evidence(mn,flow,True,q,slot=stamp("0937"))
+            self.assertEqual(ev["research_5m_candidate"],{
+                "start":stamp("0932").isoformat(),"end":stamp("0937").isoformat(),
+                "net_cny_candidate":net(500),"turnover_cny":5000,"main_net_pct_candidate":10})
+            self.assertEqual(ev["windows"],{})
+
+    def test_opening_research_window_at_first_possible_endpoint(self):
+        mn,flow,q=opening()
+        mn["points"].pop()
+        flow["points"].pop()
+        flow.update(last_minute_at=stamp("0937").isoformat(),received_at=stamp("0937",14).isoformat())
+        flow["summary_anchor"].update(net(750),amount_cny=7200,received_at=stamp("0937",15).isoformat())
+        q.update(quote_at=stamp("0937",13).isoformat(),amount_raw=.72)
+        ev=m.evidence(mn,flow,True,q,slot=stamp("0937"))
+        window=ev["research_5m_candidate"]
+        self.assertEqual((window["start"],window["end"]),(stamp("0931").isoformat(),stamp("0936").isoformat()))
+        self.assertEqual(ev["windows"],{})
 
     def test_supplement_preserves_primary_checks(self):
         for case in ("stale","conflict","units","classification","quote","gap","delta","wrong_source"):
@@ -73,6 +97,7 @@ class OpeningEvidenceTests(unittest.TestCase):
                 if case=="wrong_source": anchor["source"]="eastmoney_ulist"
                 ev=m.evidence(mn,flow,case!="units",q,slot=stamp("0937"))
                 self.assertEqual(ev["status"],"UNVERIFIED")
+                self.assertNotIn("research_5m_candidate",ev)
 
     def test_primary_supplement_never_preempts_full_fallback(self):
         mn,flow,q=opening()
@@ -92,6 +117,8 @@ class OpeningEvidenceTests(unittest.TestCase):
         self.assertIs(row["fund_flow_live_anchor"],flow["summary_anchor"])
         self.assertTrue(row["fund_flow_comparability"]["same_provider"])
         self.assertEqual(row["fund_flow_evidence"]["status"],"CUMULATIVE_ONLY_CANDIDATE")
+        self.assertIn("research_5m_candidate",row["fund_flow_evidence"])
+        self.assertFalse(collector.usable_fund_context(row))
         full={"status":"LIVE_CROSSCHECKED_CANDIDATE","windows":{"5":{"turnover_cny":5000}}}
         row["fund_flow_evidence"]=full
         row["components"]["fund_flow"]={"status":"ok","data":{"source":"eastmoney"}}
@@ -128,6 +155,7 @@ class TencentEvidenceTests(unittest.TestCase):
         self.assertEqual(out["comparable_intervals"],6)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertEqual(set(out["windows"]),{"5"})
+        self.assertNotIn("research_5m_candidate",out)
         flow["summary_anchor"].update(net(12000))
         self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
