@@ -12,6 +12,7 @@ import math
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT=Path(__file__).resolve().parents[1]
 INDEX=ROOT/"data/low_risk/index.json"
@@ -186,38 +187,22 @@ def compact_opportunity(structure, trade_date):
             "reference_is_not_buy_signal":True}, None
 
 
-def build(evidence_path, structure_path=None, structure_output_path=None,
-          admission_path=None, audit_only=False):
-    if audit_only and admission_path is not None:
-        raise ValueError("PRESCREEN_AUDIT_ONLY_CANNOT_BE_FORMAL")
-    if not audit_only and admission_path is None:
-        raise ValueError("ADMISSION_REQUIRED_FOR_COMPANY_RESEARCH")
-    trend=read(TREND)
-    index=read(INDEX)
-    vault=read(evidence_path)
-    admission_by_industry=None
-    admission_contract=None
-    # Both the cheap program admission scan and formal review apply the
-    # same validated financial overlay BEFORE the hard filter.
-    from prepare_trend_buy_candidates import (
-        validate_admission,prepare,validated_core_patch,validate_financial_source)
-    finance_snapshot=read(ROOT/"data/research/core_profit_refresh_latest.json")
-    validate_financial_source(finance_snapshot,trend["trade_date"])
-    financial_patch=validated_core_patch
-    if admission_path is not None:
-        admission_contract=read(Path(admission_path))
-        admission_by_industry=validate_admission(ROOT,admission_contract)
-        # No model may provide an arbitrary look-alike file to force preferred
-        # tickers into formal publication: reproduce Python research selection.
-        expected=prepare(ROOT)
-        if (expected["industries"] != admission_contract["industries"]
-                or expected["trade_date"]!=admission_contract["trade_date"]):
-            raise ValueError("PRESCREEN_ADMISSION_REPLAY_NOT_IDENTICAL")
-    structure=read(Path(structure_path)) if structure_path else None
+class Screening(NamedTuple):
+    audit: dict
+    rows: dict
+    eligible: dict
+    verified_counts: dict
+    technical: dict | None
+    routes: dict
+
+
+def scan(root, trend, index, finance_snapshot, structure=None):
+    """Freeze the universe and score each hard-eligible peer once per run."""
+    from prepare_trend_buy_candidates import validated_core_patch
     day=trend.get("trade_date")
     # Every research run uses the same authoritative upstream pair and route gate.
     from validate_theme_handoff_routes import check_theme_routes, routes_by_industry
-    registry=read(ROOT/"research/trend_registry.json")
+    registry=read(root/"research/trend_registry.json")
     # This pure computation also reproduces immutable research snapshots.
     # Both live entry points validate the full handoff before calling it.
     check_theme_routes(trend,index,registry,require_health=False)
@@ -228,14 +213,14 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         raise ValueError('price_structure_trade_date_or_contract_mismatch')
     if structure is None:
         from price_inputs import SelectedStockStructures
-        scoped = SelectedStockStructures(day)
+        scoped = SelectedStockStructures(day, root/"data/shards")
         technical_cache = {}
     else:
         from build_full_market_price_structure import rows_for, transition_quality_evidence
         from price_inputs import prescreen_price_quality
         scoped = None
         technical_cache = None
-    if not day or index.get("trade_date")!=day or vault.get("as_of_date")!=day:
+    if not day or index.get("trade_date")!=day:
         raise ValueError("asof_date_mismatch")
     if (index.get("validation") or {}).get("status")!="passed":
         raise ValueError("materialized_index_not_valid")
@@ -250,12 +235,12 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         meta=(index.get("industries") or {}).get(code)
         if not meta or meta.get("layout")!="chunked_manifest_v1":
             raise ValueError("industry_not_materialized:"+code)
-        manifest=read(ROOT/meta["manifest_file"])
+        manifest=read(root/meta["manifest_file"])
         if manifest.get("trade_date")!=day or manifest.get("industry_code")!=code or manifest.get("company_count")!=meta["company_count"]:
             raise ValueError("industry_manifest_inconsistent:"+code)
         rows=[]
         for part in manifest["parts"]:
-            f=ROOT/part["file"]
+            f=root/part["file"]
             data=f.read_bytes()
             if len(data)!=part["byte_size"]:
                 raise ValueError("manifest_part_byte_size_mismatch:"+str(f))
@@ -266,7 +251,8 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             if [x["code"] for x in group]!=part["company_codes"] or len(group)!=part["company_count"]:
                 raise ValueError("manifest_part_code_order_mismatch:"+str(f))
             rows.extend(group)
-        if [c["code"] for c in rows]!=manifest["universe_company_codes"]:
+        if (len(rows)!=manifest["company_count"]
+                or [c["code"] for c in rows]!=manifest["universe_company_codes"]):
             raise ValueError("manifest_universe_not_exact:"+code)
         universe[code]=rows
         audit["universe"]+=len(rows)
@@ -274,12 +260,8 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     # Freeze complete: all sector materialized data have been read and verified.
     if audit["universe"]<=0:
         raise ValueError("universe_empty")
-    # Every hard-eligible stock is CHEAPLY scored. Only the tertiary-industry
-    # Top5 only receives model research.
-    review={x["code"]:x for x in vault["reviews"]}
-    if len(review)!=len(vault["reviews"]):
-        raise ValueError("duplicate_company_reviews")
-    selected=[]
+    eligible={}
+    verified_counts={}
     audit["lightweight_scanned"]=[]
     audit["research_slots_per_industry"]={}
     audit["financial_scoring_mode"]="VERIFIED_CORE"
@@ -289,21 +271,28 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
         items=universe[code]
         valid=[]
         scored=[]
-        for c in items:
-            row={**c,**financial_patch(
-                c,finance_snapshot["records"].get(c["code"]),day)[0]}
+        verified_counts[code]=0
+        for i,c in enumerate(items):
+            patch,reason=validated_core_patch(c,finance_snapshot["records"].get(c["code"]),day)
+            row={**c,**patch}
             fail=hard_reason(row)
             if not isnum(row.get("deduct_net_profit_yoy")):
                 audit["financial_hard_filter_unknown_core_codes"].append(c["code"])
             if fail:
                 audit["hard_filtered"].append({"code":c["code"],"reason":fail})
             else:
+                # This flag verifies the source dates, not earnings quality.
+                if reason in ("VALIDATED","NO_NEW_FIELDS"):
+                    row["financial_publication_date_verified"]=True
+                    verified_counts[code]+=1
+                items[i]=row
                 valid.append(c)
                 scored.append(row)
         audit["hard_eligible"]+=len(valid)
         # Recompute peer ranks on the surviving pool.
         financial_scores=scores(scored)
         audited_entries=[]
+        eligible[code]=audited_entries
         for c,metric in zip(valid,financial_scores):
             price_structure=((structure.get("companies") or {}).get(c["code"])
                              if structure is not None else scoped.get(c["code"],c,for_prescreen=True))
@@ -334,6 +323,46 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             # remove an otherwise valid leadership candidate.
             audited_entries.append((c,d))
             audit["lightweight_scanned"].append(d)
+    if len(audit["lightweight_scanned"])!=audit["hard_eligible"]:
+        raise ValueError("incomplete_lightweight_coverage")
+    return Screening(audit,universe,eligible,verified_counts,technical_cache,routes)
+
+
+def build(evidence_path, structure_path=None, structure_output_path=None,
+          admission_path=None, audit_only=False):
+    if audit_only and admission_path is not None:
+        raise ValueError("PRESCREEN_AUDIT_ONLY_CANNOT_BE_FORMAL")
+    if not audit_only and admission_path is None:
+        raise ValueError("ADMISSION_REQUIRED_FOR_COMPANY_RESEARCH")
+    from prepare_trend_buy_candidates import (
+        validate_admission,prepare_with_scan,validate_financial_source)
+    vault=read(evidence_path)
+    trend=read(TREND)
+    day=trend.get("trade_date")
+    if vault.get("as_of_date")!=day:
+        raise ValueError("asof_date_mismatch")
+    admission_by_industry=None
+    structure=read(Path(structure_path)) if structure_path else None
+    if admission_path is not None:
+        admission_contract=read(Path(admission_path))
+        admission_by_industry=validate_admission(ROOT,admission_contract)
+        # Replay from canonical shards even when given a separate test fixture.
+        expected,screen=prepare_with_scan(ROOT)
+        if (expected["industries"] != admission_contract["industries"]
+                or expected["trade_date"]!=admission_contract["trade_date"]):
+            raise ValueError("PRESCREEN_ADMISSION_REPLAY_NOT_IDENTICAL")
+    if audit_only or structure is not None:
+        finance=read(ROOT/"data/research/core_profit_refresh_latest.json")
+        validate_financial_source(finance,day)
+        screen=scan(ROOT,trend,read(INDEX),finance,structure)
+    audit=screen.audit
+    routes=screen.routes
+    technical_cache=screen.technical
+    review={x["code"]:x for x in vault["reviews"]}
+    if len(review)!=len(vault["reviews"]):
+        raise ValueError("duplicate_company_reviews")
+    selected=[]
+    for code,audited_entries in screen.eligible.items():
         if audit_only:
             # Full eligible company audit only, no alternative
             # Top5 ranking/selection or model research is performed here.
@@ -364,16 +393,9 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             selected.append(c)
     if len({c["code"] for c in selected})!=len(selected):
         raise ValueError("duplicate_selected_company")
-    if len(audit["lightweight_scanned"])!=audit["hard_eligible"]:
-        raise ValueError("incomplete_lightweight_coverage")
     if (len(audit["pre_screen_selected"])+len(audit["pre_screened_out"])
         !=audit["hard_eligible"]):
         raise ValueError("screen_selection_partition_mismatch")
-    # Reconstruct a numeric, source-dated company-quality proxy for the
-    # frozen admitted cohort. Never reinterpret ordinal model_rank as distance.
-    from trend_buy_research_quality import verified_quality_for_selected
-    quality_evidence=verified_quality_for_selected(
-        selected,finance_snapshot,day,trend["signals"],ROOT)
     candidate=[]
     no_source=[]
     missing_review=[]
@@ -420,7 +442,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             "early_evidence_risk_review_passed":item.get("early_evidence_risk_review_passed") is True,
             "material_risk_unresolved":obvious_quality_risk,
             "research_falsifier":item.get("research_falsifier"),
-            "research_quality_evidence":quality_evidence.get(c["code"]),
             "source_review":item["source_review"],
             "source_materials":sources,
             "evidence_basis":item["review_basis"],
@@ -441,7 +462,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
     audit["source_gap_codes"]=no_source
     audit["transmission_counts"]=dict(Counter(x["transmission"] for x in candidate))
     audit["freeze_state"]="FROZEN_NO_POSTFREEZE_MATERIALIZED_READS"
-    audit["source_authority"]={"index_date":index["trade_date"],"trend_date":trend["trade_date"],
+    audit["source_authority"]={"index_date":day,"trend_date":trend["trade_date"],
                                "company_evidence_date":vault["as_of_date"],
                                "provenance":"frozen data and date-scoped company disclosures"}
     required=("fresh_company_research","working_set_frozen","pre_screen_coverage",

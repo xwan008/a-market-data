@@ -315,6 +315,30 @@ class CanonicalAdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ADMISSION"):
             intake.validate_admission(ROOT,tampered)
 
+    def test_replay_scores_each_industry_once_and_checks_frozen_order(self):
+        from unittest.mock import patch
+        day=self.require_current_paired_working_set()
+        objective=[]
+        admission=intake.prepare(ROOT,objective_groups=objective)
+        groups=admission["industries"]
+        self.assertEqual([[c["code"] for c in g["companies"]] for g in objective],
+                         [g["selected_codes"] for g in groups])
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"admission.json"
+            reviews=Path(folder)/"reviews.json"
+            path.write_text(json.dumps(admission))
+            reviews.write_text(json.dumps({"as_of_date":day,"reviews":[]}))
+            with patch.object(builder,"scores",wraps=builder.scores) as scores:
+                result=builder.build(reviews,admission_path=path)
+            self.assertEqual(scores.call_count,len(groups))
+            self.assertTrue(all("research_quality_evidence" not in c for c in result["companies"]))
+            codes=next((g["selected_codes"] for g in groups if len(g["selected_codes"])>1),None)
+            if codes:
+                codes.reverse()
+                path.write_text(json.dumps(admission))
+                with self.assertRaisesRegex(ValueError,"PRESCREEN_ADMISSION_REPLAY_NOT_IDENTICAL"):
+                    builder.build(reviews,admission_path=path)
+
     def test_unrelated_review_cannot_complete_selected_companies(self):
         day=self.require_current_paired_working_set()
         a=intake.prepare(ROOT)

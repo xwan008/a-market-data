@@ -25,7 +25,7 @@ trend_handoff
 4. 数据生产层的Universe以 `data/research/company_industry_index.json` 生成；研究阶段以完成日期及覆盖校验的 `data/low_risk/index.json`、各行业manifest与声明的全部parts为公司事实权威。
 5. Manifest的 `universe_company_codes` 必须与所有parts的公司身份、顺序、总数严格一致。
 6. index存在性、公司数量及异常状态按第3节处理；日期/manifest/parts校验失败属于数据错误，停止该行业研究，按主协议阻断正式发布。
-7. 同一三级行业命中多个主题时，按行业代码合并为一个研究组，每家公司只研究一次，保留全部来源。公司事实的归属主题优先选取已确认核心范围包含该行业的主题，同等条件按 `episode_id` 升序确定。预筛、个股研究、质量比较和报告共用 `routes_by_industry`，主题顺序和保护等级不决定归属。保护状态的引用按主协议第3.3节执行。
+7. 同一三级行业命中多个主题时，按行业代码合并为一个研究组，每家公司只研究一次，保留全部来源。公司事实的归属主题优先选取已确认核心范围包含该行业的主题，同等条件按 `episode_id` 升序确定。预筛、个股研究和报告共用 `routes_by_industry`，主题顺序和保护等级不决定归属。保护状态的引用按[买点榜主协议](TREND_BUY_CANONICAL.md)第3.2节“主题健康度与保护状态”执行。
 
 ---
 

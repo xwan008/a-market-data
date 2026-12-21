@@ -12,7 +12,6 @@ import hashlib
 import json
 from pathlib import Path
 import sys
-import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
@@ -72,8 +71,11 @@ def validate_live_input(root):
 
 def prepare(root=ROOT, *, objective_groups=None):
     """One frozen deterministic prescreen before model research."""
-    from collections import defaultdict
-    from copy import deepcopy
+    return prepare_with_scan(root, objective_groups=objective_groups)[0]
+
+
+def prepare_with_scan(root, *, objective_groups=None):
+    """Return the admission and its in-memory audit for formal replay."""
     trend=read(root/"research/trend_handoff.json")
     index=read(root/"data/low_risk/index.json")
     day=trend.get("trade_date")
@@ -84,62 +86,17 @@ def prepare(root=ROOT, *, objective_groups=None):
     finance_path=root/"data/research/core_profit_refresh_latest.json"
     finance=read(finance_path)
     finance_stamp=validate_financial_source(finance,day)
-    with tempfile.TemporaryDirectory(prefix="trend-prescreen-") as work:
-        empty=Path(work)/"empty_reviews.json"
-        empty.write_text(json.dumps({
-            "as_of_date":day,
-            "reviews":[],
-        },ensure_ascii=False),encoding="utf-8")
-        # Existing hard-filter and compact opportunity calculators are reused
-        # solely for cheap full-universe audit, NOT for a second publication.
-        lightweight=scanner.build(empty,audit_only=True)
-    if lightweight["mode"]!="AUDIT_ONLY":
-        raise ValueError("ADMISSION_PRE_RESEARCH_FAILED_CLOSED")
-    scan=deepcopy(lightweight)
-    audited=scan["screen_audit"]["lightweight_scanned"]
+    screen=scanner.scan(root,trend,index,finance)
+    audited=screen.audit["lightweight_scanned"]
     scan_by_code={row["code"]:row for row in audited}
     if len(scan_by_code)!=len(audited):
         raise ValueError("ADMISSION_SCANNED_DUPLICATE_COMPANY")
-    industries=defaultdict(list)
-    for row in audited:
-        industries[row["industry_code"]].append(row["code"])
-    validated_overlay={}
-    evidence_counts={}
-    objective_rows={}
-    for industry,codes in industries.items():
-        frozen=prescreen.frozen_industry_rows(root,index,industry,day)
-        eligible=set(codes)
-        peer_rows=[row for row in frozen if row["code"] in eligible]
-        if len(peer_rows)!=len(codes):
-            raise ValueError("ADMISSION_HARD_ELIGIBLE_FROZEN_SCOPE_MISMATCH")
-        patched=[]
-        count=0
-        for row in peer_rows:
-            patch,reason=validated_core_patch(
-                row,finance["records"].get(row["code"]),day)
-            # Report period, announcement/update date and source all matched.
-            # This flag describes provenance, not a claim of earnings quality.
-            if reason in ("VALIDATED","NO_NEW_FIELDS"):
-                patch={**patch,"financial_publication_date_verified":True}
-                count+=1
-            if patch:
-                validated_overlay[row["code"]]=patch
-            patched.append({**row,**patch})
-        evidence_counts[industry]=count
-        if objective_groups is not None:
-            objective_rows.update({row['code']: row for row in patched})
-        for row,metric in zip(peer_rows,scanner.scores(patched)):
-            audit=scan_by_code[row["code"]]
-            audit["fundamental_score"]=metric[0]
-            audit["growth"]=metric[1]
-            audit["quality"]=metric[2]
-            audit["valuation_match"]=metric[3]
-            audit["growth_risk"]=metric[5]
-    # Sole stock selection prioritizes all entry-qualified peers, with watch-only fallback.
-    prescreen_output=prescreen.run(root,scan,industry_index=index,
-                     financial_overlay=validated_overlay)
+    industries={row["industry_code"] for row in audited}
+    evidence_counts=screen.verified_counts
+    prescreen_output=prescreen.run(root,{"trade_date":day,"screen_audit":screen.audit},
+                                   industry_index=index,frozen_rows=screen.rows)
     groups=[]
-    routes=routes_by_industry(trend["signals"])
+    routes=screen.routes
     results={g["industry_code"]:g for g in prescreen_output["industry_groups"]}
     if len(results)!=len(prescreen_output["industry_groups"]) or set(results)!=set(industries) or not set(results)<=set(routes):
         raise ValueError("ADMISSION_ALL_CONFIRMED_SW3_COVERAGE_REQUIRED")
@@ -177,12 +134,10 @@ def prepare(root=ROOT, *, objective_groups=None):
     # Optional transport only: a view error must not change the original admission.
     if objective_groups is not None:
         try:
-            from price_inputs import SelectedStockStructures
-            scoped=(SelectedStockStructures(day, root/'data/shards')
-                    if any(g['selected_codes'] for g in groups) else None)
             packets=[]
             for group in groups:
                 industry=group['industry_code']
+                objective_rows={row["code"]:row for row in screen.rows[industry]}
                 selected=results.get(industry,{}).get('selected_candidates',[])
                 if [row['code'] for row in selected]!=group['selected_codes']:
                     raise ValueError('MODEL_VIEW_SELECTED_SCOPE_MISMATCH')
@@ -190,14 +145,14 @@ def prepare(root=ROOT, *, objective_groups=None):
                     {'code':row['code'], 'prescreen':row,
                      'prescreen_audit':scan_by_code[row['code']],
                      'frozen_company':objective_rows[row['code']],
-                     'price_structure':scoped.get(row['code'],objective_rows[row['code']]),
+                     'price_structure':screen.technical[row['code']],
                      'raw_history_ref':'data/history_shards/'+row['code'][:4]+'.json'}
                     for row in selected]})
             objective_groups.extend(packets)
         except Exception as exc:
             objective_groups.clear()
             print('OPTIONAL_MODEL_VIEW_UNAVAILABLE',repr(exc),file=sys.stderr)
-    return {
+    admission={
         "schema_version":"trend_buy_research_admission",
         "prescreen_version":"CANONICAL",
         "mode":"PROGRAM_VERIFIED_MODEL_RESEARCH_PENDING",
@@ -222,6 +177,7 @@ def prepare(root=ROOT, *, objective_groups=None):
             "new_same_day_model_review_required":True,
         },
     }
+    return admission,screen
 
 
 def validate_admission(root,admission):
