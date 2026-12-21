@@ -104,7 +104,11 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     f, h, a, e = map(json.loads, (formal_raw, handoff_raw, admission_raw, evidence_raw))
     e = normalize_evidence(admission_raw, e, handoff=json.loads(upstream_raw))
     sha = blob(formal_raw)
-    require(canonical(handoff.project(f, sha)) == canonical(h), "HANDOFF_PROJECTION_MISMATCH")
+    expected = handoff.project(f, sha)
+    # Compare the full archived rows, including metadata omitted from new reports.
+    for row, source in zip(expected["items"], f["eligible"]):
+        row.update(source)
+    require(canonical(expected) == canonical(h), "HANDOFF_PROJECTION_MISMATCH")
     provenance = f["fresh_mainline_provenance"]
     sources = {"company_research_admission_sha": blob(admission_raw),
                "company_review_sha": blob(evidence_raw),
@@ -154,6 +158,11 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
                 for code, row in matrix.items()}
         gaps = {code: cells for code, cells in gaps.items() if cells}
         candidate = decision.get("candidate")
+        reason = decision.get("candidate_reason")
+        if candidate is not None:
+            if "prediction" in candidate and decision.get("candidate_status") == "ELIGIBLE":
+                reason = "研究证据与硬资格有效"
+            candidate = handoff.research_fields(candidate)
         reports.append({
             "industry_code": industry, "trend_name": routes[industry][0]["trend_name"],
             **({"source_themes": [s["trend_name"] for s in routes[industry]]}
@@ -161,7 +170,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
             "python_top5": group, "selection_status": selection["status"],
             "top1_code": selection["top1_code"], "selection_reason": selection["reason"],
             "candidate_status": decision.get("candidate_status"),
-            "candidate_reason": decision.get("candidate_reason"),
+            "candidate_reason": reason,
             "monitoring_eligible": decision["monitoring_eligible"],
             "candidate": candidate,
             "comparison_reasons": selection.get("comparison_reasons"),

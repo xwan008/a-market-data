@@ -44,7 +44,7 @@ class ModelTop1Test(unittest.TestCase):
         return mod.run(self.raw, self.research, self.structure, self.selections)
 
     def test_only_locked_top1_is_evaluated(self):
-        with patch.object(mod,"price_only_decision",wraps=mod.price_only_decision) as evaluate:
+        with patch.object(mod,"evaluate_eligibility",wraps=mod.evaluate_eligibility) as evaluate:
             result=self.run_model()
         evaluate.assert_called_once()
         self.assertEqual(evaluate.call_args.args[0]["code"],"601328")
@@ -52,20 +52,20 @@ class ModelTop1Test(unittest.TestCase):
         self.assertEqual(item["candidate_codes"],self.codes)
         self.assertEqual(item["top1_code"],"601328")
         self.assertTrue(item["monitoring_eligible"])
-        self.assertEqual(item["candidate"]["prediction"]["prediction_status"],"UNAVAILABLE")
+        self.assertEqual(item["candidate"]["current_price"],self.research["companies"][1]["asof_price"])
         self.assertFalse(result["production_eligible"])
 
     def test_abstention_skips_candidate_evaluation(self):
         self.pick.update(status="INCOMPLETE",top1_code=None)
-        with patch.object(mod,"price_only_decision") as evaluate:
+        with patch.object(mod,"evaluate_eligibility") as evaluate:
             result=self.run_model()
         evaluate.assert_not_called()
         self.assertEqual(result["evaluated_count"],0)
 
-    def test_locked_recovery_preserves_original_prediction(self):
+    def test_locked_recovery_preserves_original_decision(self):
         old=self.run_model()["items"][0]
         self.structure["companies"]["601328"]["current_price"]=10
-        with patch.object(mod,"price_only_decision") as evaluate:
+        with patch.object(mod,"evaluate_eligibility") as evaluate:
             result=mod.run(self.raw,self.research,self.structure,self.selections,
                            protected_decisions={self.pick["industry_code"]:old})
         evaluate.assert_not_called()
@@ -99,7 +99,7 @@ class ModelTop1Test(unittest.TestCase):
         for mutate in mutations:
             self.pick, self.selections, self.research = copy.deepcopy(state)
             self.selections["items"] = [self.pick]
-            with self.subTest(mutation=mutate), patch.object(mod,"price_only_decision") as evaluate:
+            with self.subTest(mutation=mutate), patch.object(mod,"evaluate_eligibility") as evaluate:
                 mutate()
                 with self.assertRaises(ValueError):
                     self.run_model()

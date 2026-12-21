@@ -26,7 +26,6 @@ on:
       - 'scripts/run_model_top1_formal.py'
       - 'scripts/trend_buy_handoff.py'
       - 'scripts/trend_buy_prescreen_core.py'
-      - 'scripts/trend_buy_price_prediction.py'
       - 'scripts/trend_buy_publication.py'
       - 'tests/test_trend_buy_publication.py'
       - 'scripts/trend_buy_research_quality.py'
@@ -66,7 +65,6 @@ on:
       - 'scripts/run_model_top1_formal.py'
       - 'scripts/trend_buy_handoff.py'
       - 'scripts/trend_buy_prescreen_core.py'
-      - 'scripts/trend_buy_price_prediction.py'
       - 'scripts/trend_buy_publication.py'
       - 'tests/test_trend_buy_publication.py'
       - 'scripts/trend_buy_research_quality.py'
@@ -167,10 +165,18 @@ jobs:
           assert published_admission["selected_company_count"] == 22
           assert len(published_admission["industries"]) == 5
           intake.validate_admission(root, published_admission)
-          assert handoff.project(published_result, blob(formal_raw)) == published_handoff
           before = focus.baseline(day)
           report_before = views.publication_view(formal_raw, handoff_raw, raw, evidence_raw,
               upstream_raw=upstream_raw, index_raw=index_raw)
+          # Only remove the retired fields from the expected values in this fixture.
+          for decision in published_result["top1_decisions"]:
+              decision["candidate"].pop("prediction")
+              decision["candidate_reason"] = "研究证据与硬资格有效"
+          for group in published_result["top1_by_industry"]:
+              group["items"][0].pop("prediction")
+          for row in published_result["eligible"] + published_handoff["items"]:
+              row.pop("prediction")
+          assert handoff.project(published_result, blob(formal_raw)) == published_handoff
           # Validate both the published binding and the exact new pre-screen order.
           # Only copies in this isolated replay may use the new order.
           from trend_buy_priority_fixture import add_priority, apply_continuous_order
@@ -221,13 +227,13 @@ jobs:
               assert "focus_watchlist" not in result
               assert [x["top1_code"] for x in result["top1_decisions"]] == [
                   "603233", "600706", "000888", "002627", "600315"]
-              assert all(x["candidate"]["prediction"]["prediction_status"] == "AVAILABLE"
+              assert all(set(x["candidate"]) == handoff.CANDIDATE_FIELDS
                          for x in result["top1_decisions"])
               result["fresh_mainline_provenance"] = {**provenance,
                   "company_research_admission_sha": blob(new_raw),
                   "company_review_sha": blob(new_evidence_raw)}
               f = json.dumps(result, ensure_ascii=False, allow_nan=False).encode()
-              h = handoff.project(result, blob(f))
+              h = handoff.project(result, blob(f), for_publication=True)
               expected_handoff = {**published_handoff, "source_formal_blob_sha": blob(f)}
               assert h == expected_handoff, "CURRENT_HANDOFF_PAYLOAD_CHANGED"
               h_raw = json.dumps(h, ensure_ascii=False).encode()

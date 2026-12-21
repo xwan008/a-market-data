@@ -427,12 +427,6 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
             "financial_quality_flags":{"cashflow_per_share":ocf,
                                        "noncore_eps_share_pct":round(noncore,2) if noncore is not None else None},
         })
-    # Freeze predictor inputs from existing local source files, before publication.
-    # The formal adapter computes a price only for locked TOP1.
-    prediction_inputs = None
-    if not audit_only and not missing_review and structure is None:
-        from trend_buy_price_prediction import frozen_source_packet
-        prediction_inputs = frozen_source_packet(ROOT,day,candidate)
     audit["selected_company_count"]=len(candidate)
     audit["research_scope"]=("python_top5_before_model_review"
                                 if admission_by_industry is not None
@@ -476,8 +470,7 @@ def build(evidence_path, structure_path=None, structure_output_path=None,
                      "generated_at":datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
                      "universe_count":len(technical_cache),
                      "companies":selected_structures,
-                     "source":"data/low_risk + data/shards + on_demand_65d_history",
-                     "prediction_inputs":prediction_inputs}
+                     "source":"data/low_risk + data/shards + on_demand_65d_history"}
         else:
             payload={**structure,"companies":{
                 code:shared_structure(row)

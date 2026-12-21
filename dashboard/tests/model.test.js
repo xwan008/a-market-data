@@ -28,11 +28,11 @@ test('缺失价格不产生假数值',()=>assert.equal(fixed(null),'—'));
 
 
 
-test('买点榜只按正式发布 rank 排列，不按预测可用性排序，也不更改源数组',()=>{
+test('买点榜只按正式发布 rank 排列，也不更改源数组',()=>{
  const items=[
-  {code:'1',rank:3,prediction:{prediction_zone:null}},
-  {code:'2',rank:1,prediction:{prediction_zone:[10,11]}},
-  {code:'3',rank:2,prediction:{prediction_zone:null}},
+  {code:'1',rank:3},
+  {code:'2',rank:1},
+  {code:'3',rank:2},
   {code:'4'}
  ];
  const ranked=rankedBuyRows(items);

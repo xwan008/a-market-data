@@ -47,7 +47,7 @@ test('展开持仓以退出价格和计划动作为主，冗长规则与备注�
 test('趋势验证的强调数字仍来自发布结果，未成熟和断档不会冒充成功率',()=>{
  assert.match(validation,/summary\.horizon_stats\?\.\[horizon\]/);
  assert.match(validation,/matured\.trend_avg_excess_vs_market_pct/);
- assert.doesNotMatch(validation,/matured\.stock_avg_excess_vs_market_pct|validationStocks|price_prediction/);
+ assert.doesNotMatch(validation,/matured\.stock_avg_excess_vs_market_pct|validationStocks/);
  assert.match(validation,/result\.state === 'data_gap'/);
  assert.match(validation,/result\.state === 'pending'/);
  assert.match(validation,/state_timeline/);
@@ -81,8 +81,8 @@ test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用�
  const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
  const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
  assert.match(inspector,/buy-inspector--compact/);
- assert.match(inspector,/下一交易日预测买入区间 · 仅供参考/);
- assert.match(inspector,/预测不授权交易；盘中独立判断/);
+ assert.match(inspector,/历史收盘参考价/);
+ assert.match(inspector,/选择理由|最强反证/);
  assert.match(inspector,/safeText\(item\.falsifier\)/);
  assert.doesNotMatch(inspector,/\bREADY\b|\bWAIT\b|entry_zone|invalidation_price/);
  assert.doesNotMatch(inspector,/className="invalidation"|className="disclaimer"/);
@@ -91,13 +91,13 @@ test('趋势买点详情改成跟随文档的粘性紧凑卡片，不再使用�
  assert.match(refreshCss,/\.buy-workspace>\.buy-detail-pane\{[\s\S]*?position:sticky;top:88px[\s\S]*?max-height:none;overflow:visible/);
 });
 
-test('没有可靠区间的股票使用小字号提示，买点统计显示独立圆角卡片',()=>{
- const inspector=app.slice(app.indexOf('function BuyInspector({'),app.indexOf('function Buy({'));
+test('买点统计只展示来源板块和正式覆盖，搜索和板块筛选保留',()=>{
  const buy=app.slice(app.indexOf('function Buy({'),app.indexOf('// Order by actionable evidence'));
- assert.match(inspector,/predictionZone\(item\)\?'buy-inspector-zone':'buy-inspector-zone is-unavailable'/);
- assert.match(refreshCss,/\.buy-inspector-zone\.is-unavailable strong\{[\s\S]*?font-size:12px/);
  assert.match(buy,/className="buy-stat-card buy-stat-ready"/);
- assert.match(buy,/className="buy-stat-card buy-stat-wait"/);
+ assert.equal(buy.match(/className="buy-stat-card /g).length,2);
+ assert.match(buy,/markets\.length/);
+ assert.match(buy,/名称或股票代码/);
+ assert.match(buy,/选择趋势板块/);
  assert.match(buy,/className="buy-stat-card buy-stat-covered"/);
  assert.match(refreshCss,/\.buy-summary>div::before\{/);
  assert.match(refreshCss,/border:1px solid #DEE5F0;border-radius:13px/);
