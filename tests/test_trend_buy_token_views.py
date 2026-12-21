@@ -162,6 +162,29 @@ class TestTrendBuyTokenViews(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.report(handoff_raw=p.compact(h).encode())
 
+    def test_report_matches_selection_by_industry_in_frozen_order(self):
+        evidence = json.loads(self.e)
+        evidence["top1_selection"]["items"].reverse()
+        e_raw = p.compact(evidence).encode()
+        formal = json.loads(self.f)
+        formal["model_top1_selection"]["items"].reverse()
+        formal["fresh_mainline_provenance"]["company_review_sha"] = p.blob(e_raw)
+
+        def report():
+            f_raw = p.compact(formal).encode()
+            handoff = json.loads(self.h)
+            handoff["source_formal_blob_sha"] = p.blob(f_raw)
+            return self.report(formal_raw=f_raw, handoff_raw=p.compact(handoff).encode(),
+                               evidence_raw=e_raw)
+
+        expected = self.report()
+        actual = report()
+        self.assertEqual(actual["groups"], expected["groups"])
+        self.assertEqual(actual["monitoring_codes"], expected["monitoring_codes"])
+        formal["top1_decisions"][0]["candidate_codes"].reverse()
+        with self.assertRaisesRegex(ValueError, "DECISION_SCOPE_MISMATCH"):
+            report()
+
     def test_report_keeps_selection_and_comparison(self):
         r = self.report()
         f = json.loads(self.f)

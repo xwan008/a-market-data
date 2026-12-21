@@ -28,7 +28,6 @@ on:
       - 'scripts/trend_buy_prescreen_core.py'
       - 'scripts/trend_buy_publication.py'
       - 'tests/test_trend_buy_publication.py'
-      - 'scripts/trend_buy_research_quality.py'
       - 'scripts/trend_buy_revision.py'
       - 'scripts/validate_theme_handoff_routes.py'
       - 'skill/TREND_BUY_CANONICAL.md'
@@ -41,7 +40,6 @@ on:
       - 'tests/test_trend_buy_admission.py'
       - 'tests/test_trend_buy_full_pipeline.py'
       - 'tests/test_trend_buy_prescreen.py'
-      - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
       - 'tests/trend_buy_priority_fixture.py'
@@ -67,7 +65,6 @@ on:
       - 'scripts/trend_buy_prescreen_core.py'
       - 'scripts/trend_buy_publication.py'
       - 'tests/test_trend_buy_publication.py'
-      - 'scripts/trend_buy_research_quality.py'
       - 'scripts/trend_buy_revision.py'
       - 'scripts/validate_theme_handoff_routes.py'
       - 'skill/TREND_BUY_CANONICAL.md'
@@ -80,7 +77,6 @@ on:
       - 'tests/test_trend_buy_admission.py'
       - 'tests/test_trend_buy_full_pipeline.py'
       - 'tests/test_trend_buy_prescreen.py'
-      - 'tests/test_trend_buy_research_quality.py'
       - 'tests/test_trend_buy_revision.py'
       - 'tests/test_trend_buy_top1_integration.py'
       - 'tests/trend_buy_priority_fixture.py'
@@ -112,7 +108,6 @@ jobs:
           python -m unittest discover -s tests -p 'test_trend_buy_publication.py' -v
           python -m unittest discover -s tests -p 'test_research_model_top1.py' -v
           python -m unittest discover -s tests -p 'test_run_model_top1_formal.py' -v
-          python -m unittest discover -s tests -p 'test_trend_buy_research_quality.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_prescreen.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_full_pipeline.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_admission.py' -v
@@ -409,7 +404,7 @@ jobs:
                   print('CURRENT_MAINLINE_HANDOFF_VALID',len(result['symbols']))
           PY
       - name: Syntax check trend-buy modules
-        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/research_model_top1.py scripts/run_model_top1_formal.py scripts/trend_buy_research_quality.py scripts/trend_buy_handoff.py scripts/intraday_focus_collector.py
+        run: python -m py_compile scripts/prepare_trend_buy_candidates.py scripts/trend_buy_prescreen_core.py scripts/build_full_market_price_structure.py scripts/build_trend_buy_manual_research.py scripts/research_model_top1.py scripts/run_model_top1_formal.py scripts/trend_buy_handoff.py scripts/intraday_focus_collector.py
 
   frozen-fund-flow-validation:
     permissions:
@@ -468,7 +463,6 @@ jobs:
           cp candidate/scripts/build_trend_buy_manual_research.py frozen/scripts/build_trend_buy_manual_research.py
           cp candidate/scripts/build_full_market_price_structure.py frozen/scripts/build_full_market_price_structure.py
           cp candidate/scripts/price_inputs.py frozen/scripts/price_inputs.py
-          cp candidate/scripts/trend_buy_research_quality.py frozen/scripts/trend_buy_research_quality.py
           cp candidate/scripts/validate_theme_handoff_routes.py frozen/scripts/validate_theme_handoff_routes.py
       - name: Run historical entry-priority, fallback and admission regressions
         working-directory: frozen

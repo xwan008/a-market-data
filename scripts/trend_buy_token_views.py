@@ -131,7 +131,12 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     funds.validate_selections(a, s)
     groups = a["industries"]
     items, decisions = s["items"], f["top1_decisions"]
-    require(len(groups) == len(items) == len(decisions), "GROUP_SCOPE_MISMATCH")
+    selections_by_industry = {row["industry_code"]: row for row in items}
+    decisions_by_industry = {row["industry_code"]: row for row in decisions}
+    industries = {group["industry_code"] for group in groups}
+    require(len(groups) == len(items) == len(decisions) == len(industries)
+            and industries == selections_by_industry.keys() == decisions_by_industry.keys(),
+            "GROUP_SCOPE_MISMATCH")
     selected = [code for group in groups for code in group["selected_codes"]]
     require(len(selected) == len(set(selected)) == a["selected_company_count"]
             == f["coverage"]["selected"], "COMPANY_SCOPE_MISMATCH")
@@ -140,10 +145,11 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
             and set(reviews) == set(selected), "REVIEW_SCOPE_MISMATCH")
     reports = []
     routes = routes_by_industry(json.loads(upstream_raw)["signals"])
-    for group, selection, decision in zip(groups, items, decisions):
+    for group in groups:
         industry, codes = group["industry_code"], group["selected_codes"]
-        require(industry == selection["industry_code"] == decision["industry_code"]
-                and codes == selection["candidate_codes"] == decision["candidate_codes"]
+        selection = selections_by_industry[industry]
+        decision = decisions_by_industry[industry]
+        require(codes == selection["candidate_codes"] == decision["candidate_codes"]
                 and selection["top1_code"] == decision["top1_code"]
                 and selection["status"] == decision["selection_status"], "DECISION_SCOPE_MISMATCH")
         require(industry in routes, "REPORT_ROUTE_MISSING")

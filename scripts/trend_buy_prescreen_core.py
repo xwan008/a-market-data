@@ -243,7 +243,7 @@ def rank_entry_first(entries, slots=MAX_RESEARCH_PER_INDUSTRY):
 
 
 def run(root, screen, industry_index=None, selected_date=None,
-        allowed_codes=None, financial_overlay=None):
+        allowed_codes=None, frozen_rows=None):
     date=screen.get("trade_date")
     if not isinstance(date,str) or selected_date not in (None,date):
         raise ValueError("frozen_screen_date_mismatch")
@@ -263,10 +263,8 @@ def run(root, screen, industry_index=None, selected_date=None,
     cache={}
     output=[]
     for code in selected_industries:
-        rows=frozen_industry_rows(root,index,code,date)
-        if financial_overlay is not None:
-            rows=[{**row,**financial_overlay.get(row["code"],{})}
-                  for row in rows]
+        rows=(frozen_rows[code] if frozen_rows is not None
+              else frozen_industry_rows(root,index,code,date))
         company,excluded=select_company_rows(rows,groups[code],date,root,cache)
         picked,details=rank_entry_first(company)
         output.append({
