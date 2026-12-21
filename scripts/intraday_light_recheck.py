@@ -157,10 +157,25 @@ def recheck(snapshot, plans):
 
     # A delayed minute request can age any symbol's quote or cross the next slot.
     checked = market.now()
-    current = _current(slot, checked)
+    _expire_quotes(slot, results, checked)
+    return {"run_id": snapshot["run_id"], "slot": snapshot["slot"],
+            "checked_at": checked.isoformat(), "reviews": results}
+
+
+def _expire_quotes(slot, results, at):
+    current = _current(slot, at)
     for symbol, result in results.items():
         if "quote_at" not in result:
             continue
-        if not current or market.classify(datetime.fromisoformat(result["quote_at"]), checked) != "LIVE":
-            results[symbol] = {"status": "UNVERIFIED", "reason": "QUOTE_EXPIRED"}
-    return {"run_id": snapshot["run_id"], "checked_at": checked.isoformat(), "reviews": results}
+        if not current or market.classify(datetime.fromisoformat(result["quote_at"]), at) != "LIVE":
+            results[symbol] = {"status": "UNVERIFIED", "reason": "QUOTE_EXPIRED",
+                               "quote_at": result["quote_at"]}
+
+
+def finalize(review, monitored):
+    """Match the original monitoring roster locally, without fetching another quote."""
+    results = {symbol: review["reviews"].get(symbol, {"status": "UNVERIFIED", "reason": "MISSING_REVIEW"})
+               for symbol in monitored}
+    at = market.now()
+    _expire_quotes(datetime.fromisoformat(review["slot"]), results, at)
+    return {**review, "pre_publish_at": at.isoformat(), "reviews": results}
