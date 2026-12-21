@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 NBS = "https://www.stats.gov.cn/sj/fbrc/bnxxfb/"
+HN_RSS = "https://news.ycombinator.com/rss"
 LIMIT = 4 * 1024 * 1024
 UTC = dt.timezone.utc
 
@@ -419,9 +420,11 @@ def parse_rss_candidates(raw,url):
             if parsed.tzinfo:
                 published=parsed.isoformat()
         items.append({"title":title[:400],"url":link,"published_at":published,
-                      "provider_date_raw":pub,"discussion_url":item.findtext("comments"),
+                      "provider_date_raw":pub,
                       "research_material":material(item,title),
                       "related_news":related_news(item)})
+        if url != HN_RSS:
+            items[-1]["discussion_url"] = item.findtext("comments")
     if not items:
         raise ValueError("NO_RSS_ITEMS")
     return {"source_url":url,"count":len(items),"items":items[:100]}
@@ -808,7 +811,7 @@ def main():
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
-            ("hacker_news_rss",lambda:rss_probe("https://news.ycombinator.com/rss"),"https://news.ycombinator.com/rss")]
+            ("hacker_news_rss",lambda:rss_probe(HN_RSS),HN_RSS)]
     jobs.extend(calendar_jobs(dt.datetime.fromisoformat(started).astimezone(ZoneInfo("Asia/Shanghai")).date(), get))
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),

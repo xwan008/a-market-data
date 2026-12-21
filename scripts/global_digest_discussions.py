@@ -1,12 +1,10 @@
 """Bounded samples. Public handoff contains references only, never reply text."""
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -14,7 +12,6 @@ from global_digest_research_material import clean
 from global_digest_research_budget import compact_json
 
 SAMPLE_LIMIT = 10_000
-HN = "https://news.ycombinator.com/item?id="
 ZH = "https://www.zhihu.com/question/"
 ANSWERS = "https://developer.zhihu.com/api/v1/content/question_answers"
 
@@ -50,39 +47,7 @@ def zhihu(question, secret):
         text = clean(item.get("Summary"))
         if text:
             rows.append((link, None, text[:150]))
-    return rows[:5], False
-
-
-def hn_item(number):
-    if type(number) is not int or number <= 0:
-        raise ValueError("INVALID_ITEM")
-    item = request(f"https://hacker-news.firebaseio.com/v0/item/{number}.json")
-    if not item or item.get("dead") or item.get("deleted"):
-        return {}
-    if item["id"] != number:
-        raise ValueError("ITEM_MISMATCH")
-    return item
-
-
-def hacker_news(thread, cutoff):
-    number = int(thread.removeprefix(HN))
-    root = hn_item(number)
-    if root.get("type") != "story":
-        return [], False
-    rows = []
-    failed = False
-    for kid in root.get("kids", [])[:5]:
-        try:
-            item = hn_item(kid)
-            if item.get("type") != "comment" or item.get("parent") != number:
-                continue
-            stamp = dt.datetime.fromtimestamp(item["time"], dt.timezone.utc)
-            text = clean(item.get("text"))
-            if text and cutoff - dt.timedelta(hours=12) < stamp <= cutoff:
-                rows.append((HN + str(kid), stamp.isoformat(), text[:240]))
-        except Exception:
-            failed = True
-    return rows, failed
+    return rows[:5]
 
 
 def private_blob(payload, repo, token):
@@ -101,45 +66,32 @@ def private_blob(payload, repo, token):
 
 
 def sample(digest):
-    cutoff = dt.datetime.fromisoformat(digest["cutoff_at"])
     secret = os.getenv("ZHIHU_ACCESS_SECRET")
     repo, token = os.getenv("DIGEST_PRIVATE_REPO"), os.getenv("DIGEST_PRIVATE_TOKEN")
-    sources = {"zhihu": {}, "hacker_news": {}}
+    topics = {}
     for i, row in enumerate(digest["domestic_topic_candidates"], 1):
         match = re.match(r"https://www\.zhihu\.com/question/(\d+)/?(?:[?#]|$)", row["url"])
         if row["platform"] == "zhihu" and match:
-            sources["zhihu"].setdefault(ZH + match[1], f"H{i}")
-    for i, row in enumerate(digest["current_window_feed_candidates"], 1):
-        link = row.get("discussion_url") or ""
-        if row.get("source_id") == "hacker_news_rss" and re.fullmatch(re.escape(HN) + r"\d+", link):
-            sources["hacker_news"].setdefault(link, f"F{i}")
+            topics.setdefault(ZH + match[1], f"H{i}")
     status, refs, texts = {}, [], []
-    for source, topics in sources.items():
-        if source == "zhihu" and not secret:
-            status[source] = "NOT_CONFIGURED"
-            continue
-        if not topics:
-            status[source] = "NO_TOPICS"
-            continue
-        failures = 0
-        before = len(refs)
-        with ThreadPoolExecutor(max_workers=1 if source == "zhihu" else 4) as pool:
-            tasks = {ref: (pool.submit(zhihu, link, secret) if source == "zhihu"
-                           else pool.submit(hacker_news, link, cutoff))
-                     for link, ref in list(topics.items())[:5]}
-            for ref, task in tasks.items():
-                try:
-                    answers, failed = task.result()
-                    failures += int(failed)
-                except Exception:
-                    failures += 1
+    if not secret:
+        status["zhihu"] = "NOT_CONFIGURED"
+    elif not topics:
+        status["zhihu"] = "NO_TOPICS"
+    else:
+        failed = False
+        for question, ref in list(topics.items())[:5]:
+            try:
+                answers = zhihu(question, secret)
+            except Exception:
+                failed = True
+                continue
+            for link, stamp, excerpt in answers:
+                if any(r[1] == link for r in refs):
                     continue
-                for link, stamp, excerpt in answers:
-                    if any(r[1] == link for r in refs):
-                        continue
-                    refs.append([ref, link, stamp])
-                    texts.append(excerpt)
-        status[source] = ("PARTIAL" if len(refs) > before else "PROBE_FAILED") if failures else "PROBE_OK"
+                refs.append([ref, link, stamp])
+                texts.append(excerpt)
+        status["zhihu"] = ("PARTIAL" if refs else "PROBE_FAILED") if failed else "PROBE_OK"
     # Round-robin by topic so long answers cannot crowd out the last topics.
     groups = {}
     for ref, text in zip(refs, texts):
