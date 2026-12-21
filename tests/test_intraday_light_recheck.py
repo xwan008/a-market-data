@@ -149,3 +149,27 @@ class RecheckTests(unittest.TestCase):
         self.assertEqual(row["status"], "CHECKED")
         self.assertIsNone(row["previous_5m_shares_per_minute"])
         self.minute.assert_not_called()
+
+    def test_finalize_marks_omission_without_fetching(self):
+        review = check.recheck(self.frame, {A: {}})
+        final = check.finalize(review, [A, B])
+        self.assertEqual(final["reviews"][A], review["reviews"][A])
+        self.assertEqual(final["reviews"][B], {"status": "UNVERIFIED", "reason": "MISSING_REVIEW"})
+        self.assertNotIn(B, review["reviews"])
+        self.assertEqual(self.get.call_count, 1)
+        self.minute.assert_not_called()
+
+    def test_finalize_distinguishes_review_time_and_last_observation(self):
+        self.get.return_value = quote(A, time="104159") + quote(B), NOW
+        review = check.recheck(self.frame, {A: {}, B: {}})
+        self.clock.return_value = NOW + timedelta(seconds=50)
+        final = check.finalize(review, [A, B])
+        self.assertEqual(final["checked_at"], NOW.isoformat())
+        self.assertEqual(final["pre_publish_at"], self.clock.return_value.isoformat())
+        self.assertEqual(review["reviews"][A]["status"], "CHECKED")
+        self.assertEqual(final["reviews"][A]["reason"], "QUOTE_EXPIRED")  # 61 s
+        self.assertEqual(final["reviews"][A]["quote_at"], review["reviews"][A]["quote_at"])
+        self.assertNotIn("price", final["reviews"][A])
+        self.assertEqual(final["reviews"][B]["status"], "CHECKED")  # 60 s
+        self.assertEqual(self.get.call_count, 1)
+        self.minute.assert_not_called()
