@@ -112,3 +112,40 @@ class RecheckTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_check({A: {}})
         self.get.assert_not_called()
+
+    def test_no_completed_minute_since_snapshot_skips_request(self):
+        self.get.return_value = quote(A, time="103945"), NOW.replace(minute=39, second=50)
+        self.clock.return_value = self.get.return_value[1]
+        row = self.run_check({A: {"minutes": 3}})[A]
+        self.assertEqual(row["status"], "MINUTE_UNVERIFIED")
+        self.minute.assert_not_called()
+
+    def test_bad_plan_does_not_abort_other_symbols(self):
+        rows = self.run_check({A: None, B: {}})
+        self.assertEqual(rows[A]["status"], "UNVERIFIED")
+        self.assertEqual(rows[B]["status"], "CHECKED")
+        self.assertNotIn(A, self.get.call_args.args[0])
+
+    def test_quote_cannot_cross_into_next_slot_during_review(self):
+        self.frame["slot"] = "2026-12-21T09:37:00+08:00"
+        self.frame["stocks"][A]["metrics"]["turnover_alignment"]["quote_at"] = "2026-12-21T10:34:00+08:00"
+        before = NOW.replace(minute=36, second=59)
+        self.clock.side_effect = [before, before + timedelta(seconds=2)]
+        self.get.return_value = quote(A, time="103658"), before
+        row = self.run_check({A: {}})[A]
+        self.assertEqual(row["status"], "UNVERIFIED")
+
+    def test_minute_timeout_preserves_original_entry_check_only(self):
+        self.minute.side_effect = RuntimeError("HTTP_FAILED")
+        row = self.run_check({A: {"minutes": 3, "entry": [10, 10.2, 10.2]}})[A]
+        self.assertTrue(row["in_entry"])
+        self.assertEqual(row["status"], "MINUTE_UNVERIFIED")
+        self.assertNotIn("points", row)
+
+    def test_missing_five_minute_reference_does_not_hide_quote(self):
+        self.frame["stocks"][A]["metrics"].pop("window_volume_lots")
+        self.get.return_value = quote(A, 9.9, 10600), NOW
+        row = self.run_check({A: {}})[A]
+        self.assertEqual(row["status"], "CHECKED")
+        self.assertIsNone(row["previous_5m_shares_per_minute"])
+        self.minute.assert_not_called()
