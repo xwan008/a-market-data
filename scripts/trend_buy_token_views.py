@@ -23,7 +23,6 @@ ADMISSION = "research/trend_buy_candidates/latest.json"
 EVIDENCE = "research/trend_buy_company_reviews/latest.json"
 FORMAL = "research/trend_buy_formal_result.json"
 HANDOFF = "research/trend_buy_handoff.json"
-SECTORS = "data/research/sector_discovery_audit.json"
 
 
 def compact(value):
@@ -268,64 +267,19 @@ def checked_main_bytes(paths):
     return published, observed, raw
 
 
-def comparison_facts(groups, admission, audit):
-    """Project verified model inputs only. Keep the full SW3 distinct from the shortlist."""
-    require(audit["trade_date"] == admission["trade_date"], "SECTOR_AUDIT_DATE_MISMATCH")
-    sectors = {s["id"]: s for s in audit["sectors"] if s["kind"] == "industry"}
-    result = {}
-    for group, flow in zip(groups, admission["fund_flow"]["groups"], strict=True):
-        industry = group["industry_code"]
-        require(industry == flow["industry_code"], "COMPARISON_INDUSTRY_MISMATCH")
-        sector = sectors.get("industry:" + industry, {})
-        benchmark = sector.get("median_5d_pct")
-        stocks = {}
-        for row in group["companies"]:
-            code = row["code"]
-            returns = row["prescreen"]["history"]["returns_pct"]
-            facts = {
-                "return_5d_pct": returns["5"], "return_20d_pct": returns["20"],
-                "excess_5d_pp": (round(returns["5"] - benchmark, 6)
-                                 if benchmark is not None else None),
-            }
-            stocks[code] = facts
-            if flow["status"] != "VERIFIED":
-                continue
-            stock = flow["stocks"][code]
-            windows = stock["windows"]
-            days = stock["daily"][-5:]
-            inflows = [max(0, d["main_net_cny"]) for d in days]
-            total = sum(inflows)
-            facts.update(
-                net_1d_pct=windows["1"]["net_pct"], net_5d_pct=windows["5"]["net_pct"],
-                positive_days_5d=windows["5"]["positive_days"],
-                peak_inflow_share_pct=round(100 * max(inflows) / total, 6) if total else None,
-            )
-            for key, part in (("prior_2d_net_pct", days[:2]), ("recent_3d_net_pct", days[2:])):
-                net = sum(d["main_net_cny"] for d in part)
-                facts[key] = round(100 * net / sum(d["amount_cny"] for d in part), 6)
-        result[industry] = {
-            "sector": {k: sector.get(k) for k in (
-                "usable_5d_count", "median_3d_pct", "median_5d_pct", "breadth_3d",
-                "breadth_5d", "relative_1d_vs_market_median_pct", "median_volume_ratio_vs_20d")},
-            "fund_status": flow["status"], "provider": flow.get("provider"), "stocks": stocks,
-        }
-    return result
-
-
 def candidate_readback(snapshot, run_id):
     upstream = "research/trend_handoff.json"
-    published, observed, raw = checked_main_bytes([ADMISSION, upstream, SECTORS])
+    published, observed, raw = checked_main_bytes([ADMISSION, upstream])
     admission = json.loads(raw[ADMISSION])
     groups = validate_objective(snapshot, admission)
     # Refuse a rebased view if its underlying objective inputs changed.
     subprocess.check_call(["git","diff","--quiet",snapshot["input_commit"],published,"--",
                            "data/shards","data/history_shards","data/low_risk",
-                           "data/research/core_profit_refresh_latest.json", SECTORS,
+                           "data/research/core_profit_refresh_latest.json",
                            "research/trend_handoff.json","scripts"],cwd=ROOT)
     require(admission["source"]["confirmed_handoff_sha256"] == hashlib.sha256(raw[upstream]).hexdigest(),
             "HEALTH_HANDOFF_SOURCE_MISMATCH")
     return {**fund_view(raw[ADMISSION]), "objective_groups":groups,
-            "comparison_facts":comparison_facts(groups, admission, json.loads(raw[SECTORS])),
             "industry_health":industry_health(json.loads(raw[upstream])),
             "input_commit":snapshot["input_commit"],"published_commit":published,
             "readback_commit":observed,"actions_run_id":str(run_id),
