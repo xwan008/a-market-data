@@ -26,6 +26,10 @@ async function getGithub(key) {
   const result = await getJson(url);
   if (result.data && ((kind && result.data.result_kind !== kind) || (key === 'buyHandoff' && (result.data.schema_version !== 'trend_buy_handoff_v3' || result.data.status !== 'COMPLETE' || result.data.shadow !== false || !Array.isArray(result.data.items)))))
     return {error:'UNEXPECTED_SCHEMA'};
+  if (key === 'buyHandoff' && result.data) {
+    const items = result.data.items.map(({prediction, ...item}) => item);
+    return {data: {...result.data, items}};
+  }
   return result;
 }
 async function getAirtable(kind='trades') {
