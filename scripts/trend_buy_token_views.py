@@ -206,7 +206,14 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
 
 
 def replay(ref, mode):
-    raw = git_bytes(ref, ADMISSION)
+    source = ref
+    if mode == "both":
+        # Later refreshes can replace input files without publishing a new report.
+        source = subprocess.check_output(
+            ["git", "log", "-1", "--format=%H", "--end-of-options", ref, "--", FORMAL, HANDOFF],
+            cwd=ROOT, text=True).strip()
+        require(source, "REPORT_PUBLICATION_NOT_FOUND")
+    raw = git_bytes(source, ADMISSION)
     view = fund_view(raw)
     decoded = json.loads(raw)
     result = {"ref": ref, "trade_date": decoded["trade_date"],
@@ -217,11 +224,11 @@ def replay(ref, mode):
               "admission_minified_chars": len(compact(decoded)),
               "fund_view_chars": len(compact(view)), "fund_roundtrip": "PASS"}
     if mode == "both":
-        f, h, e = (git_bytes(ref, path) for path in (FORMAL, HANDOFF, EVIDENCE))
+        f, h, e = (git_bytes(source, path) for path in (FORMAL, HANDOFF, EVIDENCE))
         report = publication_view(f, h, raw, e,
-            upstream_raw=git_bytes(ref, "research/trend_handoff.json"),
-            index_raw=git_bytes(ref, "data/low_risk/index.json"))
-        result.update(formal_raw_chars=len(f.decode("utf-8")),
+            upstream_raw=git_bytes(source, "research/trend_handoff.json"),
+            index_raw=git_bytes(source, "data/low_risk/index.json"))
+        result.update(publication_commit=source, formal_raw_chars=len(f.decode("utf-8")),
                       handoff_raw_chars=len(h.decode("utf-8")),
                       evidence_raw_chars=len(e.decode("utf-8")),
                       report_view_chars=len(compact(report)), publication_projection="PASS",

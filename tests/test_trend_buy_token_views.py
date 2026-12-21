@@ -22,6 +22,16 @@ class TestTrendBuyTokenViews(unittest.TestCase):
                     evidence_raw=self.e, upstream_raw=self.up, index_raw=self.idx)
         return p.publication_view(**(data | kwargs))
 
+    def test_replay_after_weekly_refresh_uses_original_publication(self):
+        published = "3353251ad892180d3833041423d022024fea8c40"
+        refreshed = "38a948ab6ae5ad6751e72527a6a61612668d27a9"
+        report = p.replay(refreshed, "both")
+        self.assertEqual(report["publication_commit"], published)
+        self.assertEqual(report["trade_date"], "2026-12-18")
+        self.assertEqual(report["monitoring_codes"],
+                         ["603068", "002801", "002850", "002812", "002979", "603283"])
+        self.assertNotIn("publication_commit", p.replay(refreshed, "fund"))
+
     def test_dec09_actual_failed_handoff_normalizes_to_repaired_result(self):
         failed = "4dc03d35f451c573216a66a389eb6b637cf9e168"
         repaired = "7a48415bd8a30c392fa2ebc40fc9d4213d9d09a2"

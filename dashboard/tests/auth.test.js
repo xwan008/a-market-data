@@ -15,3 +15,17 @@ test('密码登录、Cookie 签名及篡改拒绝', async()=>{
  assert.equal(authorized({headers:{cookie:cookie.replace(/.$/,'X')}}),false);
  const out=response();await dataHandler({method:'GET',headers:{}},out);assert.equal(out.code,401);
 });
+
+test('看板接口剔除历史买点榜预测，保留新旧交接的顺序和研究字段',async t=>{
+ process.env.DASHBOARD_PASSWORD='a_strong_password_123';process.env.SESSION_SECRET='0123456789abcdef0123456789abcdef';
+ const rows=[{code:'600001',rank:1,current_price:10},{code:'000002',rank:2,selection_reason:'研究依据'}];
+ const buy={schema_version:'trend_buy_handoff_v3',status:'COMPLETE',shadow:false,items:rows};
+ const legacy={...rows[0],prediction:{prediction_zone:[9,11]}};
+ t.mock.method(globalThis,'fetch',async url=>String(url).endsWith('/trend_buy_handoff.json')
+  ? {ok:true,json:async()=>({...buy,items:[legacy,rows[1]]})} : {status:404});
+ const cookie=cookieHeader({headers:{}}).split(';')[0];
+ const res=response();
+ await dataHandler({method:'GET',headers:{cookie}},res);
+ assert.deepEqual(res.data.datasets.buyHandoff,buy);
+ assert.ok(legacy.prediction);
+});
