@@ -13,7 +13,7 @@ import global_digest_discussions as disc
 from global_digest_model_handoff import build
 from global_digest_research_budget import attach_view, compact_json
 from global_digest_snapshot_research import normalize, stamp
-from global_digest_source_probe import parse_aggregate
+from global_digest_source_probe import HN_RSS, parse_aggregate, parse_rss_candidates
 
 CUT = "2026-12-19T23:41:00+00:00"
 DAY = dt.date(2026, 12, 20)
@@ -69,38 +69,39 @@ class Discussions(unittest.TestCase):
         doc = b'<a href="https://example.com/list">ignore</a><a href="https://www.zhihu.com/question/123">real question</a>'
         self.hot = parse_aggregate(doc)
         self.assertEqual(self.hot["counts"], {"zhihu": 1})
+        raw = b"""<rss><channel><item><title>post</title><link>https://example.org</link>
+            <comments>https://news.ycombinator.com/item?id=1</comments></item></channel></rss>"""
+        article = parse_rss_candidates(raw, HN_RSS)["items"][0]
         self.d = build({"cutoff_at": CUT, "probe_started_at": CUT, "market_candidates": {},
                         "domestic_hotlist_candidates": dict(self.hot, observed_by_cutoff=True, observed_at=CUT, source="fixture"),
-                        "rss_candidates": [dict(title="post", url="https://example.org", source_id="hacker_news_rss",
-                                                within_window_candidate=True, discussion_url=disc.HN+"1")]})
-
-    @staticmethod
-    def fake(url, token=None, data=None):
-        if url.startswith(disc.ANSWERS):
-            return {"Code": 0, "Data": {"Items": [{"Url": disc.ZH+"123/answer/4", "Summary": "private excerpt"}]}}
-        if url.endswith("/1.json"):
-            return {"id": 1, "type": "story", "kids": [2, 3, 4, 5]}
-        i = int(url.split("/")[-1].split(".")[0])
-        return {"id": i, "type": "comment", "parent": 1, "deleted": i == 3, "text": "<p>private comment</p>",
-                "time": int(stamp(CUT).timestamp()) + {2: -1, 3: -2, 4: 1, 5: -43200}[i]}
+                        "rss_candidates": [dict(article, source_id="hacker_news_rss", within_window_candidate=True)]})
 
     @patch.dict(os.environ, {}, clear=True)
-    def test_no_secret_and_expiry(self):
-        with patch.object(disc, "request", self.fake):
-            info = disc.sample(self.d)
-        self.assertEqual(info["status"]["zhihu"], "NOT_CONFIGURED")
-        self.assertEqual([row[1] for row in info["refs"]], [disc.HN+"2"])
-        self.assertNotIn("private comment", compact_json(info))
+    def test_hn_keeps_article_without_comment_requests(self):
+        article, = self.d["current_window_feed_candidates"]
+        self.assertEqual(article["url"], "https://example.org")
+        self.assertNotIn("discussion_url", article)
+        with patch.object(disc, "request") as request:
+            self.d["discussion"] = disc.sample(self.d)
+        request.assert_not_called()
+        out = attach_view(self.d)
+        info = out["research_view"]["discussion"]
+        self.assertEqual(info["status"], {"zhihu": "NOT_CONFIGURED"})
+        self.assertEqual(info["refs"], [])
+        self.assertEqual(out["research_budget"]["discussion_reserve"], 0)
 
     @patch.dict(os.environ, {"ZHIHU_ACCESS_SECRET":"secret", "DIGEST_PRIVATE_REPO":"owner/staging",
                              "DIGEST_PRIVATE_TOKEN":"token", "GITHUB_REPOSITORY_OWNER":"owner"}, clear=True)
     def test_private_and_budget(self):
-        with patch.object(disc, "request", self.fake), patch.object(disc, "private_blob", return_value={"sha":"a"*40}) as send:
+        reply = {"Code": 0, "Data": {"Items": [{"Url": disc.ZH+"123/answer/4", "Summary": "private excerpt"}]}}
+        with patch.object(disc, "request", return_value=reply) as request, \
+                patch.object(disc, "private_blob", return_value={"sha":"a"*40}) as send:
             self.d["discussion"] = disc.sample(self.d)
-        self.assertEqual(json.loads(send.call_args.args[0])["texts"], ["private excerpt", "private comment"])
+        request.assert_called_once()
+        self.assertEqual(self.d["discussion"]["refs"], [["H1", disc.ZH+"123/answer/4", None]])
+        self.assertEqual(json.loads(send.call_args.args[0])["texts"], ["private excerpt"])
         out = attach_view(self.d)
         self.assertNotIn("private excerpt", compact_json(out))
-        self.assertNotIn("private comment", compact_json(out))
         b = out["research_budget"]
         self.assertEqual([b["hard_limit"], b["max_view"], b["target_view"]], [80000, 70000, 65000])
         self.assertEqual(b["view_chars"] + b["discussion_reserve"] + b["receipt_reserve"] + b["reference_budget"], 80000)
@@ -112,9 +113,9 @@ class Discussions(unittest.TestCase):
 
     @patch.dict(os.environ, {"ZHIHU_ACCESS_SECRET":"secret"}, clear=True)
     def test_failure_isolated(self):
-        with patch.object(disc, "request", self.fake), patch.object(disc, "zhihu", side_effect=TimeoutError):
+        with patch.object(disc, "zhihu", side_effect=TimeoutError):
             status = disc.sample(self.d)["status"]
-        self.assertEqual(status, {"zhihu": "PROBE_FAILED", "hacker_news": "PROBE_OK"})
+        self.assertEqual(status, {"zhihu": "PROBE_FAILED"})
 
 
 if __name__ == "__main__":

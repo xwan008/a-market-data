@@ -8,7 +8,7 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | --- | --- |
 | global_digest_source_probe.py | 采集并记录来源、时间和错误 |
 | global_digest_calendars.py | 9 家国际机构，其中 Census 三张发布表分别记录状态，按北京时间筛选未来七天 |
-| global_digest_discussions.py | 采样知乎回答和 Hacker News 一级评论，公开 JSON 只交付索引与状态 |
+| global_digest_discussions.py | 采样知乎回答，公开 JSON 只交付索引与状态 |
 | global_digest_snapshot_research.py | 规范化行情、资讯、热榜、日程 |
 | global_digest_session_review.py | 仅选择最近完成的交易日 |
 | global_digest_research_material.py | 清洗 RSS description、限制每篇最多300字符并保留关联链接 |
@@ -20,6 +20,7 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 
 ## 讨论配置
 
-- Hacker News 使用公开 Firebase API。知乎需在 Actions Secrets 配置 ZHIHU_ACCESS_SECRET，由开发者控制台管理额度。仅正式采集读取该密钥，单期最多5次问题回答请求，不翻页。未配置时保留知乎热榜。PR 实采不传密钥、不调用付费接口。
+- Hacker News 仅采集 RSS 资讯，保留原文链接，不请求评论接口。
+- 知乎需在 Actions Secrets 配置 ZHIHU_ACCESS_SECRET，由开发者控制台管理额度。仅正式采集读取该密钥，单期最多5次问题回答请求，不翻页。未配置时保留知乎热榜。PR 实采不传密钥、不调用付费接口。
 - 默认 LINKS 仅提供可核验的直接链接，受页面访问条件限制。仅在来源许可和已授权的私有交接环境下，才可同时设置 Actions 变量 DIGEST_PRIVATE_REPO（同一所有者名下的现有私有仓库全名）和 Secret DIGEST_PRIVATE_TOKEN（仅目标库 Contents 读写）。日报的 GitHub 连接还需能读目标库。不会创建仓库、提交、分支或公开附件。
 - PRIVATE 将带截止时间的少量摘录写为无引用 Git blob。公开快照包含目标仓库名、对象 SHA、字符数及逐条链接。未引用对象可能被回收，也没有定时删除承诺；有强制留存期限要求时不要开启。权限、目标私有性或读取校验失败时回退 LINKS。勿在日志中输出密钥、正文或整份 JSON。
