@@ -12,6 +12,7 @@ on:
       - 'scripts/intraday_focus_history.py'
       - 'scripts/intraday_focus_collector.py'
       - 'scripts/intraday_focus_view.py'
+      - 'scripts/intraday_light_recheck.py'
       - 'scripts/intraday_suspension.py'
       - 'scripts/intraday_tencent_fund.py'
       - 'scripts/intraday_market_sources.py'
@@ -21,6 +22,7 @@ on:
       - 'tests/test_intraday_focus_history.py'
       - 'tests/test_intraday_focus_collector.py'
       - 'tests/test_intraday_focus_view.py'
+      - 'tests/test_intraday_light_recheck.py'
       - 'tests/test_intraday_tencent_fund.py'
       - 'tests/test_trend_buy_snapshot_bridge.py'
   workflow_dispatch:
@@ -154,6 +156,7 @@ jobs:
           python -m compileall -q scripts/intraday_focus_history.py scripts/intraday_focus_collector.py scripts/intraday_suspension.py tests/test_intraday_focus_history.py tests/test_intraday_focus_collector.py
           python -m unittest discover -s tests -p 'test_intraday_focus_history.py' -v
           python -m unittest discover -s tests -p 'test_intraday_focus_collector.py' -v
+          python -m unittest discover -s tests -p 'test_intraday_light_recheck.py' -v
           python -m unittest discover -s tests -p 'test_intraday_tencent_fund.py' -v
           python -m unittest discover -s tests -p 'test_trend_buy_snapshot_bridge.py' -v
       - name: Replay exact published intraday snapshot without collection or writes
