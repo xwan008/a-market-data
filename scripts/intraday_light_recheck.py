@@ -14,6 +14,13 @@ def _session(t):
         return t.date(), "PM"
 
 
+def _current(slot, now):
+    if not _session(now) or _session(slot) != _session(now) or now < slot:
+        return False
+    latest = max((t for t in market.SLOTS if t <= now.strftime("%H:%M")), default=None)
+    return slot.strftime("%H:%M") == latest
+
+
 def _quotes(source, symbols):
     # Only the exchange-qualified codes go to the original provider.
     codes = ",".join(sorted(symbols))
@@ -49,7 +56,7 @@ def _compare(row, quote, received, plan):
 
     price, vwap = quote["price"], amount / volume
     pace = dv * 60 / seconds
-    lots = metrics["window_volume_lots"].get("5")
+    lots = (metrics.get("window_volume_lots") or {}).get("5")
     prior = lots * 100 / 5 if lots is not None else None
     result = dict(status="CHECKED", source=quote["source"], quote_at=quote["quote_at"],
                   base_at=base["quote_at"],
@@ -63,16 +70,13 @@ def _compare(row, quote, received, plan):
     # Rising volume on a decline below VWAP only requests a closer look.
     if plan.get("minutes"):
         result["minute_reason"] = "CONTINUOUS_CONDITION"
-    elif prior and price < old["price"] and price < vwap and pace > prior:
+    elif prior is not None and price < old["price"] and price < vwap and pace > prior:
         result["minute_reason"] = "PRICE_VOLUME_DIVERGENCE"
     return result
 
 
 def _minutes(symbol, result, count):
-    series = market.minute(symbol)
     end = datetime.fromisoformat(result["quote_at"])
-    if series["quality"] != "LIVE" or series["trade_date"] != end.date().isoformat():
-        raise ValueError("MINUTE_UNAVAILABLE")
     # Return only completed observations in the same session, never points after the quote.
     floor = "1300" if end.hour >= 13 else "0930"
     labels = [t for t in market.completed_minute_labels(end) if t >= floor]
@@ -80,32 +84,32 @@ def _minutes(symbol, result, count):
     start = datetime.fromisoformat(result["base_at"]).strftime("%H%M")
     recent = sum(label > start for label in labels)
     size = max(count, recent)
-    if size == 0 or len(labels) <= size:
+    if not recent or len(labels) <= size:
         raise ValueError("INCOMPLETE_WINDOW")
     expected = labels[-size - 1:]
+    series = market.minute(symbol)
+    if series["quality"] != "LIVE" or series["trade_date"] != end.date().isoformat():
+        raise ValueError("MINUTE_UNAVAILABLE")
     points = [p for p in series["points"] if p["time"] in expected]
     if [p["time"] for p in points] != expected:
         raise ValueError("MINUTE_GAP")
     return points
 
 
-def recheck(snapshot, plans):
-    """Use only the caller's already verified symbols and frozen conditions for this run."""
+def _review_quotes(stocks, plans):
     groups, results = {}, {}
-    now = market.now()
-    slot = datetime.fromisoformat(snapshot["slot"])
-    latest_slot = max((t for t in market.SLOTS if t <= now.strftime("%H:%M")), default=None)
-    if (slot.strftime("%H:%M") != latest_slot or snapshot.get("mode") != "FORMAL"
-            or snapshot.get("status") == "FAILED"
-            or not _session(now) or _session(slot) != _session(now) or now < slot):
-        raise ValueError("NO_CURRENT_FORMAL_ROUND")
-    for symbol in plans:
-        row = snapshot["stocks"].get(symbol, {})
-        base = row.get("metrics", {}).get("turnover_alignment", {})
+    for symbol, plan in plans.items():
+        row = stocks.get(symbol) or {}
+        base = (row.get("metrics") or {}).get("turnover_alignment") or {}
         source = base.get("quote_source")
-        if (not re.fullmatch(r"(sh|sz|bj)[0-9]{6}", symbol) or row.get("core_gate") != "CORE_VALID"
-                or base.get("status") != "VERIFIED" or source not in ("tencent", "sina")):
+        if (not isinstance(symbol, str) or not re.fullmatch(r"(sh|sz|bj)[0-9]{6}", symbol)
+                or row.get("core_gate") != "CORE_VALID" or base.get("status") != "VERIFIED"
+                or source not in ("tencent", "sina")):
             results[symbol] = {"status": "UNVERIFIED", "reason": "NO_VERIFIED_BASE"}
+            continue
+        count = plan.get("minutes", 0) if isinstance(plan, dict) else None
+        if type(count) is not int or count < 0:
+            results[symbol] = {"status": "UNVERIFIED", "reason": "INVALID_PLAN"}
             continue
         groups.setdefault(source, []).append(symbol)
 
@@ -119,27 +123,44 @@ def recheck(snapshot, plans):
         parse = market.parse_tencent if source == "tencent" else market.parse_sina
         for symbol in symbols:
             try:
-                results[symbol] = _compare(snapshot["stocks"][symbol], parse(raw, symbol),
-                                           received, plans[symbol])
-            except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
+                quote = parse(raw, symbol)
+                results[symbol] = _compare(stocks[symbol], quote, received, plans[symbol])
+            except (LookupError, TypeError, ValueError, ArithmeticError):
                 results[symbol] = {"status": "UNVERIFIED", "reason": "QUOTE_NOT_COMPARABLE"}
+    return results
 
+
+def _supplement_minutes(results, plans):
     needed = [s for s, r in results.items() if r.get("minute_reason")]
-    if needed:
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            jobs = {s: pool.submit(_minutes, s, results[s], plans[s].get("minutes", 0))
-                    for s in needed}
-            for s, job in jobs.items():
-                try:
-                    results[s]["points"] = job.result()
-                except (OSError, RuntimeError, ValueError, LookupError, TypeError,
-                        ArithmeticError, AttributeError):
-                    results[s]["status"] = "MINUTE_UNVERIFIED"
+    if not needed:
+        return
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = {s: pool.submit(_minutes, s, results[s], plans[s].get("minutes", 0))
+                for s in needed}
+        for symbol, job in jobs.items():
+            try:
+                results[symbol]["points"] = job.result()
+            except (OSError, RuntimeError, ValueError, LookupError, TypeError,
+                    ArithmeticError, AttributeError):
+                results[symbol]["status"] = "MINUTE_UNVERIFIED"
 
+
+def recheck(snapshot, plans):
+    """Return evidence for the frozen plans. CHECKED never authorizes an action."""
+    slot = datetime.fromisoformat(snapshot["slot"])
+    if (snapshot.get("mode") != "FORMAL" or snapshot.get("status") == "FAILED"
+            or not _current(slot, market.now())):
+        raise ValueError("NO_CURRENT_FORMAL_ROUND")
+
+    results = _review_quotes(snapshot["stocks"], plans)
+    _supplement_minutes(results, plans)
+
+    # A delayed minute request can age any symbol's quote or cross the next slot.
     checked = market.now()
-    for s, result in results.items():
+    current = _current(slot, checked)
+    for symbol, result in results.items():
         if "quote_at" not in result:
             continue
-        if market.classify(datetime.fromisoformat(result["quote_at"]), checked) != "LIVE":
-            results[s] = {"status": "UNVERIFIED", "reason": "QUOTE_EXPIRED"}
+        if not current or market.classify(datetime.fromisoformat(result["quote_at"]), checked) != "LIVE":
+            results[symbol] = {"status": "UNVERIFIED", "reason": "QUOTE_EXPIRED"}
     return {"run_id": snapshot["run_id"], "checked_at": checked.isoformat(), "reviews": results}
