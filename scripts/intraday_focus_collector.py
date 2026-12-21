@@ -443,7 +443,45 @@ def stock_gate(row,expected,sym=None,sessions=(),events=()):
             return "DAILY_UNAVAILABLE"
     return "CORE_VALID"
 
-def market_breadth():
+BREADTH_MARKETS={"sh000001":"上证指数","sz399001":"深证成指","bj899050":"北证50"}
+
+def breadth_result(source,received,rows):
+    # The two providers count different universes. Never fill a gap across providers.
+    by_code={r["code"]:r for r in rows}
+    if not {"000001","399001"} <= by_code.keys():
+        raise ValueError("BREADTH_SH_SZ_INCOMPLETE")
+    totals={k:sum(by_code[code][k] for code in ("000001","399001")) for k in ("up","down","flat")}
+    totals["up_ratio"]=totals["up"]/sum(totals.values())
+    return {"source":source,"scope":"provider_index_market_counts_not_all_A_verified",
+            "received_at":received.isoformat(),"rows":rows,"sh_sz":totals}
+
+def sina_breadth():
+    symbols=list(BREADTH_MARKETS)
+    query=",".join(symbols+[sym+"_zdp" for sym in symbols])
+    text,received=p.get("https://hq.sinajs.cn/list="+query,"gb18030","https://finance.sina.com.cn/")
+    rows=[]
+    for sym,name in BREADTH_MARKETS.items():
+        try:
+            index=p.parse_sina(text,sym)
+            stamp=dt.datetime.fromisoformat(index["quote_at"])
+            if index["name"]!=name or p.classify(stamp,received)!="LIVE":
+                raise ValueError("BREADTH_INDEX_INVALID")
+            counts=re.findall(r'hq_str_'+sym+r'_zdp="([^"]*)"',text)
+            if len(counts)!=1 or not re.fullmatch(r"[0-9]+,[0-9]+,[0-9]+",counts[0]):
+                raise ValueError("BREADTH_COUNTS_INVALID")
+            up,down,flat=map(int,counts[0].split(","))
+            if up+down+flat==0:
+                raise ValueError("BREADTH_EMPTY")
+        except ValueError:
+            if sym=="bj899050":
+                continue
+            raise
+        # _zdp carries no timestamp. The co-fetched index cannot date the counts.
+        rows.append({"code":sym[2:],"name":name,"up":up,"down":down,"flat":flat,
+                     "quote_at":None,"index_quote_at":index["quote_at"],"quality":"INDEX_TIME_ONLY"})
+    return breadth_result("sina",received,rows)
+
+def east_breadth():
     d,received=east_request("ulist.np/get",{"secids":"1.000001,0.399001,0.899050","fltt":2,"fields":"f12,f14,f104,f105,f106,f124"})
     rows=d.get("diff")
     if isinstance(rows,dict):
@@ -451,18 +489,31 @@ def market_breadth():
     if not isinstance(rows,list) or not rows:
         raise ValueError("BREADTH_SCHEMA")
     out=[]
-    for row in rows:
-        if not all(type(row.get(k)) is int and row[k]>=0 for k in ("f104","f105","f106")):
+    for sym,name in BREADTH_MARKETS.items():
+        matches=[r for r in rows if isinstance(r,dict) and r.get("f12")==sym[2:]]
+        if len(matches)!=1 or matches[0].get("f14")!=name:
+            continue
+        row=matches[0]
+        counts=[row.get(k) for k in ("f104","f105","f106")]
+        if not all(type(v) is int and v>=0 for v in counts) or not sum(counts):
             continue
         try:
             ts=provider_stamp(row.get("f124"))
         except (ValueError,TypeError,OverflowError,OSError):
-            ts=None
-        out.append({"code":row.get("f12"),"name":row.get("f14"),"up":row["f104"],"down":row["f105"],"flat":row["f106"],
-                    "quote_at":ts.isoformat() if ts else None,"quality":p.classify(ts,received) if ts else "TIME_UNVERIFIED"})
-    if not out:
-        raise ValueError("BREADTH_EMPTY")
-    return {"source":"eastmoney","scope":"provider_index_market_counts_not_all_A_verified","received_at":received.isoformat(),"rows":out}
+            continue
+        if p.classify(ts,received)=="LIVE":
+            out.append({"code":sym[2:],"name":name,"up":counts[0],"down":counts[1],"flat":counts[2],
+                        "quote_at":ts.isoformat(),"quality":"LIVE"})
+    return breadth_result("eastmoney",received,out)
+
+def market_breadth():
+    primary=wrapped(sina_breadth)
+    if primary["status"]=="ok":
+        return primary["data"]
+    fallback=wrapped(east_breadth)
+    if fallback["status"]!="ok":
+        raise ValueError(f"sina:{primary['error']};eastmoney:{fallback['error']}")
+    return {**fallback["data"],"fallback_reason":primary["error"]}
 
 # SW2021 classification codes mapped to index identities. Every requested
 # quote must pass the current code, name, level, time and turnover checks.

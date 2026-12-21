@@ -72,6 +72,85 @@ class LiveTests(unittest.TestCase):
     def execute(self, assess=None):
         return live.run(assess or self.assess, ["600519", "600519"], self.tmp)
 
+    def breadth_sample(self, at=T):
+        lines = []
+        counts = {"sh000001": "1773,415,59", "sz399001": "2532,346,62", "bj899050": "342,13,5"}
+        for sym, name in c.BREADTH_MARKETS.items():
+            fields = [name, "10", "10", "11", "11", "10", "0", "0", "100", "1000"] + ["0"] * 20
+            fields.extend(at.strftime("%Y-%m-%d %H:%M:%S").split())
+            lines.append(f'var hq_str_{sym}="{",".join(fields)}";')
+            lines.append(f'var hq_str_{sym}_zdp="{counts[sym]}";')
+        return "\n".join(lines)
+
+    def test_sina_breadth_both_reads_no_east_or_invented_timestamp(self):
+        requests = []
+        def provider(url, *args, **kwargs):
+            if "_zdp" in url:
+                requests.append(url)
+                return self.breadth_sample(self.now).replace("bj899050_zdp", "missing"), self.now
+            return self.source(url, *args, **kwargs)
+
+        with patch.object(p, "get", side_effect=provider), patch.object(c, "east_request") as east:
+            result = self.execute()
+        east.assert_not_called()
+        self.assertEqual(len(requests), 2)
+        for url in requests:
+            self.assertIn("sh000001_zdp,sz399001_zdp,bj899050_zdp", url)
+        data = result["market_breadth"]["data"]
+        self.assertEqual(data["source"], "sina")
+        self.assertEqual(data["sh_sz"], dict(up=4305, down=761, flat=121, up_ratio=4305/5187))
+        self.assertEqual(len(data["rows"]), 2)
+        for row in data["rows"]:
+            self.assertEqual(row["quality"], "INDEX_TIME_ONLY")
+            self.assertIsNone(row["quote_at"])
+            self.assertEqual(row["index_quote_at"], self.now.isoformat())
+        self.assertEqual(result["market_activity_candidate"]["status"], "ok")
+
+    def test_breadth_fallback_replaces_whole_source(self):
+        valid = self.breadth_sample()
+        raw = {"diff": [dict(f12=sym[2:], f14=name, f104=100, f105=90, f106=10, f124=int(T.timestamp()))
+                        for sym, name in c.BREADTH_MARKETS.items()]}
+        for sample in (self.breadth_sample(T-dt.timedelta(seconds=61)),
+                       valid.replace("2532,346,62", "0,0,0"), valid.replace("1773,415,59", "1,-2,3"),
+                       valid.replace("sh000001_zdp", "missing"), valid+valid):
+            with self.subTest(sample=sample[-45:]), patch.object(p, "get", return_value=(sample, T)), \
+                    patch.object(c, "east_request", return_value=(raw,T)) as east:
+                data = c.market_breadth()
+                east.assert_called_once()
+                self.assertEqual(data["source"], "eastmoney")
+                self.assertTrue(data["fallback_reason"])
+                self.assertEqual(data["sh_sz"]["up"], 200)
+                self.assertEqual(len(data["rows"]), 3)
+
+    def test_failed_recheck_drops_old_counts_but_keeps_stock_review(self):
+        def provider(url, *args, **kwargs):
+            if "_zdp" in url and self.now == T:
+                return self.breadth_sample(), T
+            return self.source(url, *args, **kwargs)
+
+        def assess(data):
+            breadth = data["evidence"]["market_breadth"]["data"]
+            self.assertEqual(len(breadth["rows"]), 3)
+            self.assertEqual(breadth["sh_sz"]["up"], 4305)
+            return self.assess(data)
+
+        with patch.object(p, "get", side_effect=provider):
+            result = self.execute(assess)
+        self.assertEqual(result["market_breadth"]["status"], "failed")
+        self.assertNotIn("data", result["market_breadth"])
+        self.assertEqual(result["reviews"][SYM]["status"], "CHECKS_STABLE")
+
+    def test_no_partial_or_stale_breadth_after_sina_error(self):
+        rows = [dict(f12=sym[2:], f14=name, f104=100, f105=90, f106=10, f124=int(T.timestamp()))
+                for sym, name in c.BREADTH_MARKETS.items()]
+        for group in (rows[:1], rows+rows[:1], [rows[0], dict(rows[1], f124=int(T.timestamp())-80)]):
+            with patch.object(p, "get", side_effect=RuntimeError("HTTP_FAILED:HTTPError:502")), \
+                    patch.object(c, "east_request", return_value=({"diff":group}, T)):
+                result = c.wrapped(c.market_breadth)
+                self.assertEqual(result["status"], "failed")
+                self.assertIn("502", result["error"])
+                self.assertIn("eastmoney", result["error"])
+
     def test_real_parsers_two_reads_then_one_private_archive(self):
         result = self.execute()
         self.assertEqual(self.events, [("quote", 37), ("minute", 37), "analysis",

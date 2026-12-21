@@ -310,6 +310,7 @@ def run(assess, codes=(), archive=DEFAULT_ARCHIVE, *, planned_slot=None):
         output.update(phase="after", reviews=reviews, checked_at=market.now().isoformat(),
                       market_indexes=record["after"]["market_indexes"],
                       market_breadth=record["after"]["market_breadth"],
+                      market_activity_candidate=record["after"]["market_activity_candidate"],
                       related_boards=record["after"]["related_boards"])
         return output
     finally:
