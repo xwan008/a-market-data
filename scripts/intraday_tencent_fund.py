@@ -220,7 +220,7 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
         out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
         out=context_quality.opening_cumulative(slot,minute,flow,anchor,extra+2,out,provider="tencent")
         if out["status"]==context_quality.CUMULATIVE_ONLY:
-            # Research only. Formal coverage continues to use windows.
+            # Auxiliary evidence for the opening report. Only windows count toward full coverage.
             candidate=window(5)
             if candidate:
                 out["research_5m_candidate"]=candidate
