@@ -13,11 +13,11 @@ from pathlib import Path
 try:
     from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
     from scripts.validate_trend_publication_pair import validate
-    from scripts.trend_research_boundary import research_view
+    from scripts.trend_research_boundary import industry_review_notes, research_view
 except ModuleNotFoundError:
     from industry_lifecycle import industry_review_phase, industry_tracking_active
     from validate_trend_publication_pair import validate
-    from trend_research_boundary import research_view
+    from trend_research_boundary import industry_review_notes, research_view
 
 
 HEALTH_LABELS = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓",
@@ -158,6 +158,7 @@ def render(registry, handoff, *, health_verified=False):
 
 def _render_tables(registry, handoff, health_verified):
     active, expired = [], []
+    notes = industry_review_notes(registry)
     for theme in registry["trends"]:
         name = theme["trend_name"]
         for row in theme.get("industry_assessments") or []:
@@ -168,6 +169,9 @@ def _render_tables(registry, handoff, health_verified):
                 if industry_review_phase(row)[2] == registry["trade_date"]:
                     expired.append((display, phase, evidence))
                 continue
+            note = notes.get((theme["episode_id"], row["industry_code"]))
+            if note:
+                evidence = f"【待复核·{note}】" + (evidence or "")
             active.append((display, row["market_state"], phase, evidence, _change(row)))
     # Whole themes disappear from trends on the close they exit. A later
     # container closure must retain the date of the original D3 verdict.
