@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
+from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -71,6 +72,10 @@ def normalize(probe, cutoff, expected_dates=None):
             sym,names=ASIA_INDEX[key]
             if q.get("provider_name") not in names or q.get("source_url")!=eastmoney_url(key) or q.get("provider_timezone")!=zone:
                 raise ValueError("BACKUP_INDEX_IDENTITY")
+        if provider=="naver":
+            sym = NAVER_INDEX[key]
+            if q.get("source_url") != naver_url(key) or q.get("provider_timezone") != zone:
+                raise ValueError("BACKUP_INDEX_IDENTITY")
         if key in FUTURES:
             expected,month,exchange=contract_identity(key,q["provider_name"],stamp(r["finished_at"]))
             if q.get("continuous_alias")!=sym or q.get("contract_month")!=month or q.get("provider_exchange")!=exchange or q.get("contract_selection")!="supplier_displayed_named_contract":
@@ -124,7 +129,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 "provider_exchange":q.get("provider_exchange")}
 
 
-    def public_candidate(key):
+    def public_candidate(key, series):
         if key in ("gold","silver"):
             r=source("sina_spot_quote_batch")
             if not r: return None
@@ -151,11 +156,13 @@ def normalize(probe, cutoff, expected_dates=None):
                     "quote_at":t.isoformat(),"observed_at":r["finished_at"],
                     "source":SINA_SPOT_URL,"quote_type":q["quote_type"],
                     "time_precision":"second","prior_reference_type":"supplier_previous_reference"}
-        r=source("public_"+key)
+        r=source(series+"_"+key)
         if not r: return None
         q=r["data"]
         sym,kind,zone,currency,unit=YAHOO[key]
         url,name=PUBLIC_COMMODITIES[key]
+        if series == "annual":
+            url = copper_year_url(started)
         expected_quote="westmetall_lme_three_month_daily_reference"
         provider="westmetall"
         if (q["market_id"],q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"],q["provider_name"],q["source_url"],q["provider_timezone"],q["quote_type"])!=(key,sym,kind,currency,unit,name,url,zone,expected_quote):
@@ -179,15 +186,27 @@ def normalize(probe, cutoff, expected_dates=None):
     for key in YAHOO:
         errors=[]
         candidates=[]
-        for name in (["cn_tencent_batch","cn_sina_batch"] if key in CN else ["public"] if key in PUBLIC_COMMODITIES else ["yahoo","eastmoney"] if key in ASIA_INDEX else ["yahoo"]):
+        providers = (("cn_tencent_batch", "cn_sina_batch") if key in CN else
+                     ("public", "annual") if key == "copper" else
+                     ("public",) if key in PUBLIC_COMMODITIES else
+                     ASIA_PROVIDERS if key in ASIA_INDEX else ("yahoo",))
+        for name in providers:
             try:
-                c=cn_candidate(key,name) if key in CN else public_candidate(key) if key in PUBLIC_COMMODITIES else bar_candidate(key,name)
+                c=cn_candidate(key,name) if key in CN else public_candidate(key,name) if key in PUBLIC_COMMODITIES else bar_candidate(key,name)
                 if c:
                     candidates.append(c)
                     if key in ASIA_INDEX:
                         break  # primary first; backup only if primary unusable
             except (ValueError,KeyError,TypeError) as e:
                 errors.append({"provider":name,"reason":str(e)[:100]})
+        if key == "copper" and len(candidates) == 2:
+            a, b = candidates
+            if a["trade_date"] == b["trade_date"] and a["price"] != b["price"]:
+                errors.append({"reason":"COPPER_REFERENCE_CONFLICT"})
+                candidates = []
+            else:
+                # Keep the selected table's own prior price and provenance.
+                candidates = [max(candidates, key=lambda c: c["trade_date"])]
         # Compare both valid A-share sources, but don't average conflicting data.
         # Reject discrepancies greater than 0.05%.
         if len(candidates)==2:
@@ -346,11 +365,15 @@ def normalize(probe, cutoff, expected_dates=None):
             "rss_candidates":feeds,
             "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
                                         "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
-                                        "primary_error":rows.get(name,{}).get("data",{}).get("primary_error")}
+                                        "primary_error":rows.get(name,{}).get("data",{}).get("primary_error"),
+                                        "rejected_titles":rows.get(name,{}).get("data",{}).get("rejected_titles",0)}
                                        for name,scope in feed_scopes.items()],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
-                                "errors":v.get("errors",v.get("prior_errors",[]))} for v in rows.values()],
+                                "errors":v.get("errors",v.get("prior_errors",[])),
+                                "dates":[b["provider_local_date"] for b in (v.get("data") or {}).get("bars",[])
+                                         if isinstance(b,dict) and "provider_local_date" in b]}
+                               for v in rows.values()],
             }
 
 def self_test():
@@ -437,6 +460,17 @@ def main():
         except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
     snapshot=normalize(raw,cutoff,expected)
     snapshot["market_sessions"]=sessions
+    # Only dates and bounded diagnostics, never titles, response bodies or prices.
+    print("DIGEST_DATES", json.dumps({
+        r["name"]: r["dates"] or [e.split(":")[0] for e in r["errors"]] for r in snapshot["source_attempts"]
+        if r["name"].endswith(("_hsi", "_nikkei", "_kospi", "_copper"))
+    }))
+    print("DIGEST_SELECTION", json.dumps({
+        k: [v["selected"]["provider"], v["selected"]["trade_date"]] if "selected" in v
+        else [e["reason"] for e in v["errors"] if e["reason"].isupper() and e["reason"].replace("_","").isalpha()]
+        for k,v in snapshot["market_candidates"].items()
+        if k in ASIA_INDEX or k == "copper" or "selected" not in v
+    }))
     a.output.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
     print(json.dumps({k:snapshot[k] for k in ("candidate_count","required_count","missing_markets")},ensure_ascii=False))
 if __name__=="__main__":

@@ -27,10 +27,14 @@ def now():
 
 def get(url, referer=None):
     headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
+    if urlsplit(url).hostname in {"www.ungeneva.org", "www.itu.int"}:
+        headers["Accept-Language"] = "en"
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
     with urlopen(request, timeout=10) as response:
+        if urlsplit(url).hostname == "api.stock.naver.com" and response.geturl() != url:
+            raise ValueError("NAVER_INDEX_REDIRECT")
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError("RESPONSE_TOO_LARGE")
@@ -43,6 +47,10 @@ def run_one(name, fn, source):
     for attempt in range(1, 3):
         try:
             data = fn()
+            if name in ("intl_un", "intl_itu") and data.get("parse_error") and attempt == 1:
+                errors.append(data["parse_error"])
+                time.sleep(1)
+                continue
             return {"name": name, "source": source, "status": "PROBE_OK",
                     "attempts": attempt, "prior_errors": errors, "started_at": started,
                     "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
@@ -217,6 +225,47 @@ def parse_eastmoney_index(raw, key, observed):
 def eastmoney_index(key):
     raw, _ = get(eastmoney_url(key))
     return parse_eastmoney_index(raw, key, dt.datetime.now(UTC))
+
+NAVER_INDEX = {"hsi": ".HSI", "nikkei": ".N225", "kospi": "KOSPI"}
+ASIA_PROVIDERS = ("yahoo", "eastmoney", "naver")
+
+
+def naver_url(key):
+    market = "domestic" if key == "kospi" else "foreign"
+    return f"https://api.stock.naver.com/chart/{market}/index/{NAVER_INDEX[key]}?periodType=dayCandle"
+
+
+def parse_naver_index(raw, key, observed):
+    data = json.loads(raw)
+    code = NAVER_INDEX[key]
+    _, kind, zone, currency, unit = YAHOO[key]
+    # Some charts identify the series only via the fixed, non-redirected URL.
+    if not isinstance(data, dict) or data.get("reutersCode", data.get("symbolCode")) not in (None, code):
+        raise ValueError("NAVER_INDEX_IDENTITY")
+    prices = data.get("priceInfos")
+    if not isinstance(prices, list) or not prices:
+        raise ValueError("NAVER_NO_BARS")
+    bars = []
+    for row in prices[-10:]:
+        if row.get("closePrice") is None:
+            continue
+        day = dt.date.fromisoformat(str(row["localDate"]))
+        start = dt.datetime.combine(day, dt.time.min, ZoneInfo(zone))
+        if start > observed or (bars and day.isoformat() <= bars[-1]["provider_local_date"]):
+            raise ValueError("NAVER_BAR_DATE")
+        bars.append({"provider_local_date": day.isoformat(), "bar_start_at": start.isoformat(),
+                     "close": positive(row["closePrice"])})
+    if not bars:
+        raise ValueError("NAVER_NO_BARS")
+    return {"market_id":key, "provider_symbol":code, "provider_name":ASIA_INDEX[key][1][0],
+            "provider_currency":currency, "provider_timezone":zone, "instrument_type":kind,
+            "expected_unit":unit, "bars":bars[-5:], "source_url":naver_url(key),
+            "quote_type":"supplier_daily_bar_close_candidate"}
+
+
+def naver_index(key):
+    raw, _ = get(naver_url(key))
+    return parse_naver_index(raw, key, dt.datetime.now(UTC))
 
 def parse_cn_quote(text, provider, symbol):
     # Reuse the field contract already used by the repository's intraday
@@ -399,7 +448,7 @@ def nbs_annual():
     return parse_nbs_calendar(raw,dt.datetime.now(ZoneInfo("Asia/Shanghai")).year)
 
 def parse_rss_candidates(raw,url):
-    from global_digest_research_material import material, related_news
+    from global_digest_research_material import material, related_news, rss_title
     import xml.etree.ElementTree as ET
     from email.utils import parsedate_to_datetime
     root=ET.fromstring(raw)
@@ -407,11 +456,17 @@ def parse_rss_candidates(raw,url):
     if channel is None:
         raise ValueError("NOT_RSS_CHANNEL")
     items=[]
+    rejected = 0
     for item in channel.findall("item"):
-        title=(item.findtext("title") or "").strip()
+        node = item.find("title")
+        title = rss_title(node)
+        if not title:
+            if node is not None and (len(node) or (node.text or "").strip()):
+                rejected += 1
+            continue
         link=(item.findtext("link") or "").strip()
         u=urlsplit(link)
-        if not title or u.scheme not in ("https","http") or not u.netloc:
+        if u.scheme not in ("https","http") or not u.netloc:
             continue
         pub=item.findtext("pubDate")
         published=None
@@ -419,15 +474,15 @@ def parse_rss_candidates(raw,url):
             parsed=parsedate_to_datetime(pub)
             if parsed.tzinfo:
                 published=parsed.isoformat()
-        items.append({"title":title[:400],"url":link,"published_at":published,
+        items.append({"title":title,"url":link,"published_at":published,
                       "provider_date_raw":pub,
                       "research_material":material(item,title),
                       "related_news":related_news(item)})
         if url != HN_RSS:
             items[-1]["discussion_url"] = item.findtext("comments")
     if not items:
-        raise ValueError("NO_RSS_ITEMS")
-    return {"source_url":url,"count":len(items),"items":items[:100]}
+        raise ValueError("NO_SAFE_RSS_TITLES" if rejected else "NO_RSS_ITEMS")
+    return {"source_url":url,"count":len(items),"items":items[:100],"rejected_titles":rejected}
 
 def rss_probe(url):
     raw,_=get(url)
@@ -727,10 +782,15 @@ def sina_spot_quotes():
     raw,_=get(SINA_SPOT_URL,"https://finance.sina.com.cn/")
     return parse_sina_spot_quotes(raw.decode("gb18030"),dt.datetime.now(UTC))
 
-def lme_copper():
-    raw,kind=get(PUBLIC_COMMODITIES["copper"][0])
+def copper_year_url(at):
+    year = at.astimezone(ZoneInfo("Europe/London")).year
+    return PUBLIC_COMMODITIES["copper"][0] + f"&year={year}"
+
+
+def lme_copper(url):
+    raw,kind=get(url)
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    return parse_lme_copper(raw,dt.datetime.now(UTC))
+    return {**parse_lme_copper(raw,dt.datetime.now(UTC)), "source_url":url}
 
 def self_test():
     fixture={"chart":{"error":None,"result":[{"meta":{"symbol":"^IXIC","instrumentType":"INDEX","currency":"USD","exchangeTimezoneName":"America/New_York"},"timestamp":[1796394600,1796481000],"indicators":{"quote":[{"close":[100,102]}]}}]}}
@@ -825,7 +885,10 @@ def main():
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
     jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
-    jobs.append(("public_copper",lme_copper,PUBLIC_COMMODITIES["copper"][0]))
+    jobs += [("naver_"+key,lambda key=key:naver_index(key),naver_url(key)) for key in ASIA_INDEX]
+    for name,url in (("public_copper", PUBLIC_COMMODITIES["copper"][0]),
+                     ("annual_copper", copper_year_url(dt.datetime.fromisoformat(started)))):
+        jobs.append((name, lambda url=url:lme_copper(url), url))
     jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
