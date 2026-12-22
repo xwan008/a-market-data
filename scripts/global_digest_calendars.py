@@ -206,6 +206,11 @@ def jobs(today, get):
             try:
                 events = parse(key, raw, today)
             except (ValueError, KeyError, OverflowError) as exc:
-                return {"parse_error": type(exc).__name__}
+                # Never persist page content or arbitrary exception messages.
+                code = str(exc) if str(exc) in {
+                    "UNRECOGNIZED_CALENDAR", "WRONG_UN_CALENDAR_YEAR",
+                    "UN_DATE", "INVALID_CALENDAR_EVENT"
+                } else type(exc).__name__
+                return {"parse_error": code}
             return {"events": events}
         yield "intl_" + key, collect, url

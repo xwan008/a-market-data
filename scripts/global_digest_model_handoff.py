@@ -4,7 +4,7 @@ import argparse
 import json
 from collections import Counter
 from pathlib import Path
-from global_digest_source_probe import YAHOO, ASIA_INDEX
+from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS
 from global_digest_snapshot_research import stamp
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
@@ -30,10 +30,15 @@ def build(snapshot):
         # Normalization already checks symbol, unit, price, and selects the
         # latest completed calendar session for daily bars.
         if not q:
-            names=("cn_tencent_batch","cn_sina_batch") if key in ("sse","szse","chinext","star50") else ("sina_spot_quote_batch",) if key in ("gold","silver") else ("public_copper",) if key=="copper" else ("yahoo_"+key,"eastmoney_"+key) if key in ASIA_INDEX else ("yahoo_"+key,)
+            names = (("cn_tencent_batch", "cn_sina_batch") if key in ("sse","szse","chinext","star50")
+                     else ("sina_spot_quote_batch",) if key in ("gold","silver")
+                     else ("public_copper","annual_copper") if key=="copper"
+                     else tuple(p+"_"+key for p in ASIA_PROVIDERS) if key in ASIA_INDEX
+                     else ("yahoo_"+key,))
             gaps.append({"module":"markets","key":key,"reason":"NO_USABLE_QUOTE",
                          "errors":entry.get("errors",[]),
-                         "attempts":[{k:attempts[n].get(k) for k in ("name","status","source","errors")} for n in names if n in attempts]})
+                         "expected_date":snapshot.get("market_sessions",{}).get(key,{}).get("expected_trade_date"),
+                         "attempts":[{k:attempts[n].get(k) for k in ("name","status","source","errors","dates")} for n in names if n in attempts]})
             continue
         # Spot reference quotes have an actual timestamp, not a guessed trade date.
         # A dated copper reference may lag; preserve the source date explicitly.
@@ -85,6 +90,11 @@ def build(snapshot):
             "discovery_sources":snapshot.get("discovery_source_status",[]),
             "source_selection":{"huxiu_rss":huxiu_selection}}
     counts=Counter(x["research_material"]["kind"] for x in published)
+    out["calendar_errors"] = {
+        r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
+        for r in snapshot.get("calendar_sources", [])
+        if r["name"] in ("intl_un", "intl_itu") and r["status"] != "PROBE_OK"
+    }
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
                               "by_kind":dict(counts)}
@@ -110,6 +120,9 @@ def main():
     if a.self_test: self_test(); return
     snapshot=json.loads(a.snapshot.read_text(encoding="utf-8"))
     out=build(snapshot)
+    print("CALENDAR_ERRORS", json.dumps(out["calendar_errors"]))
+    print("RSS_REJECTED", json.dumps({r["name"]:r["rejected_titles"]
+                                      for r in out["discovery_sources"] if r.get("rejected_titles")}))
     if a.discussions:
         from global_digest_discussions import sample
         out["discussion"] = sample(out)

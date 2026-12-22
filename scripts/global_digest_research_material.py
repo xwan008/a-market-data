@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -76,17 +77,34 @@ def material(item, title):
             "text": short, "field": field, "truncated": truncated}
 
 
+def rss_title(node):
+    """Accept plain text only. Inspect the whole title before applying the size cap."""
+    if node is None or len(node):
+        return ""
+    title = (node.text or "").strip()
+    check = title
+    for _ in range(4):
+        if re.search(r"<[a-zA-Z!?/]", check):
+            return ""
+        decoded = unescape(check)
+        if decoded == check:
+            return title[:400]
+        check = decoded
+    return ""
+
+
 def related_news(item):
     """Only collect link metadata supplied by the feed; do not follow URLs."""
     result = []
     for node in item.iter():
         if node.tag.rsplit("}", 1)[-1] != "news_item":
             continue
-        fields = {child.tag.rsplit("}", 1)[-1]: (child.text or "").strip() for child in node}
-        url = fields.get("news_item_url", "")
-        title = fields.get("news_item_title", "")
+        fields = {child.tag.rsplit("}", 1)[-1]: child for child in node}
+        link = fields.get("news_item_url")
+        url = (link.text or "").strip() if link is not None else ""
+        title = rss_title(fields.get("news_item_title"))
         if title and urlsplit(url).scheme in {"http", "https"} and urlsplit(url).hostname:
-            result.append({"title": title[:400], "url": url})
+            result.append({"title": title, "url": url})
     return result[:3]
 
 
