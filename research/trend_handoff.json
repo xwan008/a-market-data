@@ -1,50 +1,14 @@
 {
   "schema_version": 1,
   "result_kind": "a_share_trend_handoff",
-  "trade_date": "2026-12-21",
-  "generated_at": "2026-12-21T18:30:00+08:00",
+  "trade_date": "2026-12-22",
+  "generated_at": "2026-12-22T18:39:56+08:00",
   "source": {
     "task": "A股板块趋势榜"
   },
   "signals": [
     {
       "rank": 1,
-      "trend_name": "半导体设备与材料景气线索",
-      "trend_state": "T0",
-      "market_state": "趋势确认",
-      "industry_codes": [
-        "S270105"
-      ],
-      "industry_names": [
-        "模拟芯片设计"
-      ],
-      "mapping_status": "resolved",
-      "mapping_note": "仅交接D3确认的模拟芯片设计。",
-      "theme_market_state": "观察",
-      "industry_display_names": [
-        "半导体设备与材料景气线索 - 模拟芯片设计"
-      ],
-      "industry_lifecycles": [
-        {
-          "industry_code": "S270105",
-          "episode_id": "S270105#2026-12-15",
-          "d123_stage": "D3",
-          "d123_decision": "CONFIRMED",
-          "d123_decision_trade_date": "2026-12-17"
-        }
-      ],
-      "theme_health": {
-        "episode_id": "半导体设备与材料景气线索#2026-12-15",
-        "confirmed_core_industry_codes": [],
-        "status": "THEME_NOT_CONFIRMED",
-        "health": "未评估",
-        "protection_status": "待评估",
-        "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-        "reason": "主题尚未确认，已确认的子行业单独比较。"
-      }
-    },
-    {
-      "rank": 2,
       "trend_name": "工业自动化与机器人设备景气",
       "trend_state": "T1",
       "market_state": "趋势确认",
@@ -92,19 +56,19 @@
       "theme_health": {
         "episode_id": "工业自动化与机器人设备景气#2026-12-15",
         "status": "ASSESSED",
-        "health": "放缓",
-        "protection_status": "警戒",
+        "health": "正常/未触发",
+        "protection_status": "持有",
         "protection_change_vs_previous_observation": "IMPROVED",
         "confirmed_core_industry_codes": [
           "S630101",
           "S640701",
           "S640702"
         ],
-        "reason": "已出现初步退潮信号；观察承接并检查原风险计划"
+        "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
       }
     },
     {
-      "rank": 3,
+      "rank": 2,
       "trend_name": "锂电池与储能电池需求增长",
       "trend_state": "T1",
       "market_state": "趋势确认",
@@ -142,14 +106,50 @@
       "theme_health": {
         "episode_id": "锂电池与储能电池需求增长#2026-12-15",
         "status": "ASSESSED",
-        "health": "放缓",
-        "protection_status": "警戒",
+        "health": "正常/未触发",
+        "protection_status": "持有",
         "protection_change_vs_previous_observation": "IMPROVED",
         "confirmed_core_industry_codes": [
           "S630701",
           "S630702"
         ],
-        "reason": "已出现初步退潮信号；观察承接并检查原风险计划"
+        "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
+      }
+    },
+    {
+      "rank": 3,
+      "trend_name": "半导体设备与材料景气线索",
+      "trend_state": "T0",
+      "market_state": "趋势确认",
+      "industry_codes": [
+        "S270105"
+      ],
+      "industry_names": [
+        "模拟芯片设计"
+      ],
+      "mapping_status": "resolved",
+      "mapping_note": "仅交接D3确认的模拟芯片设计。",
+      "theme_market_state": "观察",
+      "industry_display_names": [
+        "半导体设备与材料景气线索 - 模拟芯片设计"
+      ],
+      "industry_lifecycles": [
+        {
+          "industry_code": "S270105",
+          "episode_id": "S270105#2026-12-15",
+          "d123_stage": "D3",
+          "d123_decision": "CONFIRMED",
+          "d123_decision_trade_date": "2026-12-17"
+        }
+      ],
+      "theme_health": {
+        "episode_id": "半导体设备与材料景气线索#2026-12-15",
+        "confirmed_core_industry_codes": [],
+        "status": "THEME_NOT_CONFIRMED",
+        "health": "未评估",
+        "protection_status": "待评估",
+        "protection_change_vs_previous_observation": "NOT_COMPARABLE",
+        "reason": "主题尚未确认，已确认的子行业单独比较。"
       }
     }
   ]
