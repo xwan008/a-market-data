@@ -33,6 +33,8 @@ def get(url, referer=None):
         headers["Referer"] = referer
     request = Request(url, headers=headers)
     with urlopen(request, timeout=10) as response:
+        if urlsplit(url).hostname == "api.stock.naver.com" and response.geturl() != url:
+            raise ValueError("NAVER_INDEX_REDIRECT")
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError("RESPONSE_TOO_LARGE")
@@ -237,7 +239,8 @@ def parse_naver_index(raw, key, observed):
     data = json.loads(raw)
     code = NAVER_INDEX[key]
     _, kind, zone, currency, unit = YAHOO[key]
-    if data.get("reutersCode", data.get("symbolCode", code)) != code:
+    # Some charts identify the series only via the fixed, non-redirected URL.
+    if not isinstance(data, dict) or data.get("reutersCode", data.get("symbolCode")) not in (None, code):
         raise ValueError("NAVER_INDEX_IDENTITY")
     prices = data.get("priceInfos")
     if not isinstance(prices, list) or not prices:

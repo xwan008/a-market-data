@@ -10,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import global_digest_calendars as cal
 import global_digest_discussions as disc
+import global_digest_source_probe as probe
 from global_digest_model_handoff import build
 from global_digest_research_budget import attach_view, compact_json
 from global_digest_snapshot_research import normalize, stamp
@@ -25,6 +26,40 @@ def table(*rows):
 
 
 class Calendars(unittest.TestCase):
+    @patch("global_digest_source_probe.time.sleep")
+    def test_itu_retry_and_calendar_error_handoff(self, sleep):
+        valid = table(["2026-12-22", "2026-12-22", "ITU", "Forum", "Standards", "", "Confirmed"])
+        def collect(second):
+            responses = iter([b"<html>unrecognized</html>", second])
+            job = next(j for j in cal.jobs(DAY, lambda url: (next(responses), "text/html"))
+                       if j[0] == "intl_itu")
+            return probe.run_one(*job)
+        ok = collect(valid.encode())
+        self.assertEqual(ok["attempts"], 2)
+        self.assertEqual(len(ok["data"]["events"]), 1)
+        itu = collect(b"<html>unrecognized</html>")
+        un = dict(name="intl_un", source="fixture", status="PROBE_FAILED", errors=["HTTP_503"]*2)
+        rows = [dict(row, started_at=CUT, finished_at=CUT) for row in (itu, un)]
+        out = build(normalize(dict(schema_version=3, results=rows, started_at=CUT, finished_at=CUT), stamp(CUT)))
+        self.assertEqual(out["calendar_errors"], {"intl_un":["HTTP_503"]*2, "intl_itu":["UNRECOGNIZED_CALENDAR"]})
+        self.assertEqual(out["research_view"]["calendar_status"],
+                         {"intl_un":"PROBE_FAILED", "intl_itu":"PARSE_FAILED"})
+
+    def test_reject_markup_before_title_limit_and_related_news(self):
+        raw = b"""<rss><channel>
+            <item><title><![CDATA[<img src="invalid">]]></title><link>https://example.org/1</link></item>
+            <item><title>&amp;lt;script&amp;gt;</title><link>https://example.org/2</link></item>
+            <item><title>prefix<svg/></title><link>https://example.org/3</link></item>
+            <item><title>2 &lt; 3 &amp; 5</title><link>https://example.org/4</link>
+            <news_item><news_item_title>&lt;img&gt;</news_item_title>
+            <news_item_url>https://example.org/5</news_item_url></news_item></item>
+            </channel></rss>"""
+        result = parse_rss_candidates(raw.replace(b"prefix", b"x"*401), HN_RSS)
+        self.assertEqual(result["rejected_titles"], 3)
+        article, = result["items"]
+        self.assertEqual(article["title"], "2 < 3 & 5")
+        self.assertEqual(article["related_news"], [])
+
     def test_sources(self):
         samples = {
             "bea": table(["Year 2026", "Release"], ["December 23 8:30 AM", "News", "GDP"]),
@@ -62,6 +97,49 @@ class Calendars(unittest.TestCase):
         view = build(snap)["research_view"]
         self.assertEqual(view["calendar_status"]["intl_bea"], "PARSE_FAILED")
         self.assertEqual([r[0] for r in view["calendar"]], ["Release"])
+
+
+class MarketSources(unittest.TestCase):
+    def snapshot(self, items, expected=None):
+        rows = [dict(name=name, data=data, source="fixture", status="PROBE_OK",
+                     started_at=CUT, finished_at=CUT) for name, data in items]
+        return normalize(dict(schema_version=3, started_at=CUT, finished_at=CUT, results=rows),
+                         stamp(CUT), expected)
+
+    def test_copper_keeps_source_date_and_own_prior(self):
+        def series(url, *points):
+            return dict(market_id="copper", provider_symbol="LME_CU_3M", provider_name="LME Copper 3-month",
+                        instrument_type="LME_3M", provider_currency="USD", expected_unit="USD/metric tonne",
+                        provider_timezone="Europe/London", source_url=url, time_precision="date",
+                        quote_type="westmetall_lme_three_month_daily_reference",
+                        bars=[dict(provider_local_date=f"2026-12-{day}",close=p) for day,p in points])
+        base = probe.PUBLIC_COMMODITIES["copper"][0]
+        annual = probe.copper_year_url(stamp(CUT))
+        old = ("public_copper", series(base, (16,90), (17,100)))
+        new = ("annual_copper", series(annual, (17,100), (18,103)))
+        quote = build(self.snapshot([old, new]))["markets"]["copper"]
+        self.assertEqual((quote["source_url"], quote["trade_date"]), (annual,"2026-12-18"))
+        self.assertAlmostEqual(quote["change_pct"], 3)
+        self.assertEqual(build(self.snapshot([old]))["markets"]["copper"]["price"], 100)
+        conflict = ("public_copper", series(base, (18,102)))
+        self.assertNotIn("copper", build(self.snapshot([conflict, new]))["markets"])
+
+    def test_asia_fallback_stale_primary_and_date_gap(self):
+        for key, code in probe.NAVER_INDEX.items():
+            chart = dict(reutersCode=code, priceInfos=[
+                dict(localDate="20261217",closePrice=100),dict(localDate="20261218",closePrice=102)])
+            data = probe.parse_naver_index(json.dumps(chart), key, stamp(CUT))
+            stale = dict(data, provider_symbol=probe.YAHOO[key][0], bars=data["bars"][:1])
+            items = [("yahoo_"+key,stale), ("naver_"+key,data)]
+            snap = self.snapshot(items, {key:"2026-12-18"})
+            snap["market_sessions"] = {key:dict(expected_trade_date="2026-12-18",prior_trade_date="2026-12-17")}
+            quote = build(snap)["markets"][key]
+            self.assertAlmostEqual(quote["change_pct"], 2)
+            self.assertEqual(quote["source_url"], probe.naver_url(key))
+            gap = next(g for g in build(self.snapshot(items, {key:"2026-12-16"}))["gaps"] if g["key"]==key)
+            self.assertEqual(gap["attempts"][0]["dates"], ["2026-12-17"])
+            with self.assertRaises(ValueError):
+                probe.parse_naver_index(json.dumps(dict(chart,reutersCode="other")), key, stamp(CUT))
 
 
 class Discussions(unittest.TestCase):

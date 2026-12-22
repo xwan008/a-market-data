@@ -129,7 +129,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 "provider_exchange":q.get("provider_exchange")}
 
 
-    def public_candidate(key, provider):
+    def public_candidate(key, series):
         if key in ("gold","silver"):
             r=source("sina_spot_quote_batch")
             if not r: return None
@@ -156,12 +156,12 @@ def normalize(probe, cutoff, expected_dates=None):
                     "quote_at":t.isoformat(),"observed_at":r["finished_at"],
                     "source":SINA_SPOT_URL,"quote_type":q["quote_type"],
                     "time_precision":"second","prior_reference_type":"supplier_previous_reference"}
-        r=source(provider+"_"+key)
+        r=source(series+"_"+key)
         if not r: return None
         q=r["data"]
         sym,kind,zone,currency,unit=YAHOO[key]
         url,name=PUBLIC_COMMODITIES[key]
-        if provider == "annual":
+        if series == "annual":
             url = copper_year_url(started)
         expected_quote="westmetall_lme_three_month_daily_reference"
         provider="westmetall"
@@ -371,7 +371,8 @@ def normalize(probe, cutoff, expected_dates=None):
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[])),
-                                "dates":[b["provider_local_date"] for b in v.get("data",{}).get("bars",[])]}
+                                "dates":[b["provider_local_date"] for b in (v.get("data") or {}).get("bars",[])
+                                         if isinstance(b,dict) and "provider_local_date" in b]}
                                for v in rows.values()],
             }
 
@@ -461,8 +462,14 @@ def main():
     snapshot["market_sessions"]=sessions
     # Only dates and bounded diagnostics, never titles, response bodies or prices.
     print("DIGEST_DATES", json.dumps({
-        r["name"]: r["dates"] or r["errors"] for r in snapshot["source_attempts"]
+        r["name"]: r["dates"] or [e.split(":")[0] for e in r["errors"]] for r in snapshot["source_attempts"]
         if r["name"].endswith(("_hsi", "_nikkei", "_kospi", "_copper"))
+    }))
+    print("DIGEST_SELECTION", json.dumps({
+        k: [v["selected"]["provider"], v["selected"]["trade_date"]] if "selected" in v
+        else [e["reason"] for e in v["errors"] if e["reason"].isupper() and e["reason"].replace("_","").isalpha()]
+        for k,v in snapshot["market_candidates"].items()
+        if k in ASIA_INDEX or k == "copper" or "selected" not in v
     }))
     a.output.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
     print(json.dumps({k:snapshot[k] for k in ("candidate_count","required_count","missing_markets")},ensure_ascii=False))
