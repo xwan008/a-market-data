@@ -354,12 +354,12 @@ class TrendRegistryTests(unittest.TestCase):
         child = dict(industry_code="S630601", market_state="候选趋势",
                      industry_lifecycle={"episodes": [{"d123_decision": "PENDING"}]})
         parent = dict(theme(), d123_stage="D2", d123_decision="PENDING", industry_assessments=[child])
-        self.assertEqual(engine._container_exit_errors(parent, [], DAY), [])
+        self.assertEqual(engine._industry_review_errors(parent, [], DAY), [])
         child["industry_lifecycle"]["episodes"][0]["d123_decision"] = "CONFIRMED"
-        self.assertIn("S630601:industry_exit_without_own_counter", str(engine._container_exit_errors(parent, [], DAY)))
+        self.assertIn("S630601:industry_exit_without_own_counter", str(engine._industry_review_errors(parent, [], DAY)))
         facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
                  for k in ("MARKET_STRUCTURE", "RELATIVE_STRENGTH")]
-        self.assertEqual(engine._container_exit_errors(parent, facts, DAY), [])
+        self.assertEqual(engine._industry_review_errors(parent, facts, DAY), [])
 
     def test_retained_theme_tracks_downgrade_without_a_route_and_closes_once(self):
         child = dict(industry_code="S630601", market_state="候选趋势", benefit_level="CORE",
@@ -376,11 +376,11 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertTrue(engine._container_errors(pending))
         facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
                  for k in ("MARKET_STRUCTURE", "MARKET_BREADTH")]
-        self.assertTrue(engine._container_exit_errors(parent, facts[:1], DAY))
-        self.assertEqual(engine._container_exit_errors(parent, facts, DAY), [])
-        self.assertTrue(engine._container_exit_errors(parent, facts, "2026-10-20"))
+        self.assertTrue(engine._industry_review_errors(parent, facts[:1], DAY))
+        self.assertEqual(engine._industry_review_errors(parent, facts, DAY), [])
+        self.assertTrue(engine._industry_review_errors(parent, facts, "2026-10-20"))
         second = dict(child, industry_code="S630602")
-        self.assertTrue(engine._container_exit_errors(dict(parent, industry_assessments=[child, second]),
+        self.assertTrue(engine._industry_review_errors(dict(parent, industry_assessments=[child, second]),
                                                       facts, DAY))
         review = {"proposed_market_state": "失效", "d123_final_audit": engine.frozen_d3_verdict(parent)}
         self.assertEqual(engine._d123_terminal_exit_errors(review, parent, DAY), [])
@@ -539,7 +539,7 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
                             industry_code=self.code, finding="核心成分回踩原突破位后重新站稳，低点抬升")
 
     def review(self, rows, facts):
-        return engine._industry_review_errors(self.prior, {"industry_assessments": rows}, facts, DAY)
+        return engine._industry_review_errors(self.prior, facts, DAY, now={"industry_assessments": rows})
 
     def test_retention_gaps_do_not_block_the_close(self):
         self.assertEqual(self.review([self.row], []), [])
@@ -553,6 +553,18 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
 
     def test_review_notes_are_scoped_and_read_only(self):
         from scripts.render_trend_report import _render_tables
+        from scripts.trend_research_boundary import research_view
+
+        def check_note(reason):
+            item, = research_view(registry)["active_industries"]
+            self.assertEqual(item["assessment"], row)
+            report = _render_tables(registry, {"signals": []}, False)
+            if reason:
+                self.assertEqual(item["review_note"], reason)
+                self.assertIn(f"【待复核·{reason}】原始研究说明", report)
+            else:
+                self.assertNotIn("review_note", item)
+                self.assertNotIn("待复核", report)
 
         row = dict(self.row, industry_name="风电整机", market_reason="原始研究说明")
         row["industry_lifecycle"]["episodes"][0].update(
@@ -564,13 +576,26 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         scan = {"state_migration_gate": {"reviews": [review]}}
         registry = {"trade_date": DAY, "trends": [prior], "scan_audit": scan}
         before = copy.deepcopy(registry)
-        report = _render_tables(registry, {"signals": []}, False)
-        self.assertIn("【待复核·缺少当日结构支持】原始研究说明", report)
+        check_note("缺少当日结构支持")
         self.assertEqual(registry, before)
         row["market_state"] = "观察"
-        self.assertIn("待复核·缺少修复依据", _render_tables(registry, {"signals": []}, False))
-        scan["same_day_revisions"] = [{"changes": [dict(review, evidence=[self.support])]}]
-        self.assertNotIn("待复核", _render_tables(registry, {"signals": []}, False))
+        check_note("缺少修复依据")
+        revisions = scan["same_day_revisions"] = [{"changes": [dict(review, evidence=[self.support])]}]
+        check_note(None)
+        revisions.append({"changes": [dict(review, evidence=self.counter)]})
+        check_note("缺少修复依据")
+
+        row["market_state"] = "趋势确认"
+        episode = row["industry_lifecycle"]["episodes"][0]
+        episode["state_history"][-1]["from"] = "观察"
+        revisions.append({"changes": [dict(review, evidence=[self.support])]})
+        check_note("重新确认依据不全")
+        revisions.append({"changes": [dict(review, evidence=[dict(self.support, dimension=k)
+                          for k in ("MARKET_BREADTH", "RELATIVE_STRENGTH")])]})
+        check_note(None)
+        episode["d123_decision_trade_date"] = DAY
+        revisions.clear()
+        check_note(None)
 
     def test_direct_exit_keeps_sibling_and_allows_only_a_fresh_d1(self):
         sibling = dict(self.row, industry_code="S630602")
@@ -578,10 +603,10 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         remaining = [dict(self.support, industry_code="S630602")]
         self.assertTrue(self.review([sibling], remaining + self.counter[:1]))
         self.assertEqual(self.review([sibling], remaining + self.counter), [])
-        self.assertTrue(engine._container_exit_errors(self.prior, self.counter, DAY))
+        self.assertTrue(engine._industry_review_errors(self.prior, self.counter, DAY))
         both = self.counter + [dict(e, industry_code="S630602") for e in self.counter]
         self.assertTrue(self.review([], both))
-        self.assertEqual(engine._container_exit_errors(self.prior, both, DAY), [])
+        self.assertEqual(engine._industry_review_errors(self.prior, both, DAY), [])
 
         later = "2026-10-20"
         fresh = dict(episode_id=f"{self.code}#{later}", trigger_trade_date=later,

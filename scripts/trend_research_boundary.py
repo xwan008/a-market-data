@@ -171,11 +171,50 @@ def _theme_context(theme, retired_codes):
         ]
     return context
 
+
+def industry_review_notes(registry):
+    """Project gaps in the latest close for both the report and next research input."""
+    scan = registry.get("scan_audit") or {}
+    gate = scan.get("state_migration_gate") or {}
+    day = registry["trade_date"]
+    support = {}
+    # Revisions replace only the dimensions they address. The same review
+    # may contain both support and counter-evidence for a single dimension.
+    batches = [gate.get("reviews") or []]
+    batches.extend(r.get("changes") or [] for r in scan.get("same_day_revisions") or [])
+    for batch in batches:
+        for review in batch:
+            updates = {}
+            for fact in review.get("evidence") or []:
+                if fact.get("trade_date") != day or not fact.get("industry_code"):
+                    continue
+                key = (review["episode_id"], fact["industry_code"], fact["dimension"])
+                updates[key] = updates.get(key, False) or fact["direction"] == "SUPPORT"
+            support.update(updates)
+
+    notes = {}
+    for theme in registry["trends"]:
+        for row in theme.get("industry_assessments") or []:
+            _, decision, confirmed_on = industry_review_phase(row)
+            if decision != "CONFIRMED" or not confirmed_on or confirmed_on >= day:
+                continue
+            key = (theme["episode_id"], row["industry_code"])
+            confirmed = row["market_state"] == "趋势确认"
+            history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
+            if not support.get((*key, "MARKET_STRUCTURE")):
+                notes[key] = "缺少当日结构支持" if confirmed else "缺少修复依据"
+            elif (confirmed and history and history[-1].get("from") in {"候选趋势", "观察"}
+                  and not (support.get((*key, "MARKET_BREADTH")) and support.get((*key, "RELATIVE_STRENGTH")))):
+                notes[key] = "重新确认依据不全"
+    return notes
+
+
 def research_view(registry):
     """Model-facing projection; never return the raw ledger or archive receipt."""
     registry = canonical_registry(registry)
     baseline, _ = active_baseline(registry)
     raw = {t["episode_id"]: t for t in registry["trends"]}
+    notes = industry_review_notes(registry)
     active_themes, active_industries = [], []
     for theme in baseline["trends"]:
         old = raw[theme["episode_id"]]
@@ -185,11 +224,15 @@ def research_view(registry):
         active_themes.append(_theme_context(theme, retired_codes))
         for row in theme.get("industry_assessments") or []:
             stage, decision, day = industry_review_phase(row)
-            active_industries.append({
+            item = {
                 "theme": theme["trend_name"], "theme_episode_id": theme["episode_id"],
                 "d123_stage": stage, "d123_decision": decision,
                 "d123_decision_trade_date": day, "assessment": copy.deepcopy(row),
-            })
+            }
+            note = notes.get((theme["episode_id"], row["industry_code"]))
+            if note:
+                item["review_note"] = note
+            active_industries.append(item)
     return {"trade_date": registry["trade_date"], "active_themes": active_themes,
             "active_industries": active_industries}
 

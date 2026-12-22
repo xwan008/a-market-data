@@ -13,11 +13,11 @@ from pathlib import Path
 try:
     from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
     from scripts.validate_trend_publication_pair import validate
-    from scripts.trend_research_boundary import research_view
+    from scripts.trend_research_boundary import industry_review_notes, research_view
 except ModuleNotFoundError:
     from industry_lifecycle import industry_review_phase, industry_tracking_active
     from validate_trend_publication_pair import validate
-    from trend_research_boundary import research_view
+    from trend_research_boundary import industry_review_notes, research_view
 
 
 HEALTH_LABELS = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓",
@@ -156,33 +156,9 @@ def render(registry, handoff, *, health_verified=False):
     return _render_tables(registry, handoff, health_verified)
 
 
-def _review_note(row, support, day):
-    """Only annotate a previously confirmed industry. Never change its state or routing."""
-    _, decision, confirmed_on = industry_review_phase(row)
-    if decision != "CONFIRMED" or not confirmed_on or confirmed_on >= day:
-        return ""
-    if "MARKET_STRUCTURE" not in support:
-        return "【待复核·缺少当日结构支持】" if row["market_state"] == "趋势确认" else "【待复核·缺少修复依据】"
-    history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
-    if (row["market_state"] == "趋势确认" and history and history[-1].get("from") in {"候选趋势", "观察"}
-            and not {"MARKET_BREADTH", "RELATIVE_STRENGTH"} <= support):
-        return "【待复核·重新确认依据不全】"
-    return ""
-
-
 def _render_tables(registry, handoff, health_verified):
     active, expired = [], []
-    scan = registry["scan_audit"]
-    gate = scan["state_migration_gate"]
-    support = {}
-    reviews = list(gate.get("reviews") or [])
-    for revision in scan.get("same_day_revisions") or []:
-        reviews.extend(revision.get("changes") or [])
-    for review in reviews:
-        for item in review.get("evidence") or []:
-            if item.get("trade_date") == registry["trade_date"] and item.get("direction") == "SUPPORT":
-                key = (review.get("episode_id"), item.get("industry_code"))
-                support.setdefault(key, set()).add(item.get("dimension"))
+    notes = industry_review_notes(registry)
     for theme in registry["trends"]:
         name = theme["trend_name"]
         for row in theme.get("industry_assessments") or []:
@@ -193,13 +169,13 @@ def _render_tables(registry, handoff, health_verified):
                 if industry_review_phase(row)[2] == registry["trade_date"]:
                     expired.append((display, phase, evidence))
                 continue
-            key = (theme["episode_id"], row["industry_code"])
-            note = _review_note(row, support.get(key, set()), registry["trade_date"])
+            note = notes.get((theme["episode_id"], row["industry_code"]))
             if note:
-                evidence = note + (evidence or "")
+                evidence = f"【待复核·{note}】" + (evidence or "")
             active.append((display, row["market_state"], phase, evidence, _change(row)))
     # Whole themes disappear from trends on the close they exit. A later
     # container closure must retain the date of the original D3 verdict.
+    gate = registry["scan_audit"]["state_migration_gate"]
     for exit_row in gate.get("exits") or []:
         if exit_row.get("exit_reason_code") != "D3_NOT_CONFIRMED":
             continue
