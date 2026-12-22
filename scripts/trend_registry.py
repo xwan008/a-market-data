@@ -631,29 +631,16 @@ def _industry_review_errors(prior, now, evidence, day):
         code = row["industry_code"]
         prefix = f"{prior['episode_id']}:{code}"
         scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
-        counter = _market_state_evidence(scoped, "COUNTER", "0000-00-00")
-        confirmed = industry_review_phase(row)[1] == "CONFIRMED"
         if code not in current:
-            if not counter:
-                issue = "industry_exit_without_own_counter" if confirmed else "active_industry_silently_removed"
+            if not _market_state_evidence(scoped, "COUNTER", "0000-00-00"):
+                issue = ("industry_exit_without_own_counter" if industry_review_phase(row)[1] == "CONFIRMED"
+                         else "active_industry_silently_removed")
                 errors.append(f"{prefix}:{issue}")
-            continue
-        if not confirmed:
-            continue  # First confirmation and D3 expiry have their own checks.
-        old_state, state = row["market_state"], current[code].get("market_state")
-        if state == "趋势确认" and old_state != "趋势确认":
-            if not _market_state_evidence(scoped, "SUPPORT", "0000-00-00", require_confirmation=True):
-                errors.append(f"{prefix}:industry_reconfirmation_without_support")
-            continue
-        if STATES.get(state, 0) < STATES[old_state] and not counter:
-            errors.append(f"{prefix}:core_downgrade_without_own_counter")
-        # Ordinary pullbacks need no second confirmation. A contested hold
-        # or a continuing repair must cite the remaining structural support.
-        structure = [e for e in scoped if e["dimension"] == "MARKET_STRUCTURE"]
-        if not structure:
-            errors.append(f"{prefix}:industry_review_without_current_structure")
-        elif (state != "趋势确认" or counter) and not any(e["direction"] == "SUPPORT" for e in structure):
-            errors.append(f"{prefix}:industry_retention_without_structure_support")
+        elif row["market_state"] == "趋势确认" and current[code].get("market_state") != "趋势确认":
+            # Preserve the existing downgrade safeguard. Retention gaps are report notes only.
+            if not any(e["direction"] == "COUNTER" and e["impact"] in {"STRUCTURAL", "CRITICAL"}
+                       for e in scoped):
+                errors.append(f"{prefix}:core_downgrade_without_own_counter")
     return errors
 
 

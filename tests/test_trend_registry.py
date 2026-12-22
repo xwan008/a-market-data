@@ -541,20 +541,36 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
     def review(self, rows, facts):
         return engine._industry_review_errors(self.prior, {"industry_assessments": rows}, facts, DAY)
 
-    def test_pullback_and_repair_depend_on_current_industry_evidence(self):
-        self.assertEqual(self.review([self.row], [self.support]), [])
-        self.assertTrue(self.review([self.row], self.counter))
-        self.assertEqual(self.review([self.row], self.counter + [self.support]), [])
+    def test_retention_gaps_do_not_block_the_close(self):
+        self.assertEqual(self.review([self.row], []), [])
+        self.assertEqual(self.review([self.row], self.counter), [])
         lower = dict(self.row, market_state="候选趋势")
-        self.assertTrue(self.review([lower], [self.support]))
-        self.assertEqual(self.review([lower], self.counter + [self.support]), [])
+        self.assertTrue(self.review([lower], [self.support]))  # A downgrade needs its own counter.
+        self.assertEqual(self.review([lower], self.counter), [])
         self.prior["industry_assessments"] = [lower]
-        self.assertTrue(self.review([lower], [dict(self.support, trade_date=OLD)]))
-        self.assertTrue(self.review([lower], [dict(self.support, industry_code="S630602")]))
-        self.assertEqual(self.review([lower], [self.support]), [])
-        self.assertTrue(self.review([self.row], [self.support]))
-        self.assertEqual(self.review([self.row], [self.support, dict(self.support, dimension="MARKET_BREADTH"),
-                                                 dict(self.support, dimension="RELATIVE_STRENGTH")]), [])
+        self.assertEqual(self.review([lower], []), [])
+        self.assertEqual(self.review([self.row], [self.support]), [])
+
+    def test_review_notes_are_scoped_and_read_only(self):
+        from scripts.render_trend_report import _render_tables
+
+        row = dict(self.row, industry_name="风电整机", market_reason="原始研究说明")
+        row["industry_lifecycle"]["episodes"][0].update(
+            d123_stage="D1", d123_decision_trade_date=OLD,
+            state_history=[{"from": "趋势确认", "to": "趋势确认"}])
+        prior = dict(self.prior, industry_assessments=[row])
+        review = {"episode_id": prior["episode_id"], "evidence": self.counter + [
+            dict(self.support, trade_date=OLD), dict(self.support, industry_code="S630602")]}
+        scan = {"state_migration_gate": {"reviews": [review]}}
+        registry = {"trade_date": DAY, "trends": [prior], "scan_audit": scan}
+        before = copy.deepcopy(registry)
+        report = _render_tables(registry, {"signals": []}, False)
+        self.assertIn("【待复核·缺少当日结构支持】原始研究说明", report)
+        self.assertEqual(registry, before)
+        row["market_state"] = "观察"
+        self.assertIn("待复核·缺少修复依据", _render_tables(registry, {"signals": []}, False))
+        scan["same_day_revisions"] = [{"changes": [dict(review, evidence=[self.support])]}]
+        self.assertNotIn("待复核", _render_tables(registry, {"signals": []}, False))
 
     def test_direct_exit_keeps_sibling_and_allows_only_a_fresh_d1(self):
         sibling = dict(self.row, industry_code="S630602")
