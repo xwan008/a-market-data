@@ -527,6 +527,59 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(previous["episode_id"] + ":d3_timeout_verdict_invalid",
                       engine._d123_terminal_exit_errors(review, previous, day))
 
+class ConfirmedIndustryReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.code = "S630601"
+        self.row = dict(industry_code=self.code, market_state="趋势确认",
+                        industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
+        self.prior = dict(theme(), industry_assessments=[self.row], d123_decision="CONFIRMED")
+        self.counter = [dict(fact(k, impact="STRUCTURAL"), industry_code=self.code)
+                        for k in ("MARKET_STRUCTURE", "MARKET_BREADTH")]
+        self.support = dict(fact("MARKET_STRUCTURE", "SUPPORT", "STRUCTURAL"),
+                            industry_code=self.code, finding="核心成分回踩原突破位后重新站稳，低点抬升")
+
+    def review(self, rows, facts):
+        return engine._industry_review_errors(self.prior, {"industry_assessments": rows}, facts, DAY)
+
+    def test_pullback_and_repair_depend_on_current_industry_evidence(self):
+        self.assertEqual(self.review([self.row], [self.support]), [])
+        self.assertTrue(self.review([self.row], self.counter))
+        self.assertEqual(self.review([self.row], self.counter + [self.support]), [])
+        lower = dict(self.row, market_state="候选趋势")
+        self.assertTrue(self.review([lower], [self.support]))
+        self.assertEqual(self.review([lower], self.counter + [self.support]), [])
+        self.prior["industry_assessments"] = [lower]
+        self.assertTrue(self.review([lower], [dict(self.support, trade_date=OLD)]))
+        self.assertTrue(self.review([lower], [dict(self.support, industry_code="S630602")]))
+        self.assertEqual(self.review([lower], [self.support]), [])
+        self.assertTrue(self.review([self.row], [self.support]))
+        self.assertEqual(self.review([self.row], [self.support, dict(self.support, dimension="MARKET_BREADTH"),
+                                                 dict(self.support, dimension="RELATIVE_STRENGTH")]), [])
+
+    def test_direct_exit_keeps_sibling_and_allows_only_a_fresh_d1(self):
+        sibling = dict(self.row, industry_code="S630602")
+        self.prior["industry_assessments"].append(sibling)
+        remaining = [dict(self.support, industry_code="S630602")]
+        self.assertTrue(self.review([sibling], remaining + self.counter[:1]))
+        self.assertEqual(self.review([sibling], remaining + self.counter), [])
+        self.assertTrue(engine._container_exit_errors(self.prior, self.counter, DAY))
+        both = self.counter + [dict(e, industry_code="S630602") for e in self.counter]
+        self.assertTrue(self.review([], both))
+        self.assertEqual(engine._container_exit_errors(self.prior, both, DAY), [])
+
+        later = "2026-10-20"
+        fresh = dict(episode_id=f"{self.code}#{later}", trigger_trade_date=later,
+                     initial_discovery_basis="CONTINUING_STRUCTURE",
+                     trigger_evidence=dict(self.support, trade_date=later),
+                     d123_stage="D1", d123_decision="PENDING", d123_decision_trade_date=None,
+                     state_history=[{"trade_date": later, "from": None, "to": "观察"}])
+        row = dict(self.row, market_state="观察", industry_lifecycle={"episodes": [fresh]})
+        self.assertEqual(lifecycle.validate_industry_lifecycle(row, None, later), [])
+        self.assertFalse(lifecycle.industry_route_confirmed(row))
+        fresh["trigger_evidence"] = self.support
+        self.assertTrue(lifecycle.validate_industry_lifecycle(row, None, later))
+
+
 class ConfirmationEvidenceTests(unittest.TestCase):
     def setUp(self):
         self.code = "S370403"

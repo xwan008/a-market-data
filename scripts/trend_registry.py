@@ -601,7 +601,7 @@ def _container_errors(theme):
 
 
 def _container_exit_errors(prior, evidence, day):
-    """A theme timeout cannot silently remove an independently confirmed child."""
+    """Every previously confirmed child needs its own evidence on a whole-theme exit."""
     errors = []
     rows = [row for row in prior.get("industry_assessments", []) if industry_tracking_active(row)]
     if not frozen_d3_verdict(prior):
@@ -614,6 +614,46 @@ def _container_exit_errors(prior, evidence, day):
         scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
         if not _market_state_evidence(scoped, "COUNTER", "0000-00-00"):
             errors.append(f"{prior['episode_id']}:{code}:industry_exit_without_own_counter")
+    return errors
+
+
+def _industry_review_errors(prior, now, evidence, day):
+    """Review continuing SW3s independently, even when the parent is unchanged."""
+    errors = []
+    current = {r.get("industry_code"): r for r in (now.get("industry_assessments") or [])
+               if isinstance(r, dict)}
+    if (not current and prior.get("d123_decision") == "CONFIRMED"
+            and prior.get("trend_basis", "A_SHARE") == "A_SHARE"):
+        errors.append(f"{prior['episode_id']}:empty_confirmed_theme_must_exit")
+    for row in prior.get("industry_assessments") or []:
+        if not industry_tracking_active(row):
+            continue
+        code = row["industry_code"]
+        prefix = f"{prior['episode_id']}:{code}"
+        scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
+        counter = _market_state_evidence(scoped, "COUNTER", "0000-00-00")
+        confirmed = industry_review_phase(row)[1] == "CONFIRMED"
+        if code not in current:
+            if not counter:
+                issue = "industry_exit_without_own_counter" if confirmed else "active_industry_silently_removed"
+                errors.append(f"{prefix}:{issue}")
+            continue
+        if not confirmed:
+            continue  # First confirmation and D3 expiry have their own checks.
+        old_state, state = row["market_state"], current[code].get("market_state")
+        if state == "趋势确认" and old_state != "趋势确认":
+            if not _market_state_evidence(scoped, "SUPPORT", "0000-00-00", require_confirmation=True):
+                errors.append(f"{prefix}:industry_reconfirmation_without_support")
+            continue
+        if STATES.get(state, 0) < STATES[old_state] and not counter:
+            errors.append(f"{prefix}:core_downgrade_without_own_counter")
+        # Ordinary pullbacks need no second confirmation. A contested hold
+        # or a continuing repair must cite the remaining structural support.
+        structure = [e for e in scoped if e["dimension"] == "MARKET_STRUCTURE"]
+        if not structure:
+            errors.append(f"{prefix}:industry_review_without_current_structure")
+        elif (state != "趋势确认" or counter) and not any(e["direction"] == "SUPPORT" for e in structure):
+            errors.append(f"{prefix}:industry_retention_without_structure_support")
     return errors
 
 
@@ -1098,8 +1138,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         if len(valid) != len(evidence):
             errors.append(f"{episode}:exit_evidence_invalid")
         reason_code = review.get("exit_reason_code")
-        if reason_code == "D3_NOT_CONFIRMED" or frozen_d3_verdict(prior):
-            errors.extend(_container_exit_errors(prior, valid, day))
+        errors.extend(_container_exit_errors(prior, valid, day))
         if reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day))
         elif reason_code == "MARKET_INVALIDATED":
@@ -1151,6 +1190,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         qualified = [e for e in facts if _valid_evidence(e, day)]
         if len(qualified) != len(facts):
             errors.append(f"{episode}:unverifiable_evidence")
+        errors.extend(_industry_review_errors(prior, now, qualified, day))
         if changed and not any(e["trade_date"] > before for e in qualified):
             errors.append(f"{episode}:no_fresh_evidence")
         if (t0 != t1 and T_STATE_RANK[t1] < T_STATE_RANK[t0]) or (l1 == "已失效" and l0 != l1):
@@ -1175,43 +1215,6 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         errors.extend(_surge_review_errors(theme, prior, day))
         errors.extend(_d123_stage_errors(theme, prior, day))
         errors.extend(_container_errors(theme))
-    for episode in continued:
-        old, cur = prior_by_id[episode], curr_by_id[episode]
-        old_assess = {x.get("industry_code"): x for x in
-                      old.get("industry_assessments", []) if isinstance(x, dict)}
-        current_assess = {x.get("industry_code"): x for x in
-                          cur.get("industry_assessments", []) if isinstance(x, dict)}
-        # An individually confirmed SW3 can be downgraded only on evidence
-        # for THAT SW3, not on the weakness of an unrelated theme segment.
-        for code, row in old_assess.items():
-            now_ind = current_assess.get(code)
-            if (industry_tracking_active(row) and now_ind is None
-                    and row.get("market_state") != "趋势确认"):
-                # A live observation/candidate must not disappear without
-                # a real industry decision. A D3 verdict is carried in its
-                # current-day row; an earlier market exit uses the existing
-                # migration evidence contract for the same industry.
-                facts = (by_id.get(episode) or {}).get("evidence") or []
-                counters = [e for e in facts if isinstance(e, dict)
-                            and e.get("industry_code") == code
-                            and _valid_evidence(e, day)]
-                if not _market_state_evidence(counters, "COUNTER", before):
-                    errors.append(f"{episode}:{code}:active_industry_silently_removed")
-            if row.get("market_state") != "趋势确认":
-                continue
-            if now_ind is None:
-                errors.append(f"{episode}:{code}:confirmed_core_disappeared")
-            elif now_ind.get("market_state") != "趋势确认":
-                evidence = (by_id.get(episode) or {}).get("evidence", [])
-                if not isinstance(evidence, list) or not any(
-                    e.get("direction") == "COUNTER" and
-                    e.get("impact") in {"STRUCTURAL", "CRITICAL"} and
-                    e.get("industry_code") == code and
-                    e.get("trade_date") > before and
-                    _valid_evidence(e, day)
-                    for e in evidence if isinstance(e, dict)
-                ):
-                    errors.append(f"{episode}:{code}:core_downgrade_without_own_counter")
     # Independent SW3-level routing audit.
     # This checks the presence, identity and provenance of each independent
     # industry decision; it does NOT automatically confirm stock-price trends.
