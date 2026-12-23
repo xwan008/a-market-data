@@ -166,11 +166,11 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 
 - **单日爆发验证**：`trends[]`内`surge_followup`记录`trigger_trade_date`、不可改写且有序的`sessions[]`、`decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`decision_trade_date`。每个`sessions[]`含真实`trade_date`、八维`dimensions`，每维`status`/`finding`/`source`；`funding_strength`另含`measurement_basis`（`PRICE_VOLUME_PROXY`价量代理／`VERIFIED_NET_FLOW`已验证净流向／`UNVERIFIED`）及`observation_window`，代理不证明净流入或买方身份；`breadth.status=SUPPORTED`须真实`sample_size`和`advancing_count`。`market_environment=EVENT_LIQUIDITY_SHOCK`时D2/D3确认须`event_independent_evidence`记录冲击外独立行业事实、来源、审查状态。未核实标UNVERIFIED/INSUFFICIENT，不虚报净流入。
 
-**主题退出记录**　主题退出时从`trends`移除，按第2节结论在`scan_audit.state_migration_gate.exits`记录原因、真实日期和证据。
+**主题退出记录**　主题退出时从`trends`移除，按第2节结论记录原因、真实日期和证据。首次收盘写入`scan_audit.state_migration_gate.exits`，同日纠错写入第4.1节的本次修订。两者沿用相同的退出依据和记录格式。
 
 - `MARKET_INVALIDATED`记录主题市场失效依据。
 - `D3_NOT_CONFIRMED`记录期限终局，无须为到期未确认虚构市场反证。首次到期直接退出时，`scan_audit.state_migration_gate.exits[].d123_final_audit`保存`d123_stage=D3`、`d123_decision=NOT_CONFIRMED`、原始触发日、冻结结论日、退出前观察/候选状态、当轮`confirmation_audit`、完整八维`dimensions`（每维`status`/`finding`/`source`）。单日爆发另保留`surge_followup`第三次及此前冻结的八维记录。
-- 延后结束跟踪仍用`D3_NOT_CONFIRMED`。组装程序从上一正式账本引用原D3阶段、触发日、结论及结论日作为`exits[].d123_final_audit`，不重新裁决。
+- 延后结束跟踪仍用`D3_NOT_CONFIRMED`。`exits[].d123_final_audit`引用上一正式账本的原D3阶段、触发日、结论及结论日，不重新裁决。跨日由组装程序带入，同日修订在草案中原样引用。
 
 ### 3.3 产业状态、三级行业身份与handoff资格
 
@@ -305,9 +305,11 @@ python scripts/render_trend_report.py --registry "$RUN_DIR/proposed_registry.jso
 
 **同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；同样只提供按本节修订契约生成的完整Registry草案，按第3.5、3.6节重算当日观察和榜内名次，按第4节重新生成、校验和原子发布三份文件。
 
-此模式在发布Gate中使用`scan_audit.same_day_revisions[]`保留每次修订的源Registry blob SHA、原生成时刻、真实修订时刻、具体修订原因及有来源的当日证据；沿用当日首次发布的`state_migration_gate`、独立发现冻结时点、episode身份及此前state_history，不擦除或伪造18:30首次发布历史。当天纠正已有状态时增加同日修订事件，但**不把它冒称为另一个交易日的D2/D3复核**。
+在`scan_audit.same_day_revisions[]`追加本次修订，保留源Registry blob SHA、原生成时刻、真实修订时刻、原因及有来源的当日证据。保留首次发布的`state_migration_gate`、独立发现冻结时点及历次修订。存续主题保留原身份、相对顺序和历史，变更写入本次`changes[]`并追加同日修订事件。
 
-跨到下一北京时间自然日，禁止再用同日模式追写旧日榜单，下一有效收盘按`full_close`跨日迁移；如当天新增或删除正式episode，原则上必须另作完整独立发现与退出审计，不得利用简化同日纠正流程绕过Gate。
+当日复核发现已确认主题市场失效，或D3未确认主题的最后一个有效行业失效，按第2.1、2.3节决定去留。整主题退出从`trends`移除，按第3.2、3.3节逐项写入本次修订的`exits[]`。纯退出可用`changes=[]`。报告合并首次发布与历次修订的退出记录，沿用第4节展示口径。
+
+同日不得新增或重启周期、推进D阶段或改写首次验证结论。跨到下一北京时间自然日，禁止再用同日模式追写旧日榜单，下一有效收盘按`full_close`跨日迁移。
 
 同日修订如生成的 handoff（含健康度及保护状态）除生成时间外与上一有效交接完全一致，组装程序保留原handoff字节及SHA；其生成时间仍代表原交接发布时点，不是最新Registry修订时点。若交接内容实际改变，发布新handoff并明确提示已发布买点榜的源交接是否失配；保留原已锁定结果，不自动改选，按买点榜第4.1节处理用户授权的开盘前全量重跑。无充分证据、配对校验失败或GitHub回读失败不得声称修订成功。修订后的正式配对即当日最新正式榜，审计区分18:30首次发布与同日修订。
 
