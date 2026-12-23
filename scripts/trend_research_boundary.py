@@ -173,7 +173,7 @@ def _theme_context(theme, retired_codes):
 
 
 def industry_review_notes(registry):
-    """Project gaps in the latest close for both the report and next research input."""
+    """Flag evidence gaps from the latest close for the next research input only."""
     scan = registry.get("scan_audit") or {}
     gate = scan.get("state_migration_gate") or {}
     day = registry["trade_date"]

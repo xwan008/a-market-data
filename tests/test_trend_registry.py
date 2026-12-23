@@ -559,12 +559,12 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
             item, = research_view(registry)["active_industries"]
             self.assertEqual(item["assessment"], row)
             report = _render_tables(registry, {"signals": []}, False)
+            self.assertIn("| 原始研究说明 |", report)
+            self.assertNotIn("待复核", report)
             if reason:
                 self.assertEqual(item["review_note"], reason)
-                self.assertIn(f"【待复核·{reason}】原始研究说明", report)
             else:
                 self.assertNotIn("review_note", item)
-                self.assertNotIn("待复核", report)
 
         row = dict(self.row, industry_name="风电整机", market_reason="原始研究说明")
         row["industry_lifecycle"]["episodes"][0].update(
