@@ -5,7 +5,7 @@
   "timezone": "Asia/Shanghai",
   "trade_date": "2026-12-23",
   "previous_trade_date": "2026-12-22",
-  "generated_at": "2026-12-23T20:25:33+08:00",
+  "generated_at": "2026-12-23T20:38:41+08:00",
   "scan_audit": {
     "full_market_scan_completed": true,
     "trade_date": "2026-12-23",
@@ -2275,6 +2275,78 @@
                 "industry_code": "S640601"
               }
             ]
+          }
+        ]
+      },
+      {
+        "previous_registry_blob_sha": "445ed65bab564ef578b7bb5336737140eaff44a4",
+        "previous_generated_at": "2026-12-23T20:25:33+08:00",
+        "revised_at": "2026-12-23T20:38:41+08:00",
+        "reason": "补执行当日已核实的黄金行业退出。唯一有效行业失效，结束该主题跟踪，不改变国际黄金供需判断和首次验证历史。",
+        "changes": [],
+        "exits": [
+          {
+            "episode_id": "黄金价格与黄金矿业景气#2026-12-08",
+            "decision": "EXIT",
+            "previous_market_state": "候选趋势",
+            "proposed_market_state": "失效",
+            "previous_trend_state": "T1",
+            "proposed_trend_state": "T1",
+            "reason": "山东黄金、赤峰黄金、中金黄金连续走低。9只均收在12月18日低点下方，今日仅2只上涨、6只收破昨日低点。黄金股结构失效，结束本轮跟踪，保留商品主题原D3结论。",
+            "exit_reason_code": "D3_NOT_CONFIRMED",
+            "evidence": [
+              {
+                "dimension": "MARKET_STRUCTURE",
+                "direction": "COUNTER",
+                "impact": "STRUCTURAL",
+                "trade_date": "2026-12-23",
+                "source": "data/history_shards/6005.json",
+                "finding": "山东黄金从18日25.05元连续回落至23.84元，跌破18日及昨日低点，反弹没有形成。",
+                "industry_code": "S240401"
+              },
+              {
+                "dimension": "MARKET_STRUCTURE",
+                "direction": "COUNTER",
+                "impact": "STRUCTURAL",
+                "trade_date": "2026-12-23",
+                "source": "data/history_shards/6009.json",
+                "finding": "赤峰黄金从18日39.11元连续收低至34.36元，收破昨日低点34.66元。",
+                "industry_code": "S240401"
+              },
+              {
+                "dimension": "MARKET_STRUCTURE",
+                "direction": "COUNTER",
+                "impact": "STRUCTURAL",
+                "trade_date": "2026-12-23",
+                "source": "data/history_shards/6004.json",
+                "finding": "中金黄金三次收盘持续走低至19.11元，低于18日低点19.27元。",
+                "industry_code": "S240401"
+              },
+              {
+                "dimension": "MARKET_BREADTH",
+                "direction": "COUNTER",
+                "impact": "NORMAL",
+                "trade_date": "2026-12-23",
+                "source": "data/research/sector_discovery_audit.json",
+                "finding": "黄金当日上涨2/9，21日至23日上涨家数依次为0、0、2，今日0只收在昨日高点上方，6只收破昨日低点。",
+                "industry_code": "S240401"
+              },
+              {
+                "dimension": "RELATIVE_STRENGTH",
+                "direction": "SUPPORT",
+                "impact": "NORMAL",
+                "trade_date": "2026-12-23",
+                "source": "data/research/sector_discovery_audit.json",
+                "finding": "黄金当日中位-1.261%，相对主板映射市场+0.691个百分点，前20日均量口径量比中位数0.609。",
+                "industry_code": "S240401"
+              }
+            ],
+            "d123_final_audit": {
+              "d123_stage": "D3",
+              "d123_trigger_trade_date": "2026-12-08",
+              "d123_decision": "NOT_CONFIRMED",
+              "d123_decision_trade_date": "2026-12-10"
+            }
           }
         ]
       }
@@ -6523,617 +6595,6 @@
           "to": "候选趋势",
           "event": "same_day_revision",
           "reason": "11月动力和储能电池产量增长仍支持需求。科达利、蔚蓝锂芯回吐反弹，锂电池降至观察。尚太走强，璞泰来和恩捷缩量整理，电池化学品保留候选。"
-        }
-      ]
-    },
-    {
-      "episode_id": "黄金价格与黄金矿业景气#2026-12-08",
-      "trend_name": "黄金价格与黄金矿业景气",
-      "first_seen_trade_date": "2026-12-08",
-      "trend_state": "T1",
-      "market_state": "候选趋势",
-      "trend_basis": "COMMODITY",
-      "commodity_anchor": {
-        "instrument": "London spot gold in US dollars per ounce",
-        "price_basis": "OFFICIAL_CLOSE",
-        "trade_date": "2026-12-22",
-        "source": "https://finance.sina.com.cn/money/nmetal/hjzx/2026-12-23/doc-inkfamzn7815556.shtml",
-        "trend_reason": "12月22日现货金连续第三日下跌并徘徊于3600美元/盎司附近，强美元与高美债收益率压制商品第一锚。"
-      },
-      "lifecycle_status": "有效",
-      "industry_codes": [
-        "S240401"
-      ],
-      "industry_names": [
-        "黄金"
-      ],
-      "industry_assessments": [
-        {
-          "industry_code": "S240401",
-          "industry_name": "黄金",
-          "benefit_level": "CORE",
-          "market_state": "观察",
-          "evidence_trade_date": "2026-12-23",
-          "benefit_reason": "黄金为该方向直接经营受益的申万三级行业，盈利仍需后续经营数据验证。",
-          "market_reason": "9只均收破18日低点，6只收破昨日低点，已符合行业退出条件。同日修订无法移除整个主题，观察为原记录，退出未执行。",
-          "industry_lifecycle": {
-            "episodes": [
-              {
-                "episode_id": "S240401#2026-12-08",
-                "trigger_trade_date": "2026-12-08",
-                "initial_discovery_basis": "COMMODITY_STRUCTURE",
-                "trigger_evidence": {
-                  "dimension": "MARKET_STRUCTURE",
-                  "direction": "SUPPORT",
-                  "impact": "STRUCTURAL",
-                  "trade_date": "2026-12-08",
-                  "source": "https://github.com/xwan008/a-market-data/blob/76e7c0d37d248ac5baa83048524a095237249f42/data/research/sector_discovery_audit.json",
-                  "finding": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。",
-                  "industry_code": "S240401"
-                },
-                "state_history": [
-                  {
-                    "trade_date": "2026-12-08",
-                    "from": null,
-                    "to": "候选趋势",
-                    "event": "new_industry_episode",
-                    "reason": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。"
-                  },
-                  {
-                    "trade_date": "2026-12-09",
-                    "from": "候选趋势",
-                    "to": "候选趋势",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日-0.741%、相对主板映射样本中位+0.582%、当日广度33.33%、3日+10.000%/广度100.00%、5日+8.530%/广度100.00%、量比0.955。"
-                  },
-                  {
-                    "trade_date": "2026-12-10",
-                    "from": "候选趋势",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。"
-                  },
-                  {
-                    "trade_date": "2026-12-11",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金9只样本当日中位-3.994%、相对市场-4.498个百分点、0/9上涨，7只跌破前一日低点；3日中位-3.380%/广度0%，5日中位+6.700%/广度100%，量比0.987。"
-                  },
-                  {
-                    "trade_date": "2026-12-14",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位+1.843%、相对主板映射样本中位+1.066个百分点、上涨9/9；3日中位-0.400%/广度33.33%，5日中位+4.480%/广度100.00%，量比0.831，高于前一日高点7只、低于前一日低点0只。"
-                  },
-                  {
-                    "trade_date": "2026-12-15",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位+0.159%、相对主板映射样本中位+0.673%、上涨6/9；3日中位-2.120%/广度11.11%，5日中位-1.720%/广度22.22%，量比0.523，高于前一日高点0只、低于前一日低点0只。"
-                  },
-                  {
-                    "trade_date": "2026-12-16",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位-0.789%、相对主板映射样本中位+0.269%、上涨2/9；3日中位+1.820%/广度66.67%，5日中位-0.990%/广度22.22%，量比0.580，高于前一日高点1只、低于前一日低点1只。"
-                  },
-                  {
-                    "trade_date": "2026-12-17",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位+1.621%、相对主板映射样本中位+1.825%、上涨8/9；3日中位+1.470%/广度88.89%，5日中位+0.280%/广度55.56%，量比0.691，高于前一日高点6只、低于前一日低点1只。"
-                  },
-                  {
-                    "trade_date": "2026-12-18",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。"
-                  },
-                  {
-                    "trade_date": "2026-12-21",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。"
-                  },
-                  {
-                    "trade_date": "2026-12-22",
-                    "from": "趋势确认",
-                    "to": "趋势确认",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位-1.340%、相对主板映射样本中位-0.248%、上涨0/9；3日中位-4.070%/广度0.00%，5日中位-2.680%/广度11.11%，量比0.601，高于前一日高点0只、低于前一日低点3只。"
-                  },
-                  {
-                    "trade_date": "2026-12-23",
-                    "from": "趋势确认",
-                    "to": "观察",
-                    "event": "daily_review",
-                    "reason": "黄金有效样本9只：当日中位-1.261%、相对主板映射样本中位+0.691%、上涨2/9；3日中位-4.170%/广度0.00%，5日中位-3.480%/广度0.00%，量比0.609，高于前一日高点0只、低于前一日低点6只。"
-                  }
-                ],
-                "d123_stage": "D3",
-                "d123_decision": "CONFIRMED",
-                "d123_decision_trade_date": "2026-12-10",
-                "confirmation_evidence": [
-                  {
-                    "dimension": "MARKET_STRUCTURE",
-                    "direction": "SUPPORT",
-                    "impact": "STRUCTURAL",
-                    "trade_date": "2026-12-10",
-                    "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-                    "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-                    "industry_code": "S240401"
-                  },
-                  {
-                    "dimension": "MARKET_BREADTH",
-                    "direction": "SUPPORT",
-                    "impact": "NORMAL",
-                    "trade_date": "2026-12-10",
-                    "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-                    "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-                    "industry_code": "S240401"
-                  },
-                  {
-                    "dimension": "RELATIVE_STRENGTH",
-                    "direction": "SUPPORT",
-                    "impact": "NORMAL",
-                    "trade_date": "2026-12-10",
-                    "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-                    "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-                    "industry_code": "S240401"
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ],
-      "supporting_evidence": [
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-08",
-          "source": "https://github.com/xwan008/a-market-data/blob/76e7c0d37d248ac5baa83048524a095237249f42/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-08",
-          "source": "https://github.com/xwan008/a-market-data/blob/76e7c0d37d248ac5baa83048524a095237249f42/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-08",
-          "source": "https://github.com/xwan008/a-market-data/blob/76e7c0d37d248ac5baa83048524a095237249f42/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "INDUSTRY_FUNDAMENTALS",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-08",
-          "source": "https://www.gold.org/goldhub/gold-focus/2026/12/weekly-markets-monitor-bits-bullion",
-          "finding": "黄金截至12月4日一周上涨4%；全球央行9月净购金61吨、10月全球黄金ETF连续第四个月净流入。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-09",
-          "source": "https://github.com/xwan008/a-market-data/blob/8bb285346950af04625cb8de98dfda82076c85ad/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日-0.741%、相对主板映射样本中位+0.582%、当日广度33.33%、3日+10.000%/广度100.00%、5日+8.530%/广度100.00%、量比0.955。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-10",
-          "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-          "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-10",
-          "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-          "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-10",
-          "source": "https://github.com/xwan008/a-market-data/blob/c684ef5ccfde4c8eaecc7a11076fcbc4246a365a/data/research/sector_discovery_audit.json",
-          "finding": "黄金9只样本当日中位+0.950%、相对市场-0.249个百分点、7/9上涨；3日中位+6.920%/广度100%，5日中位+7.150%/广度100%，量比0.979。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-14",
-          "source": "https://github.com/xwan008/a-market-data/blob/40ddd33396ea3976d1963cd054768b00e30aa8d3/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+1.843%、相对主板映射样本中位+1.066个百分点、上涨9/9；3日中位-0.400%/广度33.33%，5日中位+4.480%/广度100.00%，量比0.831，高于前一日高点7只、低于前一日低点0只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-15",
-          "source": "https://github.com/xwan008/a-market-data/blob/fe1096aff8be714fc9f221dd97e5a691b5d2fca5/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+0.159%、相对主板映射样本中位+0.673%、上涨6/9；3日中位-2.120%/广度11.11%，5日中位-1.720%/广度22.22%，量比0.523，高于前一日高点0只、低于前一日低点0只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-15",
-          "source": "https://github.com/xwan008/a-market-data/blob/fe1096aff8be714fc9f221dd97e5a691b5d2fca5/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+0.159%、相对主板映射样本中位+0.673%、上涨6/9；3日中位-2.120%/广度11.11%，5日中位-1.720%/广度22.22%，量比0.523，高于前一日高点0只、低于前一日低点0只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-15",
-          "source": "https://github.com/xwan008/a-market-data/blob/fe1096aff8be714fc9f221dd97e5a691b5d2fca5/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+0.159%、相对主板映射样本中位+0.673%、上涨6/9；3日中位-2.120%/广度11.11%，5日中位-1.720%/广度22.22%，量比0.523，高于前一日高点0只、低于前一日低点0只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-16",
-          "source": "https://github.com/xwan008/a-market-data/blob/209f1b2faae3f7db80c01254e35fb655f55d536d/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-0.789%、相对主板映射样本中位+0.269%、上涨2/9；3日中位+1.820%/广度66.67%，5日中位-0.990%/广度22.22%，量比0.580，高于前一日高点1只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-16",
-          "source": "https://github.com/xwan008/a-market-data/blob/209f1b2faae3f7db80c01254e35fb655f55d536d/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-0.789%、相对主板映射样本中位+0.269%、上涨2/9；3日中位+1.820%/广度66.67%，5日中位-0.990%/广度22.22%，量比0.580，高于前一日高点1只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-16",
-          "source": "https://github.com/xwan008/a-market-data/blob/209f1b2faae3f7db80c01254e35fb655f55d536d/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-0.789%、相对主板映射样本中位+0.269%、上涨2/9；3日中位+1.820%/广度66.67%，5日中位-0.990%/广度22.22%，量比0.580，高于前一日高点1只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "SUPPORT",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-17",
-          "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+1.621%、相对主板映射样本中位+1.825%、上涨8/9；3日中位+1.470%/广度88.89%，5日中位+0.280%/广度55.56%，量比0.691，高于前一日高点6只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-17",
-          "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+1.621%、相对主板映射样本中位+1.825%、上涨8/9；3日中位+1.470%/广度88.89%，5日中位+0.280%/广度55.56%，量比0.691，高于前一日高点6只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "SUPPORT",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-17",
-          "source": "https://github.com/xwan008/a-market-data/blob/940b87d6624e508c2e73393347b40c4901955068/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位+1.621%、相对主板映射样本中位+1.825%、上涨8/9；3日中位+1.470%/广度88.89%，5日中位+0.280%/广度55.56%，量比0.691，高于前一日高点6只、低于前一日低点1只。",
-          "industry_code": "S240401"
-        }
-      ],
-      "contrary_evidence": [
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-11",
-          "source": "https://github.com/xwan008/a-market-data/blob/d7ace1ed7b88f0b87b9d9ee7772fb47b55ddde4e/data/research/sector_discovery_audit.json",
-          "finding": "当日0/9上涨、相对市场-4.498个百分点且7只跌破前低；国际金价本周仍录得近2%跌幅，商品与权益结构均未确认。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "COMMODITY_PRICE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-14",
-          "source": "https://www.reuters.com/world/india/gold-holds-steady-with-inflation-data-focus-2026-12-14/",
-          "finding": "截至北京时间18:30前，现货金当日盘中约跌1%至3694.1美元/盎司。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-18",
-          "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "COUNTER",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-18",
-          "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "COUNTER",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-18",
-          "source": "https://github.com/xwan008/a-market-data/blob/b9406583a6b019d0eb512e1021610339de17869f/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.086%、相对主板映射样本中位-0.754%、上涨0/9；3日中位-0.160%/广度44.44%，5日中位+1.350%/广度88.89%，量比0.547，高于前一日高点0只、低于前一日低点2只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-21",
-          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_BREADTH",
-          "direction": "COUNTER",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-21",
-          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "RELATIVE_STRENGTH",
-          "direction": "COUNTER",
-          "impact": "NORMAL",
-          "trade_date": "2026-12-21",
-          "source": "https://github.com/xwan008/a-market-data/blob/1c6ce0987fe20a8bc00ca5ddc75bc1a6c78d2678/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.901%、相对主板映射样本中位-3.251%、上涨0/9；3日中位-1.650%/广度11.11%，5日中位-1.390%/广度22.22%，量比0.917，高于前一日高点0只、低于前一日低点8只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-22",
-          "source": "https://github.com/xwan008/a-market-data/blob/8666f51be6fec04c9f20f9cb0d27007c2dea8399/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.340%、相对主板映射样本中位-0.248%、上涨0/9；3日中位-4.070%/广度0.00%，5日中位-2.680%/广度11.11%，量比0.601，高于前一日高点0只、低于前一日低点3只。",
-          "industry_code": "S240401"
-        },
-        {
-          "dimension": "MARKET_STRUCTURE",
-          "direction": "COUNTER",
-          "impact": "STRUCTURAL",
-          "trade_date": "2026-12-23",
-          "source": "https://github.com/xwan008/a-market-data/blob/8054ebea1f3ff8edb380779987706cbc02cae99f/data/research/sector_discovery_audit.json",
-          "finding": "黄金有效样本9只：当日中位-1.261%、相对主板映射样本中位+0.691%、上涨2/9；3日中位-4.170%/广度0.00%，5日中位-3.480%/广度0.00%，量比0.609，高于前一日高点0只、低于前一日低点6只。",
-          "industry_code": "S240401"
-        }
-      ],
-      "in_new_position_priority": false,
-      "priority_exclusion_reason": "本轮未进入新仓优先榜；该结论不等于趋势失效，按最新状态继续跟踪。",
-      "change_reason": "黄金股核心结构及参与均失效，研究结论为退出，并按12月10日原D3未确认结论结束主题跟踪。同日修订无法删除主题，行业观察及主题候选沿用首次登记，未执行退出。下一有效收盘核对破位是否延续，若未修复则结束本轮跟踪。",
-      "confirmation_audit": {
-        "asof_trade_date": "2026-12-23",
-        "market_environment": "RISK_OFF",
-        "market_environment_reason": "主板映射样本3,138只，当日收益中位-1.952%；银行、港口和餐饮逆势，PCB、模拟芯片、机器人等成长方向显著走弱，全市场多数行业下跌，属于风险偏好下降且高低切换明显的RISK_OFF环境。",
-        "market_environment_source": "https://github.com/xwan008/a-market-data/blob/8054ebea1f3ff8edb380779987706cbc02cae99f/data/research/sector_discovery_audit.json",
-        "driver_type": "COMMODITY",
-        "discovery_basis": "COMMODITY_STRUCTURE",
-        "catalyst_kind": "COMMODITY_SUPPLY",
-        "catalyst_fact": "世界黄金协会统计10月全球央行净购金40吨，但金价完成时段结构仍弱。",
-        "catalyst_source": "https://www.gold.org/goldhub/gold-focus/2026/12/weekly-markets-monitor-bits-bullion",
-        "catalyst_available_at": "2026-12-07T09:00:00+08:00",
-        "core_industry_codes": [
-          "S240401"
-        ],
-        "strongest_counter": "黄金股全部收于18日低点下方，近三个交易日无一取得正累计收益。22日现货金连续第三日收跌，23日盘中仍在3600美元下方。",
-        "decision_reason": "黄金股核心结构及参与均失效，研究结论为退出，并按12月10日原D3未确认结论结束主题跟踪。同日修订无法删除主题，行业观察及主题候选沿用首次登记，未执行退出。下一有效收盘核对破位是否延续，若未修复则结束本轮跟踪。 不依赖累计收益，核心连续破位与当日行业广度已支持退出。",
-        "decision_state": "候选趋势",
-        "specific_blocker": "黄金股退出证据已足。商品本身缺独立供需恶化证据，不能由股票下跌推定其产业基础失效。",
-        "commodity_price_review": {
-          "reference_status": "AVAILABLE",
-          "completed_reference": {
-            "instrument": "London spot gold, USD/oz",
-            "trade_date": "2026-12-22",
-            "price_basis": "OFFICIAL_CLOSE",
-            "source": "https://news.10jqka.com.cn/20261223/c683164118.shtml",
-            "available_at": "2026-12-23T07:56:04+08:00"
-          },
-          "current_session_status": "OPEN",
-          "current_quote": {
-            "observed_at": "2026-12-23T14:12:00+08:00",
-            "price_basis": "INTRADAY",
-            "source": "https://finance.sina.com.cn/stock/usstock/c/2026-12-23/doc-inkfcaxh4223346.shtml",
-            "finding": "现货黄金盘中报3592.63美元/盎司，未计为23日正式收盘。"
-          },
-          "completed_price_structure": {
-            "status": "COUNTER",
-            "finding": "现货金截至12月22日连续第三日下跌并触及三周低位，商品价格结构转弱。",
-            "source": "https://news.10jqka.com.cn/20261223/c683164118.shtml",
-            "completed_sessions": [
-              {
-                "trade_date": "2026-12-21",
-                "price_basis": "OFFICIAL_CLOSE",
-                "available_at": "2026-12-22T06:00:00+08:00",
-                "finding": "现货金延续弱势，进入连续下跌序列。",
-                "source": "https://finance.sina.com.cn/money/nmetal/hjzx/2026-12-23/doc-inkfamzn7815556.shtml"
-              },
-              {
-                "trade_date": "2026-12-22",
-                "price_basis": "OFFICIAL_CLOSE",
-                "available_at": "2026-12-23T07:56:04+08:00",
-                "finding": "现货金下跌0.53%至3599.32美元/盎司，为连续第三日下跌。",
-                "source": "https://news.10jqka.com.cn/20261223/c683164118.shtml"
-              }
-            ]
-          },
-          "independent_supply_driver": {
-            "status": "INSUFFICIENT",
-            "finding": "本轮未取得足以确认央行购金或矿端供给恶化的同日独立新证据。",
-            "source": "https://finance.sina.com.cn/money/nmetal/hjzx/2026-12-23/doc-inkfamzn7815556.shtml"
-          },
-          "transmission_gap": "矿企利润仍受产量、成本、套保和汇率影响。",
-          "market_blockers": [
-            "PRICE_STRUCTURE_COUNTER_EVIDENCE",
-            "INDEPENDENT_SUPPLY_DRIVER_INSUFFICIENT"
-          ]
-        }
-      },
-      "initial_discovery_basis": "COMMODITY_STRUCTURE",
-      "d123_trigger_evidence": {
-        "dimension": "MARKET_STRUCTURE",
-        "direction": "SUPPORT",
-        "impact": "STRUCTURAL",
-        "trade_date": "2026-12-08",
-        "source": "https://github.com/xwan008/a-market-data/blob/76e7c0d37d248ac5baa83048524a095237249f42/data/research/sector_discovery_audit.json",
-        "finding": "黄金有效样本9只：当日+6.573%、相对主板映射样本中位+3.546%、当日广度100.00%、收盘高于前一日高点9/9、低于前一日低点0/9、3日+5.860%/广度100.00%、5日+7.370%/广度100.00%、量比1.349。",
-        "industry_code": "S240401"
-      },
-      "d123_stage": "D3",
-      "d123_trigger_trade_date": "2026-12-08",
-      "d123_decision": "NOT_CONFIRMED",
-      "d123_decision_trade_date": "2026-12-10",
-      "surge_followup": null,
-      "last_verified_trade_date": "2026-12-23",
-      "state_history": [
-        {
-          "trade_date": "2026-12-08",
-          "from": null,
-          "to": "候选趋势",
-          "event": "new_observed_trend",
-          "reason": "商品价格、央行和ETF需求证据与黄金行业9/9上涨、3日和5日全广度共振，D1进入候选；完成价格会话仍不足两条，不作确认。"
-        },
-        {
-          "trade_date": "2026-12-09",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金板块回调0.741%但仍相对市场+0.582个百分点，3日与5日广度均100%；商品锚已验证周度转强和央行/ETF需求，但第二条可核验完成价格会话不足，D2维持候选。"
-        },
-        {
-          "trade_date": "2026-12-10",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金矿业A股3日与5日广度均为100%，三级行业D3确认；但伦敦现货金在美联储加息后自三周高位回落逾1%，商品第一锚未通过D3确认，主题保留为候选且不得列新仓。"
-        },
-        {
-          "trade_date": "2026-12-11",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金矿业9只样本当日中位-3.994%、相对市场-4.498个百分点且0/9上涨，出现严重分歧；但5日结构仍为正、央行购金需求未被推翻，父主题继续保持D3未确认候选，子行业暂不依据单日回撤重写既有确认。"
-        },
-        {
-          "trade_date": "2026-12-14",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金A股9/9上涨、7只高于前一日高点，但3日中位仍-0.400%；截至北京时间18:30现货金当日盘中约跌1%，父主题商品第一锚继续未确认。"
-        },
-        {
-          "trade_date": "2026-12-15",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "12月14日现货金约跌1.8%，12月15日盘中反弹0.8%；商品多日结构仍未确认，黄金A股未新增破位，子行业维持确认。"
-        },
-        {
-          "trade_date": "2026-12-16",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "现货金12月15日反弹约1.3%，黄金矿业当日相对市场+0.269个百分点、3日中位仍为正；多日商品结构与矿企利润传导仍需复核，维持候选。"
-        },
-        {
-          "trade_date": "2026-12-16",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "same_day_revision",
-          "reason": "同日账本字段清理，复用原收盘证据，维持原判断。"
-        },
-        {
-          "trade_date": "2026-12-17",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金行业当日中位+1.621%、上涨8/9并跑赢市场；但12月16日完成时段金价回落，12月17日海外时段尚未收盘，父主题维持候选。"
-        },
-        {
-          "trade_date": "2026-12-18",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金A股当日中位-1.086%、上涨0/9，但5日中位+1.350%、广度88.89%；商品锚与权益结构未共同达到父主题确认条件，维持候选。"
-        },
-        {
-          "trade_date": "2026-12-21",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "market_state_review",
-          "reason": "黄金行业当日中位-1.901%、相对市场-3.251个百分点且0/9上涨，3日与5日结构转负；父主题商品第一锚仍未确认，子行业既有确认暂不以单日回撤改写，维持候选并排除新仓。"
-        },
-        {
-          "trade_date": "2026-12-22",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "daily_review",
-          "reason": "完成同日全市场扫描并逐项复核；未取得足以改变产业或市场正式状态的新证据。"
-        },
-        {
-          "trade_date": "2026-12-23",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "daily_review",
-          "reason": "黄金由趋势确认调整为观察；黄金股连续三日走弱且商品第一锚连续三日下跌，子行业降为观察；但缺独立供给反证，商品父主题仅保留候选而不直接判失效"
-        },
-        {
-          "trade_date": "2026-12-23",
-          "from": "候选趋势",
-          "to": "候选趋势",
-          "event": "same_day_revision",
-          "reason": "黄金股核心结构及参与均失效，研究结论为退出，并按12月10日原D3未确认结论结束主题跟踪。同日修订无法删除主题，行业观察及主题候选沿用首次登记，未执行退出。下一有效收盘核对破位是否延续，若未修复则结束本轮跟踪。"
         }
       ]
     },
