@@ -621,6 +621,78 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         self.assertTrue(lifecycle.validate_industry_lifecycle(row, None, later))
 
 
+class SameDayExitTests(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime
+
+        clock = patch.object(engine, "datetime", wraps=datetime)
+        clock.start().now.return_value = datetime.fromisoformat(DAY + "T21:00:00+08:00")
+        self.addCleanup(clock.stop)
+        row = dict(industry_code="S630601", market_state="观察",
+                   industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
+        self.parent = dict(theme(first="2026-10-14"), trend_basis="COMMODITY",
+                           d123_stage="D3", d123_decision="NOT_CONFIRMED",
+                           d123_trigger_trade_date="2026-10-14", d123_decision_trade_date=OLD,
+                           industry_assessments=[row])
+        _, self.old = fixture()
+        self.old["trends"] = [theme("左"), self.parent, theme("右")]
+        self.old["generated_at"] = DAY + "T19:00:00+08:00"
+        self.old["scan_audit"].update(active_research_contract=engine.ACTIVE_RESEARCH_CONTRACT,
+                                      sw3_lifecycle_contract=engine.SW3_CONTRACT)
+        self.new = copy.deepcopy(self.old)
+        self.new["trends"].pop(1)
+        self.new["generated_at"] = DAY + "T20:00:00+08:00"
+        self.exit = dict(episode_id=self.parent["episode_id"], decision="EXIT",
+                         previous_market_state="候选趋势", previous_trend_state="T1",
+                         proposed_market_state="失效", exit_reason_code="D3_NOT_CONFIRMED",
+                         d123_final_audit=engine.frozen_d3_verdict(self.parent),
+                         reason="最后一个行业核心破位且参与收缩，结束本轮跟踪。",
+                         evidence=[dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
+                                   for k in ("MARKET_STRUCTURE", "MARKET_BREADTH")])
+        self.revision = dict(previous_registry_blob_sha=SHA, previous_generated_at=self.old["generated_at"],
+                             revised_at=self.new["generated_at"], reason=self.exit["reason"],
+                             changes=[], exits=[self.exit])
+        self.new["scan_audit"]["same_day_revisions"] = [self.revision]
+
+    def test_exit_only_preserves_close_and_displays_original_verdict(self):
+        from scripts.render_trend_report import _render_tables
+        from scripts.trend_research_boundary import research_view
+
+        self.assertEqual(engine.validate(self.old, self.new, SHA), [])
+        before = copy.deepcopy(self.new)
+        report = _render_tables(self.new, {"signals": []}, False)
+        self.assertEqual(report.count("A（整主题）"), 1)
+        self.assertIn(f"D3未确认（{OLD}），本轮结束行业跟踪", report)
+        self.assertEqual([t["trend_name"] for t in research_view(self.new)["active_themes"]], ["左", "右"])
+        self.assertEqual(self.new, before)
+
+    def test_only_audited_removals_preserve_order_and_original_decision(self):
+        for edit in (lambda rows, rev: rows.reverse(),
+                     lambda rows, rev: rows.append(theme("新增")),
+                     lambda rows, rev: rows.pop(),
+                     lambda rows, rev: rev["exits"].clear(),
+                     lambda rows, rev: rev["exits"].append(self.exit),
+                     lambda rows, rev: rev["exits"][0]["d123_final_audit"].update(d123_decision_trade_date=DAY),
+                     lambda rows, rev: rev["exits"][0]["evidence"].pop(),
+                     lambda rows, rev: rev["exits"][0]["evidence"][1].update(trade_date=OLD),
+                     lambda rows, rev: rev["exits"][0]["evidence"][0].update(industry_code="S630602")):
+            proposed = copy.deepcopy(self.new)
+            edit(proposed["trends"], proposed["scan_audit"]["same_day_revisions"][-1])
+            self.assertTrue(engine.validate(self.old, proposed, SHA))
+        self.new["scan_audit"]["state_migration_gate"]["exits"].append(self.exit)
+        self.assertIn("same_day_original_close_audit_rewritten", engine.validate(self.old, self.new, SHA))
+
+    def test_no_extra_d3_or_commodity_invalidation_from_equities(self):
+        self.parent.update(d123_stage="D2", d123_decision="PENDING")
+        self.assertIn("d3_timeout_prior_stage_invalid", str(engine.validate(self.old, self.new, SHA)))
+        self.parent.update(d123_decision="CONFIRMED")
+        self.exit.pop("d123_final_audit")
+        self.exit["exit_reason_code"] = "MARKET_INVALIDATED"
+        self.assertIn("exit_without_independent_market_counter", str(engine.validate(self.old, self.new, SHA)))
+        self.parent["trend_basis"] = "A_SHARE"
+        self.assertEqual(engine.validate(self.old, self.new, SHA), [])
+
+
 class ConfirmationEvidenceTests(unittest.TestCase):
     def setUp(self):
         self.code = "S370403"

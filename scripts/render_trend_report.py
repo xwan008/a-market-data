@@ -171,8 +171,11 @@ def _render_tables(registry, handoff, health_verified):
             active.append((display, row["market_state"], phase, evidence, _change(row)))
     # Whole themes disappear from trends on the close they exit. A later
     # container closure must retain the date of the original D3 verdict.
-    gate = registry["scan_audit"]["state_migration_gate"]
-    for exit_row in gate.get("exits") or []:
+    scan = registry["scan_audit"]
+    exits = list(scan["state_migration_gate"].get("exits") or [])
+    for revision in scan.get("same_day_revisions") or []:
+        exits.extend(revision.get("exits") or [])
+    for exit_row in exits:
         if exit_row.get("exit_reason_code") != "D3_NOT_CONFIRMED":
             continue
         day = exit_row["d123_final_audit"]["d123_decision_trade_date"]

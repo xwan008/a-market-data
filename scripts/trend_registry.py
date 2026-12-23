@@ -635,7 +635,7 @@ def _industry_review_errors(prior, evidence, day, *, now=None):
     return errors
 
 
-def _d123_terminal_exit_errors(review, prior, day):
+def _d123_terminal_exit_errors(review, prior, day, *, same_day=False):
     """D3 research timeout is not a fabricated market-structure invalidation."""
     episode = prior.get("episode_id", "unknown")
     errors = []
@@ -645,10 +645,11 @@ def _d123_terminal_exit_errors(review, prior, day):
         # The original decision is linked by the immutable baseline. Never date it anew.
         decided = verdict["d123_decision_trade_date"]
         if (review.get("d123_final_audit") != verdict or review.get("proposed_market_state") != "失效"
-                or not isinstance(decided, str) or not DAY.fullmatch(decided) or decided >= day):
+                or not isinstance(decided, str) or not DAY.fullmatch(decided)
+                or decided > day or (decided == day and not same_day)):
             errors.append(f"{episode}:frozen_d3_verdict_mismatch")
         return errors
-    if not (old_stage == "D2" and old_decision == "PENDING"):
+    if same_day or not (old_stage == "D2" and old_decision == "PENDING"):
         return [f"{episode}:d3_timeout_prior_stage_invalid"]
     if review.get("proposed_market_state") != "失效":
         errors.append(f"{episode}:d3_timeout_exit_state_invalid")
@@ -781,14 +782,62 @@ def episode_key(name, first_seen):
     return f"{name}#{first_seen}"
 
 
+def _exit_review_errors(prior_by_id, curr_by_id, exits, before, day):
+    """Use the same exit evidence and coverage for a new close and a correction."""
+    errors = []
+    departing = prior_by_id.keys() - curr_by_id.keys()
+    same_day = before == day
+    if not isinstance(exits, list) or not all(isinstance(r, dict) for r in exits):
+        return ["exits_not_list"]
+    by_exit = {r.get("episode_id"): r for r in exits}
+    if len(by_exit) != len(exits):
+        errors.append("duplicate_exit_episode_id")
+    if set(by_exit) != departing:
+        errors.append("exit_review_coverage_mismatch")
+    for episode in departing:
+        prior = prior_by_id[episode]
+        review = by_exit.get(episode)
+        if review is None:
+            errors.append(f"{episode}:active_silently_removed")
+            continue
+        if (review.get("decision") != "EXIT" or
+                review.get("previous_market_state") != prior.get("market_state") or
+                review.get("previous_trend_state") != prior.get("trend_state")):
+            errors.append(f"{episode}:exit_review_state_mismatch")
+        if review.get("proposed_market_state") not in MARKET - TRACK:
+            errors.append(f"{episode}:exit_target_not_inactive")
+        if not isinstance(review.get("reason"), str) or len(review["reason"].strip()) < 12:
+            errors.append(f"{episode}:exit_reason_missing")
+        evidence = review.get("evidence")
+        if not isinstance(evidence, list):
+            evidence = []
+            errors.append(f"{episode}:exit_evidence_invalid")
+        valid = [f for f in evidence if _valid_evidence(f, day)
+                 and (not same_day or f["trade_date"] == day)]
+        if len(valid) != len(evidence):
+            errors.append(f"{episode}:exit_evidence_invalid")
+        reason_code = review.get("exit_reason_code")
+        errors.extend(_industry_review_errors(prior, valid, day))
+        if reason_code == "D3_NOT_CONFIRMED":
+            errors.extend(_d123_terminal_exit_errors(review, prior, day, same_day=same_day))
+        elif reason_code == "MARKET_INVALIDATED":
+            if same_day and prior.get("d123_decision") != "CONFIRMED":
+                errors.append(f"{episode}:same_day_market_exit_requires_confirmation")
+            commodity = prior.get("trend_basis") == "COMMODITY"
+            since = "0000-00-00" if same_day else before
+            if not _market_state_evidence(valid, "COUNTER", since,
+                                          require_confirmation=commodity, commodity=commodity):
+                errors.append(f"{episode}:exit_without_independent_market_counter")
+        else:
+            errors.append(f"{episode}:exit_reason_code_missing_or_invalid")
+    return errors
 
 
 def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sector_audit=None):
     """Allow today's corrected publication, without replaying D1/D2 or erasing history.
 
-    A revision is of today's *same* published episodes, not a new close or a
-    second discovery run. Additions/exits need a new independent discovery
-    checkpoint and are deliberately not covered by this correction path.
+    Surviving episodes keep their order. Only the appended revision can
+    account for departures, leaving the original close and earlier audits intact.
     """
     import copy
     errors = []
@@ -858,11 +907,13 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
             if isinstance(row, dict) and row.get("industry_code"):
                 previous_industry_by_code.setdefault(row["industry_code"], row)
     if (len(prev_by_id) != len(prev_trends) or len(new_by_id) != len(new_trends)
-            or set(prev_by_id) != set(new_by_id)
-            or list(prev_by_id) != list(new_by_id)):
+            or list(new_by_id) != [eid for eid in prev_by_id if eid in new_by_id]):
         return errors + ["same_day_episode_set_or_order_changed"]
-    changes = revision.get("changes")
-    if not isinstance(changes, list) or not changes or not all(isinstance(x, dict) for x in changes):
+    exits = revision.get("exits", [])
+    errors.extend(_exit_review_errors(prev_by_id, new_by_id, exits, day, day))
+    changes = revision.get("changes", [])
+    if (not isinstance(changes, list) or not (changes or exits)
+            or not all(isinstance(x, dict) for x in changes)):
         return errors + ["same_day_changes_missing"]
     change_by_id = {x.get("episode_id"): x for x in changes}
     if len(change_by_id) != len(changes):
@@ -875,8 +926,8 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
         "d123_decision_trade_date", "d123_backfill_audit",
     }
     changed_ids = set()
-    for eid, old in prev_by_id.items():
-        cur = new_by_id[eid]
+    for eid, cur in new_by_id.items():
+        old = prev_by_id[eid]
         # Scores can move an otherwise untouched theme. The publication gate
         # checks these derived ranks independently against the bound market data.
         old = {k: v for k, v in old.items() if k != "priority_rank"}
@@ -1081,51 +1132,10 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
     by_id = {r.get("episode_id"): r for r in reviews}
     if len(by_id) != len(reviews):
         errors.append("duplicate_review_episode_id")
-    exits = gate.get("exits", [])
-    if not isinstance(exits, list) or not all(isinstance(r, dict) for r in exits):
-        return errors + ["exits_not_list"]
-    by_exit = {r.get("episode_id"): r for r in exits}
-    if len(by_exit) != len(exits):
-        errors.append("duplicate_exit_episode_id")
-    prior_ids = set(prior_by_id)
-    continued = prior_ids & set(curr_by_id)
-    departing = prior_ids - set(curr_by_id)
+    continued = prior_by_id.keys() & curr_by_id.keys()
     if set(by_id) != continued:
         errors.append("active_review_coverage_mismatch")
-    if set(by_exit) != departing:
-        errors.append("exit_review_coverage_mismatch")
-    for episode in departing:
-        prior = prior_by_id[episode]
-        review = by_exit.get(episode)
-        if review is None:
-            errors.append(f"{episode}:active_silently_removed")
-            continue
-        if (review.get("decision") != "EXIT" or
-                review.get("previous_market_state") != prior.get("market_state") or
-                review.get("previous_trend_state") != prior.get("trend_state")):
-            errors.append(f"{episode}:exit_review_state_mismatch")
-        if review.get("proposed_market_state") not in MARKET - TRACK:
-            errors.append(f"{episode}:exit_target_not_inactive")
-        if not isinstance(review.get("reason"), str) or len(review["reason"].strip()) < 12:
-            errors.append(f"{episode}:exit_reason_missing")
-        evidence = review.get("evidence")
-        if not isinstance(evidence, list):
-            evidence = []
-            errors.append(f"{episode}:exit_evidence_invalid")
-        valid = [f for f in evidence if _valid_evidence(f, day)]
-        if len(valid) != len(evidence):
-            errors.append(f"{episode}:exit_evidence_invalid")
-        reason_code = review.get("exit_reason_code")
-        errors.extend(_industry_review_errors(prior, valid, day))
-        if reason_code == "D3_NOT_CONFIRMED":
-            errors.extend(_d123_terminal_exit_errors(review, prior, day))
-        elif reason_code == "MARKET_INVALIDATED":
-            if not _market_state_evidence(valid, "COUNTER", before,
-                                           require_confirmation=prior.get("trend_basis") == "COMMODITY",
-                                           commodity=prior.get("trend_basis") == "COMMODITY"):
-                errors.append(f"{episode}:exit_without_independent_market_counter")
-        else:
-            errors.append(f"{episode}:exit_reason_code_missing_or_invalid")
+    errors.extend(_exit_review_errors(prior_by_id, curr_by_id, gate.get("exits", []), before, day))
     for episode in continued:
         prior = prior_by_id[episode]
         now = curr_by_id[episode]
