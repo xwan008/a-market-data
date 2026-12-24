@@ -6,9 +6,9 @@
   "production_eligible": true,
   "selection_policy": "MODEL_TOP1_V1_6_R1",
   "prescreen_version": "CANONICAL",
-  "run_id": "trend-buy-formal-main-51317019445",
-  "trade_date": "2026-12-23",
-  "structure_trade_date": "2026-12-23",
+  "run_id": "trend-buy-formal-main-51571829653",
+  "trade_date": "2026-12-24",
+  "structure_trade_date": "2026-12-24",
   "structure_contract": "a-share-low-risk-price-structure",
   "publication_audit": {
     "fresh_company_research": true,
@@ -20,76 +20,28 @@
     "json_schema_valid": true
   },
   "coverage": {
-    "selected": 20,
-    "judged": 4,
+    "selected": 5,
+    "judged": 1,
     "complete": true,
-    "groups": 4
+    "groups": 1
   },
   "summary": {
-    "eligible": 4,
+    "eligible": 1,
     "excluded": 0,
     "unverified": 0
   },
   "python_top5_by_industry": [
     {
-      "industry_code": "S480201",
+      "industry_code": "S640101",
       "selected_codes": [
-        "601328",
-        "601288",
-        "601658",
-        "601939",
-        "601398"
+        "601882",
+        "000837",
+        "603088",
+        "003025",
+        "002559"
       ],
-      "source_hard_eligible_count": 6,
-      "source_financial_provenance_verified_count": 6,
-      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
-      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
-      "entry_selected_count": 5,
-      "watch_fallback_count": 0
-    },
-    {
-      "industry_code": "S480301",
-      "selected_codes": [
-        "600000",
-        "600036",
-        "000001",
-        "601998",
-        "601166"
-      ],
-      "source_hard_eligible_count": 9,
-      "source_financial_provenance_verified_count": 9,
-      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
-      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
-      "entry_selected_count": 5,
-      "watch_fallback_count": 0
-    },
-    {
-      "industry_code": "S480401",
-      "selected_codes": [
-        "002966",
-        "601665",
-        "600926",
-        "002948",
-        "601838"
-      ],
-      "source_hard_eligible_count": 17,
-      "source_financial_provenance_verified_count": 17,
-      "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
-      "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
-      "entry_selected_count": 5,
-      "watch_fallback_count": 0
-    },
-    {
-      "industry_code": "S480501",
-      "selected_codes": [
-        "601077",
-        "002807",
-        "601128",
-        "601528",
-        "603323"
-      ],
-      "source_hard_eligible_count": 10,
-      "source_financial_provenance_verified_count": 10,
+      "source_hard_eligible_count": 8,
+      "source_financial_provenance_verified_count": 8,
       "reason": "PYTHON_UNIFIED_ENTRY_FIRST_FINANCE_CORE_FIRST",
       "selection_policy": "ENTRY_FIRST_NO_QUOTAS",
       "entry_selected_count": 5,
@@ -97,356 +49,625 @@
     }
   ],
   "model_top1_selection": {
-    "trade_date": "2026-12-23",
-    "source_blob": "d2a414399e9a328e426f50ae4e16fb91738836e3",
+    "trade_date": "2026-12-24",
+    "source_blob": "c5d53334b3c914f34c0e55976a323d2e46e4668b",
     "prompt_version": "V1.6-R1",
     "items": [
       {
-        "industry_code": "S480201",
+        "industry_code": "S640101",
         "candidate_codes": [
-          "601328",
-          "601288",
-          "601658",
-          "601939",
-          "601398"
+          "601882",
+          "000837",
+          "603088",
+          "003025",
+          "002559"
         ],
         "status": "COMPLETE",
-        "top1_code": "601328",
-        "reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
+        "top1_code": "000837",
+        "reason": "相对最强结构对手海天精工，秦川机床由12月23日回落转为再加速，5日+18.83%对+7.99%，前一5日分别+4.91%与+2.60%，两者都收过近5日高；海天当日放量更强（2.058倍对1.077倍），但当日及5日资金-4.21%/-2.66%，秦川为+40.28%/+10.26%，5日正流入4/5天对1/5天。资金次强的亚威5日+6.86%，但尚未收复22日前高且净额高度集中。秦川因此在相对结构与同源资金上均有优势；涨停日集中、高均线偏离和低基数利润是反证，仅锁定研究TOP1，等待承接验证。",
         "research_matrix": {
-          "601288": {
+          "601882": {
             "A": {
               "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
+              "query": "读取正式工作流同日冻结资金、5日逐日序列/聚合窗口；重新核对冻结结构与历史窗口",
+              "queried_at": "2026-12-24T18:45:19+08:00",
               "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+                "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601882&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601882&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh601882&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh601882",
+                "https://finance.sina.com.cn/realstock/company/sh601882/"
               ],
-              "finding": "当日-2.65%，近5日-2.01%，近10日-2.92%，近20日-2.54%；最近3日-1.90%，此前2日-2.17%。",
-              "frozen_fund_ref": "fund_flow.groups/S480201/stocks/601288"
+              "finding": "腾讯供应商估算，净额/同窗口实际成交额：当日-4.21%（-768.33万元），近5日-2.66%（-1366.47万元，1/5天为正），近10/20日-3.48%/-1.54%；最近3日-2.39%,此前2日-3.54%；逐日12-18:-5.51%、12-21:-1.83%、12-22:-3.53%、12-23:+2.34%、12-24:-4.21%。非真实机构持仓识别。",
+              "frozen_fund_ref": "fund_flow.groups/S640101/stocks/601882"
             },
             "B": {
               "status": "VERIFIED_FACT",
-              "query": "601288 农业银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "上交所股票公告页、巨潮个股披露页，检索最近5个交易日及近20个交易日重要经营、控制权和公告；回查12月15日公告和三季报。",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684937&stockid=601288"
+                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225646359.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528713.PDF",
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12273610&stockid=601882",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601882"
               ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比12.33%、归母净利润同比7.10%、扣非净利润同比7.69%，每股经营现金流2.32元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "三季度报告：第三季度营收同比+36.55%、扣非利润同比+17.89%；公司披露收入增长受到订单增加、产销量提升支持。 半年度报告：数控机床面向下游制造扩产及升级，设备订单向交付收入传导；上半年经营现金流净额同比-42.39%。"
             },
             "C": {
               "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
+              "query": "检索12月公布的11月机床产量及中国机床工具工业协会1–10月运行简讯，回查国家统计局原表",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
+                "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
               ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
+              "finding": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 金切数据对数控整机有直接背景意义；公司自身财报有订单、产销证据。"
             },
             "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601288 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
+              "status": "VERIFIED_FACT",
+              "query": "按证券代码检索东方财富个股研报与近端业绩指引，补查新浪研报、同花顺盈利预测及公开公司记录",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://data.eastmoney.com/report/stock/601288.html"
+                "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847682622206/index.phtml"
               ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
+              "finding": "国泰海通单家三季报点评预计2026—2028年EPS为0.98、1.15、1.30元；同花顺可见多机构汇总，但未核出同口径前后变化序列，不据此声称预期上修。 历史一致预期变化按UNKNOWN，不用于排序。"
             },
             "E": {
               "status": "VERIFIED_FACT",
-              "query": "601288 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "按代码查交易所、巨潮、证监会的减持、问询、异常波动、诉讼线索，并核对定期报告及冻结价格结构反证",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684937&stockid=601288"
+                "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-15/692B3AD95E-A7FF40DCEDE602ADBB4159870C62D447.PDF",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601882",
+                "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/6018.json"
               ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "公司公告披露创始人、实际控制人之一逝世。属于治理观察事项，不能直接等同订单转弱；三季累计经营现金流仍同比-19.29%。 数控整机订单兑现直接，但日内量能放大、收过近端前高与资金净流出背离；不能将突破当成已确认接力。"
             }
           },
-          "601328": {
+          "603088": {
             "A": {
               "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
+              "query": "读取正式工作流同日冻结资金、5日逐日序列/聚合窗口；重新核对冻结结构与历史窗口",
+              "queried_at": "2026-12-24T18:45:19+08:00",
               "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+                "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603088&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603088&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sh603088&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sh603088",
+                "https://finance.sina.com.cn/realstock/company/sh603088/"
               ],
-              "finding": "当日0.44%，近5日-0.79%，近10日-1.87%，近20日-0.94%；最近3日-0.42%，此前2日-1.38%。",
-              "frozen_fund_ref": "fund_flow.groups/S480201/stocks/601328"
+              "finding": "腾讯供应商估算，净额/同窗口实际成交额：当日-2.69%（-353.20万元），近5日-3.24%（-2416.44万元，1/5天为正），近10/20日+0.48%/+1.24%；最近3日-5.79%,此前2日-0.46%；逐日12-18:+1.64%、12-21:-3.68%、12-22:-3.22%、12-23:-11.69%、12-24:-2.69%。非真实机构持仓识别。",
+              "frozen_fund_ref": "fund_flow.groups/S640101/stocks/603088"
             },
             "B": {
               "status": "VERIFIED_FACT",
-              "query": "601328 交通银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "上交所、巨潮查询近5日和近20日公告，补查12月21日公司IR原件、三季报及动向；未把在研首台套当交付。",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80001121&gather=1&id=12685332"
+                "https://stockmc.xueqiu.com/202610/603088_20261030_LUI3.pdf",
+                "https://static.cninfo.com.cn/finalpage/2026-08-28/1225521244.PDF",
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12254228&stockid=603088",
+                "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603088"
               ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比8.02%、归母净利润同比6.10%、扣非净利润同比6.32%，每股经营现金流2.41元。 主要反证：近5日资金延续不足、20日价格仍未转强、趋势仍处弱势。"
+              "finding": "上交所公告清单对应公司三季报全文副本：三季度营收同比+70.68%、扣非同比+265.20%，修复有较低基数。 公司调研记录：换热、压力机和微通道装备是主业，部分前沿项目尚处研发或产业化初期，并非当期利润。"
             },
             "C": {
               "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
+              "query": "检索12月公布的11月机床产量及中国机床工具工业协会1–10月运行简讯，回查国家统计局原表",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
+                "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
               ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
+              "finding": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 换热及压力机设备客户下单并验收才兑现；宏观金切产量不能外推热管理或新产品订单。"
             },
             "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601328 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
+              "status": "VERIFIED_FACT",
+              "query": "按证券代码检索东方财富个股研报与近端业绩指引，补查新浪研报、同花顺盈利预测及公开公司记录",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://data.eastmoney.com/report/stock/601328.html"
+                "https://sns.sseinfo.com/resources/images/upload/202611/2026110517190111689067145.pdf"
               ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
+              "finding": "上证e互动公司IR记录：公司预期部分北美液冷出口订单四季度释放；这是公司交付展望，非已交付利润或近期一致预期。 历史一致预期变化按UNKNOWN，不用于排序。"
             },
             "E": {
               "status": "VERIFIED_FACT",
-              "query": "601328 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "按代码查交易所、巨潮、证监会的减持、问询、异常波动、诉讼线索，并核对定期报告及冻结价格结构反证",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80001121&gather=1&id=12685332"
+                "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+                "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603088",
+                "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/6030.json"
               ],
-              "finding": "主要反证：近5日资金延续不足、20日价格仍未转强、趋势仍处弱势。"
+              "finding": "公司明确前沿项目实施仍有不确定性，暂不对当期业绩产生重大影响；近期价格未突破且资金连续四日为负。 成形与换热设备确有受益渠道，利润改善最明显；但近期资金撤出加重，未将财务优势用来覆盖结构与资金劣势。"
             }
           },
-          "601398": {
+          "000837": {
             "A": {
               "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
+              "query": "读取正式工作流同日冻结资金、5日逐日序列/聚合窗口；重新核对冻结结构与历史窗口",
+              "queried_at": "2026-12-24T18:45:19+08:00",
               "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+                "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000837&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000837&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz000837&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz000837",
+                "https://finance.sina.com.cn/realstock/company/sz000837/"
               ],
-              "finding": "当日-0.18%，近5日-1.85%，近10日-2.28%，近20日-2.35%；最近3日-0.82%，此前2日-3.24%。",
-              "frozen_fund_ref": "fund_flow.groups/S480201/stocks/601398"
+              "finding": "腾讯供应商估算，净额/同窗口实际成交额：当日+40.28%（20059.51万元），近5日+10.26%（33403.61万元，4/5天为正），近10/20日+6.73%/+4.23%；最近3日+12.16%,此前2日+4.27%；逐日12-18:+0.29%、12-21:+7.54%、12-22:+13.74%、12-23:-6.85%、12-24:+40.28%。非真实机构持仓识别。",
+              "frozen_fund_ref": "fund_flow.groups/S640101/stocks/000837"
             },
             "B": {
               "status": "VERIFIED_FACT",
-              "query": "601398 工商银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "巨潮按证券代码查看最近5日和近20日公告；核查12月11日拟收购/分红，12月8日公司IR及深交所监管历史。未将过往监管函当新增。",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://www.cnfin.com/announ/detail/index.html?announ=lc&code=601398&dannoun=lcdetail&id=846696318116"
+                "https://static.cninfo.com.cn/finalpage/2026-10-30/1225644443.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-08-29/1225529693.PDF",
+                "https://static.cninfo.com.cn/finalpage/2026-04-30/1225259090.PDF",
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=10001128&gather=1&id=12753405",
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=gssz0000837&stockCode=000837"
               ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比8.74%、归母净利润同比5.83%、扣非净利润同比5.76%，每股经营现金流4.33元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "三季度报告：第三季度营收同比+8.43%，扣非净利润489.09万元，同比+152.15%；累计归母6934.81万元、扣非1361.41万元，非经常性贡献显著。 公司公告拟公开摘牌受让宝鸡忠诚机床1.5873%股权，属拟议事项，不计入新增订单；与12月8日IR提及11月已经完成的此前部分收购区分。"
             },
             "C": {
               "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
+              "query": "检索12月公布的11月机床产量及中国机床工具工业协会1–10月运行简讯，回查国家统计局原表",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
+                "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
               ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
+              "finding": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 高端机床及部件直连制造设备资本开支；半年报6月末订单仅作此前基准。"
             },
             "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601398 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
+              "status": "VERIFIED_FACT",
+              "query": "按证券代码检索东方财富个股研报与近端业绩指引，补查新浪研报、同花顺盈利预测及公开公司记录",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://data.eastmoney.com/report/stock/601398.html"
+                "https://pdf.dfcfw.com/pdf/H3_AP202611061831503591_1.pdf?1793996148000.pdf="
               ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
+              "finding": "东方财富11月6日刊载的西南证券单家报告预计2026—2028年归母净利0.77、0.83、1.07亿元；首次覆盖，非一致预期，不代表上修。 历史一致预期变化按UNKNOWN，不用于排序。"
             },
             "E": {
               "status": "VERIFIED_FACT",
-              "query": "601398 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "按代码查交易所、巨潮、证监会的减持、问询、异常波动、诉讼线索，并核对定期报告及冻结价格结构反证",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://www.cnfin.com/announ/detail/index.html?announ=lc&code=601398&dannoun=lcdetail&id=846696318116"
+                "https://static.cninfo.com.cn/finalpage/2026-10-21/1225613002.PDF",
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=gssz0000837&stockCode=000837",
+                "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0008.json",
+                "https://reportdocs.static.szse.cn/UpFiles/jgsy/gkxx_jgsy_00083742001.pdf"
               ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "陕西产投此前减持计划届满且未实施；另查到深交所监管函原为2017年6月2日，不作为本轮新增监管风险。三季扣非金额仍小、非经常性占比高。 数控机床整机和核心部件有直接传导，领先由突破及资金共同支持；涨停收盘后尚未检验分歧承接。"
             }
           },
-          "601658": {
+          "003025": {
             "A": {
               "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
+              "query": "读取正式工作流同日冻结资金、5日逐日序列/聚合窗口；重新核对冻结结构与历史窗口",
+              "queried_at": "2026-12-24T18:45:22+08:00",
               "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+                "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz003025&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz003025&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz003025&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz003025",
+                "https://finance.sina.com.cn/realstock/company/sz003025/"
               ],
-              "finding": "当日-4.56%，近5日-2.24%，近10日-3.04%，近20日-0.67%；最近3日-3.29%，此前2日-0.71%。",
-              "frozen_fund_ref": "fund_flow.groups/S480201/stocks/601658"
+              "finding": "腾讯供应商估算，净额/同窗口实际成交额：当日-1.76%（-91.13万元），近5日-0.21%（-54.03万元，2/5天为正），近10/20日+0.97%/-1.46%；最近3日-0.63%,此前2日+0.55%；逐日12-18:-2.47%、12-21:+2.77%、12-22:+1.51%、12-23:-2.22%、12-24:-1.76%。非真实机构持仓识别。",
+              "frozen_fund_ref": "fund_flow.groups/S640101/stocks/003025"
             },
             "B": {
               "status": "VERIFIED_FACT",
-              "query": "601658 邮储银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "巨潮和深交所代码检索近5日和近20日经营、减持和监管相关披露，定位12月16日IR并查阅原件，结合半年报及三季报。",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12683872&stockid=601658"
+                "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+                "https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-29/18160cc1-f6fa-4d09-b230-697f71131918.PDF",
+                "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-04-29/91cbb22d-fcc0-43f1-b299-fae3496d4976.PDF",
+                "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=003025"
               ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比6.24%、归母净利润同比4.56%、扣非净利润同比1.56%，每股经营现金流2.79元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "三季度报告：单季扣非同比-3.71%；前三季经营现金流净额1.366亿元，同比-22.97%。 公司调研记录披露定制重型冷成形装备、产能建设与交付安排；缩短交付属于目标，不当作既成事实。"
             },
             "C": {
               "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
+              "query": "检索12月公布的11月机床产量及中国机床工具工业协会1–10月运行简讯，回查国家统计局原表",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
+                "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
               ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
+              "finding": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 定制冷成形机受下游设备需求影响，但金切产量不能当作冷成形订单，需看实际交付。"
             },
             "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601658 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
+              "status": "VERIFIED_FACT",
+              "query": "按证券代码检索东方财富个股研报与近端业绩指引，补查新浪研报、同花顺盈利预测及公开公司记录",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://data.eastmoney.com/report/stock/601658.html"
+                "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF"
               ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
+              "finding": "公司IR称产能安排旨在缩短重型装备交付周期，未给可核实的新增定量盈利指引；东方财富检索无可比预期修订证据。 历史一致预期变化按UNKNOWN，不用于排序。"
             },
             "E": {
               "status": "VERIFIED_FACT",
-              "query": "601658 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "按代码查交易所、巨潮、证监会的减持、问询、异常波动、诉讼线索，并核对定期报告及冻结价格结构反证",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12683872&stockid=601658"
+                "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+                "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=003025",
+                "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0030.json"
               ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "累计经营现金流同比下滑22.97%，加上设备定制交付周期，降低短线经营催化的确定性。 冷成形设备订单能经交付传导，但当日冲高未收过近端前高，近3日资金转负。"
             }
           },
-          "601939": {
+          "002559": {
             "A": {
               "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
+              "query": "读取正式工作流同日冻结资金、5日逐日序列/聚合窗口；重新核对冻结结构与历史窗口",
+              "queried_at": "2026-12-24T18:45:22+08:00",
               "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
+                "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002559&type=todayFundFlow&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002559&type=todayFundTrend&klineNeedDay=20",
+                "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab?code=sz002559&type=historyFundFlow&klineNeedDay=20",
+                "https://qt.gtimg.cn/q=sz002559",
+                "https://finance.sina.com.cn/realstock/company/sz002559/"
               ],
-              "finding": "当日-4.98%，近5日-5.93%，近10日-7.36%，近20日-5.29%；最近3日-11.70%，此前2日1.15%。",
-              "frozen_fund_ref": "fund_flow.groups/S480201/stocks/601939"
+              "finding": "腾讯供应商估算，净额/同窗口实际成交额：当日+3.57%（935.08万元），近5日+6.86%（9941.45万元，3/5天为正），近10/20日+5.84%/+2.57%；最近3日+7.56%,此前2日+1.49%；逐日12-18:-3.62%、12-21:+7.04%、12-22:+21.24%、12-23:-9.27%、12-24:+3.57%。非真实机构持仓识别。",
+              "frozen_fund_ref": "fund_flow.groups/S640101/stocks/002559"
             },
             "B": {
               "status": "VERIFIED_FACT",
-              "query": "601939 建设银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "巨潮近5日与近20日查公告及减持，核实12月23日回购股份拟注销公告及季度盈利；过往减持不当作新增。",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685378&stockid=601939"
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12670327&stockid=002559",
+                "https://static.cninfo.com.cn/finalpage/2026-08-25/1225494876.PDF",
+                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12275412&stockid=002559",
+                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80167408&gather=1&id=12776567",
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559"
               ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比11.37%、归母净利润同比6.55%、扣非净利润同比6.26%，每股经营现金流4.83元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "巨潮公告目录所列三季报全文，三季度扣非同比-71.40%、三季累计扣非同比-47.87%；单季不能替代累计硬筛口径。 公司拟变更回购股份用途并注销620.7万股，约占总股本0.97%，尚待后续程序；不等于经营订单新增。"
             },
             "C": {
               "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
+              "query": "检索12月公布的11月机床产量及中国机床工具工业协会1–10月运行简讯，回查国家统计局原表",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
+                "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
               ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
+              "finding": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 板材成形设备可能受设备更新支撑，但金切增长不能解释该股盈利或替代客户订单核验。"
             },
             "D": {
               "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601939 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
+              "query": "按证券代码检索东方财富个股研报与近端业绩指引，补查新浪研报、同花顺盈利预测及公开公司记录",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://data.eastmoney.com/report/stock/601939.html"
+                "https://emweb.securities.eastmoney.com/PC_HSF10/ProfitForecast/Index?code=SZ002559&type=web",
+                "https://basic.10jqka.com.cn/002559/worth.html",
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559"
               ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
+              "finding": "检索截至本轮的可见研报、同花顺F10及12月公司公告，未发现可验证且可比的新盈利预期变化；回购注销与持股计划不当盈利预测。 历史一致预期变化按UNKNOWN，不用于排序。"
             },
             "E": {
               "status": "VERIFIED_FACT",
-              "query": "601939 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
+              "query": "按代码查交易所、巨潮、证监会的减持、问询、异常波动、诉讼线索，并核对定期报告及冻结价格结构反证",
+              "queried_at": "2026-12-24T19:00:16+08:00",
               "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685378&stockid=601939"
+                "https://static.cninfo.com.cn/finalpage/2026-09-11/1225558470.PDF",
+                "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559",
+                "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0025.json"
               ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
+              "finding": "公司以前披露部分董事减持计划已实施完成；不作为近日新增减持。三季报显示累计经营现金流同比-59.84%。 同源资金次强，但近五日明显集中于12月22日；价格未收复该日前高，盈利反证限制延续判断。"
             }
           }
         },
         "dynamic_comparison": {
-          "601288": {
-            "trend_structure": "收盘7.51元，5日2.60%、20日-6.36%，MA20=7.54、MA60=7.38，趋势状态bearish，60日位置61.23%。",
-            "fund_flow": "当日-2.65%，近5日-2.01%，近10日-2.92%，近20日-2.54%；最近3日-1.90%，此前2日-2.17%。",
-            "quarterly_profit": "2026年前三季度营收同比12.33%、归母净利润同比7.10%、扣非净利润同比7.69%，每股经营现金流2.32元。"
+          "601882": {
+            "trend_structure": "INITIATING；收21.76元，3/5/20日+7.30%/+7.99%/+21.84%，前一5日+2.60%，20日相对SW3中位-0.07个百分点；MA20近5日斜率+2.91%，低点抬升；日/5日量比2.058/1.196，涨/跌日量比分别1.326/0.678，收盘位置77.1%，近10日收盘回撤-1.54%。近5日旧高21.35；前120/179根历史高24.08（2026-09-23）/25.2（2026-05-15），按冻结口径作阻力背景。数控整机订单兑现直接，但日内量能放大、收过近端前高与资金净流出背离；不能将突破当成已确认接力。",
+            "fund_flow": "腾讯供应商估算，净额/同窗口实际成交额：当日-4.21%（-768.33万元），近5日-2.66%（-1366.47万元，1/5天为正），近10/20日-3.48%/-1.54%；最近3日-2.39%,此前2日-3.54%；逐日12-18:-5.51%、12-21:-1.83%、12-22:-3.53%、12-23:+2.34%、12-24:-4.21%。非真实机构持仓识别。",
+            "quarterly_profit": "2026Q2单季与上年Q2同口径（半年报扣除Q1）+19.02%，2026Q3单季同比+17.89%，变化-1.13个百分点；来源一季报、半年报、三季报。单季收入+36.55%，扣非仍增长但较二季度略放缓，三季累计经营现金流净额同比-19.29%。"
           },
-          "601328": {
-            "trend_structure": "收盘8.78元，5日3.78%、20日-3.41%，MA20=8.65、MA60=8.31，趋势状态bearish，60日位置79.26%。",
-            "fund_flow": "当日0.44%，近5日-0.79%，近10日-1.87%，近20日-0.94%；最近3日-0.42%，此前2日-1.38%。",
-            "quarterly_profit": "2026年前三季度营收同比8.02%、归母净利润同比6.10%、扣非净利润同比6.32%，每股经营现金流2.41元。"
+          "603088": {
+            "trend_structure": "TRANSITION；收11.36元，3/5/20日+0.53%/+3.37%/+42.18%，前一5日+11.23%，20日相对SW3中位+20.27个百分点；MA20近5日斜率+8.08%，低点抬升；日/5日量比0.889/1.006，涨/跌日量比分别1.042/0.86，收盘位置65.96%，近10日收盘回撤-2.3%。近5日旧高11.67；前120/179根历史高11.67（2026-12-18）/14.1（2026-04-20），按冻结口径作阻力背景。成形与换热设备确有受益渠道，利润改善最明显；但近期资金撤出加重，未将财务优势用来覆盖结构与资金劣势。",
+            "fund_flow": "腾讯供应商估算，净额/同窗口实际成交额：当日-2.69%（-353.20万元），近5日-3.24%（-2416.44万元，1/5天为正），近10/20日+0.48%/+1.24%；最近3日-5.79%,此前2日-0.46%；逐日12-18:+1.64%、12-21:-3.68%、12-22:-3.22%、12-23:-11.69%、12-24:-2.69%。非真实机构持仓识别。",
+            "quarterly_profit": "2026Q2单季与上年Q2同口径（半年报扣除Q1）+55.49%，2026Q3单季同比+265.20%，变化209.71个百分点；来源一季报、半年报、三季报。三季度扣非约3920.88万元，单季盈利明显修复；订单交付和并购口径变化仍需跟踪，不仅由机床行业总量解释。"
           },
-          "601398": {
-            "trend_structure": "收盘8.81元，5日1.38%、20日-4.55%，MA20=8.91、MA60=8.68，趋势状态bearish，60日位置57.51%。",
-            "fund_flow": "当日-0.18%，近5日-1.85%，近10日-2.28%，近20日-2.35%；最近3日-0.82%，此前2日-3.24%。",
-            "quarterly_profit": "2026年前三季度营收同比8.74%、归母净利润同比5.83%、扣非净利润同比5.76%，每股经营现金流4.33元。"
+          "000837": {
+            "trend_structure": "REACCELERATING；收12.43元，3/5/20日+14.25%/+18.83%/+46.41%，前一5日+4.91%，20日相对SW3中位+24.50个百分点；MA20近5日斜率+6.69%，低点抬升；日/5日量比1.077/1.506，涨/跌日量比分别1.57/1.41，收盘位置100%，近10日收盘回撤-2.16%。近5日旧高11.97；前120/179根历史高12.65（2026-07-03）/13.6（2026-06-09），按冻结口径作阻力背景。数控机床整机和核心部件有直接传导，领先由突破及资金共同支持；涨停收盘后尚未检验分歧承接。",
+            "fund_flow": "腾讯供应商估算，净额/同窗口实际成交额：当日+40.28%（20059.51万元），近5日+10.26%（33403.61万元，4/5天为正），近10/20日+6.73%/+4.23%；最近3日+12.16%,此前2日+4.27%；逐日12-18:+0.29%、12-21:+7.54%、12-22:+13.74%、12-23:-6.85%、12-24:+40.28%。非真实机构持仓识别。",
+            "quarterly_profit": "2026Q2单季与上年Q2同口径（半年报扣除Q1）+72.61%，2026Q3单季同比+152.15%，变化79.54个百分点；来源一季报、半年报、三季报。二季度扣非约219.76万元、第三季度489.09万元；加速有前期低基数，前三季扣非仅约占归母20%，不视作预测上修。"
           },
-          "601658": {
-            "trend_structure": "收盘5.72元，5日3.81%、20日-2.62%，MA20=5.64、MA60=5.54，趋势状态bearish，60日位置75.34%。",
-            "fund_flow": "当日-4.56%，近5日-2.24%，近10日-3.04%，近20日-0.67%；最近3日-3.29%，此前2日-0.71%。",
-            "quarterly_profit": "2026年前三季度营收同比6.24%、归母净利润同比4.56%、扣非净利润同比1.56%，每股经营现金流2.79元。"
+          "003025": {
+            "trend_structure": "TRANSITION；收12.02元，3/5/20日+2.47%/+6.94%/+21.91%，前一5日+5.05%，20日相对SW3中位+0.00个百分点；MA20近5日斜率+3.72%，低点抬升；日/5日量比1.399/1.42，涨/跌日量比分别1.541/1.238，收盘位置60.87%，近10日收盘回撤-0.67%。近5日旧高12.14；前120/179根历史高15.57（2026-07-03）/18.62（2026-06-16），按冻结口径作阻力背景。冷成形设备订单能经交付传导，但当日冲高未收过近端前高，近3日资金转负。",
+            "fund_flow": "腾讯供应商估算，净额/同窗口实际成交额：当日-1.76%（-91.13万元），近5日-0.21%（-54.03万元，2/5天为正），近10/20日+0.97%/-1.46%；最近3日-0.63%,此前2日+0.55%；逐日12-18:-2.47%、12-21:+2.77%、12-22:+1.51%、12-23:-2.22%、12-24:-1.76%。非真实机构持仓识别。",
+            "quarterly_profit": "2026Q2单季与上年Q2同口径（半年报扣除Q1）-11.02%，2026Q3单季同比-3.71%，变化7.31个百分点；来源一季报、半年报、三季报。扣非降幅收窄但未转增长，累计经营现金流同比-22.97%；不能把定制设备未来交付当成已兑现。"
           },
-          "601939": {
-            "trend_structure": "收盘11.71元，5日2.54%、20日-6.46%，MA20=11.83、MA60=11.64，趋势状态bearish，60日位置56.82%。",
-            "fund_flow": "当日-4.98%，近5日-5.93%，近10日-7.36%，近20日-5.29%；最近3日-11.70%，此前2日1.15%。",
-            "quarterly_profit": "2026年前三季度营收同比11.37%、归母净利润同比6.55%、扣非净利润同比6.26%，每股经营现金流4.83元。"
+          "002559": {
+            "trend_structure": "TRANSITION；收7.97元，3/5/20日+4.59%/+6.13%/+15.51%，前一5日+0.40%，20日相对SW3中位-6.40个百分点；MA20近5日斜率+2.75%，低点抬升；日/5日量比1.882/2.066，涨/跌日量比分别2.213/1.846，收盘位置77.78%，近10日收盘回撤-3.58%。近5日旧高8.38；前120/179根历史高15.38（2026-07-02）/15.38（2026-07-02），按冻结口径作阻力背景。同源资金次强，但近五日明显集中于12月22日；价格未收复该日前高，盈利反证限制延续判断。",
+            "fund_flow": "腾讯供应商估算，净额/同窗口实际成交额：当日+3.57%（935.08万元），近5日+6.86%（9941.45万元，3/5天为正），近10/20日+5.84%/+2.57%；最近3日+7.56%,此前2日+1.49%；逐日12-18:-3.62%、12-21:+7.04%、12-22:+21.24%、12-23:-9.27%、12-24:+3.57%。非真实机构持仓识别。",
+            "quarterly_profit": "2026Q2单季与上年Q2同口径（半年报扣除Q1）-71.52%，2026Q3单季同比-71.40%，变化0.12个百分点；来源一季报、半年报、三季报。降幅近似且两季均下滑约七成；累计经营现金流同比-59.84%，不以法定回购用途变化替代盈利改善。"
           }
         },
         "search_log": [
           {
-            "code": "601328",
-            "queried_at": "2026-12-23T19:18:00+08:00",
+            "code": "601882",
             "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
+              "B"
             ],
-            "query": "601328 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
+            "query": "海天精工 601882 \"2026年第三季度报告\" 2026 半年度 一季度 扣除非经常性损益 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn；海天精工 601882 2026 12月 公告 12月18日 12月21日 12月22日 12月23日 12月24日 业绩 订单 投产",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-10-31/1225646359.PDF",
+              "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528713.PDF",
+              "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12273610&stockid=601882",
+              "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601882"
+            ]
           },
           {
-            "code": "601288",
-            "queried_at": "2026-12-23T19:18:00+08:00",
+            "code": "601882",
             "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
+              "C"
             ],
-            "query": "601288 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
+            "query": "2026年 12月 中国机床工具工业协会 1-10月 1-11月 机床工具 新增订单 在手订单 2026 工业母机；site:stats.gov.cn 2026 11月 规模以上工业增加值 金属切削机床 12月 产量 2026；2026年12月 中国机床工具 订单 金属切削机床 政策 site:cmtba.org.cn OR site:miit.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
+            ]
           },
           {
-            "code": "601658",
-            "queried_at": "2026-12-23T19:18:00+08:00",
+            "code": "601882",
             "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
+              "D"
             ],
-            "query": "601658 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
+            "query": "601882 海天精工 研报 2026 12月 业绩预测 site:data.eastmoney.com；601882 海天精工 研报 2026 三季报 2026 11月 12月 券商 业绩预期",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847682622206/index.phtml"
+            ]
           },
           {
-            "code": "601939",
-            "queried_at": "2026-12-23T19:18:00+08:00",
+            "code": "601882",
             "categories": [
-              "B",
-              "C",
-              "D",
               "E"
             ],
-            "query": "601939 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
+            "query": "601882 海天精工 2026 12月 减持 问询 监管 诉讼 解禁 异常波动 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn OR site:csrc.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-15/692B3AD95E-A7FF40DCEDE602ADBB4159870C62D447.PDF",
+              "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601882",
+              "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/6018.json"
+            ]
           },
           {
-            "code": "601398",
-            "queried_at": "2026-12-23T19:18:00+08:00",
+            "code": "000837",
             "categories": [
-              "B",
-              "C",
-              "D",
+              "B"
+            ],
+            "query": "秦川机床 000837 \"2026年第三季度报告\" 2026 半年度 一季度 扣除非经常性损益 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn；秦川机床 000837 2026 12月 公告 12月18日 12月21日 12月22日 12月23日 12月24日 业绩 订单 投产",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-10-30/1225644443.PDF",
+              "https://static.cninfo.com.cn/finalpage/2026-08-29/1225529693.PDF",
+              "https://static.cninfo.com.cn/finalpage/2026-04-30/1225259090.PDF",
+              "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=10001128&gather=1&id=12753405",
+              "https://www.cninfo.com.cn/new/disclosure/stock?orgId=gssz0000837&stockCode=000837"
+            ]
+          },
+          {
+            "code": "000837",
+            "categories": [
+              "C"
+            ],
+            "query": "2026年 12月 中国机床工具工业协会 1-10月 1-11月 机床工具 新增订单 在手订单 2026 工业母机；site:stats.gov.cn 2026 11月 规模以上工业增加值 金属切削机床 12月 产量 2026；2026年12月 中国机床工具 订单 金属切削机床 政策 site:cmtba.org.cn OR site:miit.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
+            ]
+          },
+          {
+            "code": "000837",
+            "categories": [
+              "D"
+            ],
+            "query": "000837 秦川机床 研报 2026 12月 业绩预测 site:data.eastmoney.com；000837 秦川机床 研报 2026 三季报 2026 11月 12月 券商 业绩预期",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://pdf.dfcfw.com/pdf/H3_AP202611061831503591_1.pdf?1793996148000.pdf="
+            ]
+          },
+          {
+            "code": "000837",
+            "categories": [
               "E"
             ],
-            "query": "601398 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
+            "query": "000837 秦川机床 2026 12月 减持 问询 监管 诉讼 解禁 异常波动 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn OR site:csrc.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-10-21/1225613002.PDF",
+              "https://www.cninfo.com.cn/new/disclosure/stock?orgId=gssz0000837&stockCode=000837",
+              "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0008.json",
+              "https://reportdocs.static.szse.cn/UpFiles/jgsy/gkxx_jgsy_00083742001.pdf"
+            ]
+          },
+          {
+            "code": "603088",
+            "categories": [
+              "B"
+            ],
+            "query": "宁波精达 603088 \"2026年第三季度报告\" 2026 半年度 一季度 扣除非经常性损益 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn；宁波精达 603088 2026 12月 公告 12月18日 12月21日 12月22日 12月23日 12月24日 业绩 订单 投产",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://stockmc.xueqiu.com/202610/603088_20261030_LUI3.pdf",
+              "https://static.cninfo.com.cn/finalpage/2026-08-28/1225521244.PDF",
+              "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12254228&stockid=603088",
+              "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+              "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603088"
+            ]
+          },
+          {
+            "code": "603088",
+            "categories": [
+              "C"
+            ],
+            "query": "2026年 12月 中国机床工具工业协会 1-10月 1-11月 机床工具 新增订单 在手订单 2026 工业母机；site:stats.gov.cn 2026 11月 规模以上工业增加值 金属切削机床 12月 产量 2026；2026年12月 中国机床工具 订单 金属切削机床 政策 site:cmtba.org.cn OR site:miit.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
+            ]
+          },
+          {
+            "code": "603088",
+            "categories": [
+              "D"
+            ],
+            "query": "603088 宁波精达 研报 2026 12月 业绩预测 site:data.eastmoney.com；603088 宁波精达 研报 2026 三季报 2026 11月 12月 券商 业绩预期",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://sns.sseinfo.com/resources/images/upload/202611/2026110517190111689067145.pdf"
+            ]
+          },
+          {
+            "code": "603088",
+            "categories": [
+              "E"
+            ],
+            "query": "603088 宁波精达 2026 12月 减持 问询 监管 诉讼 解禁 异常波动 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn OR site:csrc.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+              "https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=603088",
+              "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/6030.json"
+            ]
+          },
+          {
+            "code": "003025",
+            "categories": [
+              "B"
+            ],
+            "query": "思进智能 003025 \"2026年第三季度报告\" 2026 半年度 一季度 扣除非经常性损益 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn；思进智能 003025 2026 12月 公告 12月18日 12月21日 12月22日 12月23日 12月24日 业绩 订单 投产",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+              "https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-29/18160cc1-f6fa-4d09-b230-697f71131918.PDF",
+              "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-04-29/91cbb22d-fcc0-43f1-b299-fae3496d4976.PDF",
+              "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF",
+              "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=003025"
+            ]
+          },
+          {
+            "code": "003025",
+            "categories": [
+              "C"
+            ],
+            "query": "2026年 12月 中国机床工具工业协会 1-10月 1-11月 机床工具 新增订单 在手订单 2026 工业母机；site:stats.gov.cn 2026 11月 规模以上工业增加值 金属切削机床 12月 产量 2026；2026年12月 中国机床工具 订单 金属切削机床 政策 site:cmtba.org.cn OR site:miit.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
+            ]
+          },
+          {
+            "code": "003025",
+            "categories": [
+              "D"
+            ],
+            "query": "003025 思进智能 研报 2026 12月 业绩预测 site:data.eastmoney.com；003025 思进智能 研报 2026 三季报 2026 11月 12月 券商 业绩预期",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF"
+            ]
+          },
+          {
+            "code": "003025",
+            "categories": [
+              "E"
+            ],
+            "query": "003025 思进智能 2026 12月 减持 问询 监管 诉讼 解禁 异常波动 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn OR site:csrc.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+              "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=003025",
+              "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0030.json"
+            ]
+          },
+          {
+            "code": "002559",
+            "categories": [
+              "B"
+            ],
+            "query": "亚威股份 002559 \"2026年第三季度报告\" 2026 半年度 一季度 扣除非经常性损益 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn；亚威股份 002559 2026 12月 公告 12月18日 12月21日 12月22日 12月23日 12月24日 业绩 订单 投产",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12670327&stockid=002559",
+              "https://static.cninfo.com.cn/finalpage/2026-08-25/1225494876.PDF",
+              "https://paper.cnstock.com/html/2026-04/30/content_2211772.htm",
+              "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80167408&gather=1&id=12776567",
+              "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559"
+            ]
+          },
+          {
+            "code": "002559",
+            "categories": [
+              "C"
+            ],
+            "query": "2026年 12月 中国机床工具工业协会 1-10月 1-11月 机床工具 新增订单 在手订单 2026 工业母机；site:stats.gov.cn 2026 11月 规模以上工业增加值 金属切削机床 12月 产量 2026；2026年12月 中国机床工具 订单 金属切削机床 政策 site:cmtba.org.cn OR site:miit.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html"
+            ]
+          },
+          {
+            "code": "002559",
+            "categories": [
+              "D"
+            ],
+            "query": "002559 亚威股份 研报 2026 12月 业绩预测 site:data.eastmoney.com；002559 亚威股份 研报 2026 三季报 2026 11月 12月 券商 业绩预期",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "NO_NEW_VERIFIED_EVENT",
+            "sources": [
+              "https://emweb.securities.eastmoney.com/PC_HSF10/ProfitForecast/Index?code=SZ002559&type=web",
+              "https://basic.10jqka.com.cn/002559/worth.html",
+              "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559"
+            ]
+          },
+          {
+            "code": "002559",
+            "categories": [
+              "E"
+            ],
+            "query": "002559 亚威股份 2026 12月 减持 问询 监管 诉讼 解禁 异常波动 site:cninfo.com.cn OR site:sse.com.cn OR site:szse.cn OR site:csrc.gov.cn",
+            "queried_at": "2026-12-24T19:00:16+08:00",
+            "result": "VERIFIED_FACT",
+            "sources": [
+              "https://static.cninfo.com.cn/finalpage/2026-09-11/1225558470.PDF",
+              "https://www.cninfo.com.cn/new/disclosure/stock?orgId=9900018387&stockCode=002559",
+              "https://github.com/xwan008/a-market-data/blob/ea414f19e0d4d298e09b0dcd38c59d2ec215ab5b/data/history_shards/0025.json"
+            ]
           }
         ],
         "material_conflicts": [],
-        "strongest_counter": "交通银行20日价格仍为负且结构处于弱势威胁，不良率较年初略升、拨备覆盖率下降，反弹可能缺乏持续性。",
-        "falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
+        "strongest_counter": "秦川机床12.43元收在日内最高且距MA20约21.5%，12月24日约占五日累计净额的60.1%；上方仍有历史高点12.65和13.60元，放量分歧后的承接尚未检验。前三季扣非约占归母20%，不能按累计高增线性外推。",
+        "falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。",
         "confidence": "MEDIUM",
         "completion_gate": {
           "input_verified": true,
@@ -457,1827 +678,447 @@
           "counterevidence_checked": true
         },
         "comparison_reasons": {
-          "601288": "与交通银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。",
-          "601398": "与交通银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。",
-          "601658": "与交通银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。",
-          "601939": "与交通银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。"
-        }
-      },
-      {
-        "industry_code": "S480301",
-        "candidate_codes": [
-          "600000",
-          "600036",
-          "000001",
-          "601998",
-          "601166"
-        ],
-        "status": "COMPLETE",
-        "top1_code": "601998",
-        "reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-        "research_matrix": {
-          "600000": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-3.61%，近5日-0.27%，近10日1.41%，近20日-0.74%；最近3日-2.92%，此前2日4.16%。",
-              "frozen_fund_ref": "fund_flow.groups/S480301/stocks/600000"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "600000 浦发银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685374&stockid=600000"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比4.42%、归母净利润同比4.52%、扣非净利润同比4.57%，每股经营现金流8.06元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "600000 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/600000.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "600000 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685374&stockid=600000"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            }
-          },
-          "600036": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-5.65%，近5日-6.48%，近10日-8.40%，近20日-7.95%；最近3日-8.59%，此前2日-2.82%。",
-              "frozen_fund_ref": "fund_flow.groups/S480301/stocks/600036"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "600036 招商银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649239.PDF"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比5.34%、归母净利润同比2.38%、扣非净利润同比2.34%，每股经营现金流5.80元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "600036 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/600036.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "600036 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649239.PDF"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            }
-          },
-          "601166": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日1.44%，近5日1.99%，近10日-3.25%，近20日-4.52%；最近3日0.14%，此前2日5.30%。",
-              "frozen_fund_ref": "fund_flow.groups/S480301/stocks/601166"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601166 兴业银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676307&stockid=601166"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比0.22%、归母净利润同比-3.79%、扣非净利润同比-4.21%，每股经营现金流-15.46元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601166 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601166.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601166 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676307&stockid=601166"
-              ],
-              "finding": "主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
-            }
-          },
-          "601998": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日8.55%，近5日3.62%，近10日1.49%，近20日-0.67%；最近3日4.92%，此前2日1.64%。",
-              "frozen_fund_ref": "fund_flow.groups/S480301/stocks/601998"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601998 中信银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12680591&stockid=601998"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比3.33%、归母净利润同比3.56%、扣非净利润同比1.44%，每股经营现金流5.45元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601998 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601998.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601998 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12680591&stockid=601998"
-              ],
-              "finding": "主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
-            }
-          },
-          "000001": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-1.84%，近5日2.39%，近10日-0.20%，近20日-0.91%；最近3日4.00%，此前2日0.04%。",
-              "frozen_fund_ref": "fund_flow.groups/S480301/stocks/000001"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "000001 平安银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-24/1225621667.PDF"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比2.42%、归母净利润同比2.20%、扣非净利润同比2.23%，每股经营现金流14.59元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "000001 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/000001.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "000001 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-24/1225621667.PDF"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-            }
-          }
-        },
-        "dynamic_comparison": {
-          "600000": {
-            "trend_structure": "收盘10.86元，5日3.33%、20日1.31%，MA20=10.41、MA60=10.11，趋势状态transition，60日位置98.45%。",
-            "fund_flow": "当日-3.61%，近5日-0.27%，近10日1.41%，近20日-0.74%；最近3日-2.92%，此前2日4.16%。",
-            "quarterly_profit": "2026年前三季度营收同比4.42%、归母净利润同比4.52%、扣非净利润同比4.57%，每股经营现金流8.06元。"
-          },
-          "600036": {
-            "trend_structure": "收盘43.92元，5日3.98%、20日1.24%，MA20=42.52、MA60=42.52，趋势状态transition，60日位置93.91%。",
-            "fund_flow": "当日-5.65%，近5日-6.48%，近10日-8.40%，近20日-7.95%；最近3日-8.59%，此前2日-2.82%。",
-            "quarterly_profit": "2026年前三季度营收同比5.34%、归母净利润同比2.38%、扣非净利润同比2.34%，每股经营现金流5.80元。"
-          },
-          "601166": {
-            "trend_structure": "收盘19.95元，5日3.58%、20日-2.87%，MA20=19.57、MA60=19.25，趋势状态bearish，60日位置76.11%。",
-            "fund_flow": "当日1.44%，近5日1.99%，近10日-3.25%，近20日-4.52%；最近3日0.14%，此前2日5.30%。",
-            "quarterly_profit": "2026年前三季度营收同比0.22%、归母净利润同比-3.79%、扣非净利润同比-4.21%，每股经营现金流-15.46元。"
-          },
-          "601998": {
-            "trend_structure": "收盘9.56元，5日3.46%、20日-1.44%，MA20=9.33、MA60=9.14，趋势状态bearish，60日位置82.29%。",
-            "fund_flow": "当日8.55%，近5日3.62%，近10日1.49%，近20日-0.67%；最近3日4.92%，此前2日1.64%。",
-            "quarterly_profit": "2026年前三季度营收同比3.33%、归母净利润同比3.56%、扣非净利润同比1.44%，每股经营现金流5.45元。"
-          },
-          "000001": {
-            "trend_structure": "收盘12.10元，5日2.72%、20日-2.81%，MA20=12.05、MA60=11.82，趋势状态transition，60日位置70.29%。",
-            "fund_flow": "当日-1.84%，近5日2.39%，近10日-0.20%，近20日-0.91%；最近3日4.00%，此前2日0.04%。",
-            "quarterly_profit": "2026年前三季度营收同比2.42%、归母净利润同比2.20%、扣非净利润同比2.23%，每股经营现金流14.59元。"
-          }
-        },
-        "search_log": [
-          {
-            "code": "600000",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "600000 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "600036",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "600036 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "000001",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "000001 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601998",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601998 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601166",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601166 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          }
-        ],
-        "material_conflicts": [],
-        "strongest_counter": "中信银行仍处弱势结构且20日资金未完全转正，当前强资金可能只是短期脉冲。",
-        "falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
-        "confidence": "MEDIUM",
-        "completion_gate": {
-          "input_verified": true,
-          "five_categories_searched": true,
-          "core_flow_verified": true,
-          "fact_quality_verified": true,
-          "dynamic_comparison_complete": true,
-          "counterevidence_checked": true
-        },
-        "comparison_reasons": {
-          "600000": "与中信银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足”。",
-          "600036": "与中信银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足”。",
-          "601166": "与中信银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“20日价格仍未转强、趋势仍处弱势、结构面临威胁”。",
-          "000001": "与中信银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、20日价格仍未转强”。"
-        }
-      },
-      {
-        "industry_code": "S480401",
-        "candidate_codes": [
-          "002966",
-          "601665",
-          "600926",
-          "002948",
-          "601838"
-        ],
-        "status": "COMPLETE",
-        "top1_code": "601665",
-        "reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-        "research_matrix": {
-          "600926": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-6.28%，近5日-0.47%，近10日-1.07%，近20日-0.94%；最近3日0.85%，此前2日-3.32%。",
-              "frozen_fund_ref": "fund_flow.groups/S480401/stocks/600926"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "600926 杭州银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-28/1225631284.PDF"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比5.50%、归母净利润同比9.76%、扣非净利润同比10.58%，每股经营现金流3.25元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "600926 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/600926.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "600926 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-28/1225631284.PDF"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-            }
-          },
-          "601665": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-0.61%，近5日4.35%，近10日-6.05%，近20日-2.36%；最近3日4.44%，此前2日4.23%。",
-              "frozen_fund_ref": "fund_flow.groups/S480401/stocks/601665"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601665 齐鲁银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-30/1225642123.PDF"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比9.01%、归母净利润同比12.47%、扣非净利润同比14.47%，每股经营现金流4.23元。 主要反证：当日资金净流向偏弱。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601665 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601665.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601665 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://static.cninfo.com.cn/finalpage/2026-10-30/1225642123.PDF"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱。"
-            }
-          },
-          "601838": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-5.91%，近5日-3.50%，近10日-3.13%，近20日-3.16%；最近3日-3.43%，此前2日-3.66%。",
-              "frozen_fund_ref": "fund_flow.groups/S480401/stocks/601838"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601838 成都银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671870&stockid=601838"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比9.84%、归母净利润同比4.48%、扣非净利润同比4.14%，每股经营现金流18.91元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601838 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601838.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601838 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671870&stockid=601838"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-            }
-          },
-          "002966": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-5.08%，近5日4.25%，近10日-1.93%，近20日-2.38%；最近3日2.51%，此前2日6.88%。",
-              "frozen_fund_ref": "fund_flow.groups/S480401/stocks/002966"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "002966 苏州银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672801&stockid=002966"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比12.81%、归母净利润同比8.13%、扣非净利润同比9.17%，每股经营现金流5.33元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "002966 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/002966.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "002966 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672801&stockid=002966"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-            }
-          },
-          "002948": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-1.15%，近5日1.65%，近10日-2.33%，近20日-3.17%；最近3日3.40%，此前2日-1.52%。",
-              "frozen_fund_ref": "fund_flow.groups/S480401/stocks/002948"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "002948 青岛银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672864&stockid=002948"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比15.00%、归母净利润同比15.67%、扣非净利润同比16.50%，每股经营现金流8.23元。 主要反证：当日资金净流向偏弱。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "002948 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/002948.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "002948 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672864&stockid=002948"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱。"
-            }
-          }
-        },
-        "dynamic_comparison": {
-          "600926": {
-            "trend_structure": "收盘18.18元，5日2.89%、20日1.79%，MA20=17.74、MA60=17.35，趋势状态bullish，60日位置95.83%。",
-            "fund_flow": "当日-6.28%，近5日-0.47%，近10日-1.07%，近20日-0.94%；最近3日0.85%，此前2日-3.32%。",
-            "quarterly_profit": "2026年前三季度营收同比5.50%、归母净利润同比9.76%、扣非净利润同比10.58%，每股经营现金流3.25元。"
-          },
-          "601665": {
-            "trend_structure": "收盘7.06元，5日1.73%、20日2.77%，MA20=6.83、MA60=6.78，趋势状态bullish，60日位置86.00%。",
-            "fund_flow": "当日-0.61%，近5日4.35%，近10日-6.05%，近20日-2.36%；最近3日4.44%，此前2日4.23%。",
-            "quarterly_profit": "2026年前三季度营收同比9.01%、归母净利润同比12.47%、扣非净利润同比14.47%，每股经营现金流4.23元。"
-          },
-          "601838": {
-            "trend_structure": "收盘21.26元，5日2.61%、20日-0.19%，MA20=21.00、MA60=20.16，趋势状态transition，60日位置88.17%。",
-            "fund_flow": "当日-5.91%，近5日-3.50%，近10日-3.13%，近20日-3.16%；最近3日-3.43%，此前2日-3.66%。",
-            "quarterly_profit": "2026年前三季度营收同比9.84%、归母净利润同比4.48%、扣非净利润同比4.14%，每股经营现金流18.91元。"
-          },
-          "002966": {
-            "trend_structure": "收盘9.73元，5日2.85%、20日-1.96%，MA20=9.61、MA60=9.41，趋势状态transition，60日位置79.04%。",
-            "fund_flow": "当日-5.08%，近5日4.25%，近10日-1.93%，近20日-2.38%；最近3日2.51%，此前2日6.88%。",
-            "quarterly_profit": "2026年前三季度营收同比12.81%、归母净利润同比8.13%、扣非净利润同比9.17%，每股经营现金流5.33元。"
-          },
-          "002948": {
-            "trend_structure": "收盘6.75元，5日0.75%、20日2.90%，MA20=6.68、MA60=6.33，趋势状态transition，60日位置92.06%。",
-            "fund_flow": "当日-1.15%，近5日1.65%，近10日-2.33%，近20日-3.17%；最近3日3.40%，此前2日-1.52%。",
-            "quarterly_profit": "2026年前三季度营收同比15.00%、归母净利润同比15.67%、扣非净利润同比16.50%，每股经营现金流8.23元。"
-          }
-        },
-        "search_log": [
-          {
-            "code": "002966",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "002966 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601665",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601665 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "600926",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "600926 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "002948",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "002948 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601838",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601838 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          }
-        ],
-        "material_conflicts": [],
-        "strongest_counter": "齐鲁银行当日资金为小幅净流出，近10日资金仍偏弱，强势结构存在回撤风险。",
-        "falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
-        "confidence": "MEDIUM",
-        "completion_gate": {
-          "input_verified": true,
-          "five_categories_searched": true,
-          "core_flow_verified": true,
-          "fact_quality_verified": true,
-          "dynamic_comparison_complete": true,
-          "counterevidence_checked": true
-        },
-        "comparison_reasons": {
-          "600926": "与齐鲁银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足”。",
-          "601838": "与齐鲁银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。",
-          "002966": "与齐鲁银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、20日价格仍未转强”。",
-          "002948": "与齐鲁银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱”。"
-        }
-      },
-      {
-        "industry_code": "S480501",
-        "candidate_codes": [
-          "601077",
-          "002807",
-          "601128",
-          "601528",
-          "603323"
-        ],
-        "status": "COMPLETE",
-        "top1_code": "601528",
-        "reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-        "research_matrix": {
-          "601077": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-13.24%，近5日-4.12%，近10日-5.17%，近20日-3.55%；最近3日-4.35%，此前2日-3.75%。",
-              "frozen_fund_ref": "fund_flow.groups/S480501/stocks/601077"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601077 渝农商行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12679768&stockid=601077"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比8.47%、归母净利润同比7.86%、扣非净利润同比8.49%，每股经营现金流3.27元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601077 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601077.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601077 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12679768&stockid=601077"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-            }
-          },
-          "601128": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-9.93%，近5日7.34%，近10日-1.05%，近20日-3.27%；最近3日4.96%，此前2日10.89%。",
-              "frozen_fund_ref": "fund_flow.groups/S480501/stocks/601128"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601128 常熟银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684975&stockid=601128"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比3.81%、归母净利润同比8.02%、扣非净利润同比5.69%，每股经营现金流0.83元。 主要反证：当日资金净流向偏弱。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601128 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601128.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601128 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684975&stockid=601128"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱。"
-            }
-          },
-          "601528": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日3.16%，近5日0.76%，近10日-2.98%，近20日-1.34%；最近3日2.18%，此前2日-1.76%。",
-              "frozen_fund_ref": "fund_flow.groups/S480501/stocks/601528"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "601528 瑞丰银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671246&stockid=601528"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比-0.68%、归母净利润同比1.02%、扣非净利润同比7.04%，每股经营现金流0.48元。 主要反证：营收同比下滑。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "601528 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/601528.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "601528 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671246&stockid=601528"
-              ],
-              "finding": "主要反证：营收同比下滑。"
-            }
-          },
-          "603323": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-8.71%，近5日1.45%，近10日-3.78%，近20日-1.23%；最近3日-1.51%，此前2日6.23%。",
-              "frozen_fund_ref": "fund_flow.groups/S480501/stocks/603323"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "603323 苏农银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://paper.cnstock.com/html/2026-10/29/content_2283147.htm"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比0.03%、归母净利润同比2.00%、扣非净利润同比2.76%，每股经营现金流0.42元。 主要反证：当日资金净流向偏弱。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "603323 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/603323.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "603323 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://paper.cnstock.com/html/2026-10/29/content_2283147.htm"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱。"
-            }
-          },
-          "002807": {
-            "A": {
-              "status": "VERIFIED_FACT",
-              "query": "读取同日冻结资金与量价证据",
-              "queried_at": "2026-12-23T19:05:00+08:00",
-              "sources": [
-                "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json"
-              ],
-              "finding": "当日-7.61%，近5日0.32%，近10日-6.32%，近20日-3.33%；最近3日1.04%，此前2日-0.69%。",
-              "frozen_fund_ref": "fund_flow.groups/S480501/stocks/002807"
-            },
-            "B": {
-              "status": "VERIFIED_FACT",
-              "query": "002807 江阴银行 2026三季报 公告 经营风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://paper.cnstock.com/html/2026-10/28/content_2282215.htm"
-              ],
-              "finding": "已核验2026年第三季度报告；2026年前三季度营收同比5.53%、归母净利润同比3.72%、扣非净利润同比7.62%，每股经营现金流3.93元。 主要反证：当日资金净流向偏弱、趋势仍处弱势。"
-            },
-            "C": {
-              "status": "VERIFIED_FACT",
-              "query": "上市银行 2026三季报 净息差 资产质量 行业动态",
-              "queried_at": "2026-12-23T19:20:00+08:00",
-              "sources": [
-                "https://m.cnfin.com/hb-lb/zixun/20261030/4488537_1.html"
-              ],
-              "finding": "银行业三季报显示息差企稳与资产质量韧性并存，但个股资金、结构与盈利增速分化明显。"
-            },
-            "D": {
-              "status": "NO_NEW_VERIFIED_EVENT",
-              "query": "002807 2026 研报 业绩预期 预期差 风险",
-              "queried_at": "2026-12-23T19:21:00+08:00",
-              "sources": [
-                "https://data.eastmoney.com/report/stock/002807.html"
-              ],
-              "finding": "已检索近期研报与业绩指引，未取得可信且可比的新增定量一致预期；按UNKNOWN处理，不编造目标价。"
-            },
-            "E": {
-              "status": "VERIFIED_FACT",
-              "query": "002807 监管 异常波动 资产质量 现金流 风险",
-              "queried_at": "2026-12-23T19:18:00+08:00",
-              "sources": [
-                "https://paper.cnstock.com/html/2026-10/28/content_2282215.htm"
-              ],
-              "finding": "主要反证：当日资金净流向偏弱、趋势仍处弱势。"
-            }
-          }
-        },
-        "dynamic_comparison": {
-          "601077": {
-            "trend_structure": "收盘7.14元，5日2.59%、20日-2.19%，MA20=7.06、MA60=7.07，趋势状态bearish，60日位置68.09%。",
-            "fund_flow": "当日-13.24%，近5日-4.12%，近10日-5.17%，近20日-3.55%；最近3日-4.35%，此前2日-3.75%。",
-            "quarterly_profit": "2026年前三季度营收同比8.47%、归母净利润同比7.86%、扣非净利润同比8.49%，每股经营现金流3.27元。"
-          },
-          "601128": {
-            "trend_structure": "收盘6.26元，5日1.29%、20日0.32%，MA20=6.24、MA60=6.19，趋势状态transition，60日位置64.96%。",
-            "fund_flow": "当日-9.93%，近5日7.34%，近10日-1.05%，近20日-3.27%；最近3日4.96%，此前2日10.89%。",
-            "quarterly_profit": "2026年前三季度营收同比3.81%、归母净利润同比8.02%、扣非净利润同比5.69%，每股经营现金流0.83元。"
-          },
-          "601528": {
-            "trend_structure": "收盘5.52元，5日2.22%、20日2.60%，MA20=5.40、MA60=5.32，趋势状态bullish，60日位置77.50%。",
-            "fund_flow": "当日3.16%，近5日0.76%，近10日-2.98%，近20日-1.34%；最近3日2.18%，此前2日-1.76%。",
-            "quarterly_profit": "2026年前三季度营收同比-0.68%、归母净利润同比1.02%、扣非净利润同比7.04%，每股经营现金流0.48元。"
-          },
-          "603323": {
-            "trend_structure": "收盘4.50元，5日1.35%、20日1.35%，MA20=4.46、MA60=4.44，趋势状态bullish，60日位置63.27%。",
-            "fund_flow": "当日-8.71%，近5日1.45%，近10日-3.78%，近20日-1.23%；最近3日-1.51%，此前2日6.23%。",
-            "quarterly_profit": "2026年前三季度营收同比0.03%、归母净利润同比2.00%、扣非净利润同比2.76%，每股经营现金流0.42元。"
-          },
-          "002807": {
-            "trend_structure": "收盘4.32元，5日0.93%、20日0.23%，MA20=4.30、MA60=4.25，趋势状态bearish，60日位置61.67%。",
-            "fund_flow": "当日-7.61%，近5日0.32%，近10日-6.32%，近20日-3.33%；最近3日1.04%，此前2日-0.69%。",
-            "quarterly_profit": "2026年前三季度营收同比5.53%、归母净利润同比3.72%、扣非净利润同比7.62%，每股经营现金流3.93元。"
-          }
-        },
-        "search_log": [
-          {
-            "code": "601077",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601077 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "002807",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "002807 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601128",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601128 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "601528",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "601528 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          },
-          {
-            "code": "603323",
-            "queried_at": "2026-12-23T19:18:00+08:00",
-            "categories": [
-              "B",
-              "C",
-              "D",
-              "E"
-            ],
-            "query": "603323 公告/行业/预期/风险",
-            "result": "VERIFIED_SOURCE_FOUND"
-          }
-        ],
-        "material_conflicts": [],
-        "strongest_counter": "瑞丰银行前三季度营收略有下降，资金持续性尚不强，低估值并不等同于趋势延续。",
-        "falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
-        "confidence": "MEDIUM",
-        "completion_gate": {
-          "input_verified": true,
-          "five_categories_searched": true,
-          "core_flow_verified": true,
-          "fact_quality_verified": true,
-          "dynamic_comparison_complete": true,
-          "counterevidence_checked": true
-        },
-        "comparison_reasons": {
-          "601077": "与瑞丰银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强”。",
-          "601128": "与瑞丰银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱”。",
-          "603323": "与瑞丰银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱”。",
-          "002807": "与瑞丰银行相比，资金延续、趋势结构或经营兑现至少一项更弱；主要反证为“当日资金净流向偏弱、趋势仍处弱势”。"
+          "601882": "海天精工是最强结构对手：启动且收21.76高于近5日高21.35，量比2.058；但当日、5日、10日资金皆负，5日仅1天净流入，突破未获资金印证。",
+          "603088": "20日+42.18%、单季扣非修复较突出，但最近5日价涨幅降至+3.37%，未收复11.67，资金近3日-5.79%、近5日-3.24%，优先级低于秦川。",
+          "003025": "5日涨幅较前一窗口小幅抬升且回撤小，但收12.02未越12.14、近三日资金约-0.63%，趋势仍在过渡。",
+          "002559": "最强资金对手：5日+6.86%且3天为正，但12月22日单日净额约为五日累计净额的127.5%，其余交易日合计抵消了一部分，7.97未收复22日8.38高点；三季度单季扣非约降七成。"
         }
       }
     ]
   },
   "top1_decisions": [
     {
-      "industry_code": "S480201",
+      "industry_code": "S640101",
       "candidate_codes": [
-        "601328",
-        "601288",
-        "601658",
-        "601939",
-        "601398"
+        "601882",
+        "000837",
+        "603088",
+        "003025",
+        "002559"
       ],
-      "top1_code": "601328",
+      "top1_code": "000837",
       "selection_status": "COMPLETE",
-      "selection_reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
+      "selection_reason": "相对最强结构对手海天精工，秦川机床由12月23日回落转为再加速，5日+18.83%对+7.99%，前一5日分别+4.91%与+2.60%，两者都收过近5日高；海天当日放量更强（2.058倍对1.077倍），但当日及5日资金-4.21%/-2.66%，秦川为+40.28%/+10.26%，5日正流入4/5天对1/5天。资金次强的亚威5日+6.86%，但尚未收复22日前高且净额高度集中。秦川因此在相对结构与同源资金上均有优势；涨停日集中、高均线偏离和低基数利润是反证，仅锁定研究TOP1，等待承接验证。",
       "candidate_status": "ELIGIBLE",
       "candidate_reason": "研究证据与硬资格有效",
       "candidate": {
-        "code": "601328",
-        "company_name": "交通银行",
-        "industry_code": "S480201",
-        "industry_name": "国有大型银行Ⅲ",
-        "trend_name": "银行净息差企稳与高股息防御",
+        "code": "000837",
+        "company_name": "秦川机床",
+        "industry_code": "S640101",
+        "industry_name": "机床工具",
+        "trend_name": "工业母机与机床工具订单改善",
         "market_state": "趋势确认",
-        "trend_state": "T1",
+        "trend_state": "T0",
         "transmission": "SUPPORTED",
-        "research_falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
-        "current_price": 8.78,
-        "trend_phase": "TRANSITION",
-        "selection_reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
-        "strongest_counter": "交通银行20日价格仍为负且结构处于弱势威胁，不良率较年初略升、拨备覆盖率下降，反弹可能缺乏持续性。",
-        "falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。"
-      },
-      "monitoring_eligible": true
-    },
-    {
-      "industry_code": "S480301",
-      "candidate_codes": [
-        "600000",
-        "600036",
-        "000001",
-        "601998",
-        "601166"
-      ],
-      "top1_code": "601998",
-      "selection_status": "COMPLETE",
-      "selection_reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-      "candidate_status": "ELIGIBLE",
-      "candidate_reason": "研究证据与硬资格有效",
-      "candidate": {
-        "code": "601998",
-        "company_name": "中信银行",
-        "industry_code": "S480301",
-        "industry_name": "股份制银行Ⅲ",
-        "trend_name": "银行净息差企稳与高股息防御",
-        "market_state": "趋势确认",
-        "trend_state": "T1",
-        "transmission": "SUPPORTED",
-        "research_falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
-        "current_price": 9.56,
-        "trend_phase": "TRANSITION",
-        "selection_reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-        "strongest_counter": "中信银行仍处弱势结构且20日资金未完全转正，当前强资金可能只是短期脉冲。",
-        "falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。"
-      },
-      "monitoring_eligible": true
-    },
-    {
-      "industry_code": "S480401",
-      "candidate_codes": [
-        "002966",
-        "601665",
-        "600926",
-        "002948",
-        "601838"
-      ],
-      "top1_code": "601665",
-      "selection_status": "COMPLETE",
-      "selection_reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-      "candidate_status": "ELIGIBLE",
-      "candidate_reason": "研究证据与硬资格有效",
-      "candidate": {
-        "code": "601665",
-        "company_name": "齐鲁银行",
-        "industry_code": "S480401",
-        "industry_name": "城商行Ⅲ",
-        "trend_name": "银行净息差企稳与高股息防御",
-        "market_state": "趋势确认",
-        "trend_state": "T1",
-        "transmission": "SUPPORTED",
-        "research_falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
-        "current_price": 7.06,
-        "trend_phase": "TRANSITION",
-        "selection_reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-        "strongest_counter": "齐鲁银行当日资金为小幅净流出，近10日资金仍偏弱，强势结构存在回撤风险。",
-        "falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。"
-      },
-      "monitoring_eligible": true
-    },
-    {
-      "industry_code": "S480501",
-      "candidate_codes": [
-        "601077",
-        "002807",
-        "601128",
-        "601528",
-        "603323"
-      ],
-      "top1_code": "601528",
-      "selection_status": "COMPLETE",
-      "selection_reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-      "candidate_status": "ELIGIBLE",
-      "candidate_reason": "研究证据与硬资格有效",
-      "candidate": {
-        "code": "601528",
-        "company_name": "瑞丰银行",
-        "industry_code": "S480501",
-        "industry_name": "农商行Ⅲ",
-        "trend_name": "银行净息差企稳与高股息防御",
-        "market_state": "趋势确认",
-        "trend_state": "T1",
-        "transmission": "SUPPORTED",
-        "research_falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
-        "current_price": 5.52,
-        "trend_phase": "TRANSITION",
-        "selection_reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-        "strongest_counter": "瑞丰银行前三季度营收略有下降，资金持续性尚不强，低估值并不等同于趋势延续。",
-        "falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。"
+        "research_falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。",
+        "current_price": 12.43,
+        "trend_phase": "REACCELERATING",
+        "selection_reason": "相对最强结构对手海天精工，秦川机床由12月23日回落转为再加速，5日+18.83%对+7.99%，前一5日分别+4.91%与+2.60%，两者都收过近5日高；海天当日放量更强（2.058倍对1.077倍），但当日及5日资金-4.21%/-2.66%，秦川为+40.28%/+10.26%，5日正流入4/5天对1/5天。资金次强的亚威5日+6.86%，但尚未收复22日前高且净额高度集中。秦川因此在相对结构与同源资金上均有优势；涨停日集中、高均线偏离和低基数利润是反证，仅锁定研究TOP1，等待承接验证。",
+        "strongest_counter": "秦川机床12.43元收在日内最高且距MA20约21.5%，12月24日约占五日累计净额的60.1%；上方仍有历史高点12.65和13.60元，放量分歧后的承接尚未检验。前三季扣非约占归母20%，不能按累计高增线性外推。",
+        "falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。"
       },
       "monitoring_eligible": true
     }
   ],
   "company_reviews": [
     {
-      "code": "601328",
+      "code": "601882",
       "transmission": "SUPPORTED",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘8.78元，5日3.78%、20日-3.41%，MA20=8.65、MA60=8.31，趋势状态bearish，60日位置79.26%。 当日0.44%，近5日-0.79%，近10日-1.87%，近20日-0.94%；最近3日-0.42%，此前2日-1.38%。 2026年前三季度营收同比8.02%、归母净利润同比6.10%、扣非净利润同比6.32%，每股经营现金流2.41元。 主要反证：近5日资金延续不足、20日价格仍未转强、趋势仍处弱势。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
+      "source_review": "半年度报告：数控机床面向下游制造扩产及升级，设备订单向交付收入传导；上半年经营现金流净额同比-42.39%。 三季度报告：第三季度营收同比+36.55%、扣非利润同比+17.89%；公司披露收入增长受到订单增加、产销量提升支持。 2026Q2单季与上年Q2同口径（半年报扣除Q1）+19.02%，2026Q3单季同比+17.89%，变化-1.13个百分点；来源一季报、半年报、三季报。单季收入+36.55%，扣非仍增长但较二季度略放缓，三季累计经营现金流净额同比-19.29%。 数控整机订单兑现直接，但日内量能放大、收过近端前高与资金净流出背离；不能将突破当成已确认接力。",
+      "review_basis": "FRESH_PRIMARY_DISCLOSURES_FROZEN_FUND_AND_SAME_SESSION_HISTORY",
+      "review_evidence_date": "2026-12-24",
+      "research_falsifier": "若订单未按期交付、财报反证扩大，或冻结结构与资金持续转弱，重估主题受益与相对强度。",
       "early_evidence_risk_review_passed": true,
       "source_materials": [
         {
           "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日0.44%，近5日-0.79%，近10日-1.87%，近20日-0.94%；最近3日-0.42%，此前2日-1.38%。；2026年前三季度营收同比8.02%、归母净利润同比6.10%、扣非净利润同比6.32%，每股经营现金流2.41元。"
+          "url": "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+          "title": "正式Python候选与同源资金冻结",
+          "published_at": "2026-12-24T18:45:23+08:00",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:05:31+08:00",
+          "fact": "腾讯供应商估算，净额/同窗口实际成交额：当日-4.21%（-768.33万元），近5日-2.66%（-1366.47万元，1/5天为正），近10/20日-3.48%/-1.54%；最近3日-2.39%,此前2日-3.54%；逐日12-18:-5.51%、12-21:-1.83%、12-22:-3.53%、12-23:+2.34%、12-24:-4.21%。非真实机构持仓识别。"
         },
         {
           "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80001121&gather=1&id=12685332",
-          "title": "交通银行2026年第三季度报告",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225646359.PDF",
+          "title": "公司三季度报告",
           "published_at": "2026-10-31",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比8.02%、归母净利润同比6.10%、扣非净利润同比6.32%，每股经营现金流2.41元。 主要反证：近5日资金延续不足、20日价格仍未转强、趋势仍处弱势。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601288",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘7.51元，5日2.60%、20日-6.36%，MA20=7.54、MA60=7.38，趋势状态bearish，60日位置61.23%。 当日-2.65%，近5日-2.01%，近10日-2.92%，近20日-2.54%；最近3日-1.90%，此前2日-2.17%。 2026年前三季度营收同比12.33%、归母净利润同比7.10%、扣非净利润同比7.69%，每股经营现金流2.32元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若农业银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-2.65%，近5日-2.01%，近10日-2.92%，近20日-2.54%；最近3日-1.90%，此前2日-2.17%。；2026年前三季度营收同比12.33%、归母净利润同比7.10%、扣非净利润同比7.69%，每股经营现金流2.32元。"
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "三季度报告：第三季度营收同比+36.55%、扣非利润同比+17.89%；公司披露收入增长受到订单增加、产销量提升支持。"
         },
         {
           "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684937&stockid=601288",
-          "title": "农业银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比12.33%、归母净利润同比7.10%、扣非净利润同比7.69%，每股经营现金流2.32元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601658",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘5.72元，5日3.81%、20日-2.62%，MA20=5.64、MA60=5.54，趋势状态bearish，60日位置75.34%。 当日-4.56%，近5日-2.24%，近10日-3.04%，近20日-0.67%；最近3日-3.29%，此前2日-0.71%。 2026年前三季度营收同比6.24%、归母净利润同比4.56%、扣非净利润同比1.56%，每股经营现金流2.79元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若邮储银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-4.56%，近5日-2.24%，近10日-3.04%，近20日-0.67%；最近3日-3.29%，此前2日-0.71%。；2026年前三季度营收同比6.24%、归母净利润同比4.56%、扣非净利润同比1.56%，每股经营现金流2.79元。"
+          "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528713.PDF",
+          "title": "公司半年度报告或摘要",
+          "published_at": "2026-08-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "半年度报告：数控机床面向下游制造扩产及升级，设备订单向交付收入传导；上半年经营现金流净额同比-42.39%。"
         },
         {
           "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12683872&stockid=601658",
-          "title": "邮储银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比6.24%、归母净利润同比4.56%、扣非净利润同比1.56%，每股经营现金流2.79元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601939",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘11.71元，5日2.54%、20日-6.46%，MA20=11.83、MA60=11.64，趋势状态bearish，60日位置56.82%。 当日-4.98%，近5日-5.93%，近10日-7.36%，近20日-5.29%；最近3日-11.70%，此前2日1.15%。 2026年前三季度营收同比11.37%、归母净利润同比6.55%、扣非净利润同比6.26%，每股经营现金流4.83元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若建设银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-4.98%，近5日-5.93%，近10日-7.36%，近20日-5.29%；最近3日-11.70%，此前2日1.15%。；2026年前三季度营收同比11.37%、归母净利润同比6.55%、扣非净利润同比6.26%，每股经营现金流4.83元。"
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12273610&stockid=601882",
+          "title": "公司第一季度报告",
+          "published_at": "2026-04-30",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "用于与半年度累计扣非金额按同一期间口径计算第二季度单季同比。"
         },
         {
-          "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685378&stockid=601939",
-          "title": "建设银行2026年第三季度报告",
-          "published_at": "2026-10-31",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比11.37%、归母净利润同比6.55%、扣非净利润同比6.26%，每股经营现金流4.83元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601398",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘8.81元，5日1.38%、20日-4.55%，MA20=8.91、MA60=8.68，趋势状态bearish，60日位置57.51%。 当日-0.18%，近5日-1.85%，近10日-2.28%，近20日-2.35%；最近3日-0.82%，此前2日-3.24%。 2026年前三季度营收同比8.74%、归母净利润同比5.83%、扣非净利润同比5.76%，每股经营现金流4.33元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若工商银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-0.18%，近5日-1.85%，近10日-2.28%，近20日-2.35%；最近3日-0.82%，此前2日-3.24%。；2026年前三季度营收同比8.74%、归母净利润同比5.83%、扣非净利润同比5.76%，每股经营现金流4.33元。"
+          "category": "C",
+          "url": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html",
+          "title": "国家统计局：2026年11月规模以上工业生产",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 金切数据对数控整机有直接背景意义；公司自身财报有订单、产销证据。"
         },
         {
-          "category": "B",
-          "url": "https://www.cnfin.com/announ/detail/index.html?announ=lc&code=601398&dannoun=lcdetail&id=846696318116",
-          "title": "工商银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比8.74%、归母净利润同比5.83%、扣非净利润同比5.76%，每股经营现金流4.33元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "600000",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘10.86元，5日3.33%、20日1.31%，MA20=10.41、MA60=10.11，趋势状态transition，60日位置98.45%。 当日-3.61%，近5日-0.27%，近10日1.41%，近20日-0.74%；最近3日-2.92%，此前2日4.16%。 2026年前三季度营收同比4.42%、归母净利润同比4.52%、扣非净利润同比4.57%，每股经营现金流8.06元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若浦发银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-3.61%，近5日-0.27%，近10日1.41%，近20日-0.74%；最近3日-2.92%，此前2日4.16%。；2026年前三季度营收同比4.42%、归母净利润同比4.52%、扣非净利润同比4.57%，每股经营现金流8.06元。"
+          "category": "E",
+          "url": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-15/692B3AD95E-A7FF40DCEDE602ADBB4159870C62D447.PDF",
+          "title": "公司风险相关披露原文",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "公司公告披露创始人、实际控制人之一逝世。属于治理观察事项，不能直接等同订单转弱；三季累计经营现金流仍同比-19.29%。"
         },
         {
-          "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12685374&stockid=600000",
-          "title": "浦发银行2026年第三季度报告",
-          "published_at": "2026-10-31",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比4.42%、归母净利润同比4.52%、扣非净利润同比4.57%，每股经营现金流8.06元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
+          "category": "D",
+          "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/company/rptid/847682622206/index.phtml",
+          "title": "公司指引或具名券商报告",
+          "published_at": "2026-11-10",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "国泰海通单家三季报点评预计2026—2028年EPS为0.98、1.15、1.30元；同花顺可见多机构汇总，但未核出同口径前后变化序列，不据此声称预期上修。"
         }
       ],
       "evidence_gap": false
     },
     {
-      "code": "600036",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘43.92元，5日3.98%、20日1.24%，MA20=42.52、MA60=42.52，趋势状态transition，60日位置93.91%。 当日-5.65%，近5日-6.48%，近10日-8.40%，近20日-7.95%；最近3日-8.59%，此前2日-2.82%。 2026年前三季度营收同比5.34%、归母净利润同比2.38%、扣非净利润同比2.34%，每股经营现金流5.80元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若招商银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-5.65%，近5日-6.48%，近10日-8.40%，近20日-7.95%；最近3日-8.59%，此前2日-2.82%。；2026年前三季度营收同比5.34%、归母净利润同比2.38%、扣非净利润同比2.34%，每股经营现金流5.80元。"
-        },
-        {
-          "category": "B",
-          "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649239.PDF",
-          "title": "招商银行2026年第三季度报告",
-          "published_at": "2026-10-31",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比5.34%、归母净利润同比2.38%、扣非净利润同比2.34%，每股经营现金流5.80元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "000001",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘12.10元，5日2.72%、20日-2.81%，MA20=12.05、MA60=11.82，趋势状态transition，60日位置70.29%。 当日-1.84%，近5日2.39%，近10日-0.20%，近20日-0.91%；最近3日4.00%，此前2日0.04%。 2026年前三季度营收同比2.42%、归母净利润同比2.20%、扣非净利润同比2.23%，每股经营现金流14.59元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若平安银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-1.84%，近5日2.39%，近10日-0.20%，近20日-0.91%；最近3日4.00%，此前2日0.04%。；2026年前三季度营收同比2.42%、归母净利润同比2.20%、扣非净利润同比2.23%，每股经营现金流14.59元。"
-        },
-        {
-          "category": "B",
-          "url": "https://static.cninfo.com.cn/finalpage/2026-10-24/1225621667.PDF",
-          "title": "平安银行2026年第三季度报告",
-          "published_at": "2026-10-24",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比2.42%、归母净利润同比2.20%、扣非净利润同比2.23%，每股经营现金流14.59元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601998",
+      "code": "000837",
       "transmission": "SUPPORTED",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘9.56元，5日3.46%、20日-1.44%，MA20=9.33、MA60=9.14，趋势状态bearish，60日位置82.29%。 当日8.55%，近5日3.62%，近10日1.49%，近20日-0.67%；最近3日4.92%，此前2日1.64%。 2026年前三季度营收同比3.33%、归母净利润同比3.56%、扣非净利润同比1.44%，每股经营现金流5.45元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
+      "source_review": "半年度报告：6月末在手订单同比+3.67%，高端数控系统已批量配套齿轮磨床与五轴加工中心；半年机床业务改善并不代表12月订单已兑现。 公司公告拟公开摘牌受让宝鸡忠诚机床1.5873%股权，属拟议事项，不计入新增订单；与12月8日IR提及11月已经完成的此前部分收购区分。 2026Q2单季与上年Q2同口径（半年报扣除Q1）+72.61%，2026Q3单季同比+152.15%，变化79.54个百分点；来源一季报、半年报、三季报。二季度扣非约219.76万元、第三季度489.09万元；加速有前期低基数，前三季扣非仅约占归母20%，不视作预测上修。 数控机床整机和核心部件有直接传导，领先由突破及资金共同支持；涨停收盘后尚未检验分歧承接。",
+      "review_basis": "FRESH_PRIMARY_DISCLOSURES_FROZEN_FUND_AND_SAME_SESSION_HISTORY",
+      "review_evidence_date": "2026-12-24",
+      "research_falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。",
       "early_evidence_risk_review_passed": true,
       "source_materials": [
         {
           "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日8.55%，近5日3.62%，近10日1.49%，近20日-0.67%；最近3日4.92%，此前2日1.64%。；2026年前三季度营收同比3.33%、归母净利润同比3.56%、扣非净利润同比1.44%，每股经营现金流5.45元。"
+          "url": "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+          "title": "正式Python候选与同源资金冻结",
+          "published_at": "2026-12-24T18:45:23+08:00",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:05:31+08:00",
+          "fact": "腾讯供应商估算，净额/同窗口实际成交额：当日+40.28%（20059.51万元），近5日+10.26%（33403.61万元，4/5天为正），近10/20日+6.73%/+4.23%；最近3日+12.16%,此前2日+4.27%；逐日12-18:+0.29%、12-21:+7.54%、12-22:+13.74%、12-23:-6.85%、12-24:+40.28%。非真实机构持仓识别。"
         },
         {
           "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12680591&stockid=601998",
-          "title": "中信银行2026年第三季度报告",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225644443.PDF",
+          "title": "公司三季度报告",
           "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比3.33%、归母净利润同比3.56%、扣非净利润同比1.44%，每股经营现金流5.45元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "三季度报告：第三季度营收同比+8.43%，扣非净利润489.09万元，同比+152.15%；累计归母6934.81万元、扣非1361.41万元，非经常性贡献显著。"
+        },
+        {
+          "category": "B",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225529693.PDF",
+          "title": "公司半年度报告或摘要",
+          "published_at": "2026-08-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "半年度报告：6月末在手订单同比+3.67%，高端数控系统已批量配套齿轮磨床与五轴加工中心；半年机床业务改善并不代表12月订单已兑现。"
+        },
+        {
+          "category": "B",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-04-30/1225259090.PDF",
+          "title": "公司第一季度报告",
+          "published_at": "2026-04-30",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "用于与半年度累计扣非金额按同一期间口径计算第二季度单季同比。"
+        },
+        {
+          "category": "C",
+          "url": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html",
+          "title": "国家统计局：2026年11月规模以上工业生产",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 高端机床及部件直连制造设备资本开支；半年报6月末订单仅作此前基准。"
+        },
+        {
+          "category": "E",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-21/1225613002.PDF",
+          "title": "公司风险相关披露原文",
+          "published_at": "2026-10-21",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:02:27+08:00",
+          "fact": "陕西产投此前减持计划届满且未实施；另查到深交所监管函原为2017年6月2日，不作为本轮新增监管风险。三季扣非金额仍小、非经常性占比高。"
+        },
+        {
+          "category": "B",
+          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=10001128&gather=1&id=12753405",
+          "title": "公司近期公告或投资者关系记录",
+          "published_at": "2026-12-11",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司公告拟公开摘牌受让宝鸡忠诚机床1.5873%股权，属拟议事项，不计入新增订单；与12月8日IR提及11月已经完成的此前部分收购区分。"
+        },
+        {
+          "category": "D",
+          "url": "https://pdf.dfcfw.com/pdf/H3_AP202611061831503591_1.pdf?1793996148000.pdf=",
+          "title": "公司指引或具名券商报告",
+          "published_at": "2026-11-06",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:02:27+08:00",
+          "fact": "东方财富11月6日刊载的西南证券单家报告预计2026—2028年归母净利0.77、0.83、1.07亿元；首次覆盖，非一致预期，不代表上修。"
         }
       ],
       "evidence_gap": false
     },
     {
-      "code": "601166",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘19.95元，5日3.58%、20日-2.87%，MA20=19.57、MA60=19.25，趋势状态bearish，60日位置76.11%。 当日1.44%，近5日1.99%，近10日-3.25%，近20日-4.52%；最近3日0.14%，此前2日5.30%。 2026年前三季度营收同比0.22%、归母净利润同比-3.79%、扣非净利润同比-4.21%，每股经营现金流-15.46元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若兴业银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日1.44%，近5日1.99%，近10日-3.25%，近20日-4.52%；最近3日0.14%，此前2日5.30%。；2026年前三季度营收同比0.22%、归母净利润同比-3.79%、扣非净利润同比-4.21%，每股经营现金流-15.46元。"
-        },
-        {
-          "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12676307&stockid=601166",
-          "title": "兴业银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比0.22%、归母净利润同比-3.79%、扣非净利润同比-4.21%，每股经营现金流-15.46元。 主要反证：20日价格仍未转强、趋势仍处弱势、结构面临威胁。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "002966",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘9.73元，5日2.85%、20日-1.96%，MA20=9.61、MA60=9.41，趋势状态transition，60日位置79.04%。 当日-5.08%，近5日4.25%，近10日-1.93%，近20日-2.38%；最近3日2.51%，此前2日6.88%。 2026年前三季度营收同比12.81%、归母净利润同比8.13%、扣非净利润同比9.17%，每股经营现金流5.33元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若苏州银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-5.08%，近5日4.25%，近10日-1.93%，近20日-2.38%；最近3日2.51%，此前2日6.88%。；2026年前三季度营收同比12.81%、归母净利润同比8.13%、扣非净利润同比9.17%，每股经营现金流5.33元。"
-        },
-        {
-          "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672801&stockid=002966",
-          "title": "苏州银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比12.81%、归母净利润同比8.13%、扣非净利润同比9.17%，每股经营现金流5.33元。 主要反证：当日资金净流向偏弱、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601665",
+      "code": "603088",
       "transmission": "SUPPORTED",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘7.06元，5日1.73%、20日2.77%，MA20=6.83、MA60=6.78，趋势状态bullish，60日位置86.00%。 当日-0.61%，近5日4.35%，近10日-6.05%，近20日-2.36%；最近3日4.44%，此前2日4.23%。 2026年前三季度营收同比9.01%、归母净利润同比12.47%、扣非净利润同比14.47%，每股经营现金流4.23元。 主要反证：当日资金净流向偏弱。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
+      "source_review": "半年报摘要：上半年扣非5045.99万元，上年同期6104.24万元。 公司调研记录：换热、压力机和微通道装备是主业，部分前沿项目尚处研发或产业化初期，并非当期利润。 2026Q2单季与上年Q2同口径（半年报扣除Q1）+55.49%，2026Q3单季同比+265.20%，变化209.71个百分点；来源一季报、半年报、三季报。三季度扣非约3920.88万元，单季盈利明显修复；订单交付和并购口径变化仍需跟踪，不仅由机床行业总量解释。 成形与换热设备确有受益渠道，利润改善最明显；但近期资金撤出加重，未将财务优势用来覆盖结构与资金劣势。",
+      "review_basis": "FRESH_PRIMARY_DISCLOSURES_FROZEN_FUND_AND_SAME_SESSION_HISTORY",
+      "review_evidence_date": "2026-12-24",
+      "research_falsifier": "若订单未按期交付、财报反证扩大，或冻结结构与资金持续转弱，重估主题受益与相对强度。",
       "early_evidence_risk_review_passed": true,
       "source_materials": [
         {
           "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-0.61%，近5日4.35%，近10日-6.05%，近20日-2.36%；最近3日4.44%，此前2日4.23%。；2026年前三季度营收同比9.01%、归母净利润同比12.47%、扣非净利润同比14.47%，每股经营现金流4.23元。"
+          "url": "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+          "title": "正式Python候选与同源资金冻结",
+          "published_at": "2026-12-24T18:45:23+08:00",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:05:31+08:00",
+          "fact": "腾讯供应商估算，净额/同窗口实际成交额：当日-2.69%（-353.20万元），近5日-3.24%（-2416.44万元，1/5天为正），近10/20日+0.48%/+1.24%；最近3日-5.79%,此前2日-0.46%；逐日12-18:+1.64%、12-21:-3.68%、12-22:-3.22%、12-23:-11.69%、12-24:-2.69%。非真实机构持仓识别。"
         },
         {
           "category": "B",
-          "url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225642123.PDF",
-          "title": "齐鲁银行2026年第三季度报告",
+          "url": "https://stockmc.xueqiu.com/202610/603088_20261030_LUI3.pdf",
+          "title": "公司三季度报告",
           "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比9.01%、归母净利润同比12.47%、扣非净利润同比14.47%，每股经营现金流4.23元。 主要反证：当日资金净流向偏弱。"
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "上交所公告清单对应公司三季报全文副本：三季度营收同比+70.68%、扣非同比+265.20%，修复有较低基数。"
+        },
+        {
+          "category": "B",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225521244.PDF",
+          "title": "公司半年度报告或摘要",
+          "published_at": "2026-08-28",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "半年报摘要：上半年扣非5045.99万元，上年同期6104.24万元。"
+        },
+        {
+          "category": "B",
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12254228&stockid=603088",
+          "title": "公司第一季度报告",
+          "published_at": "2026-04-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "用于与半年度累计扣非金额按同一期间口径计算第二季度单季同比。"
+        },
+        {
+          "category": "C",
+          "url": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html",
+          "title": "国家统计局：2026年11月规模以上工业生产",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 换热及压力机设备客户下单并验收才兑现；宏观金切产量不能外推热管理或新产品订单。"
+        },
+        {
+          "category": "E",
+          "url": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+          "title": "公司风险相关披露原文",
+          "published_at": "2026-12-21",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司明确前沿项目实施仍有不确定性，暂不对当期业绩产生重大影响；近期价格未突破且资金连续四日为负。"
+        },
+        {
+          "category": "B",
+          "url": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2026/2026-12/2026-12-21/4578337179-C4ACE047689BFFCB00681646DC21BB5A.PDF",
+          "title": "公司近期公告或投资者关系记录",
+          "published_at": "2026-12-21",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司调研记录：换热、压力机和微通道装备是主业，部分前沿项目尚处研发或产业化初期，并非当期利润。"
+        },
+        {
+          "category": "D",
+          "url": "https://sns.sseinfo.com/resources/images/upload/202611/2026110517190111689067145.pdf",
+          "title": "公司指引或具名券商报告",
+          "published_at": "2026-11-05",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "上证e互动公司IR记录：公司预期部分北美液冷出口订单四季度释放；这是公司交付展望，非已交付利润或近期一致预期。"
         }
       ],
       "evidence_gap": false
     },
     {
-      "code": "600926",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘18.18元，5日2.89%、20日1.79%，MA20=17.74、MA60=17.35，趋势状态bullish，60日位置95.83%。 当日-6.28%，近5日-0.47%，近10日-1.07%，近20日-0.94%；最近3日0.85%，此前2日-3.32%。 2026年前三季度营收同比5.50%、归母净利润同比9.76%、扣非净利润同比10.58%，每股经营现金流3.25元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若杭州银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
+      "code": "003025",
+      "transmission": "SUPPORTED",
+      "source_review": "半年度报告披露公司在手订单充足，部分个性化重型冷成形装备交付周期较长，不能当期直接按在手订单计收入。 公司调研记录披露定制重型冷成形装备、产能建设与交付安排；缩短交付属于目标，不当作既成事实。 2026Q2单季与上年Q2同口径（半年报扣除Q1）-11.02%，2026Q3单季同比-3.71%，变化7.31个百分点；来源一季报、半年报、三季报。扣非降幅收窄但未转增长，累计经营现金流同比-22.97%；不能把定制设备未来交付当成已兑现。 冷成形设备订单能经交付传导，但当日冲高未收过近端前高，近3日资金转负。",
+      "review_basis": "FRESH_PRIMARY_DISCLOSURES_FROZEN_FUND_AND_SAME_SESSION_HISTORY",
+      "review_evidence_date": "2026-12-24",
+      "research_falsifier": "若订单未按期交付、财报反证扩大，或冻结结构与资金持续转弱，重估主题受益与相对强度。",
       "early_evidence_risk_review_passed": true,
       "source_materials": [
         {
           "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-6.28%，近5日-0.47%，近10日-1.07%，近20日-0.94%；最近3日0.85%，此前2日-3.32%。；2026年前三季度营收同比5.50%、归母净利润同比9.76%、扣非净利润同比10.58%，每股经营现金流3.25元。"
+          "url": "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+          "title": "正式Python候选与同源资金冻结",
+          "published_at": "2026-12-24T18:45:23+08:00",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:05:31+08:00",
+          "fact": "腾讯供应商估算，净额/同窗口实际成交额：当日-1.76%（-91.13万元），近5日-0.21%（-54.03万元，2/5天为正），近10/20日+0.97%/-1.46%；最近3日-0.63%,此前2日+0.55%；逐日12-18:-2.47%、12-21:+2.77%、12-22:+1.51%、12-23:-2.22%、12-24:-1.76%。非真实机构持仓识别。"
         },
         {
           "category": "B",
-          "url": "https://static.cninfo.com.cn/finalpage/2026-10-28/1225631284.PDF",
-          "title": "杭州银行2026年第三季度报告",
-          "published_at": "2026-10-28",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比5.50%、归母净利润同比9.76%、扣非净利润同比10.58%，每股经营现金流3.25元。 主要反证：当日资金净流向偏弱、近5日资金延续不足。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "002948",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘6.75元，5日0.75%、20日2.90%，MA20=6.68、MA60=6.33，趋势状态transition，60日位置92.06%。 当日-1.15%，近5日1.65%，近10日-2.33%，近20日-3.17%；最近3日3.40%，此前2日-1.52%。 2026年前三季度营收同比15.00%、归母净利润同比15.67%、扣非净利润同比16.50%，每股经营现金流8.23元。 主要反证：当日资金净流向偏弱。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若青岛银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-1.15%，近5日1.65%，近10日-2.33%，近20日-3.17%；最近3日3.40%，此前2日-1.52%。；2026年前三季度营收同比15.00%、归母净利润同比15.67%、扣非净利润同比16.50%，每股经营现金流8.23元。"
-        },
-        {
-          "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12672864&stockid=002948",
-          "title": "青岛银行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比15.00%、归母净利润同比15.67%、扣非净利润同比16.50%，每股经营现金流8.23元。 主要反证：当日资金净流向偏弱。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601838",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘21.26元，5日2.61%、20日-0.19%，MA20=21.00、MA60=20.16，趋势状态transition，60日位置88.17%。 当日-5.91%，近5日-3.50%，近10日-3.13%，近20日-3.16%；最近3日-3.43%，此前2日-3.66%。 2026年前三季度营收同比9.84%、归母净利润同比4.48%、扣非净利润同比4.14%，每股经营现金流18.91元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若成都银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-5.91%，近5日-3.50%，近10日-3.13%，近20日-3.16%；最近3日-3.43%，此前2日-3.66%。；2026年前三季度营收同比9.84%、归母净利润同比4.48%、扣非净利润同比4.14%，每股经营现金流18.91元。"
-        },
-        {
-          "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671870&stockid=601838",
-          "title": "成都银行2026年第三季度报告",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+          "title": "公司三季度报告",
           "published_at": "2026-10-29",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比9.84%、归母净利润同比4.48%、扣非净利润同比4.14%，每股经营现金流18.91元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601077",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘7.14元，5日2.59%、20日-2.19%，MA20=7.06、MA60=7.07，趋势状态bearish，60日位置68.09%。 当日-13.24%，近5日-4.12%，近10日-5.17%，近20日-3.55%；最近3日-4.35%，此前2日-3.75%。 2026年前三季度营收同比8.47%、归母净利润同比7.86%、扣非净利润同比8.49%，每股经营现金流3.27元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若渝农商行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-13.24%，近5日-4.12%，近10日-5.17%，近20日-3.55%；最近3日-4.35%，此前2日-3.75%。；2026年前三季度营收同比8.47%、归母净利润同比7.86%、扣非净利润同比8.49%，每股经营现金流3.27元。"
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "三季度报告：单季扣非同比-3.71%；前三季经营现金流净额1.366亿元，同比-22.97%。"
         },
         {
           "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12679768&stockid=601077",
-          "title": "渝农商行2026年第三季度报告",
-          "published_at": "2026-10-30",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比8.47%、归母净利润同比7.86%、扣非净利润同比8.49%，每股经营现金流3.27元。 主要反证：当日资金净流向偏弱、近5日资金延续不足、20日价格仍未转强。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "002807",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘4.32元，5日0.93%、20日0.23%，MA20=4.30、MA60=4.25，趋势状态bearish，60日位置61.67%。 当日-7.61%，近5日0.32%，近10日-6.32%，近20日-3.33%；最近3日1.04%，此前2日-0.69%。 2026年前三季度营收同比5.53%、归母净利润同比3.72%、扣非净利润同比7.62%，每股经营现金流3.93元。 主要反证：当日资金净流向偏弱、趋势仍处弱势。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若江阴银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-7.61%，近5日0.32%，近10日-6.32%，近20日-3.33%；最近3日1.04%，此前2日-0.69%。；2026年前三季度营收同比5.53%、归母净利润同比3.72%、扣非净利润同比7.62%，每股经营现金流3.93元。"
+          "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-29/18160cc1-f6fa-4d09-b230-697f71131918.PDF",
+          "title": "公司半年度报告或摘要",
+          "published_at": "2026-08-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "半年度报告披露公司在手订单充足，部分个性化重型冷成形装备交付周期较长，不能当期直接按在手订单计收入。"
         },
         {
           "category": "B",
-          "url": "https://paper.cnstock.com/html/2026-10/28/content_2282215.htm",
-          "title": "江阴银行2026年第三季度报告",
-          "published_at": "2026-10-28",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比5.53%、归母净利润同比3.72%、扣非净利润同比7.62%，每股经营现金流3.93元。 主要反证：当日资金净流向偏弱、趋势仍处弱势。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "601128",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘6.26元，5日1.29%、20日0.32%，MA20=6.24、MA60=6.19，趋势状态transition，60日位置64.96%。 当日-9.93%，近5日7.34%，近10日-1.05%，近20日-3.27%；最近3日4.96%，此前2日10.89%。 2026年前三季度营收同比3.81%、归母净利润同比8.02%、扣非净利润同比5.69%，每股经营现金流0.83元。 主要反证：当日资金净流向偏弱。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若常熟银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-04-29/91cbb22d-fcc0-43f1-b299-fae3496d4976.PDF",
+          "title": "公司第一季度报告",
+          "published_at": "2026-04-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "用于与半年度累计扣非金额按同一期间口径计算第二季度单季同比。"
+        },
         {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-9.93%，近5日7.34%，近10日-1.05%，近20日-3.27%；最近3日4.96%，此前2日10.89%。；2026年前三季度营收同比3.81%、归母净利润同比8.02%、扣非净利润同比5.69%，每股经营现金流0.83元。"
+          "category": "C",
+          "url": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html",
+          "title": "国家统计局：2026年11月规模以上工业生产",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 定制冷成形机受下游设备需求影响，但金切产量不能当作冷成形订单，需看实际交付。"
+        },
+        {
+          "category": "E",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-10-29/1225635407.PDF",
+          "title": "公司风险相关披露原文",
+          "published_at": "2026-10-29",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "累计经营现金流同比下滑22.97%，加上设备定制交付周期，降低短线经营催化的确定性。"
         },
         {
           "category": "B",
-          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12684975&stockid=601128",
-          "title": "常熟银行2026年第三季度报告",
-          "published_at": "2026-10-31",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比3.81%、归母净利润同比8.02%、扣非净利润同比5.69%，每股经营现金流0.83元。 主要反证：当日资金净流向偏弱。"
+          "url": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF",
+          "title": "公司近期公告或投资者关系记录",
+          "published_at": "2026-12-16",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司调研记录披露定制重型冷成形装备、产能建设与交付安排；缩短交付属于目标，不当作既成事实。"
+        },
+        {
+          "category": "D",
+          "url": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-16/9178ACBFF9-A9A7717A0CB621CD98FC39F6B53EABC5.PDF",
+          "title": "公司指引或具名券商报告",
+          "published_at": "2026-12-16",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司IR称产能安排旨在缩短重型装备交付周期，未给可核实的新增定量盈利指引；东方财富检索无可比预期修订证据。"
         }
       ],
       "evidence_gap": false
     },
     {
-      "code": "601528",
+      "code": "002559",
       "transmission": "SUPPORTED",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘5.52元，5日2.22%、20日2.60%，MA20=5.40、MA60=5.32，趋势状态bullish，60日位置77.50%。 当日3.16%，近5日0.76%，近10日-2.98%，近20日-1.34%；最近3日2.18%，此前2日-1.76%。 2026年前三季度营收同比-0.68%、归母净利润同比1.02%、扣非净利润同比7.04%，每股经营现金流0.48元。 主要反证：营收同比下滑。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
+      "source_review": "半年报摘要：上半年扣非3874.50万元，上年同期6401.56万元；金属成形机床业务对应下游制造设备预算。 公司拟变更回购股份用途并注销620.7万股，约占总股本0.97%，尚待后续程序；不等于经营订单新增。 2026Q2单季与上年Q2同口径（半年报扣除Q1）-71.52%，2026Q3单季同比-71.40%，变化0.12个百分点；来源一季报、半年报、三季报。降幅近似且两季均下滑约七成；累计经营现金流同比-59.84%，不以法定回购用途变化替代盈利改善。 同源资金次强，但近五日明显集中于12月22日；价格未收复该日前高，盈利反证限制延续判断。",
+      "review_basis": "FRESH_PRIMARY_DISCLOSURES_FROZEN_FUND_AND_SAME_SESSION_HISTORY",
+      "review_evidence_date": "2026-12-24",
+      "research_falsifier": "若订单未按期交付、财报反证扩大，或冻结结构与资金持续转弱，重估主题受益与相对强度。",
       "early_evidence_risk_review_passed": true,
       "source_materials": [
         {
           "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日3.16%，近5日0.76%，近10日-2.98%，近20日-1.34%；最近3日2.18%，此前2日-1.76%。；2026年前三季度营收同比-0.68%、归母净利润同比1.02%、扣非净利润同比7.04%，每股经营现金流0.48元。"
+          "url": "https://github.com/xwan008/a-market-data/blob/62147ff8d7eadf64cafe955533055e6dedadbef4/research/trend_buy_candidates/latest.json",
+          "title": "正式Python候选与同源资金冻结",
+          "published_at": "2026-12-24T18:45:23+08:00",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:05:31+08:00",
+          "fact": "腾讯供应商估算，净额/同窗口实际成交额：当日+3.57%（935.08万元），近5日+6.86%（9941.45万元，3/5天为正），近10/20日+5.84%/+2.57%；最近3日+7.56%,此前2日+1.49%；逐日12-18:-3.62%、12-21:+7.04%、12-22:+21.24%、12-23:-9.27%、12-24:+3.57%。非真实机构持仓识别。"
         },
         {
           "category": "B",
-          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12671246&stockid=601528",
-          "title": "瑞丰银行2026年第三季度报告",
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12670327&stockid=002559",
+          "title": "公司三季度报告",
           "published_at": "2026-10-29",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比-0.68%、归母净利润同比1.02%、扣非净利润同比7.04%，每股经营现金流0.48元。 主要反证：营收同比下滑。"
-        }
-      ],
-      "evidence_gap": false
-    },
-    {
-      "code": "603323",
-      "transmission": "EARLY_EVIDENCE",
-      "source_review": "本轮已真实检索公司三季报、行业动态、市场预期与反证。收盘4.50元，5日1.35%、20日1.35%，MA20=4.46、MA60=4.44，趋势状态bullish，60日位置63.27%。 当日-8.71%，近5日1.45%，近10日-3.78%，近20日-1.23%；最近3日-1.51%，此前2日6.23%。 2026年前三季度营收同比0.03%、归母净利润同比2.00%、扣非净利润同比2.76%，每股经营现金流0.42元。 主要反证：当日资金净流向偏弱。",
-      "review_basis": "FRESH_2026-12-23_A_TO_E_RESEARCH_AND_FROZEN_FACTS",
-      "review_evidence_date": "2026-12-23",
-      "research_falsifier": "若苏农银行资金持续转弱、趋势结构破坏，或财务与资产质量指标恶化，则不再保留其研究资格。",
-      "early_evidence_risk_review_passed": true,
-      "source_materials": [
-        {
-          "category": "A",
-          "url": "https://github.com/xwan008/a-market-data/blob/main/research/trend_buy_candidates/latest.json",
-          "title": "2026-12-23程序候选与同源资金冻结",
-          "published_at": "2026-12-23T18:48:00+08:00",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:05:00+08:00",
-          "fact": "当日-8.71%，近5日1.45%，近10日-3.78%，近20日-1.23%；最近3日-1.51%，此前2日6.23%。；2026年前三季度营收同比0.03%、归母净利润同比2.00%、扣非净利润同比2.76%，每股经营现金流0.42元。"
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "巨潮公告目录所列三季报全文，三季度扣非同比-71.40%、三季累计扣非同比-47.87%；单季不能替代累计硬筛口径。"
         },
         {
           "category": "B",
-          "url": "https://paper.cnstock.com/html/2026-10/29/content_2283147.htm",
-          "title": "苏农银行2026年第三季度报告",
-          "published_at": "2026-10-29",
-          "asof": "2026-12-23",
-          "accessed_at": "2026-12-23T19:18:00+08:00",
-          "fact": "已核验2026年第三季度报告；2026年前三季度营收同比0.03%、归母净利润同比2.00%、扣非净利润同比2.76%，每股经营现金流0.42元。 主要反证：当日资金净流向偏弱。"
+          "url": "https://static.cninfo.com.cn/finalpage/2026-08-25/1225494876.PDF",
+          "title": "公司半年度报告或摘要",
+          "published_at": "2026-08-25",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "半年报摘要：上半年扣非3874.50万元，上年同期6401.56万元；金属成形机床业务对应下游制造设备预算。"
+        },
+        {
+          "category": "B",
+          "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12275412&stockid=002559",
+          "title": "公司第一季度报告",
+          "published_at": "2026-04-30",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "用于与半年度累计扣非金额按同一期间口径计算第二季度单季同比。"
+        },
+        {
+          "category": "C",
+          "url": "https://www.stats.gov.cn/sj/zxfbhjd/202612/t20261215_1966083.html",
+          "title": "国家统计局：2026年11月规模以上工业生产",
+          "published_at": "2026-12-15",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:00:55+08:00",
+          "fact": "国家统计局11月数据：规模以上工业金属切削机床产量8万台，同比+19.4%；1–11月同比+11.7%。产量不等同订单，金切统计不直接代表成形装备公司。 板材成形设备可能受设备更新支撑，但金切增长不能解释该股盈利或替代客户订单核验。"
+        },
+        {
+          "category": "E",
+          "url": "https://static.cninfo.com.cn/finalpage/2026-09-11/1225558470.PDF",
+          "title": "公司风险相关披露原文",
+          "published_at": "2026-09-11",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:25+08:00",
+          "fact": "公司以前披露部分董事减持计划已实施完成；不作为近日新增减持。三季报显示累计经营现金流同比-59.84%。"
+        },
+        {
+          "category": "B",
+          "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80167408&gather=1&id=12776567",
+          "title": "公司近期公告或投资者关系记录",
+          "published_at": "2026-12-23",
+          "asof": "2026-12-24",
+          "accessed_at": "2026-12-24T19:01:44+08:00",
+          "fact": "公司拟变更回购股份用途并注销620.7万股，约占总股本0.97%，尚待后续程序；不等于经营订单新增。"
         }
       ],
       "evidence_gap": false
@@ -2285,256 +1126,57 @@
   ],
   "top1_by_industry": [
     {
-      "trend_name": "银行净息差企稳与高股息防御",
-      "industry_code": "S480201",
+      "trend_name": "工业母机与机床工具订单改善",
+      "industry_code": "S640101",
       "items": [
         {
-          "code": "601328",
-          "company_name": "交通银行",
-          "industry_code": "S480201",
-          "industry_name": "国有大型银行Ⅲ",
-          "trend_name": "银行净息差企稳与高股息防御",
+          "code": "000837",
+          "company_name": "秦川机床",
+          "industry_code": "S640101",
+          "industry_name": "机床工具",
+          "trend_name": "工业母机与机床工具订单改善",
           "market_state": "趋势确认",
-          "trend_state": "T1",
+          "trend_state": "T0",
           "transmission": "SUPPORTED",
-          "research_falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
-          "current_price": 8.78,
-          "trend_phase": "TRANSITION",
-          "selection_reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
-          "strongest_counter": "交通银行20日价格仍为负且结构处于弱势威胁，不良率较年初略升、拨备覆盖率下降，反弹可能缺乏持续性。",
-          "falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。"
-        }
-      ]
-    },
-    {
-      "trend_name": "银行净息差企稳与高股息防御",
-      "industry_code": "S480301",
-      "items": [
-        {
-          "code": "601998",
-          "company_name": "中信银行",
-          "industry_code": "S480301",
-          "industry_name": "股份制银行Ⅲ",
-          "trend_name": "银行净息差企稳与高股息防御",
-          "market_state": "趋势确认",
-          "trend_state": "T1",
-          "transmission": "SUPPORTED",
-          "research_falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
-          "current_price": 9.56,
-          "trend_phase": "TRANSITION",
-          "selection_reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-          "strongest_counter": "中信银行仍处弱势结构且20日资金未完全转正，当前强资金可能只是短期脉冲。",
-          "falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。"
-        }
-      ]
-    },
-    {
-      "trend_name": "银行净息差企稳与高股息防御",
-      "industry_code": "S480401",
-      "items": [
-        {
-          "code": "601665",
-          "company_name": "齐鲁银行",
-          "industry_code": "S480401",
-          "industry_name": "城商行Ⅲ",
-          "trend_name": "银行净息差企稳与高股息防御",
-          "market_state": "趋势确认",
-          "trend_state": "T1",
-          "transmission": "SUPPORTED",
-          "research_falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
-          "current_price": 7.06,
-          "trend_phase": "TRANSITION",
-          "selection_reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-          "strongest_counter": "齐鲁银行当日资金为小幅净流出，近10日资金仍偏弱，强势结构存在回撤风险。",
-          "falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。"
-        }
-      ]
-    },
-    {
-      "trend_name": "银行净息差企稳与高股息防御",
-      "industry_code": "S480501",
-      "items": [
-        {
-          "code": "601528",
-          "company_name": "瑞丰银行",
-          "industry_code": "S480501",
-          "industry_name": "农商行Ⅲ",
-          "trend_name": "银行净息差企稳与高股息防御",
-          "market_state": "趋势确认",
-          "trend_state": "T1",
-          "transmission": "SUPPORTED",
-          "research_falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
-          "current_price": 5.52,
-          "trend_phase": "TRANSITION",
-          "selection_reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-          "strongest_counter": "瑞丰银行前三季度营收略有下降，资金持续性尚不强，低估值并不等同于趋势延续。",
-          "falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。"
+          "research_falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。",
+          "current_price": 12.43,
+          "trend_phase": "REACCELERATING",
+          "selection_reason": "相对最强结构对手海天精工，秦川机床由12月23日回落转为再加速，5日+18.83%对+7.99%，前一5日分别+4.91%与+2.60%，两者都收过近5日高；海天当日放量更强（2.058倍对1.077倍），但当日及5日资金-4.21%/-2.66%，秦川为+40.28%/+10.26%，5日正流入4/5天对1/5天。资金次强的亚威5日+6.86%，但尚未收复22日前高且净额高度集中。秦川因此在相对结构与同源资金上均有优势；涨停日集中、高均线偏离和低基数利润是反证，仅锁定研究TOP1，等待承接验证。",
+          "strongest_counter": "秦川机床12.43元收在日内最高且距MA20约21.5%，12月24日约占五日累计净额的60.1%；上方仍有历史高点12.65和13.60元，放量分歧后的承接尚未检验。前三季扣非约占归母20%，不能按累计高增线性外推。",
+          "falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。"
         }
       ]
     }
   ],
   "eligible": [
     {
-      "code": "601328",
-      "company_name": "交通银行",
-      "industry_code": "S480201",
-      "industry_name": "国有大型银行Ⅲ",
-      "trend_name": "银行净息差企稳与高股息防御",
+      "code": "000837",
+      "company_name": "秦川机床",
+      "industry_code": "S640101",
+      "industry_name": "机床工具",
+      "trend_name": "工业母机与机床工具订单改善",
       "market_state": "趋势确认",
-      "trend_state": "T1",
+      "trend_state": "T0",
       "transmission": "SUPPORTED",
-      "research_falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
-      "current_price": 8.78,
-      "trend_phase": "TRANSITION",
-      "selection_reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
-      "strongest_counter": "交通银行20日价格仍为负且结构处于弱势威胁，不良率较年初略升、拨备覆盖率下降，反弹可能缺乏持续性。",
-      "falsifier": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。"
-    },
-    {
-      "code": "601998",
-      "company_name": "中信银行",
-      "industry_code": "S480301",
-      "industry_name": "股份制银行Ⅲ",
-      "trend_name": "银行净息差企稳与高股息防御",
-      "market_state": "趋势确认",
-      "trend_state": "T1",
-      "transmission": "SUPPORTED",
-      "research_falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
-      "current_price": 9.56,
-      "trend_phase": "TRANSITION",
-      "selection_reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-      "strongest_counter": "中信银行仍处弱势结构且20日资金未完全转正，当前强资金可能只是短期脉冲。",
-      "falsifier": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。"
-    },
-    {
-      "code": "601665",
-      "company_name": "齐鲁银行",
-      "industry_code": "S480401",
-      "industry_name": "城商行Ⅲ",
-      "trend_name": "银行净息差企稳与高股息防御",
-      "market_state": "趋势确认",
-      "trend_state": "T1",
-      "transmission": "SUPPORTED",
-      "research_falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
-      "current_price": 7.06,
-      "trend_phase": "TRANSITION",
-      "selection_reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-      "strongest_counter": "齐鲁银行当日资金为小幅净流出，近10日资金仍偏弱，强势结构存在回撤风险。",
-      "falsifier": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。"
-    },
-    {
-      "code": "601528",
-      "company_name": "瑞丰银行",
-      "industry_code": "S480501",
-      "industry_name": "农商行Ⅲ",
-      "trend_name": "银行净息差企稳与高股息防御",
-      "market_state": "趋势确认",
-      "trend_state": "T1",
-      "transmission": "SUPPORTED",
-      "research_falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
-      "current_price": 5.52,
-      "trend_phase": "TRANSITION",
-      "selection_reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-      "strongest_counter": "瑞丰银行前三季度营收略有下降，资金持续性尚不强，低估值并不等同于趋势延续。",
-      "falsifier": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。"
+      "research_falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。",
+      "current_price": 12.43,
+      "trend_phase": "REACCELERATING",
+      "selection_reason": "相对最强结构对手海天精工，秦川机床由12月23日回落转为再加速，5日+18.83%对+7.99%，前一5日分别+4.91%与+2.60%，两者都收过近5日高；海天当日放量更强（2.058倍对1.077倍），但当日及5日资金-4.21%/-2.66%，秦川为+40.28%/+10.26%，5日正流入4/5天对1/5天。资金次强的亚威5日+6.86%，但尚未收复22日前高且净额高度集中。秦川因此在相对结构与同源资金上均有优势；涨停日集中、高均线偏离和低基数利润是反证，仅锁定研究TOP1，等待承接验证。",
+      "strongest_counter": "秦川机床12.43元收在日内最高且距MA20约21.5%，12月24日约占五日累计净额的60.1%；上方仍有历史高点12.65和13.60元，放量分歧后的承接尚未检验。前三季扣非约占归母20%，不能按累计高增线性外推。",
+      "falsifier": "若首次明显分歧放量回落、再次失去近端突破结构，且五日资金净占比快速回落或由正转负、相对行业强度消失，则研究首选依据失效；不设交易触发价。"
     }
   ],
   "excluded": [],
   "unverified": [],
-  "cross_industry_priority": {
-    "status": "RANKED",
-    "items": [
-      {
-        "code": "601665",
-        "watch_only": false,
-        "sector": "城商行Ⅲ直接受益于银行净息差企稳与高股息防御主题，主题健康度正常。",
-        "structure": "收盘7.06元，5日1.73%、20日2.77%，MA20=6.83、MA60=6.78，趋势状态bullish，60日位置86.00%。",
-        "funds": "当日-0.61%，近5日4.35%，近10日-6.05%，近20日-2.36%；最近3日4.44%，此前2日4.23%。",
-        "reason": "齐鲁银行维持多头结构，近5日及最近3日资金领先，前三季度营收、利润和扣非利润均保持较快增长，经营质量与资金延续更均衡。",
-        "risk": "齐鲁银行当日资金为小幅净流出，近10日资金仍偏弱，强势结构存在回撤风险。",
-        "condition": "若齐鲁银行近5日资金由正转负、跌破主要趋势结构或利润与资产质量优势收窄，则本次研究首选失效。",
-        "theme_health": {
-          "episode_id": "银行净息差企稳与高股息防御#2026-12-23",
-          "status": "ASSESSED",
-          "health": "正常/未触发",
-          "protection_status": "持有",
-          "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-          "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
-        },
-        "rank": 1,
-        "comparable": true
-      },
-      {
-        "code": "601998",
-        "watch_only": false,
-        "sector": "股份制银行Ⅲ直接受益于银行净息差企稳与高股息防御主题，主题健康度正常。",
-        "structure": "收盘9.56元，5日3.46%、20日-1.44%，MA20=9.33、MA60=9.14，趋势状态bearish，60日位置82.29%。",
-        "funds": "当日8.55%，近5日3.62%，近10日1.49%，近20日-0.67%；最近3日4.92%，此前2日1.64%。",
-        "reason": "中信银行当日、近5日和近10日资金均为组内最强，经营指标仍增长；浦发、招商和平安虽结构较好，但当前边际资金不及中信，兴业利润与现金流承压。",
-        "risk": "中信银行仍处弱势结构且20日资金未完全转正，当前强资金可能只是短期脉冲。",
-        "condition": "若中信银行近5至10日资金迅速转负、弱势结构恶化或息差与资产质量继续承压，则本次研究首选失效。",
-        "theme_health": {
-          "episode_id": "银行净息差企稳与高股息防御#2026-12-23",
-          "status": "ASSESSED",
-          "health": "正常/未触发",
-          "protection_status": "持有",
-          "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-          "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
-        },
-        "rank": 2,
-        "comparable": true
-      },
-      {
-        "code": "601528",
-        "watch_only": false,
-        "sector": "农商行Ⅲ直接受益于银行净息差企稳与高股息防御主题，主题健康度正常。",
-        "structure": "收盘5.52元，5日2.22%、20日2.60%，MA20=5.40、MA60=5.32，趋势状态bullish，60日位置77.50%。",
-        "funds": "当日3.16%，近5日0.76%，近10日-2.98%，近20日-1.34%；最近3日2.18%，此前2日-1.76%。",
-        "reason": "瑞丰银行保持多头结构且当日资金为组内唯一明显正流入，近20日价格强度居前；营收略降是主要反证，因此只作研究首选而非交易结论。",
-        "risk": "瑞丰银行前三季度营收略有下降，资金持续性尚不强，低估值并不等同于趋势延续。",
-        "condition": "若瑞丰银行资金转负、失守多头结构或营收与资产质量出现进一步恶化，则本次研究首选失效。",
-        "theme_health": {
-          "episode_id": "银行净息差企稳与高股息防御#2026-12-23",
-          "status": "ASSESSED",
-          "health": "正常/未触发",
-          "protection_status": "持有",
-          "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-          "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
-        },
-        "rank": 3,
-        "comparable": true
-      },
-      {
-        "code": "601328",
-        "watch_only": false,
-        "sector": "国有大型银行Ⅲ直接受益于银行净息差企稳与高股息防御主题，主题健康度正常。",
-        "structure": "收盘8.78元，5日3.78%、20日-3.41%，MA20=8.65、MA60=8.31，趋势状态bearish，60日位置79.26%。",
-        "funds": "当日0.44%，近5日-0.79%，近10日-1.87%，近20日-0.94%；最近3日-0.42%，此前2日-1.38%。",
-        "reason": "交通银行近5日反弹与当日资金优于多数同组候选，20日资金拖累相对较小，前三季度营收与利润保持增长；但趋势仍偏弱，故仅形成研究首选。",
-        "risk": "交通银行20日价格仍为负且结构处于弱势威胁，不良率较年初略升、拨备覆盖率下降，反弹可能缺乏持续性。",
-        "condition": "若交通银行资金转为连续净流出、跌破主要均线或不良率继续上升，则本次研究首选失效。",
-        "theme_health": {
-          "episode_id": "银行净息差企稳与高股息防御#2026-12-23",
-          "status": "ASSESSED",
-          "health": "正常/未触发",
-          "protection_status": "持有",
-          "protection_change_vs_previous_observation": "NOT_COMPARABLE",
-          "reason": "当前未触发保护信号；仍须遵守原持仓风险计划"
-        },
-        "rank": 4,
-        "comparable": true
-      }
-    ]
-  },
   "fresh_mainline_provenance": {
-    "source_trade_date": "2026-12-23",
+    "source_trade_date": "2026-12-24",
     "run": "frozen_top5_locked_model_top1_priority",
     "old_formal_or_replay_used_as_input": false,
-    "github_actions_run_id": "51317019445",
-    "technical_rebuilt_at": "2026-12-23T19:08:17.072504+08:00",
-    "industry_handoff_sha": "4e3a665d6174ee8e03ffe0235c6b091e748fb109",
-    "frozen_company_index_sha": "2f1af434dcb29e9862287f0032adfe4c70096781",
-    "company_review_sha": "f99e5a322228a0c64ed55eba6119b6787b9eee19",
-    "company_research_admission_sha": "d2a414399e9a328e426f50ae4e16fb91738836e3"
+    "github_actions_run_id": "51571829653",
+    "technical_rebuilt_at": "2026-12-24T19:06:50.882431+08:00",
+    "industry_handoff_sha": "405febf55b12060a430cee50addc5008a482735f",
+    "frozen_company_index_sha": "a710409a5e9205443cd629df8a5044d2608eb967",
+    "company_review_sha": "8acfebea9f4e81b10d2e73403f939154ade9b2b8",
+    "company_research_admission_sha": "c5d53334b3c914f34c0e55976a323d2e46e4668b"
   }
 }
