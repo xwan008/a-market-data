@@ -105,7 +105,10 @@ class Calendars(unittest.TestCase):
         before = collect("2026-12-22T07:40:00+08:00")
         self.assertEqual(before["calendar_source_status"], {"intl_bea": "PROBE_OK"})
         self.assertEqual(before["calendar_candidates"][0]["title"], "GDP")
-        empty = collect("2026-12-25T07:40:00+08:00")
+        # At 07:40 Beijing, even the far end of the window is still December in New York.
+        morning = collect("2026-12-25T07:40:00+08:00")
+        self.assertEqual(morning["calendar_source_status"], {"intl_bea": "PROBE_OK"})
+        empty = collect("2026-12-25T19:40:00+08:00")
         self.assertEqual(empty["calendar_candidates"], [])
         self.assertEqual(empty["calendar_source_status"], {"intl_bea": "PROBE_OK", "intl_bea_2027": "PROBE_OK"})
         jan = "2027-01-01T07:40:00+08:00"  # Still December in New York.
@@ -133,6 +136,61 @@ class Calendars(unittest.TestCase):
         view = build(snap)["research_view"]
         self.assertEqual(view["calendar_status"]["intl_bea"], "PARSE_FAILED")
         self.assertEqual([r[0] for r in view["calendar"]], ["Release"])
+
+
+class CalendarRollover(unittest.TestCase):
+    at = "2026-12-25T19:40:00+08:00"
+
+    def handoff(self, jobs):
+        with patch.object(probe, "now", return_value=self.at), patch.object(probe.time, "sleep"):
+            results = [probe.run_one(*job) for job in jobs]
+        snapshot = normalize(dict(schema_version=3, started_at=self.at, finished_at=self.at,
+                                  results=results), stamp(self.at))
+        return build(snapshot)["research_view"]
+
+    def test_all_sources_local_periods(self):
+        def names(at):
+            return {n for n, _, _ in probe.schedule_jobs(stamp(at))}
+        base = {"intl_" + key for key in cal.SOURCES} | {
+            "nbs_annual_schedule", "customs_annual_schedule", "fed_meeting_calendar", "bls_2026_12"}
+        self.assertEqual(names("2026-12-24T19:40:00+08:00"), base)
+        self.assertEqual(names(self.at), base | {
+            "nbs_annual_schedule_2027", "customs_annual_schedule_2027", "fed_meeting_calendar_2027",
+            "intl_bea_2027", "intl_un_2027", "bls_2027_01"})
+        self.assertEqual(names("2026-12-25T07:40:00+08:00") - base,
+                         {"nbs_annual_schedule_2027", "customs_annual_schedule_2027", "intl_un_2027"})
+        for at in ("2026-02-25T19:40:00+08:00", "2028-02-29T19:40:00+08:00"):
+            self.assertEqual([n for n, _, _ in probe.bls_jobs(stamp(at))],
+                             [f"bls_{at[:4]}_02", f"bls_{at[:4]}_03"])
+
+    def test_bls_primary_recovery_and_stale_mirror(self):
+        def page(modified):
+            html = ("Schedule of Selected Releases for December 2026" +
+                    table(["Friday, December 25, 2026", "", "Holiday"],
+                          ["Wednesday, December 30, 2026", "10:00 AM", "Metro"]) +
+                    "Last Modified Date: " + modified)
+            return html.encode(), "text/html"
+        fresh = page("December 07, 2026")
+        stale = page("September 29, 2025")
+        def fetch(url):
+            if "/2027/" in url:
+                raise probe.HTTPError(url, 404, "private response", {}, None)
+            return fresh
+        jobs = list(probe.bls_jobs(stamp(self.at)))
+        with patch.object(probe, "get", side_effect=fetch):
+            view = self.handoff(jobs)
+        row, = view["calendar"]
+        self.assertEqual(row[0:2], ["Metro", "2026-12-30T23:00:00+08:00"])
+        self.assertTrue(row[4].startswith(probe.BLS_PRIMARY + "/"))
+        self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["primary:HTTP_404", "mirror:HTTP_404"]})
+        with patch.object(probe, "get", side_effect=[TimeoutError(), fresh]):
+            view = self.handoff(jobs[:1])
+        self.assertTrue(view["calendar"][0][4].startswith(probe.BLS_MIRROR + "/"))
+        self.assertFalse(view["calendar_errors"])
+        with patch.object(probe, "get", side_effect=[TimeoutError(), stale] * 2):
+            view = self.handoff(jobs[:1])
+        self.assertFalse(view["calendar"])
+        self.assertIn("mirror:BLS_STALE_SCHEDULE", view["calendar_errors"]["bls_2026_12"])
 
 
 class MarketSources(unittest.TestCase):

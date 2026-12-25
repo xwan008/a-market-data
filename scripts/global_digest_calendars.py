@@ -5,6 +5,7 @@ import calendar
 import datetime as dt
 import re
 from zoneinfo import ZoneInfo
+from urllib.error import HTTPError, URLError
 
 from global_digest_research_material import clean
 
@@ -26,6 +27,29 @@ SOURCES = {
 }
 BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
+
+
+CALENDAR_PREFIXES = ("intl_", "bls_", "nbs_annual_", "customs_annual_", "fed_meeting_")
+
+
+def local_dates(as_of, zone):
+    """Convert both ends of the same 168-hour window, even over DST."""
+    start = as_of.astimezone(BJ)
+    end = start + dt.timedelta(days=7)
+    return start.astimezone(ZoneInfo(zone)).date(), end.astimezone(ZoneInfo(zone)).date()
+
+
+def calendar_error(exc):
+    """Do not publish response text, URL parameters, or arbitrary parser messages."""
+    if isinstance(exc, HTTPError):
+        return f"HTTP_{exc.code}"
+    if isinstance(exc, URLError):
+        return "URL_ERROR:" + type(exc.reason).__name__
+    if isinstance(exc, ValueError):
+        code = str(exc).partition(":")[0]
+        if re.fullmatch(r"(?:BLS|BEA|NBS|CUSTOMS|FED|UN|ONS|BOJ|CALENDAR|WRONG|INVALID|UNRECOGNIZED|EXPECTED|RESPONSE)_[A-Z0-9_]{1,55}", code):
+            return code
+    return type(exc).__name__
 
 
 def flat(html):
@@ -113,7 +137,10 @@ def eurostat(raw):
         head, start = fields["DTSTART"]
         title = fields["SUMMARY"][1].replace(r"\,", ",").replace(r"\n", " ")
         if re.fullmatch(r"\d{8}", start):
-            yield event("eurostat", title, date(start, "%Y%m%d"))
+            # RFC 5545 DATE end is exclusive. Keep the inclusive local dates in the handoff.
+            end = fields.get("DTEND", ("", None))[1]
+            last = date(end, "%Y%m%d") - dt.timedelta(days=1) if end else None
+            yield event("eurostat", title, date(start, "%Y%m%d"), end=last)
         else:
             local = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S")
             tz = re.search(r'TZID="?([^";]+)', head)
@@ -139,6 +166,10 @@ def policy(key, html, today):
                 yield event(key, match[1], date(match[2], "%d %B %Y"),
                             dt.datetime.strptime(match[3].replace(" ", ""), "%I:%M%p").time())
     else:
+        # Anchor yearless dates to the page, so an old edition cannot roll forward a year.
+        updated = re.search(r"last update:\s*([A-Za-z]+ \d+, 20\d\d)", text, re.I)
+        if updated:
+            today = date(updated[1], "%B %d, %Y")
         month = day = None
         for cells in table(html):
             if len(cells) == 2 and day:
@@ -172,9 +203,13 @@ def geneva_date(label, year):
 
 def conferences(key, html, today):
     if key == "un":
-        year = re.search(r"HELD AT UNOG IN (20\d\d)", flat(html), re.I)
-        if not year or int(year[1]) != today.year:
+        sections = re.split(r"HELD AT UNOG IN\s+(20\d\d)", html, flags=re.I)
+        if len(sections) == 1:
+            raise ValueError("UN_YEAR_HEADING")
+        blocks = [section for year, section in zip(sections[1::2], sections[2::2]) if int(year) == today.year]
+        if not blocks:
             raise ValueError("WRONG_UN_CALENDAR_YEAR")
+        html = "\n".join(blocks)
     for cells in table(html):
         if key == "itu":
             for i, value in enumerate(cells):
@@ -187,6 +222,8 @@ def conferences(key, html, today):
         elif len(cells) >= 2 and re.match(r"\d", cells[1]):
             start = geneva_date(cells[1], today.year)
             end = geneva_date(cells[2], today.year) if len(cells) > 2 and cells[2] else start
+            if start.month == 12 and end.month == 1:
+                end = end.replace(year=start.year + 1)
             yield event(key, cells[0], start, end=end)
 
 
@@ -210,23 +247,48 @@ def parse(key, raw, today, *, bea_year=None, url=None):
     return rows
 
 
+def last_day(row, zone):
+    if row.get("beijing_at"):
+        return dt.datetime.fromisoformat(row["beijing_at"]).astimezone(ZoneInfo(zone)).date()
+    return dt.date.fromisoformat(row["local_end_date"])
+
+
+def collect_page(key, url, get, first, last, year):
+    raw, _ = get(url)
+    try:
+        reference = dt.date(year, 1, 1) if key == "un" else first
+        events = parse(key, raw, reference, bea_year=year, url=url)
+    except (ValueError, KeyError, OverflowError) as exc:
+        code = calendar_error(exc)
+        if code == "WRONG_UN_CALENDAR_YEAR":
+            return {"events": [], "coverage_error": "UN_YEAR_NOT_LISTED"}
+        return {"parse_error": code}
+    result = {"events": events}
+    # Annual tables can legitimately end before Dec 31. Only rolling lists
+    # need a future horizon; a release beyond the window is evidence, too.
+    if key not in ("bea", "un") and events:
+        zone = SOURCES[key][1] or "Asia/Shanghai"
+        horizon = max(last_day(row, zone) for row in events)
+        if horizon < first:
+            result["coverage_error"] = "CALENDAR_OUTDATED"
+        elif horizon.year < last.year:
+            result["coverage_error"] = "CALENDAR_NEXT_YEAR_NOT_LISTED"
+    return result
+
+
 def jobs(today, get, *, as_of=None):
-    # BEA switches its relative URLs on US time. Keep each page independent.
-    year = as_of.astimezone(ZoneInfo(NY)).year if as_of else today.year
-    pages = [("intl_" + key, key, url, year) for key, (_, _, url) in SOURCES.items()]
-    if (today + dt.timedelta(days=7)).year > year:
-        pages.append((f"intl_bea_{year+1}", "bea", BEA_NEXT, year+1))
-    for name, key, url, expected in pages:
-        def collect(key=key, url=url, expected=expected):
-            raw, _ = get(url)
-            try:
-                events = parse(key, raw, today, bea_year=expected, url=url)
-            except (ValueError, KeyError, OverflowError) as exc:
-                # Never persist page content or arbitrary exception messages.
-                code = str(exc) if str(exc) in {
-                    "UNRECOGNIZED_CALENDAR", "WRONG_UN_CALENDAR_YEAR",
-                    "UN_DATE", "INVALID_CALENDAR_EVENT", "WRONG_BEA_YEAR", "BEA_RELEASE_COLUMN"
-                } else type(exc).__name__
-                return {"parse_error": code}
-            return {"events": events}
-        yield name, collect, url
+    for key, (_, zone, url) in SOURCES.items():
+        first, last = (local_dates(as_of, zone or "Asia/Shanghai") if as_of
+                       else (today, today + dt.timedelta(days=7)))
+        years = range(first.year, last.year + 1) if key in ("bea", "un") else (first.year,)
+        for year in years:
+            name = "intl_" + key
+            page = url
+            if year != first.year:
+                name += f"_{year}"
+                if key == "bea":
+                    page = BEA_NEXT
+
+            def collect(key=key, page=page, first=first, last=last, year=year):
+                return collect_page(key, page, get, first, last, year)
+            yield name, collect, page

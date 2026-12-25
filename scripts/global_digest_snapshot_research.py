@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import math
 from pathlib import Path
+from global_digest_calendars import CALENDAR_PREFIXES, calendar_error
 from zoneinfo import ZoneInfo
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
@@ -239,7 +240,7 @@ def normalize(probe, cutoff, expected_dates=None):
                                          "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
-                      for k,v in rows.items() if k.startswith(("intl_","bls_","nbs_annual_","customs_annual_","fed_meeting_"))]
+                      for k,v in rows.items() if k.startswith(CALENDAR_PREFIXES)]
 
     # BLS published release times use Eastern local time.
     import re
@@ -253,13 +254,16 @@ def normalize(probe, cutoff, expected_dates=None):
             continue
         timed_start, dated_start = len(upcoming), len(dated_only)
         try:
+            if data.get("parse_error"):
+                raise ValueError(data["parse_error"])
+            if data.get("coverage_error"):
+                row["status"] = "COVERAGE_LIMITED"
+                row["errors"] = [data["coverage_error"]]
             if row["name"].startswith("intl_"):
-                if data.get("parse_error"):
-                    raise ValueError("CALENDAR_PARSE_FAILED")
                 for event in data["events"]:
                     dest = upcoming if event.get("beijing_at") else dated_only
                     dest.append({**event, "observed_at":row["observed_at"]})
-            elif row["name"]=="nbs_annual_schedule":
+            elif row["name"].startswith("nbs_annual_schedule"):
                 for e in data["events"]:
                     t=stamp(e["beijing_at"])
                     upcoming.append({"title":e["title"],"beijing_at":t.astimezone(BJ).isoformat(),
@@ -274,7 +278,7 @@ def normalize(probe, cutoff, expected_dates=None):
                                        "source_url":data["source_url"],"official_announcement_url":data.get("official_announcement_url"),
                                        "observed_at":row["observed_at"],"schedule_kind":data["schedule_kind"],
                                        "time_precision":"date"})
-            elif row["name"]=="fed_meeting_calendar":
+            elif row["name"].startswith("fed_meeting_calendar"):
                 for e in data["events"]:
                     d1=dt.date.fromisoformat(e["local_start_date"])
                     d2=dt.date.fromisoformat(e["local_end_date"])
@@ -283,7 +287,7 @@ def normalize(probe, cutoff, expected_dates=None):
                                        "timezone":e["timezone"],"region":"US","projection":e["projection"],
                                        "source_url":data["source_url"],"observed_at":row["observed_at"],
                                        "schedule_kind":"official_meeting_calendar","time_precision":"local_date_range"})
-            elif row["name"].startswith("bls_official_mirror_"):
+            elif row["name"].startswith("bls_"):
                 yr,mo=map(int,data["month"].split("-"))
                 month_name=calendar.month_name[mo]
                 pattern=rf"(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+{month_name}\s+(\d{{1,2}}),?\s+{yr}\s+(\d{{1,2}}:\d{{2}}\s+(?:AM|PM))\s+(.+)"
@@ -303,7 +307,9 @@ def normalize(probe, cutoff, expected_dates=None):
                                      "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,OverflowError) as exc:
             row["status"]="PARSE_FAILED"
-            schedule_errors.append({"source":row["name"],"reason":str(exc)[:100]})
+            reason = data.get("parse_error") or calendar_error(exc)
+            row["errors"] = [reason]
+            schedule_errors.append({"source":row["name"],"reason":reason})
             # Roll back only this source, even if another period shares its URL.
             del upcoming[timed_start:]
             del dated_only[dated_start:]
@@ -464,6 +470,13 @@ def main():
     snapshot=normalize(raw,cutoff,expected)
     snapshot["market_sessions"]=sessions
     # Only dates and bounded diagnostics, never titles, response bodies or prices.
+    from urllib.parse import urlsplit
+    print("BLS_CALENDARS", json.dumps({
+        r["name"]: [urlsplit(r["data"]["source_url"]).hostname, r["data"].get("last_modified"),
+                    [e["beijing_at"][:10] for e in snapshot["upcoming_schedule_candidates"]
+                     if e["source_url"] == r["data"]["source_url"]]]
+        for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] == "PROBE_OK"
+    }))
     print("DIGEST_DATES", json.dumps({
         r["name"]: r["dates"] or [e.split(":")[0] for e in r["errors"]] for r in snapshot["source_attempts"]
         if r["name"].endswith(("_hsi", "_nikkei", "_kospi", "_copper"))

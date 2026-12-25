@@ -99,8 +99,7 @@ def build(snapshot):
     out["calendar_errors"] = {
         r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
         for r in snapshot.get("calendar_sources", [])
-        if (r["name"] in ("intl_un", "intl_itu") or r["name"].startswith("intl_bea"))
-        and r["status"] != "PROBE_OK"
+        if r["status"] != "PROBE_OK"
     }
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
