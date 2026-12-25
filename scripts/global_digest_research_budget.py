@@ -119,6 +119,7 @@ def make_view(snapshot):
         "required_markets": snapshot["required_markets"],
         "calendar": [calendar_row(row) for row in snapshot["calendar_candidates"]],
         "calendar_status": snapshot["calendar_source_status"],
+        "calendar_errors": {k: list(dict.fromkeys(v)) for k, v in snapshot.get("calendar_errors", {}).items()},
         "source_status": [[x.get(k) for k in ("name", "scope", "status")]
                           for x in snapshot["discovery_sources"]],
         "material_coverage": snapshot["material_coverage"],
@@ -128,6 +129,8 @@ def make_view(snapshot):
         "undated_clues": len(snapshot["unverified_feed_clues"]),
     }
 
+    if snapshot.get("calendar_rechecks"):
+        common["calendar_rechecks"] = snapshot["calendar_rechecks"]
     discussion = snapshot.get("discussion")
     reserve = 0
     if discussion:

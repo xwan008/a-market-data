@@ -1,9 +1,10 @@
-"""Official international calendars. Dates without a published clock stay local."""
+"""Official calendars for core US macro releases and central bank decisions."""
 from __future__ import annotations
 
 import calendar
 import datetime as dt
 import re
+from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
 from global_digest_research_material import clean
@@ -14,18 +15,35 @@ UK = "Europe/London"
 SOURCES = {
     "bea": ("US", NY, "https://www.bea.gov/news/schedule/full"),
     "census_retail": ("US", NY, "https://www.census.gov/retail/release_schedule.html"),
-    "census_m3": ("US", NY, "https://www.census.gov/manufacturing/m3/release_schedule.html"),
-    "census_trade": ("US", NY, "https://www.census.gov/econ/indicators/release_schedule.html"),
-    "eurostat": ("EU", "Europe/Luxembourg", "https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=2"),
+    "ism": ("US", NY, "https://www.ismworld.org/supply-management-news-and-reports/reports/rob-report-calendar/"),
     "ecb": ("EU", "Europe/Berlin", "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"),
-    "boj": ("Japan", "Asia/Tokyo", "https://www.boj.or.jp/en/about/calendar/"),
-    "ons": ("UK", UK, "https://www.ons.gov.uk/releasecalendar?page=1&release-type=type-upcoming&limit=100"),
+    "boj": ("Japan", "Asia/Tokyo", "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"),
     "boe": ("UK", UK, "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates/"),
-    "un": ("UN", "Europe/Zurich", "https://www.ungeneva.org/en/news-media/calendar-major-meetings"),
-    "itu": ("ITU", None, "https://www.itu.int/en/events/Pages/Calendar-Events.aspx"),
 }
 BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
+ISM_SERIES = ("ISM Manufacturing PMI", "ISM Services PMI")
+CALENDAR_PREFIXES = ("intl_", "bls_", "nbs_annual_", "customs_annual_", "fed_meeting_")
+
+
+def local_dates(as_of, zone):
+    """Convert both ends of the same 168-hour window, even over DST."""
+    start = as_of.astimezone(BJ)
+    end = start + dt.timedelta(days=7)
+    return start.astimezone(ZoneInfo(zone)).date(), end.astimezone(ZoneInfo(zone)).date()
+
+
+def calendar_error(exc):
+    """Do not publish response text, URL parameters, or arbitrary parser messages."""
+    if isinstance(exc, HTTPError):
+        return f"HTTP_{exc.code}"
+    if isinstance(exc, URLError):
+        return "URL_ERROR:" + type(exc.reason).__name__
+    if isinstance(exc, ValueError):
+        code = str(exc).partition(":")[0]
+        if re.fullmatch(r"(?:BLS|BEA|NBS|CUSTOMS|FED|ISM|BOJ|CALENDAR|WRONG|INVALID|UNRECOGNIZED|EXPECTED|RESPONSE)_[A-Z0-9_]{1,55}", code):
+            return code
+    return type(exc).__name__
 
 
 def flat(html):
@@ -58,6 +76,17 @@ def event(key, title, day, clock=None, *, end=None, zone=None):
     return row
 
 
+# Match the published series, not a keyword anywhere in an unrelated release.
+BLS_CORE = re.compile(
+    r"^(?:The )?(?:(?P<jobs>Employment Situation)|(?P<cpi>Consumer Price Index|CPI)|"
+    r"(?P<ppi>Producer Price Index|PPI)|(?P<jolts>Job Openings and Labor Turnover Survey|JOLTS))\b", re.I)
+BEA_CORE = re.compile(
+    r"^(?:(?:U\.S\. )?(?:Gross Domestic Product|GDP)(?!\s+by\b|\s+and Personal Income by\b)"
+    r"|Personal Income and Outlays|PCE Price Index)\b", re.I)
+NBS_CORE = ("国民经济运行情况", "采购经理指数", "居民消费价格指数", "工业生产者价格指数",
+            "规模以上工业生产", "固定资产投资", "社会消费品零售总额", "工业经济效益", "规模以上工业企业利润")
+
+
 def bea_releases(html, expected_year, url):
     release = None
     for cells in table(html):
@@ -75,6 +104,10 @@ def bea_releases(html, expected_year, url):
             continue
         if release is None or release >= len(cells) or cells[release].casefold() == "view":
             raise ValueError("BEA_RELEASE_COLUMN")
+        if not cells[release]:
+            raise ValueError("BEA_RELEASE_COLUMN")
+        if not BEA_CORE.match(cells[release]):
+            continue
         if when[2] and int(when[2]) != expected_year:
             raise ValueError("WRONG_BEA_YEAR")
         day = date(f"{when[1]} {expected_year}", "%B %d %Y")
@@ -82,151 +115,183 @@ def bea_releases(html, expected_year, url):
         yield {**event("bea", cells[release], day, clock), "source_url": url}
 
 
-def us_releases(key, html):
-    if key == "census_retail":
-        html = re.split(r"Advance Monthly Retail Trade Report", html, flags=re.I)[-1].split("</table>")[0]
+def retail_releases(html):
+    html = re.split(r"Advance Monthly Retail Trade Report", html, flags=re.I)[-1].split("</table>")[0]
     for cells in table(html):
-        if len(cells) < 2 or not re.fullmatch(r"[A-Za-z]+ 20\d\d", cells[0]):
+        if (len(cells) >= 2 and re.fullmatch(r"[A-Za-z]+ 20\d\d", cells[0])
+                and re.fullmatch(r"[A-Za-z]+ \d+, 20\d\d", cells[1])):
+            yield event("census_retail", f"Advance retail sales — {cells[0]}",
+                        date(cells[1], "%B %d, %Y"), dt.time(8, 30))
+
+
+def annual_tables(html):
+    # Link each table to its own caption or preceding heading, never the host's current year.
+    year = None
+    for match in re.finditer(r"<(h[1-6]|table)\b[^>]*>(.*?)</\1\s*>", html, re.I | re.S):
+        tag, block = match.groups()
+        if tag.lower() != "table":
+            found = re.search(r"\b(20\d\d)\b", flat(block))
+            if found:
+                year = int(found[1])
             continue
-        if key == "census_m3":
-            for col, title, clock in [(1, "Advance durable goods", dt.time(8, 30)),
-                                      (2, "Manufacturers' shipments, inventories and orders", dt.time(10))]:
-                if col < len(cells) and re.fullmatch(r"\d+/\d+/20\d\d", cells[col]):
-                    yield event(key, f"{title} — {cells[0]}", date(cells[col], "%m/%d/%Y"), clock)
-        elif re.fullmatch(r"[A-Za-z]+ \d+, 20\d\d", cells[1]):
-            retail = key == "census_retail"
-            title = "Advance retail sales" if retail else "Advance economic indicators (trade and inventories)"
-            yield event(key, f"{title} — {cells[0]}", date(cells[1], "%B %d, %Y"),
-                        dt.time(8, 30) if retail else None)
+        caption = re.search(r"<caption\b[^>]*>(.*?)</caption\s*>", block, re.I | re.S)
+        found = re.search(r"\b(20\d\d)\b", flat(caption[1])) if caption else None
+        if found or year:
+            yield int(found[1]) if found else year, block
 
 
-def eurostat(raw):
-    text = re.sub(r"\r?\n[ \t]", "", raw)
-    for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
-        fields = {}
-        for line in block.strip().splitlines():
+def ism_releases(html):
+    releases = {}
+    for year, block in annual_tables(html):
+        if not re.search(r"Manufacturing.*?Services", flat(block), re.I):
+            continue
+        for cells in table(block):
+            # An empty cell preserves column identity. A missing cell does not.
+            if len(cells) != 3 or cells[0] not in calendar.month_name[1:]:
+                continue
+            month = MONTH[cells[0][:3].lower()]
+            # Keep the other series if one date is missing or invalid.
+            for title, cell in zip(ISM_SERIES, cells[1:3]):
+                match = re.match(r"(\w+day),?\s+([A-Za-z]+)\.?\s+(\d{1,2})\b", cell, re.I)
+                if not match or MONTH.get(match[2][:3].lower()) != month:
+                    continue
+                if not 1 <= int(match[3]) <= calendar.monthrange(year, month)[1]:
+                    continue
+                day = dt.date(year, month, int(match[3]))
+                if day.strftime("%A").lower() != match[1].lower():
+                    continue
+                slot = year, month, title
+                if releases.setdefault(slot, day) != day:
+                    releases[slot] = None  # Conflicting dates need official review.
+    for (_, _, title), day in releases.items():
+        if day:
+            yield event("ism", title, day, dt.time(10))
+
+
+def boj_meetings(html):
+    for year, block in annual_tables(html):
+        if "Date of MPM" not in flat(block):
+            continue
+        for cells in table(block):
+            # Only the first column is an MPM. The others list reports and minutes.
+            match = re.match(r"([A-Za-z]+)\.?\s+(\d{1,2})\s*\([^)]*\),\s*"
+                             r"(?:([A-Za-z]+)\.?\s+)?(\d{1,2})\s*\(", cells[0])
+            if not match:
+                continue
+            m1 = MONTH[match[1][:3].lower()]
+            m2 = MONTH[match[3][:3].lower()] if match[3] else m1
+            start = dt.date(year, m1, int(match[2]))
+            end = dt.date(year + (m2 < m1), m2, int(match[4]))
+            yield event("boj", "Bank of Japan monetary policy meeting", start, end=end)
+
+
+def ecb_meetings(html):
+    start = None
+    for label, what in re.findall(r"(\d\d/\d\d/20\d\d)\s+(.+?)(?=\d\d/\d\d/20\d\d|$)", flat(html)):
+        if not re.search(r"(?<!non-)\bmonetary policy meeting\b", what, re.I):
+            continue
+        day = date(label, "%d/%m/%Y")
+        if start and day == start + dt.timedelta(days=1):
+            yield event("ecb", "ECB monetary policy meeting", start, end=day)
+            start = None
+        else:
+            if start:
+                yield event("ecb", "ECB monetary policy meeting", start)
+            start = day
+    if start:
+        yield event("ecb", "ECB monetary policy meeting", start)
+
+
+def boe_meetings(html):
+    for year, block in re.findall(r"(20\d\d) confirmed dates(.*?)(?=20\d\d (?:confirmed|provisional) dates|$)", flat(html), re.I):
+        for day in re.findall(r"\b\w+day\s+(\d{1,2} [A-Za-z]+)\s+(?=\w+ MPC)", block, re.I):
+            yield event("boe", "Bank of England MPC decision", date(f"{day} {year}", "%d %B %Y"))
+
+
+def ical_events(raw):
+    # Yield only closed events. A valid prefix must not mask a broken tail.
+    text = re.sub(r"\r?\n[ \t]", "", raw).strip()
+    if not text.startswith("BEGIN:VCALENDAR"):
+        raise ValueError("BLS_ICAL_FORMAT")
+    fields = None
+    for line in text.splitlines():
+        if line == "BEGIN:VEVENT":
+            if fields is not None:
+                raise ValueError("BLS_ICAL_INCOMPLETE")
+            fields = {}
+        elif line == "END:VEVENT":
+            if fields is None:
+                raise ValueError("BLS_ICAL_INCOMPLETE")
+            if fields.get("STATUS", ("", ""))[1] != "CANCELLED":
+                yield fields
+            fields = None
+        elif fields is not None:
             head, sep, value = line.partition(":")
             if sep:
                 fields[head.split(";")[0]] = (head, value)
-        if fields.get("STATUS", ("", ""))[1] == "CANCELLED":
-            continue
-        head, start = fields["DTSTART"]
-        title = fields["SUMMARY"][1].replace(r"\,", ",").replace(r"\n", " ")
-        if re.fullmatch(r"\d{8}", start):
-            yield event("eurostat", title, date(start, "%Y%m%d"))
-        else:
-            local = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S")
-            tz = re.search(r'TZID="?([^";]+)', head)
-            zone = "UTC" if start.endswith("Z") else tz[1] if tz else None
-            yield event("eurostat", title, local.date(), local.time(), zone=zone)
+    if fields is not None or not text.endswith("END:VCALENDAR"):
+        raise ValueError("BLS_ICAL_INCOMPLETE")
 
 
-def policy(key, html, today):
-    text = flat(html)
-    if key == "ecb":
-        for day, what in re.findall(r"(\d\d/\d\d/20\d\d)\s+(.+?)(?=\d\d/\d\d/20\d\d|$)", text):
-            if re.search(r"(?<!non-)monetary policy meeting", what, re.I):
-                title = "ECB monetary policy meeting" + (" and press conference" if "press conference" in what else "")
-                yield event(key, title, date(day, "%d/%m/%Y"))
-    elif key == "boe":
-        for year, block in re.findall(r"(20\d\d) confirmed dates(.*?)(?=20\d\d (?:confirmed|provisional) dates|$)", text, re.I):
-            for day in re.findall(r"\b\w+day\s+(\d{1,2} [A-Za-z]+)\s+(?=\w+ MPC)", block, re.I):
-                yield event(key, "Bank of England MPC decision and minutes", date(f"{day} {year}", "%d %B %Y"))
-    elif key == "ons":
-        for li in re.findall(r"<li\b[^>]*>(.*?)</li\s*>", html, re.S | re.I):
-            match = re.search(r"(.+?)\s+Release date:\s*(\d+ \w+ 20\d\d)\s+(\d+:\d\d\s*[ap]m)\s*\|?\s*Confirmed", flat(li), re.I)
-            if match and not re.search(r"\b(time ?series|dataset)\b", match[1], re.I):
-                yield event(key, match[1], date(match[2], "%d %B %Y"),
-                            dt.datetime.strptime(match[3].replace(" ", ""), "%I:%M%p").time())
-    else:
-        month = day = None
-        for cells in table(html):
-            if len(cells) == 2 and day:
-                cells.insert(0, "")
-            if len(cells) != 3:
-                continue
-            label, clock, title = cells
-            if label:
-                m = re.fullmatch(r"(?:([A-Za-z]+)\.?\s*)?(\d{1,2})(?:,? (20\d\d))?", label)
-                if not m:
-                    day = None
-                    continue
-                month = MONTH.get(m[1][:3].lower()) if m[1] else month
-                if not month:
-                    continue
-                # BOJ's rolling release table uses month/day without a year.
-                year = int(m[3]) if m[3] else today.year + (month < today.month - 6) - (month > today.month + 6)
-                day = dt.date(year, month, int(m[2]))
-            if day and title:
-                exact = dt.time(*map(int, clock.split(":"))) if re.fullmatch(r"\d{1,2}:\d\d", clock) else None
-                yield event(key, title, day, exact)
-
-
-def geneva_date(label, year):
-    # The annual table mixes "26-June", "28 Sept." and "9 November".
-    parsed = re.fullmatch(r"(\d{1,2})-?([A-Za-z]{3,})\.*", label.replace(" ", ""))
-    if not parsed:
-        raise ValueError("UN_DATE")
-    return dt.date(year, MONTH[parsed[2][:3].lower()], int(parsed[1]))
-
-
-def conferences(key, html, today):
-    if key == "un":
-        year = re.search(r"HELD AT UNOG IN (20\d\d)", flat(html), re.I)
-        if not year or int(year[1]) != today.year:
-            raise ValueError("WRONG_UN_CALENDAR_YEAR")
-    for cells in table(html):
-        if key == "itu":
-            for i, value in enumerate(cells):
-                if re.fullmatch(r"20\d\d-\d\d-\d\d", value) and len(cells) >= i + 7:
-                    start, end, sector, group, title, place, state = cells[i:i+7]
-                    if state.lower() == "confirmed":
-                        yield event(key, " / ".join(x for x in (sector, group, title) if x),
-                                    dt.date.fromisoformat(start), end=dt.date.fromisoformat(end))
-                    break
-        elif len(cells) >= 2 and re.match(r"\d", cells[1]):
-            start = geneva_date(cells[1], today.year)
-            end = geneva_date(cells[2], today.year) if len(cells) > 2 and cells[2] else start
-            yield event(key, cells[0], start, end=end)
+PARSERS = {"census_retail": retail_releases, "ism": ism_releases, "boj": boj_meetings,
+           "ecb": ecb_meetings, "boe": boe_meetings}
 
 
 def parse(key, raw, today, *, bea_year=None, url=None):
     html = raw.decode("utf-8-sig", errors="replace")
-    if key == "bea":
-        events = bea_releases(html, bea_year or today.year, url or SOURCES[key][2])
-    elif key == "eurostat":
-        events = eurostat(html)
-    elif key in ("ecb", "boe", "boj", "ons"):
-        events = policy(key, html, today)
-    elif key in ("un", "itu"):
-        events = conferences(key, html, today)
-    else:
-        events = us_releases(key, html)
+    events = (bea_releases(html, bea_year or today.year, url or SOURCES[key][2])
+              if key == "bea" else PARSERS[key](html))
     rows = list(events)
     if not rows:
         raise ValueError("UNRECOGNIZED_CALENDAR")
-    if key == "itu":
-        rows = [r for r in rows if "rapporteur group meeting" not in r["title"].lower()]
     return rows
 
 
+def last_day(row, zone):
+    if row.get("beijing_at"):
+        return dt.datetime.fromisoformat(row["beijing_at"]).astimezone(ZoneInfo(zone)).date()
+    return dt.date.fromisoformat(row["local_end_date"])
+
+
+def collect_page(key, url, get, first, last, year):
+    raw, _ = get(url)
+    try:
+        events = parse(key, raw, first, bea_year=year, url=url)
+    except (ValueError, KeyError, OverflowError) as exc:
+        return {"parse_error": calendar_error(exc)}
+    result = {"events": events}
+    if key == "ism":
+        # A seven-day window touches at most two months. A later month says
+        # nothing about a missing pair, and an intact pair may be in the past.
+        listed = {(last_day(row, NY).strftime("%Y_%m"), row["title"]) for row in events}
+        missing = [month for month in sorted({first.strftime("%Y_%m"), last.strftime("%Y_%m")})
+                   if any((month, title) not in listed for title in ISM_SERIES)]
+        if missing:
+            result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(missing)
+    elif key != "bea":
+        zone = SOURCES[key][1]
+        horizon = max(last_day(row, zone) for row in events)
+        if horizon < first:
+            result["coverage_error"] = "CALENDAR_OUTDATED"
+        elif horizon.year < last.year:
+            result["coverage_error"] = "CALENDAR_NEXT_YEAR_NOT_LISTED"
+        elif horizon < last and horizon.month != last.month:
+            result["coverage_error"] = "CALENDAR_NEXT_MONTH_NOT_LISTED"
+    return result
+
+
 def jobs(today, get, *, as_of=None):
-    # BEA switches its relative URLs on US time. Keep each page independent.
-    year = as_of.astimezone(ZoneInfo(NY)).year if as_of else today.year
-    pages = [("intl_" + key, key, url, year) for key, (_, _, url) in SOURCES.items()]
-    if (today + dt.timedelta(days=7)).year > year:
-        pages.append((f"intl_bea_{year+1}", "bea", BEA_NEXT, year+1))
-    for name, key, url, expected in pages:
-        def collect(key=key, url=url, expected=expected):
-            raw, _ = get(url)
-            try:
-                events = parse(key, raw, today, bea_year=expected, url=url)
-            except (ValueError, KeyError, OverflowError) as exc:
-                # Never persist page content or arbitrary exception messages.
-                code = str(exc) if str(exc) in {
-                    "UNRECOGNIZED_CALENDAR", "WRONG_UN_CALENDAR_YEAR",
-                    "UN_DATE", "INVALID_CALENDAR_EVENT", "WRONG_BEA_YEAR", "BEA_RELEASE_COLUMN"
-                } else type(exc).__name__
-                return {"parse_error": code}
-            return {"events": events}
-        yield name, collect, url
+    for key, (_, zone, url) in SOURCES.items():
+        first, last = (local_dates(as_of, zone) if as_of
+                       else (today, today + dt.timedelta(days=7)))
+        years = range(first.year, last.year + 1) if key == "bea" else (first.year,)
+        for year in years:
+            name = "intl_" + key
+            page = url
+            if year != first.year:
+                name += f"_{year}"
+                page = BEA_NEXT
+
+            def collect(key=key, page=page, first=first, last=last, year=year):
+                return collect_page(key, page, get, first, last, year)
+            yield name, collect, page

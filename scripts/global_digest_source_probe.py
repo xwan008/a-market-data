@@ -1,14 +1,19 @@
 """Collect the current global digest data from configured sources."""
 from __future__ import annotations
 import argparse
+import calendar
 import concurrent.futures
 import datetime as dt
 import hashlib
 import json
 import math
 import re
+from functools import partial
 from html.parser import HTMLParser
-from global_digest_calendars import jobs as calendar_jobs, table
+from itertools import combinations, count
+from threading import Lock
+from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
+                                     jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
@@ -18,6 +23,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 NBS = "https://www.stats.gov.cn/sj/fbrc/bnxxfb/"
+NBS_INDEX = "https://www.stats.gov.cn/xxgk/sjfb/fbrcb/"
 HN_RSS = "https://news.ycombinator.com/rss"
 LIMIT = 4 * 1024 * 1024
 UTC = dt.timezone.utc
@@ -27,8 +33,6 @@ def now():
 
 def get(url, referer=None):
     headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
-    if urlsplit(url).hostname in {"www.ungeneva.org", "www.itu.int"}:
-        headers["Accept-Language"] = "en"
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
@@ -44,23 +48,31 @@ def run_one(name, fn, source):
     started = now()
     t = time.monotonic()
     errors = []
+    calendar_job = name.startswith(CALENDAR_PREFIXES)
     for attempt in range(1, 3):
+        if attempt > 1:
+            time.sleep(1)
         try:
             data = fn()
-            if name in ("intl_un", "intl_itu") and data.get("parse_error") and attempt == 1:
-                errors.append(data["parse_error"])
-                time.sleep(1)
-                continue
-            return {"name": name, "source": source, "status": "PROBE_OK",
-                    "attempts": attempt, "prior_errors": errors, "started_at": started,
-                    "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
         except Exception as exc:
-            # Keep diagnostics bounded; do not store full HTTP response bodies.
-            errors.append(error_label(exc))
-            if attempt == 1:
-                time.sleep(1)
-    return {"name": name, "source": source, "status": "PROBE_FAILED", "attempts": 2,
-            "errors": errors, "started_at": started, "finished_at": now(),
+            code = calendar_error(exc) if calendar_job else error_label(exc)
+            errors.append(code)
+            parse_failed = calendar_job and isinstance(exc, (ValueError, KeyError, OverflowError))
+        else:
+            if calendar_job and data.get("probe_errors"):
+                errors.extend(data["probe_errors"])
+                parse_failed = False
+            elif calendar_job and data.get("parse_error"):
+                errors.append(data["parse_error"])
+                parse_failed = True
+            else:
+                return {"name": name, "source": source, "status": "PROBE_OK",
+                        "attempts": attempt, "prior_errors": errors, "started_at": started,
+                        "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
+    if parse_failed:
+        errors = list(dict.fromkeys(errors))
+    return {"name": name, "source": source, "status": "PARSE_FAILED" if parse_failed else "PROBE_FAILED",
+            "attempts": 2, "errors": errors, "started_at": started, "finished_at": now(),
             "elapsed_s": round(time.monotonic()-t, 3)}
 
 # Configured market instruments.
@@ -88,6 +100,8 @@ ASIA_INDEX = {"hsi": ("HSI", ("恒生指数",)),
               "kospi": ("KS11", ("韩国KOSPI", "韩国综合指数", "韩国KOSPI指数", "韩国综合"))}
 EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 HOT_AGG = "https://top.goodssoft.com/"
+BLS_PRIMARY = "https://www.bls.gov"
+BLS_ICAL = BLS_PRIMARY + "/schedule/news_release/bls.ics"
 BLS_MIRROR = "https://blsmon1.bls.gov"
 
 def error_label(exc):
@@ -351,26 +365,201 @@ def hot_aggregate():
     raw,_=get(HOT_AGG)
     return parse_aggregate(raw)
 
-def bls_month(base,year,month):
-    url=f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
-    raw,kind=get(url)
-    if kind!="text/html":
+
+def period_jobs(periods, collect):
+    """Share the same page (including failures) across periods, once per retry round."""
+    pages = {}
+    lock = Lock()
+
+    def fetch(attempt, url):
+        request = concurrent.futures.Future()
+        with lock:
+            shared = pages.setdefault((attempt, url), request)
+        if shared is request:
+            try:
+                request.set_result(get(url))
+            except Exception as exc:
+                request.set_exception(exc)
+        return shared.result()
+
+    for period in periods:
+        def run(period=period, attempts=count()):
+            return collect(period, partial(fetch, next(attempts)))
+        yield period, run
+
+
+def bls_url(year, month, base=BLS_PRIMARY):
+    return f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
+
+
+def bls_event(when, title, url):
+    return {"title": title, "beijing_at": when.astimezone(BJ).isoformat(), "region": "US",
+            "source_url": url, "schedule_kind": "published_release_calendar"}
+
+
+def bls_month(base, year, month, today):
+    url = bls_url(year, month, base)
+    raw, kind = get(url)
+    if kind != "text/html":
         raise ValueError("EXPECTED_HTML")
-    txt=raw.decode("utf-8",errors="replace")
-    # Discovery only: capture month and dated release list, not just a 200.
-    import html
-    clean=html.unescape(re.sub(r"<[^>]+>"," ",txt))
-    clean=" ".join(clean.split())
-    month_name=dt.date(year,month,1).strftime("%B")
-    if not re.search(r"Schedule of Selected Releases",clean,re.I) or f"{month_name} {year}" not in clean:
+    html = raw.decode("utf-8", errors="replace")
+    text = flat(html)
+    label = f"{calendar.month_name[month]} {year}"
+    if not re.search(r"Schedule of Selected Releases", text, re.I) or label not in text:
         raise ValueError("BLS_MONTH_IDENTITY")
-    patt=rf"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+{month_name}\s+\d{{1,2}},?\s+{year}\s+\d{{1,2}}:\d{{2}}\s+(?:AM|PM)"
-    matches=list(re.finditer(patt,clean,re.I))
-    if not matches:
-        raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
-    return {"source_url":url,"month":f"{year}-{month:02d}","dated_rows":len(matches),
-            "sample":[clean[m.start():min(m.end()+180,matches[i+1].start() if i+1<len(matches) else len(clean))] for i,m in enumerate(matches)],
-            "timezone":"America/New_York"}
+    modified = re.search(r"Last Modified Date:\s*([A-Za-z]+ \d{1,2}, 20\d\d)", text, re.I)
+    updated = dt.datetime.strptime(modified[1], "%B %d, %Y").date() if modified else None
+    # A mirror can still serve last year's preliminary schedule with a valid heading.
+    if base == BLS_MIRROR and not updated:
+        raise ValueError("BLS_MIRROR_UNDATED")
+    if updated and (updated > today or (base == BLS_MIRROR and (today - updated).days > 90)):
+        raise ValueError("BLS_STALE_SCHEDULE")
+    rows = []
+    result = {"source_url": url, "events": rows, "last_modified": updated.isoformat() if updated else None}
+    recognized = False
+    # The row parser alone cannot see a truncated final row or a missing table end.
+    markup = html.lower()
+    if (markup.rfind("</table") < markup.rfind("<tr") or
+            len(re.findall(r"<tr\b", html, re.I)) != len(re.findall(r"</tr\s*>", html, re.I))):
+        result["coverage_error"] = "BLS_TABLE_INCOMPLETE"
+    for cells in table(html):
+        series = BLS_CORE.match(cells[-1])
+        if series:
+            recognized = True
+        if not re.match(r"^\w+day,?\s", cells[0], re.I):
+            if series:
+                result["coverage_error"] = "BLS_ROW_UNPARSED"
+            continue
+        if len(cells) != 3 or not cells[2]:
+            result["coverage_error"] = "BLS_ROW_UNPARSED"
+            continue
+        day, clock, title = cells
+        if not clock and not series:  # Federal holiday.
+            continue
+        try:
+            when = dt.datetime.strptime(day.replace(",", "") + " " + clock, "%A %B %d %Y %I:%M %p")
+        except ValueError:
+            result["coverage_error"] = "BLS_ROW_UNPARSED"
+            continue
+        if (when.year, when.month) != (year, month):
+            raise ValueError("BLS_MONTH_IDENTITY")
+        recognized = True
+        if not series:
+            continue
+        if not day.lower().startswith(when.strftime("%A").lower()):
+            result["coverage_error"] = "BLS_WEEKDAY_MISMATCH"
+            continue
+        rows.append(bls_event(when.replace(tzinfo=ZoneInfo(NY)), title, url))
+    if not recognized:
+        raise ValueError(result.get("coverage_error", "BLS_NO_DATED_RELEASE_ROWS"))
+    return result
+
+
+def bls_start(fields):
+    head, start = fields["DTSTART"]
+    tzid = re.search(r'TZID="?([^";]+)', head)
+    if start.endswith("Z"):
+        zone = UTC
+    elif not tzid or tzid[1] in (NY, "Eastern Standard Time", "US/Eastern"):
+        zone = ZoneInfo(NY)
+    else:
+        raise ValueError("BLS_UNKNOWN_TIMEZONE")
+    instant = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=zone)
+    return instant.astimezone(ZoneInfo(NY))
+
+
+def bls_ical(year, month, through, fetch):
+    raw, _ = fetch(BLS_ICAL)
+    rows = []
+    result = {"source_url": BLS_ICAL, "events": rows}
+    latest = dt.date.min
+    recognized = False
+    try:
+        for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
+            title = fields.get("SUMMARY", ("", ""))[1].replace(r"\,", ",").strip()
+            start = fields.get("DTSTART", ("", ""))[1]
+            if re.fullmatch(r"\d{8}", start):
+                series = BLS_CORE.match(title)
+                if series and start.startswith(f"{year}{month:02d}"):
+                    recognized = True
+                    result["coverage_error"] = "BLS_TIME_MISSING"
+                continue
+            try:
+                local = bls_start(fields)
+            except (KeyError, ValueError, OverflowError) as exc:
+                result["coverage_error"] = calendar_error(exc)
+                continue
+            latest = max(latest, local.date())
+            if (local.year, local.month) != (year, month):
+                continue
+            if not title:
+                result["coverage_error"] = "BLS_TITLE_EMPTY"
+                continue
+            recognized = True
+            if BLS_CORE.match(title):
+                rows.append(bls_event(local, title, BLS_ICAL))
+    except ValueError as exc:
+        result["coverage_error"] = calendar_error(exc)
+    if not recognized:
+        raise ValueError(result.get("coverage_error", "BLS_ICAL_MONTH_NOT_LISTED"))
+    # Unlike the official month table, a rolling feed can end mid-window.
+    if latest < through or not rows:
+        result.setdefault("coverage_error", "BLS_ICAL_INCOMPLETE")
+    return result
+
+
+def bls_conflicts(events):
+    # A delayed release and the next issue can share a publication month.
+    # Only explicit, different reference months disambiguate their times.
+    issues = {}
+    for key, row in events.items():
+        month = re.search(r"\b([A-Za-z]+) (20\d{2})\b", row["title"])
+        issues[key] = (month[1][:3].lower(), month[2]) if month else None
+    conflicts = set()
+    for a, b in combinations(issues, 2):
+        if a[0] == b[0] and (not issues[a] or not issues[b] or issues[a] == issues[b]):
+            conflicts.update((a, b))
+    return conflicts
+
+
+def bls_calendar(period, first, last, fetch):
+    year, month = period
+    through = min(last, dt.date(year, month, calendar.monthrange(year, month)[1]))
+    errors = []
+    incomplete = None
+    known = {}
+    for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, first)),
+                        ("ical", lambda: bls_ical(year, month, through, fetch)),
+                        ("mirror", lambda: bls_month(BLS_MIRROR, year, month, first))):
+        try:
+            data = load()
+        except Exception as exc:
+            errors.append(f"{label}:{calendar_error(exc)}")
+            continue
+        # Check the four series on the month before filtering to seven days.
+        # Absence is a reason to recheck, never evidence of a release date.
+        listed = {(BLS_CORE.match(r["title"]).lastgroup, r["beijing_at"]): r for r in data["events"]}
+        if {series for series, _ in listed} != BLS_CORE.groupindex.keys():
+            data.setdefault("coverage_error", "BLS_SERIES_INCOMPLETE")
+        if not data.get("coverage_error") and known.keys() <= listed.keys() and not bls_conflicts(listed):
+            return {**data, "events": list(listed.values())}
+        if incomplete is None:
+            incomplete = data
+        for key, row in listed.items():
+            known.setdefault(key, row)
+    if incomplete is None:
+        return {"probe_errors": errors}
+    conflicts = bls_conflicts(known)
+    if conflicts:
+        incomplete["coverage_error"] = "BLS_TIME_CONFLICT"
+    return {**incomplete, "events": [row for key, row in known.items() if key not in conflicts]}
+
+
+def bls_jobs(as_of):
+    first, last = local_dates(as_of, NY)
+    periods = sorted({(d.year, d.month) for d in (first, last)})
+    for (year, month), job in period_jobs(periods, lambda p, fetch: bls_calendar(p, first, last, fetch)):
+        yield f"bls_{year}_{month:02d}", job, bls_url(year, month)
 
 
 def parse_nbs_calendar(raw,year):
@@ -409,6 +598,8 @@ def parse_nbs_calendar(raw,year):
         if len(by_id)<10:
             continue
         for (_,title),rr in by_id.items():
+            if not title.startswith(NBS_CORE):
+                continue
             for m in range(1,13):
                 cell=" ".join(dict.fromkeys(row[m-1] for row in rr))
                 days=re.findall(r"(\d{1,2})/([一二三四五六日天])",cell)
@@ -425,7 +616,7 @@ def parse_nbs_calendar(raw,year):
                     if year==2026 and m==3 and days==[("4","三"),("31","二")] and times==[("9","30")]:
                         times=times*len(days)
                 if len(days)!=len(times):
-                    raise ValueError(f"NBS_DAY_TIME_PAIR_MISMATCH:{title[:30]}:{m}:{cell[:70]}")
+                    raise ValueError("NBS_DAY_TIME_PAIR_MISMATCH")
                 for (d,wd),(h,minute) in zip(days,times):
                     value=dt.datetime(year,m,int(d),int(h),int(minute),tzinfo=ZoneInfo("Asia/Shanghai"))
                     if "一二三四五六日"[value.weekday()]!=wd.replace("天","日"):
@@ -441,11 +632,46 @@ def parse_nbs_calendar(raw,year):
     return {"year":year,"events":events,"count":len(events),"schedule_kind":"published_preliminary_plan",
             "adjustments_verified":False,"source_url":NBS}
 
-def nbs_annual():
-    raw,kind=get(NBS)
-    if kind!="text/html":
-        raise ValueError("EXPECTED_HTML")
-    return parse_nbs_calendar(raw,dt.datetime.now(ZoneInfo("Asia/Shanghai")).year)
+def nbs_annual(year, fetch):
+    # The current page may already have moved forward, or not yet switched.
+    try:
+        raw, kind = fetch(NBS)
+        if kind != "text/html":
+            raise ValueError("EXPECTED_HTML")
+        return parse_nbs_calendar(raw, year)
+    except Exception as exc:
+        primary = calendar_error(exc)
+    try:
+        index, _ = fetch(NBS_INDEX)
+    except Exception as exc:
+        return {"probe_errors": ["current:" + primary, "index:" + calendar_error(exc)]}
+    links = re.findall(r"""<a\b[^>]*?\shref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""",
+                       index.decode("utf-8", errors="replace"), re.I | re.S)
+    years = {}
+    for href, title in links:
+        match = re.fullmatch(r"(20\d\d)年国家统计局主要统计信息发布日程表", "".join(flat(title).split()))
+        url = urljoin(NBS_INDEX, href)
+        if match and urlsplit(url).hostname == "www.stats.gov.cn" and urlsplit(url).scheme == "https":
+            years[int(match[1])] = url
+    if year not in years:
+        if years and primary == "NBS_YEAR_IDENTITY":
+            return {"events": [], "coverage_error": "NBS_YEAR_NOT_LISTED"}
+        if not years:
+            raise ValueError("NBS_INDEX_UNRECOGNIZED")
+        return {"probe_errors": [primary, "NBS_YEAR_NOT_LISTED"]}
+    url = years[year]
+    try:
+        raw, _ = fetch(url)
+        return {**parse_nbs_calendar(raw, year), "source_url": url}
+    except Exception as exc:
+        return {"probe_errors": ["current:" + primary, "archive:" + calendar_error(exc)]}
+
+
+def annual_jobs(name, first, last, collect, url):
+    for year, job in period_jobs(range(first.year, last.year + 1), collect):
+        key = name if year == first.year else f"{name}_{year}"
+        yield key, job, url
+
 
 def parse_rss_candidates(raw,url):
     from global_digest_research_material import material, related_news, rss_title
@@ -612,17 +838,19 @@ def customs_events(tables, year):
             if month in months:
                 raise ValueError("CUSTOMS_DUPLICATE_MONTH")
             months.add(month)
-            for title, value in zip(CUSTOMS_HEADER[1:], values[1:], strict=True):
-                value = "".join(str(value).split())
-                if value in ("nan", "–", "-", "—", ""):
-                    continue
-                d = re.fullmatch(r"(\d{1,2})日星期([一二三四五六日天])", value)
-                if not d:
-                    raise ValueError("CUSTOMS_CELL_UNPARSED")
-                date = dt.date(year, month, int(d[1]))
-                if "一二三四五六日"[date.weekday()] != d[2].replace("天", "日"):
-                    raise ValueError("CUSTOMS_WEEKDAY_MISMATCH")
-                events.append({"title":"中国海关统计"+title, "beijing_date":date.isoformat(), "time_precision":"date"})
+            # Only the first publication carries the new trade figures.
+            if len(values) != len(CUSTOMS_HEADER):
+                raise ValueError("CUSTOMS_DOC_COLUMNS")
+            value = "".join(str(values[1]).split())
+            if value in ("nan", "–", "-", "—", ""):
+                continue
+            d = re.fullmatch(r"(\d{1,2})日星期([一二三四五六日天])", value)
+            if not d:
+                raise ValueError("CUSTOMS_CELL_UNPARSED")
+            date = dt.date(year, month, int(d[1]))
+            if "一二三四五六日"[date.weekday()] != d[2].replace("天", "日"):
+                raise ValueError("CUSTOMS_WEEKDAY_MISMATCH")
+            events.append({"title":"中国海关统计快讯", "beijing_date":date.isoformat(), "time_precision":"date"})
         if months == set(range(1, 13)) and events:
             matching.append(events)
     if len(matching) != 1:
@@ -653,22 +881,25 @@ def customs_calendar(year):
     return result
 
 
-def fed_calendar():
-    import html,calendar
-    year=dt.datetime.now(ZoneInfo("America/New_York")).year
-    raw,kind=get(FED_CAL)
+def fed_calendar(year, fetch):
+    import html
+    raw,kind=fetch(FED_CAL)
     if kind!="text/html": raise ValueError("FED_EXPECTED_HTML")
     txt=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())
     section=re.search(rf"\b{year} FOMC Meetings\b(.*?)(?:\b\d{{4}} FOMC Meetings\b|$)",txt)
-    if not section: raise ValueError("FED_YEAR_SECTION_MISSING")
-    names="|".join(calendar.month_name[1:])
+    if not section:
+        if re.search(r"\b20\d\d FOMC Meetings\b", txt):
+            return {"events": [], "coverage_error": "FED_YEAR_NOT_LISTED"}
+        raise ValueError("FED_YEAR_SECTION_MISSING")
+    months = {name: i for names in (calendar.month_name, calendar.month_abbr) for i, name in enumerate(names) if i}
+    names = "|".join(months)
     pattern=rf"\b({names})(?:/({names}))?\s+(\d{{1,2}})-(\d{{1,2}})(\*)?(?=\s|$)"
     events=[]
     for m in re.finditer(pattern,section.group(1)):
         first,second,d1,d2,projection=m.groups()
-        mm=list(calendar.month_name).index(first)
-        mm2=list(calendar.month_name).index(second) if second else mm
-        start=dt.date(year,mm,int(d1));end=dt.date(year,mm2,int(d2))
+        mm = months[first]
+        mm2 = months[second] if second else mm
+        start=dt.date(year,mm,int(d1));end=dt.date(year + (mm2 < mm),mm2,int(d2))
         if (end-start).days not in (0,1,2): raise ValueError("FED_RANGE_INVALID")
         events.append({"title":"FOMC meeting","local_start_date":start.isoformat(),"local_end_date":end.isoformat(),
                        "timezone":"America/New_York","projection":bool(projection),"time_precision":"local_date_range"})
@@ -884,6 +1115,15 @@ def self_test():
 
 
 
+def schedule_jobs(as_of):
+    first, last = local_dates(as_of, "Asia/Shanghai")
+    yield from annual_jobs("nbs_annual_schedule", first, last, nbs_annual, NBS)
+    yield from customs_jobs(first)
+    yield from annual_jobs("fed_meeting_calendar", *local_dates(as_of, NY), fed_calendar, FED_CAL)
+    yield from calendar_jobs(first, get, as_of=as_of)
+    yield from bls_jobs(as_of)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test", action="store_true")
@@ -893,26 +1133,17 @@ def main():
         self_test()
         return
     started = now()
-    jobs = [("nbs_annual_schedule",nbs_annual,NBS),
-            *customs_jobs(dt.datetime.fromisoformat(started).astimezone(ZoneInfo("Asia/Shanghai")).date()),
-            ("fed_meeting_calendar",fed_calendar,FED_CAL),
+    jobs = [*schedule_jobs(dt.datetime.fromisoformat(started)),
             ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
             ("fed_press_rss",fed_press,FED_PRESS_FEED),
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe(HN_RSS),HN_RSS)]
-    as_of = dt.datetime.fromisoformat(started)
-    jobs.extend(calendar_jobs(as_of.astimezone(ZoneInfo("Asia/Shanghai")).date(), get, as_of=as_of))
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
              ("hot_aggregate",hot_aggregate,HOT_AGG)]
-    day=dt.datetime.now(ZoneInfo("America/New_York")).date()
-    months={(day.year,day.month),((day+dt.timedelta(days=7)).year,(day+dt.timedelta(days=7)).month)}
-    for yr,mo in sorted(months):
-        for label,base in (("official_mirror",BLS_MIRROR),):
-            jobs.append((f"bls_{label}_{yr}_{mo:02d}",lambda base=base,yr=yr,mo=mo:bls_month(base,yr,mo),base))
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
     jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
