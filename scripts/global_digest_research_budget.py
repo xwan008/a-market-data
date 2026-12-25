@@ -129,6 +129,8 @@ def make_view(snapshot):
         "undated_clues": len(snapshot["unverified_feed_clues"]),
     }
 
+    if snapshot.get("calendar_rechecks"):
+        common["calendar_rechecks"] = snapshot["calendar_rechecks"]
     discussion = snapshot.get("discussion")
     reserve = 0
     if discussion:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS
@@ -96,6 +97,13 @@ def build(snapshot):
             "discovery_sources":snapshot.get("discovery_source_status",[]),
             "source_selection":{"huxiu_rss":huxiu_selection}}
     counts=Counter(x["research_material"]["kind"] for x in published)
+    # Supply fixed official month URLs only for unverified periods. Never take
+    # a follow-up URL from a remote response or exception.
+    out["calendar_rechecks"] = {
+        name: f"https://www.bls.gov/schedule/{month[1]}/{month[2]}_sched_list.htm"
+        for name, status in out["calendar_source_status"].items()
+        if status != "PROBE_OK" and (month := re.fullmatch(r"bls_(20\d{2})_(0[1-9]|1[0-2])", name))
+    }
     out["calendar_errors"] = {
         r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
         for r in snapshot.get("calendar_sources", [])
@@ -127,6 +135,7 @@ def main():
     snapshot=json.loads(a.snapshot.read_text(encoding="utf-8"))
     out=build(snapshot)
     print("CALENDAR_ERRORS", json.dumps(out["calendar_errors"]))
+    print("CALENDAR_RECHECKS", json.dumps(sorted(out["calendar_rechecks"])))
     print("RSS_REJECTED", json.dumps({r["name"]:r["rejected_titles"]
                                       for r in out["discovery_sources"] if r.get("rejected_titles")}))
     if a.discussions:

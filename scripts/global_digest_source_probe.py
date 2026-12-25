@@ -49,32 +49,29 @@ def run_one(name, fn, source):
     errors = []
     calendar_job = name.startswith(CALENDAR_PREFIXES)
     for attempt in range(1, 3):
+        if attempt > 1:
+            time.sleep(1)
         try:
             data = fn()
+        except Exception as exc:
+            code = calendar_error(exc) if calendar_job else error_label(exc)
+            errors.append(code)
+            parse_failed = calendar_job and isinstance(exc, (ValueError, KeyError, OverflowError))
+        else:
             if calendar_job and data.get("probe_errors"):
                 errors.extend(data["probe_errors"])
-                if attempt == 1:
-                    time.sleep(1)
-                continue
-            if calendar_job and data.get("parse_error") and attempt == 1:
+                parse_failed = False
+            elif calendar_job and data.get("parse_error"):
                 errors.append(data["parse_error"])
-                time.sleep(1)
-                continue
-            return {"name": name, "source": source, "status": "PROBE_OK",
-                    "attempts": attempt, "prior_errors": errors, "started_at": started,
-                    "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
-        except Exception as exc:
-            # Keep diagnostics bounded; do not store full HTTP response bodies.
-            code = calendar_error(exc) if calendar_job else error_label(exc)
-            if calendar_job and attempt == 2 and isinstance(exc, (ValueError, KeyError, OverflowError)):
-                return {"name": name, "source": source, "status": "PARSE_FAILED", "attempts": attempt,
-                        "errors": [*errors, code], "started_at": started, "finished_at": now(),
-                        "elapsed_s": round(time.monotonic()-t, 3)}
-            errors.append(code)
-            if attempt == 1:
-                time.sleep(1)
-    return {"name": name, "source": source, "status": "PROBE_FAILED", "attempts": 2,
-            "errors": errors, "started_at": started, "finished_at": now(),
+                parse_failed = True
+            else:
+                return {"name": name, "source": source, "status": "PROBE_OK",
+                        "attempts": attempt, "prior_errors": errors, "started_at": started,
+                        "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
+    if parse_failed:
+        errors = list(dict.fromkeys(errors))
+    return {"name": name, "source": source, "status": "PARSE_FAILED" if parse_failed else "PROBE_FAILED",
+            "attempts": 2, "errors": errors, "started_at": started, "finished_at": now(),
             "elapsed_s": round(time.monotonic()-t, 3)}
 
 # Configured market instruments.
@@ -382,7 +379,7 @@ def bls_month(base, year, month, today):
     # A mirror can still serve last year's preliminary schedule with a valid heading.
     if base == BLS_MIRROR and not updated:
         raise ValueError("BLS_MIRROR_UNDATED")
-    if updated and not 0 <= (today - updated).days <= 90:
+    if updated and (updated > today or (base == BLS_MIRROR and (today - updated).days > 90)):
         raise ValueError("BLS_STALE_SCHEDULE")
     rows = []
     for cells in table(html):
@@ -408,9 +405,10 @@ def bls_month(base, year, month, today):
             "last_modified": updated.isoformat() if updated else None}
 
 
-def bls_ical(year, month):
+def bls_ical(year, month, today):
     raw, _ = get(BLS_ICAL)
     rows = []
+    latest = dt.date.min
     for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
         head, start = fields["DTSTART"]
         if re.fullmatch(r"\d{8}", start):
@@ -424,6 +422,7 @@ def bls_ical(year, month):
             raise ValueError("BLS_UNKNOWN_TIMEZONE")
         instant = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=zone)
         local = instant.astimezone(ZoneInfo(NY))
+        latest = max(latest, local.date())
         if (local.year, local.month) == (year, month):
             title = fields["SUMMARY"][1].replace(r"\,", ",").strip()
             if not title:
@@ -431,68 +430,27 @@ def bls_ical(year, month):
             rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + title)
     if not rows:
         raise ValueError("BLS_ICAL_MONTH_NOT_LISTED")
+    if latest < today:
+        raise ValueError("BLS_ICAL_OUTDATED")
     return {"source_url": BLS_ICAL, "month": f"{year}-{month:02d}", "sample": rows}
 
 
-# FRED republishes only a subset. Never infer an empty BLS month from this list.
-FRED_BLS_RELEASES = {
-    "Metropolitan Area Employment and Unemployment", "Employment Situation",
-    "Consumer Price Index", "Producer Price Index", "Employment Cost Index",
-    "Job Openings and Labor Turnover Survey", "U.S. Import and Export Price Indexes",
-    "Productivity and Costs", "State Employment and Unemployment",
-}
-
-
-def fred_bls_window(year, month, first, last):
-    start = max(first, dt.date(year, month, 1))
-    end = min(last, dt.date(year, month, calendar.monthrange(year, month)[1]))
-    url = f"https://fred.stlouisfed.org/releases/calendar?view=week&vs={start}&ve={end}"
-    raw, _ = get(url)
-    html = raw.decode("utf-8", errors="replace")
-    if "All times are US Central Time" not in flat(html):
-        raise ValueError("BLS_FRED_TIMEZONE")
-    rows = []
-    day = clock = None
-    for cells in table(html):
-        header = re.match(r"^\w+day,? ([A-Za-z]+ \d+, 20\d\d)", cells[0])
-        if header:
-            day = dt.datetime.strptime(header[1], "%B %d, %Y").date()
-            clock = None
-            continue
-        if not day or not start <= day <= end or len(cells) < 2:
-            continue
-        if cells[0]:
-            clock = (dt.datetime.strptime(cells[0], "%I:%M %p").time()
-                     if re.fullmatch(r"\d{1,2}:\d{2} [ap]m", cells[0], re.I) else None)
-        if clock and cells[1] in FRED_BLS_RELEASES:
-            local = dt.datetime.combine(day, clock, ZoneInfo("America/Chicago")).astimezone(ZoneInfo(NY))
-            if start <= local.date() <= end:
-                rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + cells[1])
-    if not rows:
-        raise ValueError("BLS_FRED_NO_MATCH")
-    return {"source_url": url, "month": f"{year}-{month:02d}", "sample": list(dict.fromkeys(rows)),
-            "coverage_error": "BLS_FRED_PARTIAL"}
-
-
-def bls_calendar(year, month, today, last):
+def bls_calendar(year, month, today):
     errors = []
     for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, today)),
-                        ("ical", lambda: bls_ical(year, month)),
+                        ("ical", lambda: bls_ical(year, month, today)),
                         ("mirror", lambda: bls_month(BLS_MIRROR, year, month, today))):
         try:
             return load()
         except Exception as exc:
             errors.append(f"{label}:{calendar_error(exc)}")
-    try:
-        return {**fred_bls_window(year, month, today, last), "upstream_errors": errors}
-    except Exception as exc:
-        return {"probe_errors": errors + ["fred:" + calendar_error(exc)]}
+    return {"probe_errors": errors}
 
 
 def bls_jobs(as_of):
     first, last = local_dates(as_of, NY)
     for year, month in sorted({(d.year, d.month) for d in (first, last)}):
-        yield (f"bls_{year}_{month:02d}", lambda y=year, m=month: bls_calendar(y, m, first, last),
+        yield (f"bls_{year}_{month:02d}", lambda y=year, m=month: bls_calendar(y, m, first),
                f"{BLS_PRIMARY}/schedule/{year}/{month:02d}_sched_list.htm")
 
 
@@ -542,9 +500,11 @@ def parse_nbs_calendar(raw,year):
                         continue
                     raise ValueError("NBS_CELL_UNPARSED")
                 if len(days)>1 and len(times)==1 and "采购经理指数" in title:
-                    # Two PMI releases can share one clock after Spring Festival.
-                    if len(days) == 2:
-                        times = times * 2
+                    # NBS publishes two PMI dates in March 2026 (one delayed
+                    # by Spring Festival, note 5), with a shared time cell.
+                    # Reject arbitrary multi-date/one-time cells elsewhere.
+                    if year==2026 and m==3 and days==[("4","三"),("31","二")] and times==[("9","30")]:
+                        times=times*len(days)
                 if len(days)!=len(times):
                     raise ValueError("NBS_DAY_TIME_PAIR_MISMATCH")
                 for (d,wd),(h,minute) in zip(days,times):
@@ -571,7 +531,10 @@ def nbs_annual(year):
         return parse_nbs_calendar(raw, year)
     except Exception as exc:
         primary = calendar_error(exc)
-    index, _ = get(NBS_INDEX)
+    try:
+        index, _ = get(NBS_INDEX)
+    except Exception as exc:
+        return {"probe_errors": ["current:" + primary, "index:" + calendar_error(exc)]}
     links = re.findall(r"""<a\b[^>]*?\shref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""",
                        index.decode("utf-8", errors="replace"), re.I | re.S)
     years = {}
@@ -587,8 +550,11 @@ def nbs_annual(year):
             raise ValueError("NBS_INDEX_UNRECOGNIZED")
         return {"probe_errors": [primary, "NBS_YEAR_NOT_LISTED"]}
     url = years[year]
-    raw, _ = get(url)
-    return {**parse_nbs_calendar(raw, year), "source_url": url}
+    try:
+        raw, _ = get(url)
+        return {**parse_nbs_calendar(raw, year), "source_url": url}
+    except Exception as exc:
+        return {"probe_errors": ["current:" + primary, "archive:" + calendar_error(exc)]}
 
 
 def annual_jobs(name, first, last, collect, url):
@@ -804,7 +770,7 @@ def customs_calendar(year):
 
 
 def fed_calendar(year):
-    import html,calendar
+    import html
     raw,kind=get(FED_CAL)
     if kind!="text/html": raise ValueError("FED_EXPECTED_HTML")
     txt=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())

@@ -173,7 +173,7 @@ class CalendarRollover(unittest.TestCase):
         fresh = page("December 07, 2026")
         stale = page("September 29, 2025")
         def fetch(url):
-            if "/2027/" in url or url == probe.BLS_ICAL or "fred.stlouisfed.org" in url:
+            if "/2027/" in url or url == probe.BLS_ICAL:
                 raise probe.HTTPError(url, 404, "private response", {}, None)
             return fresh
         jobs = list(probe.bls_jobs(stamp(self.at)))
@@ -182,12 +182,15 @@ class CalendarRollover(unittest.TestCase):
         row, = view["calendar"]
         self.assertEqual(row[0:2], ["Metro", "2026-12-30T23:00:00+08:00"])
         self.assertTrue(row[4].startswith(probe.BLS_PRIMARY + "/"))
-        self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["primary:HTTP_404", "ical:HTTP_404", "mirror:HTTP_404", "fred:HTTP_404"]})
+        self.assertEqual(view["calendar_rechecks"], {
+            "bls_2027_01": "https://www.bls.gov/schedule/2027/01_sched_list.htm"})
+        self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["primary:HTTP_404", "ical:HTTP_404", "mirror:HTTP_404"]})
         with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), fresh]):
             view = self.handoff(jobs[:1])
         self.assertTrue(view["calendar"][0][4].startswith(probe.BLS_MIRROR + "/"))
+        self.assertNotIn("calendar_rechecks", view)
         self.assertFalse(view["calendar_errors"])
-        with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), stale, TimeoutError()] * 2):
+        with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), stale] * 2):
             view = self.handoff(jobs[:1])
         self.assertFalse(view["calendar"])
         self.assertIn("mirror:BLS_STALE_SCHEDULE", view["calendar_errors"]["bls_2026_12"])
@@ -204,20 +207,6 @@ class CalendarRollover(unittest.TestCase):
         self.assertEqual([(r[0], r[1], r[4]) for r in view["calendar"]],
                          [("Metroarea", "2026-12-30T23:00:00+08:00", probe.BLS_ICAL),
                           ("Next", "2027-01-01T18:00:00+08:00", probe.BLS_ICAL)])
-
-    def test_fred_only_recovers_known_releases_and_keeps_gap(self):
-        fred = table(["Wednesday December 30, 2026"], ["9:00 am", "Other"],
-                     ["", "Metropolitan Area Employment and Unemployment"],
-                     ["N/A", "Consumer Price Index"], ["Thursday December 31, 2026"],
-                     ["", "Employment Situation"]) + "All times are US Central Time."
-        with patch.object(probe, "get", side_effect=[TimeoutError()] * 3 + [(fred.encode(), "text/html")]):
-            view = self.handoff([next(probe.bls_jobs(stamp(self.at)))])
-        row, = view["calendar"]
-        self.assertEqual(row[1], "2026-12-30T23:00:00+08:00")
-        self.assertEqual(row[3], "reprinted_release_calendar")
-        self.assertIn("fred.stlouisfed.org", row[4])
-        self.assertEqual(view["calendar_status"]["bls_2026_12"], "COVERAGE_LIMITED")
-        self.assertIn("BLS_FRED_PARTIAL", view["calendar_errors"]["bls_2026_12"])
 
     def test_fed_un_annual_sections_and_cross_year_ranges(self):
         fed = " ".join(f"{year} FOMC Meetings January 1-2 March 5-6* Apr/May 30-1 June 1-2 "
@@ -295,6 +284,49 @@ class CalendarRollover(unittest.TestCase):
                                                    "intl_census_m3": ["CALENDAR_NEXT_YEAR_NOT_LISTED"]})
         self.assertTrue(any(r[0].startswith("Advance durable") for r in view["calendar"]))
         self.assertFalse(any(r[0] == "Policy" for r in view["calendar"]))
+
+    def test_ons_continuation_and_partial_failure(self):
+        self.at = "2026-05-29T19:40:00+08:00"
+        first = "".join(f"<li>Item {n} Release date: 1 June 2026 7:00am | Confirmed</li>" for n in range(100))
+        second = "<li>Growth Release date: 2 June 2026 7:00am | Confirmed</li>"
+        def collect(page):
+            get = unittest.mock.Mock(side_effect=[(first.encode(), "text/html"), page])
+            job = next(j for j in cal.jobs(stamp(self.at).date(), get, as_of=stamp(self.at)) if j[0] == "intl_ons")
+            return self.handoff([job])
+        view = collect((second.encode(), "text/html"))
+        self.assertEqual(len(view["calendar"]), 101)
+        self.assertIn("page=2&", view["calendar"][-1][4])
+        partial = collect(TimeoutError())
+        self.assertEqual(len(partial["calendar"]), 100)
+        self.assertEqual(partial["calendar_errors"], {"intl_ons": ["ONS_PAGE:TimeoutError"]})
+
+    def test_month_change_window_edges_and_partial_diagnostics(self):
+        self.at = "2026-05-29T19:40:00+08:00"
+        def release(at):
+            return dict(title=at, beijing_at=at, source_url="fixture", region="EU",
+                        schedule_kind="official_calendar")
+        instants = ["2026-05-29T19:40:00+08:00", "2026-05-29T19:40:01+08:00",
+                    "2026-06-05T19:40:00+08:00", "2026-06-05T19:40:01+08:00"]
+        view = self.handoff([("intl_eurostat", lambda: {"events": list(map(release, instants))}, "fixture")])
+        self.assertEqual([row[1] for row in view["calendar"]], instants[1:3])
+        html = table(["April 2026", "May 30, 2026"]).encode()
+        job = next(j for j in cal.jobs(stamp(self.at).date(), lambda url: (html, "text/html"),
+                                       as_of=stamp(self.at)) if j[0] == "intl_census_trade")
+        view = self.handoff([job])
+        self.assertEqual(view["calendar_errors"], {"intl_census_trade": ["CALENDAR_NEXT_MONTH_NOT_LISTED"]})
+        self.assertEqual(len(view["calendar"]), 1)
+
+    def test_undated_mirror_and_wrong_period_cannot_mask_gap(self):
+        page = ("Schedule of Selected Releases for December 2026" +
+                table(["Wednesday, December 30, 2026", "10:00 AM", "Metro"]))
+        responses = [(page.replace("December", "November").encode(), "text/html"),
+                     TimeoutError(), (page.encode(), "text/html")]
+        with patch.object(probe, "get", side_effect=responses * 2):
+            view = self.handoff([next(probe.bls_jobs(stamp(self.at)))])
+        self.assertEqual(view["calendar"], [])
+        self.assertEqual(view["calendar_errors"]["bls_2026_12"],
+                         ["primary:BLS_MONTH_IDENTITY", "ical:TimeoutError", "mirror:BLS_MIRROR_UNDATED"])
+        self.assertEqual(list(view["calendar_rechecks"]), ["bls_2026_12"])
 
     def test_local_dates_and_bounded_errors(self):
         # US spring-forward makes a local midnight fall within the 168-hour window.

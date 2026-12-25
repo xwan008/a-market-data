@@ -5,8 +5,9 @@ import datetime as dt
 import json
 import math
 from pathlib import Path
-from global_digest_calendars import CALENDAR_PREFIXES, calendar_error
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+from global_digest_calendars import CALENDAR_PREFIXES, calendar_error
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
 
@@ -258,7 +259,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 raise ValueError(data["parse_error"])
             if data.get("coverage_error"):
                 row["status"] = "COVERAGE_LIMITED"
-                row["errors"] = [*data.get("upstream_errors", []), data["coverage_error"]]
+                row["errors"] = [data["coverage_error"]]
             if row["name"].startswith("intl_"):
                 for event in data["events"]:
                     dest = upcoming if event.get("beijing_at") else dated_only
@@ -304,9 +305,7 @@ def normalize(probe, cutoff, expected_dates=None):
                         raise ValueError("BLS_TITLE_EMPTY")
                     upcoming.append({"title":title,"beijing_at":local.astimezone(BJ).isoformat(),
                                      "region":"US","source_url":data["source_url"],
-                                     "observed_at":row["observed_at"],"schedule_kind":(
-                                         "reprinted_release_calendar" if data.get("coverage_error") == "BLS_FRED_PARTIAL"
-                                         else "published_release_calendar")})
+                                     "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,OverflowError) as exc:
             row["status"]="PARSE_FAILED"
             reason = data.get("parse_error") or calendar_error(exc)
@@ -472,12 +471,10 @@ def main():
     snapshot=normalize(raw,cutoff,expected)
     snapshot["market_sessions"]=sessions
     # Only dates and bounded diagnostics, never titles, response bodies or prices.
-    from urllib.parse import urlsplit
     print("BLS_CALENDARS", json.dumps({
         r["name"]: [urlsplit(r["data"]["source_url"]).hostname, r["data"].get("last_modified"),
-                    [e["beijing_at"][:10] for e in snapshot["upcoming_schedule_candidates"]
-                     if e["source_url"] == r["data"]["source_url"]]]
-        for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] in ("PROBE_OK", "COVERAGE_LIMITED")
+                    len(r["data"]["sample"])]
+        for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] == "PROBE_OK"
     }))
     print("DIGEST_DATES", json.dumps({
         r["name"]: r["dates"] or [e.split(":")[0] for e in r["errors"]] for r in snapshot["source_attempts"]
