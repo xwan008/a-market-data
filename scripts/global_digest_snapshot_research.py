@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
-from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url
+from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
 
 UTC=dt.timezone.utc
 BJ=ZoneInfo("Asia/Shanghai")
@@ -165,6 +165,8 @@ def normalize(probe, cutoff, expected_dates=None):
             url = copper_year_url(started)
         expected_quote="westmetall_lme_three_month_daily_reference"
         provider="westmetall"
+        if series == "metalsmarket":
+            url, expected_quote, provider = METALSMARKET_URL, METALSMARKET_QUOTE, "metalsmarket"
         if (q["market_id"],q["provider_symbol"],q["instrument_type"],q["provider_currency"],q["expected_unit"],q["provider_name"],q["source_url"],q["provider_timezone"],q["quote_type"])!=(key,sym,kind,currency,unit,name,url,zone,expected_quote):
             raise ValueError("PUBLIC_COMMODITY_IDENTITY_OR_UNIT")
         if q.get("time_precision")!="date":
@@ -187,7 +189,7 @@ def normalize(probe, cutoff, expected_dates=None):
         errors=[]
         candidates=[]
         providers = (("cn_tencent_batch", "cn_sina_batch") if key in CN else
-                     ("public", "annual") if key == "copper" else
+                     ("public", "annual", "metalsmarket") if key == "copper" else
                      ("public",) if key in PUBLIC_COMMODITIES else
                      ASIA_PROVIDERS if key in ASIA_INDEX else ("yahoo",))
         for name in providers:
@@ -199,14 +201,15 @@ def normalize(probe, cutoff, expected_dates=None):
                         break  # primary first; backup only if primary unusable
             except (ValueError,KeyError,TypeError) as e:
                 errors.append({"provider":name,"reason":str(e)[:100]})
-        if key == "copper" and len(candidates) == 2:
-            a, b = candidates
-            if a["trade_date"] == b["trade_date"] and a["price"] != b["price"]:
+        if key == "copper" and candidates:
+            # At equal dates prefer Westmetall with its own prior. Never splice series.
+            newest = max(c["trade_date"] for c in candidates)
+            latest = [c for c in candidates if c["trade_date"] == newest]
+            if len({c["price"] for c in latest}) > 1:
                 errors.append({"reason":"COPPER_REFERENCE_CONFLICT"})
                 candidates = []
             else:
-                # Keep the selected table's own prior price and provenance.
-                candidates = [max(candidates, key=lambda c: c["trade_date"])]
+                candidates = latest[:1]
         # Compare both valid A-share sources, but don't average conflicting data.
         # Reject discrepancies greater than 0.05%.
         if len(candidates)==2:

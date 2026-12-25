@@ -12,7 +12,7 @@ BJ = ZoneInfo("Asia/Shanghai")
 NY = "America/New_York"
 UK = "Europe/London"
 SOURCES = {
-    "bea": ("US", NY, "https://www.bea.gov/news/schedule?full=1"),
+    "bea": ("US", NY, "https://www.bea.gov/news/schedule/full"),
     "census_retail": ("US", NY, "https://www.census.gov/retail/release_schedule.html"),
     "census_m3": ("US", NY, "https://www.census.gov/manufacturing/m3/release_schedule.html"),
     "census_trade": ("US", NY, "https://www.census.gov/econ/indicators/release_schedule.html"),
@@ -24,6 +24,7 @@ SOURCES = {
     "un": ("UN", "Europe/Zurich", "https://www.ungeneva.org/en/news-media/calendar-major-meetings"),
     "itu": ("ITU", None, "https://www.itu.int/en/events/Pages/Calendar-Events.aspx"),
 }
+BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
 
 
@@ -57,23 +58,31 @@ def event(key, title, day, clock=None, *, end=None, zone=None):
     return row
 
 
+def bea_releases(html, expected_year, url):
+    release = None
+    for cells in table(html):
+        header = re.fullmatch(r"Year\s*:?\s*(20\d\d)", cells[0], re.I)
+        if header:
+            if int(header[1]) != expected_year:
+                raise ValueError("WRONG_BEA_YEAR")
+            # A trailing action cell may contain "View" or be empty.
+            release = next((i for i, cell in enumerate(cells) if cell.casefold() == "release"), None)
+            if release is None:
+                raise ValueError("BEA_RELEASE_COLUMN")
+            continue
+        when = re.match(r"([A-Za-z]+ \d{1,2})(?:,? (20\d\d))?\s+(\d+:\d\d\s*[AP]M)", cells[0], re.I)
+        if not when:
+            continue
+        if release is None or release >= len(cells) or cells[release].casefold() == "view":
+            raise ValueError("BEA_RELEASE_COLUMN")
+        if when[2] and int(when[2]) != expected_year:
+            raise ValueError("WRONG_BEA_YEAR")
+        day = date(f"{when[1]} {expected_year}", "%B %d %Y")
+        clock = dt.datetime.strptime(when[3].replace(" ", ""), "%I:%M%p").time()
+        yield {**event("bea", cells[release], day, clock), "source_url": url}
+
+
 def us_releases(key, html):
-    if key == "bea":
-        year = None
-        for cells in table(html):
-            line = " ".join(cells)
-            match = re.search(r"\bYear\s*:?\s*(20\d\d)\b", line, re.I)
-            if match:
-                year = int(match[1])
-            when = re.match(r"([A-Za-z]+ \d{1,2})(?:,? (20\d\d))?\s+(\d+:\d\d\s*[AP]M)", line, re.I)
-            if when and len(cells) >= 2:
-                y = when[2] or year
-                if not y:
-                    raise ValueError("BEA_YEAR_MISSING")
-                day = date(f"{when[1]} {y}", "%B %d %Y")
-                clock = dt.datetime.strptime(when[3].replace(" ", ""), "%I:%M%p").time()
-                yield event(key, cells[-1], day, clock)
-        return
     if key == "census_retail":
         html = re.split(r"Advance Monthly Retail Trade Report", html, flags=re.I)[-1].split("</table>")[0]
     for cells in table(html):
@@ -181,9 +190,11 @@ def conferences(key, html, today):
             yield event(key, cells[0], start, end=end)
 
 
-def parse(key, raw, today):
+def parse(key, raw, today, *, bea_year=None, url=None):
     html = raw.decode("utf-8-sig", errors="replace")
-    if key == "eurostat":
+    if key == "bea":
+        events = bea_releases(html, bea_year or today.year, url or SOURCES[key][2])
+    elif key == "eurostat":
         events = eurostat(html)
     elif key in ("ecb", "boe", "boj", "ons"):
         events = policy(key, html, today)
@@ -199,18 +210,23 @@ def parse(key, raw, today):
     return rows
 
 
-def jobs(today, get):
-    for key, (_, _, url) in SOURCES.items():
-        def collect(key=key, url=url):
+def jobs(today, get, *, as_of=None):
+    # BEA switches its relative URLs on US time. Keep each page independent.
+    year = as_of.astimezone(ZoneInfo(NY)).year if as_of else today.year
+    pages = [("intl_" + key, key, url, year) for key, (_, _, url) in SOURCES.items()]
+    if (today + dt.timedelta(days=7)).year > year:
+        pages.append((f"intl_bea_{year+1}", "bea", BEA_NEXT, year+1))
+    for name, key, url, expected in pages:
+        def collect(key=key, url=url, expected=expected):
             raw, _ = get(url)
             try:
-                events = parse(key, raw, today)
+                events = parse(key, raw, today, bea_year=expected, url=url)
             except (ValueError, KeyError, OverflowError) as exc:
                 # Never persist page content or arbitrary exception messages.
                 code = str(exc) if str(exc) in {
                     "UNRECOGNIZED_CALENDAR", "WRONG_UN_CALENDAR_YEAR",
-                    "UN_DATE", "INVALID_CALENDAR_EVENT"
+                    "UN_DATE", "INVALID_CALENDAR_EVENT", "WRONG_BEA_YEAR", "BEA_RELEASE_COLUMN"
                 } else type(exc).__name__
                 return {"parse_error": code}
             return {"events": events}
-        yield "intl_" + key, collect, url
+        yield name, collect, url

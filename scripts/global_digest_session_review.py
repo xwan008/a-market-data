@@ -19,6 +19,43 @@ PRODUCT_CALENDARS={"wti":"CMEGlobex_Crude"}
 # also avoids mistaking a just-closed/unfinished provider bar for a final bar.
 BUFFER=dt.timedelta(minutes=15)
 
+# LME closed days only, not non-prompt days or substitute prompt dates.
+# https://www.lme.com/-/media/files/trading/lme-trading-calendar-2025-2035.pdf
+LME_CLOSED = {
+    2025: "0101 0418 0421 0505 0526 0825 1225 1226",
+    2026: "0101 0403 0406 0504 0525 0831 1225 1228",
+    2027: "0101 0326 0329 0503 0531 0830 1227 1228",
+    2028: "0103 0414 0417 0501 0529 0828 1225 1226",
+    2029: "0101 0330 0402 0507 0528 0827 1225 1226",
+    2030: "0101 0419 0422 0506 0527 0826 1225 1226",
+    2031: "0101 0411 0414 0505 0526 0825 1225 1226",
+    2032: "0101 0326 0329 0503 0531 0830 1227 1228",
+    2033: "0103 0415 0418 0502 0530 0829 1226 1227",
+    2034: "0102 0407 0410 0501 0529 0828 1225 1226",
+    2035: "0101 0323 0326 0507 0528 0827 1225 1226",
+}
+
+
+def copper_expected_date(cutoff):
+    """Minimum date due by the digest's next-business-day review, London time."""
+    local = cutoff.astimezone(ZoneInfo("Europe/London"))
+    # Internal grace period for delayed public tables, not an exchange SLA.
+    day = local.date()
+    if local.time() < dt.time(11, 30):
+        day -= dt.timedelta(days=1)
+    # Find the latest eligible publication day, then the session it covers.
+    for _ in range(2):
+        while day.year in LME_CLOSED:
+            if day.weekday() < 5 and day.strftime("%m%d") not in LME_CLOSED[day.year].split():
+                break
+            day -= dt.timedelta(days=1)
+        else:
+            return None
+        result = day
+        day -= dt.timedelta(days=1)
+    return result.isoformat()
+
+
 def session_reference(key,cutoff):
     import exchange_calendars as xc
     import pandas as pd
