@@ -8,7 +8,7 @@ import json
 import math
 import re
 from html.parser import HTMLParser
-from global_digest_calendars import jobs as calendar_jobs
+from global_digest_calendars import jobs as calendar_jobs, table
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
@@ -743,12 +743,40 @@ def parse_lme_copper(raw,observed):
             if date in found and found[date]!=price: raise ValueError("COMMODITY_DATE_CONFLICT")
             found[date]=price
     if not found: raise ValueError("LME_3M_HISTORY_MISSING")
-    return {"market_id":"copper","provider_symbol":"LME_CU_3M","provider_name":identity,
+    return copper_series(url, "westmetall_lme_three_month_daily_reference", found)
+
+
+METALSMARKET_URL = "https://www.metalsmarket.net/w_lme3MSett.html"
+METALSMARKET_QUOTE = "metalsmarket_lme_three_month_ask"
+
+
+def copper_series(url, quote_type, found):
+    return {"market_id":"copper","provider_symbol":"LME_CU_3M","provider_name":PUBLIC_COMMODITIES["copper"][1],
             "instrument_type":"LME_3M","provider_currency":"USD","expected_unit":"USD/metric tonne",
-            "provider_timezone":"Europe/London","source_url":url,
-            "quote_type":"westmetall_lme_three_month_daily_reference",
+            "provider_timezone":"Europe/London","source_url":url,"quote_type":quote_type,
             "bars":[{"provider_local_date":d.isoformat(),"close":found[d]} for d in sorted(found)[-5:]],
             "time_precision":"date"}
+
+
+def parse_metalsmarket(raw, observed):
+    rows = list(table(raw.decode("utf-8", errors="replace").upper()))
+    for i, row in enumerate(rows):
+        if row[:2] != ["3 MON", "USD"] or len(row) != 3:
+            continue
+        if not i or rows[i-1][0] != "LME 3 MONTH SETTLEMENTS":
+            continue
+        if rows[i+1:i+2] != [["METAL", "BID", "ASK"]]:
+            continue
+        day = dt.datetime.strptime(row[2], "%d/%m/%Y").date()
+        if day > observed.astimezone(ZoneInfo("Europe/London")).date():
+            raise ValueError("FUTURE_COMMODITY_DATE")
+        if i+2 < len(rows) and len(rows[i+2]) == 3 and rows[i+2][0] == "COPPER":
+            bid, ask = (positive(float(x.replace(",", ""))) for x in rows[i+2][1:])
+            if bid > ask:
+                raise ValueError("INVALID_COPPER_SPREAD")
+            return copper_series(METALSMARKET_URL, METALSMARKET_QUOTE, {day: ask})
+    raise ValueError("METALSMARKET_3M_ASK_MISSING")
+
 
 # Direct, fixed quote endpoint. Keep spot-linked CFD quotes distinct from
 # completed daily bars until the supplier session/trading-date is checked.
@@ -790,6 +818,8 @@ def copper_year_url(at):
 def lme_copper(url):
     raw,kind=get(url)
     if kind!="text/html": raise ValueError("EXPECTED_HTML")
+    if url == METALSMARKET_URL:
+        return parse_metalsmarket(raw, dt.datetime.now(UTC))
     return {**parse_lme_copper(raw,dt.datetime.now(UTC)), "source_url":url}
 
 def self_test():
@@ -872,7 +902,8 @@ def main():
             ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe(HN_RSS),HN_RSS)]
-    jobs.extend(calendar_jobs(dt.datetime.fromisoformat(started).astimezone(ZoneInfo("Asia/Shanghai")).date(), get))
+    as_of = dt.datetime.fromisoformat(started)
+    jobs.extend(calendar_jobs(as_of.astimezone(ZoneInfo("Asia/Shanghai")).date(), get, as_of=as_of))
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
              ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
@@ -887,7 +918,8 @@ def main():
     jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
     jobs += [("naver_"+key,lambda key=key:naver_index(key),naver_url(key)) for key in ASIA_INDEX]
     for name,url in (("public_copper", PUBLIC_COMMODITIES["copper"][0]),
-                     ("annual_copper", copper_year_url(dt.datetime.fromisoformat(started)))):
+                     ("annual_copper", copper_year_url(dt.datetime.fromisoformat(started))),
+                     ("metalsmarket_copper", METALSMARKET_URL)):
         jobs.append((name, lambda url=url:lme_copper(url), url))
     jobs.append(("sina_spot_quote_batch",sina_spot_quotes,SINA_SPOT_URL))
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:

@@ -12,6 +12,7 @@ import global_digest_calendars as cal
 import global_digest_discussions as disc
 import global_digest_source_probe as probe
 from global_digest_model_handoff import build
+from global_digest_session_review import copper_expected_date
 from global_digest_research_budget import attach_view, compact_json
 from global_digest_snapshot_research import normalize, stamp
 from global_digest_source_probe import HN_RSS, parse_aggregate, parse_rss_candidates
@@ -62,7 +63,7 @@ class Calendars(unittest.TestCase):
 
     def test_sources(self):
         samples = {
-            "bea": table(["Year 2026", "Release"], ["December 23 8:30 AM", "News", "GDP"]),
+            "bea": table(["Year 2026", "", "Release", ""], ["December 23 8:30 AM", "News", "GDP", "View"]),
             "census_retail": "Advance Monthly Retail Trade Report" + table(["November 2026", "December 23, 2026"]),
             "census_m3": table(["November 2026", "12/23/2026", "TBD"]),
             "census_trade": table(["November 2026", "December 23, 2026", "WED"]),
@@ -83,6 +84,41 @@ class Calendars(unittest.TestCase):
         self.assertEqual(rows["eurostat"][0]["beijing_at"], "2026-12-23T18:00:00+08:00")
         self.assertEqual(rows["un"][0]["local_end_date"], "2026-12-23")
         self.assertEqual(rows["itu"][0]["local_start_date"], "2026-12-22")
+
+    def test_bea_full_next_year_and_empty_window(self):
+        full = "https://www.bea.gov/news/schedule/full"
+        pages = {
+            full: table(["Year 2026", "", "Release", ""],
+                        ["December 23<br>8:30 AM", "News", "GDP", "<a>View</a>"]),
+            cal.BEA_NEXT: table(["Year 2027", "", "Release", ""],
+                                ["January 7 8:30 AM", "News", "Trade", ""]),
+        }
+
+        def collect(at):
+            def get(url):
+                return pages[url].encode(), "text/html"
+            jobs = cal.jobs(stamp(at).date(), get, as_of=stamp(at))
+            results = [dict(name=name, status="PROBE_OK", data=fn(), source=url, started_at=at, finished_at=at)
+                       for name, fn, url in jobs if name.startswith("intl_bea")]
+            return build(normalize(dict(schema_version=3, started_at=at, finished_at=at, results=results), stamp(at)))
+
+        before = collect("2026-12-22T07:40:00+08:00")
+        self.assertEqual(before["calendar_source_status"], {"intl_bea": "PROBE_OK"})
+        self.assertEqual(before["calendar_candidates"][0]["title"], "GDP")
+        empty = collect("2026-12-25T07:40:00+08:00")
+        self.assertEqual(empty["calendar_candidates"], [])
+        self.assertEqual(empty["calendar_source_status"], {"intl_bea": "PROBE_OK", "intl_bea_2027": "PROBE_OK"})
+        jan = "2027-01-01T07:40:00+08:00"  # Still December in New York.
+        trade, = collect(jan)["calendar_candidates"]
+        self.assertEqual((trade["title"], trade["beijing_at"], trade["source_url"]),
+                         ("Trade", "2027-01-07T21:30:00+08:00", cal.BEA_NEXT))
+        pages[full] = pages[cal.BEA_NEXT]
+        partial = collect(jan)
+        self.assertEqual(partial["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
+        self.assertEqual(partial["calendar_candidates"], [trade])
+        self.assertEqual(collect("2027-01-01T19:40:00+08:00")["calendar_source_status"], {"intl_bea": "PROBE_OK"})
+        with self.assertRaisesRegex(ValueError, "UNRECOGNIZED_CALENDAR"):
+            cal.parse("bea", b"<a>2027 schedule</a>", DAY)
 
     def test_cross_year_dst_and_failure_isolation(self):
         html = table(["Dec. 23", "8:50", "Release"], ["Jan. 4", "8:50", "Next"])
@@ -123,6 +159,51 @@ class MarketSources(unittest.TestCase):
         self.assertEqual(build(self.snapshot([old]))["markets"]["copper"]["price"], 100)
         conflict = ("public_copper", series(base, (18,102)))
         self.assertNotIn("copper", build(self.snapshot([conflict, new]))["markets"])
+
+    def test_metalsmarket_ask_fallback_and_conflict(self):
+        raw = table(["LME 3 MONTH SETTLEMENTS"], ["3 MON", "USD", "18/12/2026"],
+                    ["METAL", "BID", "ASK"], ["COPPER", "11918.00", "11920.00"]).encode()
+        data = probe.parse_metalsmarket(raw, stamp(CUT))
+        backup = ("metalsmarket_copper", data)
+        series = dict(data, source_url=probe.PUBLIC_COMMODITIES["copper"][0],
+                      quote_type="westmetall_lme_three_month_daily_reference",
+                      bars=[dict(provider_local_date="2026-12-17", close=11962)])
+        primary = ("public_copper", series)
+        for items in ([backup], [primary, backup]):
+            out = build(self.snapshot(items))
+            q = out["markets"]["copper"]
+            self.assertEqual((q["price"], q["source_url"], q["change_pct"]), (11920, probe.METALSMARKET_URL, None))
+            self.assertEqual(q["quote_type"], probe.METALSMARKET_QUOTE)
+        series["bars"].append(dict(provider_local_date="2026-12-18", close=11920))
+        q = build(self.snapshot([primary, backup]))["markets"]["copper"]
+        self.assertAlmostEqual(q["change_pct"], (11920/11962-1)*100)
+        series["bars"][-1]["close"] += 1
+        self.assertNotIn("copper", build(self.snapshot([primary, backup]))["markets"])
+        for token, other in [(b"USD", b"EUR"), (b"3 MON", b"CASH"), (b"ASK", b"LAST"),
+                             (b"COPPER", b"ZINC"), (b"18/12", b"21/12"), (b"11918", b"11921")]:
+            with self.assertRaises(ValueError):
+                probe.parse_metalsmarket(raw.replace(token, other), stamp(CUT))
+
+    def test_lme_delayed_publication_and_holidays(self):
+        for cutoff, due in [
+            ("2026-12-21T07:40:00+08:00", "2026-12-17"),
+            ("2026-12-21T19:40:00+08:00", "2026-12-18"),
+            ("2026-12-25T07:40:00+08:00", "2026-12-23"),
+            ("2026-12-28T19:40:00+08:00", "2026-12-23"),
+            ("2026-12-29T11:29:59+00:00", "2026-12-23"),
+            ("2026-12-29T11:30:00+00:00", "2026-12-24"),
+            ("2027-01-04T19:40:00+08:00", "2026-12-31"),
+            ("2027-07-06T10:30:00+00:00", "2027-07-05"),
+        ]:
+            self.assertEqual(copper_expected_date(stamp(cutoff)), due, cutoff)
+        quote = probe.copper_series(probe.METALSMARKET_URL, probe.METALSMARKET_QUOTE, {dt.date(2026,12,23):11911})
+        for day, overdue in [(25, False), (28, False), (29, True)]:
+            at = f"2026-12-{day}T19:40:00+08:00"
+            row = dict(name="metalsmarket_copper", data=quote, source=probe.METALSMARKET_URL,
+                       status="PROBE_OK", started_at=at, finished_at=at)
+            out = build(normalize(dict(schema_version=3, started_at=at, finished_at=at, results=[row]), stamp(at)))
+            self.assertEqual(out["markets"]["copper"]["trade_date"], "2026-12-23")
+            self.assertEqual(["copper", "COPPER_REFERENCE_OVERDUE"] in out["research_view"]["market_gaps"], overdue)
 
     def test_asia_fallback_stale_primary_and_date_gap(self):
         for key, code in probe.NAVER_INDEX.items():

@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS
 from global_digest_snapshot_research import stamp
+from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
 
@@ -32,7 +33,7 @@ def build(snapshot):
         if not q:
             names = (("cn_tencent_batch", "cn_sina_batch") if key in ("sse","szse","chinext","star50")
                      else ("sina_spot_quote_batch",) if key in ("gold","silver")
-                     else ("public_copper","annual_copper") if key=="copper"
+                     else ("public_copper","annual_copper","metalsmarket_copper") if key=="copper"
                      else tuple(p+"_"+key for p in ASIA_PROVIDERS) if key in ASIA_INDEX
                      else ("yahoo_"+key,))
             gaps.append({"module":"markets","key":key,"reason":"NO_USABLE_QUOTE",
@@ -65,7 +66,12 @@ def build(snapshot):
         if key in ("gold","silver"):
             markets[key]["prior_reference_type"]=q.get("prior_reference_type")
         if key=="copper":
-            markets[key]["note"]="Latest available supplier daily reference; date shown, not necessarily latest market session."
+            expected = copper_expected_date(stamp(snapshot["cutoff_at"]))
+            markets[key]["expected_date"] = expected
+            if not expected or q["trade_date"] < expected:
+                gaps.append({"module": "markets", "key": key,
+                             "reason": "COPPER_REFERENCE_OVERDUE" if expected else "LME_CALENDAR_UNAVAILABLE",
+                             "expected_date": expected, "trade_date": q["trade_date"]})
     hot=snapshot.get("domestic_hotlist_candidates") or {}
     domestic=[]
     if hot.get("observed_by_cutoff"):
@@ -93,7 +99,8 @@ def build(snapshot):
     out["calendar_errors"] = {
         r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
         for r in snapshot.get("calendar_sources", [])
-        if r["name"] in ("intl_un", "intl_itu") and r["status"] != "PROBE_OK"
+        if (r["name"] in ("intl_un", "intl_itu") or r["name"].startswith("intl_bea"))
+        and r["status"] != "PROBE_OK"
     }
     out["material_coverage"]={"candidate_count":len(published),
                               "with_text":sum(bool(x["research_material"]["text"]) for x in published),
