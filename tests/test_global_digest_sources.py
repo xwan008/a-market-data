@@ -146,6 +146,18 @@ class Calendars(unittest.TestCase):
 
 class CalendarRollover(unittest.TestCase):
     at = "2026-12-25T19:40:00+08:00"
+    january = [
+        ["Tuesday, January 05, 2027", "10:00 AM", "JOLTS"],
+        ["Friday, January 08, 2027", "08:30 AM", "Employment Situation"],
+        ["Wednesday, January 13, 2027", "08:30 AM", "Consumer Price Index"],
+        ["Thursday, January 14, 2027", "08:30 AM", "Producer Price Index"],
+    ]
+    december = [
+        ["Tuesday, December 01, 2026", "10:00 AM", "JOLTS"],
+        ["Friday, December 04, 2026", "08:30 AM", "Employment Situation"],
+        ["Tuesday, December 15, 2026", "08:30 AM", "PPI"],
+        ["Thursday, December 10, 2026", "08:30 AM", "CPI"],
+    ]
 
     def handoff(self, jobs):
         with patch.object(probe, "now", return_value=self.at), patch.object(probe.time, "sleep"):
@@ -162,18 +174,80 @@ class CalendarRollover(unittest.TestCase):
         with patch.object(probe, "get", side_effect=get):
             return self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0].startswith(prefixes))
 
+    def test_bls_complete_markup_missing_entire_series_requires_recheck(self):
+        url = probe.bls_url(2027, 1)
+        for i, (_, _, title) in enumerate(self.january):
+            with self.subTest(missing=title):
+                self.at = f"2027-01-{4 if i < 2 else 9:02d}T19:40:00+08:00"
+                other = ["Friday, January 08, 2027", "08:30 AM", "Real Earnings"]
+                rows = self.january[:i] + self.january[i+1:] + [other]
+                html = "Schedule of Selected Releases for January 2027" + table(*rows)
+                view = self.calendar_view({url: html.encode()}, "bls_")
+                self.assertEqual(view["calendar_status"], {"bls_2027_01": "COVERAGE_LIMITED"})
+                self.assertEqual(view["calendar_rechecks"], {"bls_2027_01": url})
+                in_window = self.january[:2] if i < 2 else self.january[2:]
+                self.assertEqual([r[0] for r in view["calendar"]], [r[2] for r in in_window if r[2] != title])
+
+    def test_bls_ical_later_release_does_not_prove_full_coverage(self):
+        self.at = "2027-01-04T19:40:00+08:00"
+        ics = (b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270105T150000Z\nSUMMARY:JOLTS\nEND:VEVENT\n"
+               b"BEGIN:VEVENT\nDTSTART:20270113T133000Z\nSUMMARY:CPI\nEND:VEVENT\n"
+               b"BEGIN:VEVENT\nDTSTART:20270114T133000Z\nSUMMARY:PPI\nEND:VEVENT\nEND:VCALENDAR")
+        view = self.calendar_view({probe.BLS_ICAL: ics}, "bls_")
+        self.assertEqual(view["calendar_rechecks"], {"bls_2027_01": probe.bls_url(2027, 1)})
+        self.assertEqual([r[0] for r in view["calendar"]], ["JOLTS"])
+
+    def test_conflicting_bls_times_are_withheld_until_official_confirmation(self):
+        self.at = "2027-01-04T19:40:00+08:00"
+        url = probe.bls_url(2027, 1)
+        mirror = probe.bls_url(2027, 1, probe.BLS_MIRROR)
+        def page(rows):
+            return ("Schedule of Selected Releases for January 2027" + table(*rows)
+                    + "Last Modified Date: December 10, 2026").encode()
+        early = [self.january[0][0], "09:00 AM", "Job Openings and Labor Turnover Survey for November 2026"]
+        for pages in ({url: page(self.january[:1]), mirror: page([early] + self.january[1:])},
+                      {url: page(self.january + [early])}):
+            view = self.calendar_view(pages, "bls_")
+            self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["BLS_TIME_CONFLICT"]})
+            self.assertEqual(view["calendar_rechecks"], {"bls_2027_01": url})
+            self.assertEqual([r[0] for r in view["calendar"]], ["Employment Situation"])
+        recovered = self.calendar_view({url: page(self.january)}, "bls_")
+        self.assertNotIn("calendar_rechecks", recovered)
+        self.assertEqual(recovered["calendar"][0][:2], ["JOLTS", "2027-01-05T23:00:00+08:00"])
+
+    def test_bls_separate_reference_months_and_coincident_releases_are_not_conflicts(self):
+        self.at = "2027-01-04T19:40:00+08:00"
+        first = ["Tuesday, January 05, 2027", "10:00 AM", "JOLTS for October 2026"]
+        second = ["Friday, January 08, 2027", "08:30 AM", "JOLTS for November 2026"]
+        page = "Schedule of Selected Releases for January 2027" + table(
+            first, first, second, *self.january[1:])
+        view = self.calendar_view({probe.bls_url(2027, 1): page.encode()}, "bls_")
+        self.assertNotIn("calendar_rechecks", view)
+        self.assertCountEqual([r[0] for r in view["calendar"]], [first[2], second[2], "Employment Situation"])
+
+    def test_ism_missing_date_column_is_not_an_empty_cell(self):
+        self.at = "2027-01-04T19:40:00+08:00"
+        url = cal.SOURCES["ism"][2]
+        for cells, expected in ((["Thursday, Jan. 7"], []), (["Tuesday, Jan. 5*"], []),
+                                (["", "Thursday, Jan. 7"], ["ISM Services PMI"]),
+                                (["Tuesday, Jan. 5*", ""], ["ISM Manufacturing PMI"])):
+            with self.subTest(cells=cells):
+                html = "<h3>2027 ISM</h3>" + table(["Month", "Manufacturing PMI", "Services PMI"],
+                    ["January", *cells], ["February", "Monday, Feb. 1", "Wednesday, Feb. 3"])
+                view = self.calendar_view({url: html.encode()}, "intl_ism")
+                self.assertEqual(view["calendar_rechecks"], {"intl_ism": url})
+                self.assertEqual([r[0] for r in view["calendar"]], expected)
+
     def test_bls_truncation_and_missing_time_keep_verified_rows_and_request_month(self):
         self.at = "2027-01-04T19:40:00+08:00"
         url = "https://www.bls.gov/schedule/2027/01_sched_list.htm"
-        html = "Schedule of Selected Releases for January 2027" + table(
-            ["Tuesday, January 05, 2027", "10:00 AM", "JOLTS"],
-            ["Friday, January 08, 2027", "08:30 AM", "Employment Situation"])
+        html = "Schedule of Selected Releases for January 2027" + table(*self.january)
         ics = (b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270105T150000Z\nSUMMARY:JOLTS\nEND:VEVENT\n"
                b"BEGIN:VEVENT\nDTSTART:20270108T133000Z\nSUMMARY:Employment Situation\n")
         for pages in ({probe.BLS_ICAL: ics}, {probe.BLS_ICAL: ics + b"END:VCALENDAR"},
                       {probe.BLS_ICAL: ics.split(b"END:VEVENT")[0] + b"END:VEVENT\nEND:VCALENDAR"},
                       {url: html.split("Friday")[0].encode()},
-                      {url: html.replace("08:30 AM", "").encode()},
+                      {url: html.replace("08:30 AM", "", 1).encode()},
                       {url: html.replace("Friday", "Monday").encode()}):
             with self.subTest(pages=pages):
                 view = self.calendar_view(pages, "bls_")
@@ -243,7 +317,7 @@ class CalendarRollover(unittest.TestCase):
             self.assertEqual(view["calendar_rechecks"], {"intl_ism": url})
             self.assertFalse(view["calendar"])
         self.at = "2027-01-04T19:40:00+08:00"
-        for short in (jan[:2], jan[:2] + [""], jan[:2] + ["Wednesday, Jan. 7"]):
+        for short in (jan[:2] + [""], jan[:2] + ["Wednesday, Jan. 7"]):
             view = self.calendar_view({url: page(short)}, "intl_ism")
             self.assertEqual(view["calendar_rechecks"], {"intl_ism": url})
             self.assertEqual([r[0] for r in view["calendar"]], ["ISM Manufacturing PMI"])
@@ -258,8 +332,7 @@ class CalendarRollover(unittest.TestCase):
         links = self.calendar_view({}, *keys)["calendar_rechecks"]
         pages = {
             links["bls_2027_01"]: ("Schedule of Selected Releases for January 2027" + table(
-                ["Tuesday, January 05, 2027", "10:00 AM", "JOLTS"],
-                ["Friday, January 08, 2027", "08:30 AM", "Employment Situation"],
+                *self.january,
                 ["Friday, January 08, 2027", "08:30 AM", "Real Earnings"])).encode(),
             links["intl_ism"]: ("<h3>2027 ISM PMI Reports Release Dates</h3>" + table(
                 ["Month", "Manufacturing PMI", "Services PMI"],
@@ -321,7 +394,7 @@ class CalendarRollover(unittest.TestCase):
     def test_bls_primary_recovery_and_stale_mirror(self):
         def page(modified):
             html = ("Schedule of Selected Releases for December 2026" +
-                    table(["Friday, December 25, 2026", "", "Holiday"],
+                    table(*self.december[:3], ["Friday, December 25, 2026", "", "Holiday"],
                           ["Wednesday, December 30, 2026", "10:00 AM", "Consumer Price Index"]) +
                     "Last Modified Date: " + modified)
             return html.encode(), "text/html"
@@ -351,7 +424,14 @@ class CalendarRollover(unittest.TestCase):
 
 
     def test_official_ical_fallback(self):
-        raw = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261230T150000Z\r\nSUMMARY:Consumer Price In\r\n"
+        raw = (b"BEGIN:VCALENDAR\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20261201T150000Z\r\nSUMMARY:JOLTS\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20261204T133000Z\r\nSUMMARY:Employment Situation\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20261215T133000Z\r\nSUMMARY:PPI\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20270105T150000Z\r\nSUMMARY:JOLTS\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20270113T133000Z\r\nSUMMARY:CPI\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20270114T133000Z\r\nSUMMARY:PPI\r\nEND:VEVENT\r\n"
+               b"BEGIN:VEVENT\r\nDTSTART:20261230T150000Z\r\nSUMMARY:Consumer Price In\r\n"
                b" dex\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20270101T050000\r\n"
                b"SUMMARY:Employment Situation\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261231T160000Z\r\nSTATUS:CANCELLED\r\n"
                b"SUMMARY:Producer Price Index\r\nEND:VEVENT\r\nEND:VCALENDAR")
@@ -402,12 +482,12 @@ class CalendarRollover(unittest.TestCase):
         self.assertEqual(missing["calendar_status"]["nbs_annual_schedule_2027"], "COVERAGE_LIMITED")
         self.assertEqual(missing["calendar_errors"], {"nbs_annual_schedule_2027": ["NBS_YEAR_NOT_LISTED"]})
 
-    def test_no_core_bls_event_is_normal_and_filtered_before_handoff(self):
+    def test_complete_bls_month_outside_window_needs_no_recheck(self):
         html = ("Schedule of Selected Releases for December 2026" +
-                table(["Wednesday, December 30, 2026", "10:00 AM", "Metropolitan Area Employment and Unemployment"],
+                table(*self.december, ["Wednesday, December 30, 2026", "10:00 AM", "Metropolitan Area Employment and Unemployment"],
                       ["Tuesday, December 29, 2026", "10:00 AM", "State Employment and Unemployment"]))
         with patch.object(probe, "get", return_value=(html.encode(), "text/html")) as fetch:
-            self.assertEqual(probe.bls_month(probe.BLS_PRIMARY, 2026, 12, DAY)["events"], [])
+            self.assertEqual(len(probe.bls_month(probe.BLS_PRIMARY, 2026, 12, DAY)["events"]), 4)
             view = self.handoff([next(probe.bls_jobs(stamp(self.at)))])
         self.assertEqual(fetch.call_count, 2)
         self.assertEqual(view["calendar_status"], {"bls_2026_12": "PROBE_OK"})

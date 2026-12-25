@@ -146,8 +146,9 @@ def ism_releases(html):
         if not re.search(r"Manufacturing.*?Services", flat(block), re.I):
             continue
         for cells in table(block):
-            if cells[0] not in calendar.month_name[1:]:
-                continue  # Exclude the separate planning forecast rows.
+            # An empty cell preserves column identity. A missing cell does not.
+            if len(cells) != 3 or cells[0] not in calendar.month_name[1:]:
+                continue
             month = MONTH[cells[0][:3].lower()]
             # Keep the other series if one date is missing or invalid.
             for title, cell in zip(ISM_SERIES, cells[1:3]):

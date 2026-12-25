@@ -10,7 +10,7 @@ import math
 import re
 from functools import partial
 from html.parser import HTMLParser
-from itertools import count
+from itertools import combinations, count
 from threading import Lock
 from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
@@ -425,7 +425,7 @@ def bls_month(base, year, month, today):
     for cells in table(html):
         series = BLS_CORE.match(cells[-1])
         if series:
-            result.setdefault("series", []).append(series.lastgroup)
+            recognized = True
         if not re.match(r"^\w+day,?\s", cells[0], re.I):
             if series:
                 result["coverage_error"] = "BLS_ROW_UNPARSED"
@@ -450,7 +450,7 @@ def bls_month(base, year, month, today):
             result["coverage_error"] = "BLS_WEEKDAY_MISMATCH"
             continue
         rows.append(bls_event(when.replace(tzinfo=ZoneInfo(NY)), title, url))
-    if not recognized and not result.get("series"):
+    if not recognized:
         raise ValueError(result.get("coverage_error", "BLS_NO_DATED_RELEASE_ROWS"))
     return result
 
@@ -481,7 +481,7 @@ def bls_ical(year, month, through, fetch):
             if re.fullmatch(r"\d{8}", start):
                 series = BLS_CORE.match(title)
                 if series and start.startswith(f"{year}{month:02d}"):
-                    result.setdefault("series", []).append(series.lastgroup)
+                    recognized = True
                     result["coverage_error"] = "BLS_TIME_MISSING"
                 continue
             try:
@@ -500,12 +500,26 @@ def bls_ical(year, month, through, fetch):
                 rows.append(bls_event(local, title, BLS_ICAL))
     except ValueError as exc:
         result["coverage_error"] = calendar_error(exc)
-    if not recognized and not result.get("series"):
+    if not recognized:
         raise ValueError(result.get("coverage_error", "BLS_ICAL_MONTH_NOT_LISTED"))
     # Unlike the official month table, a rolling feed can end mid-window.
     if latest < through or not rows:
         result.setdefault("coverage_error", "BLS_ICAL_INCOMPLETE")
     return result
+
+
+def bls_conflicts(events):
+    # A delayed release and the next issue can share a publication month.
+    # Only explicit, different reference months disambiguate their times.
+    issues = {}
+    for key, row in events.items():
+        month = re.search(r"\b([A-Za-z]+) (20\d{2})\b", row["title"])
+        issues[key] = (month[1][:3].lower(), month[2]) if month else None
+    conflicts = set()
+    for a, b in combinations(issues, 2):
+        if a[0] == b[0] and (not issues[a] or not issues[b] or issues[a] == issues[b]):
+            conflicts.update((a, b))
+    return conflicts
 
 
 def bls_calendar(period, first, last, fetch):
@@ -514,7 +528,6 @@ def bls_calendar(period, first, last, fetch):
     errors = []
     incomplete = None
     known = {}
-    required = set()
     for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, first)),
                         ("ical", lambda: bls_ical(year, month, through, fetch)),
                         ("mirror", lambda: bls_month(BLS_MIRROR, year, month, first))):
@@ -523,12 +536,12 @@ def bls_calendar(period, first, last, fetch):
         except Exception as exc:
             errors.append(f"{label}:{calendar_error(exc)}")
             continue
-        # Abbreviations differ between sources. A fallback must cover the
-        # series and times already seen, even when two releases coincide.
-        required.update(data.pop("series", ()))
+        # Check the four series on the month before filtering to seven days.
+        # Absence is a reason to recheck, never evidence of a release date.
         listed = {(BLS_CORE.match(r["title"]).lastgroup, r["beijing_at"]): r for r in data["events"]}
-        if (not data.get("coverage_error") and known.keys() <= listed.keys()
-                and required <= {series for series, _ in listed}):
+        if {series for series, _ in listed} != BLS_CORE.groupindex.keys():
+            data.setdefault("coverage_error", "BLS_SERIES_INCOMPLETE")
+        if not data.get("coverage_error") and known.keys() <= listed.keys() and not bls_conflicts(listed):
             return {**data, "events": list(listed.values())}
         if incomplete is None:
             incomplete = data
@@ -536,7 +549,10 @@ def bls_calendar(period, first, last, fetch):
             known.setdefault(key, row)
     if incomplete is None:
         return {"probe_errors": errors}
-    return {**incomplete, "events": list(known.values())}
+    conflicts = bls_conflicts(known)
+    if conflicts:
+        incomplete["coverage_error"] = "BLS_TIME_CONFLICT"
+    return {**incomplete, "events": [row for key, row in known.items() if key not in conflicts]}
 
 
 def bls_jobs(as_of):
