@@ -222,7 +222,8 @@ class CalendarTests(unittest.TestCase):
             fixture = (hashlib.sha256(b"changed").hexdigest(),rows)
             with patch.dict(probe.CUSTOMS_IMAGE_TABLES, {2027:fixture}):
                 data = probe.customs_calendar(2027)
-        self.assertEqual(len(data["events"]), 34)
+        self.assertEqual(len(data["events"]), 11)
+        self.assertEqual({e["title"] for e in data["events"]}, {"中国海关统计快讯"})
         self.assertEqual(data["schedule_kind"], "reprinted_annual_calendar")
         self.assertFalse(any(e["beijing_date"].startswith("2027-02") for e in data["events"]))
         _, view = self.handoff("2027-01-07T11:40:00+00:00", [("customs_annual_schedule","PROBE_OK",data)])

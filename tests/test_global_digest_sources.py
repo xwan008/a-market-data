@@ -28,23 +28,23 @@ def table(*rows):
 
 class Calendars(unittest.TestCase):
     @patch("global_digest_source_probe.time.sleep")
-    def test_itu_retry_and_calendar_error_handoff(self, sleep):
-        valid = table(["2026-12-22", "2026-12-22", "ITU", "Forum", "Standards", "", "Confirmed"])
+    def test_retail_retry_and_calendar_error_handoff(self, sleep):
+        valid = table(["November 2026", "December 22, 2026"])
         def collect(second):
             responses = iter([b"<html>unrecognized</html>", second])
             job = next(j for j in cal.jobs(DAY, lambda url: (next(responses), "text/html"))
-                       if j[0] == "intl_itu")
+                       if j[0] == "intl_census_retail")
             return probe.run_one(*job)
         ok = collect(valid.encode())
         self.assertEqual(ok["attempts"], 2)
         self.assertEqual(len(ok["data"]["events"]), 1)
-        itu = collect(b"<html>unrecognized</html>")
-        un = dict(name="intl_un", source="fixture", status="PROBE_FAILED", errors=["HTTP_503"]*2)
-        rows = [dict(row, started_at=CUT, finished_at=CUT) for row in (itu, un)]
+        retail = collect(b"<html>unrecognized</html>")
+        ecb = dict(name="intl_ecb", source="fixture", status="PROBE_FAILED", errors=["HTTP_503"]*2)
+        rows = [dict(row, started_at=CUT, finished_at=CUT) for row in (retail, ecb)]
         out = build(normalize(dict(schema_version=3, results=rows, started_at=CUT, finished_at=CUT), stamp(CUT)))
-        self.assertEqual(out["calendar_errors"], {"intl_un":["HTTP_503"]*2, "intl_itu":["UNRECOGNIZED_CALENDAR"]})
+        self.assertEqual(out["calendar_errors"], {"intl_ecb":["HTTP_503"]*2, "intl_census_retail":["UNRECOGNIZED_CALENDAR"]})
         self.assertEqual(out["research_view"]["calendar_status"],
-                         {"intl_un":"PROBE_FAILED", "intl_itu":"PARSE_FAILED"})
+                         {"intl_ecb":"PROBE_FAILED", "intl_census_retail":"PARSE_FAILED"})
 
     def test_reject_markup_before_title_limit_and_related_news(self):
         raw = b"""<rss><channel>
@@ -63,27 +63,31 @@ class Calendars(unittest.TestCase):
 
     def test_sources(self):
         samples = {
-            "bea": table(["Year 2026", "", "Release", ""], ["December 23 8:30 AM", "News", "GDP", "View"]),
+            "bea": table(["Year 2026", "", "Release", ""], ["December 23 8:30 AM", "News", "GDP", "View"],
+                         ["December 20 8:30 AM", "News", "GDP by County and Personal Income by County", "View"],
+                         ["December 20 8:30 AM", "News", "Gross Domestic Product by State", "View"],
+                         ["December 26 8:30 AM", "News", "Personal Income and Outlays, November", "View"]),
             "census_retail": "Advance Monthly Retail Trade Report" + table(["November 2026", "December 23, 2026"]),
-            "census_m3": table(["November 2026", "12/23/2026", "TBD"]),
-            "census_trade": table(["November 2026", "December 23, 2026", "WED"]),
-            "eurostat": "BEGIN:VEVENT\nDTSTART:20261223T100000Z\nSUMMARY:Inflation\nEND:VEVENT",
-            "ecb": "<div>23/12/2026 Governing Council: monetary policy meeting (Day 2), followed by press conference</div>",
-            "boe": "2026 confirmed dates Thursday 24 December December MPC Summary and minutes",
-            "boj": table(["Dec. 21", "8:50", "Statistics"], ["23", "8:50", "Minutes"], ["", "around 14:00", "Report"]),
-            "ons": "<li><a>GDP</a><p>Release date: 22 December 2026 7:00am | Confirmed</p></li>",
-            "un": "Meetings to be held at UNOG in 2026" + table(["Conference", "21-Dec", "23 December"], ["Forum", "28 Sept.", "2-Oct"], ["Meeting", "9 November"]),
-            "itu": table(["1", "", "2026-12-22", "2026-12-22", "ITU", "Forum", "Standards", "", "Confirmed"])
+            "ism": "<h3>2027 ISM PMI Reports Release Dates</h3>" + table(
+                ["Month", "Manufacturing PMI", "Services PMI"], ["January", "Tuesday, Jan. 5*", "Thursday, Jan. 7"],
+                ["SC Planning Forecast", "Monday, May 17", "Monday, May 17"]),
+            "ecb": ("22/12/2026 Governing Council: monetary policy meeting (Day 1) "
+                    "23/12/2026 Governing Council: monetary policy meeting (Day 2), followed by press conference "
+                    "24/12/2026 Governing Council: non-monetary policy meeting"),
+            "boe": ("2026 confirmed dates Thursday 24 December December MPC Summary and minutes "
+                    "2027 provisional dates Thursday 7 January January MPC Summary and minutes"),
+            "boj": "<h2>2026</h2>" + table(["Date of MPM", "Minutes"], ["Dec. 17 (Thurs.), 18 (Fri.)", "Dec. 28 (Mon.)"]),
         }
         self.assertEqual(set(cal.SOURCES), set(samples))
         rows = {k: cal.parse(k, html.encode(), DAY) for k, html in samples.items()}
+        self.assertEqual([r["title"] for r in rows["bea"]], ["GDP", "Personal Income and Outlays, November"])
         self.assertEqual(rows["bea"][0]["beijing_at"], "2026-12-23T21:30:00+08:00")
-        self.assertEqual(rows["boj"][1]["beijing_at"], "2026-12-23T07:50:00+08:00")
-        self.assertEqual(rows["ons"][0]["beijing_at"], "2026-12-22T15:00:00+08:00")
-        self.assertNotIn("beijing_at", rows["boj"][2])
-        self.assertEqual(rows["eurostat"][0]["beijing_at"], "2026-12-23T18:00:00+08:00")
-        self.assertEqual(rows["un"][0]["local_end_date"], "2026-12-23")
-        self.assertEqual(rows["itu"][0]["local_start_date"], "2026-12-22")
+        self.assertEqual([r["beijing_at"] for r in rows["ism"]], ["2027-01-05T23:00:00+08:00", "2027-01-07T23:00:00+08:00"])
+        for key, day in [("ecb", "23"), ("boj", "18"), ("boe", "24")]:
+            decision, = rows[key]
+            self.assertEqual(decision["local_end_date"], "2026-12-" + day)
+            self.assertNotIn("beijing_at", decision)
+        self.assertEqual(rows["ecb"][0]["local_start_date"], "2026-12-22")
 
     def test_bea_full_next_year_and_empty_window(self):
         full = "https://www.bea.gov/news/schedule/full"
@@ -91,7 +95,7 @@ class Calendars(unittest.TestCase):
             full: table(["Year 2026", "", "Release", ""],
                         ["December 23<br>8:30 AM", "News", "GDP", "<a>View</a>"]),
             cal.BEA_NEXT: table(["Year 2027", "", "Release", ""],
-                                ["January 7 8:30 AM", "News", "Trade", ""]),
+                                ["January 7 8:30 AM", "News", "Personal Income and Outlays", ""]),
         }
 
         def collect(at):
@@ -114,7 +118,7 @@ class Calendars(unittest.TestCase):
         jan = "2027-01-01T07:40:00+08:00"  # Still December in New York.
         trade, = collect(jan)["calendar_candidates"]
         self.assertEqual((trade["title"], trade["beijing_at"], trade["source_url"]),
-                         ("Trade", "2027-01-07T21:30:00+08:00", cal.BEA_NEXT))
+                         ("Personal Income and Outlays", "2027-01-07T21:30:00+08:00", cal.BEA_NEXT))
         pages[full] = pages[cal.BEA_NEXT]
         partial = collect(jan)
         self.assertEqual(partial["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
@@ -124,9 +128,10 @@ class Calendars(unittest.TestCase):
             cal.parse("bea", b"<a>2027 schedule</a>", DAY)
 
     def test_cross_year_dst_and_failure_isolation(self):
-        html = table(["Dec. 23", "8:50", "Release"], ["Jan. 4", "8:50", "Next"])
+        html = "<h2>2026</h2>" + table(["Date of MPM", "Minutes"], ["Dec. 22 (Tue.), 23 (Wed.)", "-"])
+        html += "<h2>2027</h2>" + table(["Date of MPM", "Minutes"], ["Jan. 4 (Mon.), 5 (Tue.)", "-"])
         events = cal.parse("boj", html.encode(), DAY)
-        self.assertTrue(events[1]["beijing_at"].startswith("2027-01-04"))
+        self.assertEqual(events[1]["local_start_date"], "2027-01-04")
         self.assertEqual(cal.event("bea", "GDP", dt.date(2026, 7, 1), dt.time(8, 30))["beijing_at"],
                          "2026-07-01T20:30:00+08:00")
         bad = next(iter(cal.jobs(DAY, lambda url: (b"<html>blocked</html>", "text/html"))))[1]()
@@ -135,7 +140,7 @@ class Calendars(unittest.TestCase):
         snap = normalize(dict(schema_version=3, started_at=CUT, finished_at=CUT, results=results), stamp(CUT))
         view = build(snap)["research_view"]
         self.assertEqual(view["calendar_status"]["intl_bea"], "PARSE_FAILED")
-        self.assertEqual([r[0] for r in view["calendar"]], ["Release"])
+        self.assertEqual([r[0] for r in view["calendar"]], ["Bank of Japan monetary policy meeting"])
 
 
 class CalendarRollover(unittest.TestCase):
@@ -153,12 +158,15 @@ class CalendarRollover(unittest.TestCase):
             return {n for n, _, _ in probe.schedule_jobs(stamp(at))}
         base = {"intl_" + key for key in cal.SOURCES} | {
             "nbs_annual_schedule", "customs_annual_schedule", "fed_meeting_calendar", "bls_2026_12"}
+        self.assertEqual(len(base), 10)
+        self.assertTrue({"intl_itu", "intl_un", "intl_eurostat", "intl_ons", "intl_census_trade",
+                         "intl_census_m3"}.isdisjoint(names(self.at)))
         self.assertEqual(names("2026-12-24T19:40:00+08:00"), base)
         self.assertEqual(names(self.at), base | {
             "nbs_annual_schedule_2027", "customs_annual_schedule_2027", "fed_meeting_calendar_2027",
-            "intl_bea_2027", "intl_un_2027", "bls_2027_01"})
+            "intl_bea_2027", "bls_2027_01"})
         self.assertEqual(names("2026-12-25T07:40:00+08:00") - base,
-                         {"nbs_annual_schedule_2027", "customs_annual_schedule_2027", "intl_un_2027"})
+                         {"nbs_annual_schedule_2027", "customs_annual_schedule_2027"})
         for at in ("2026-02-25T19:40:00+08:00", "2028-02-29T19:40:00+08:00"):
             self.assertEqual([n for n, _, _ in probe.bls_jobs(stamp(at))],
                              [f"bls_{at[:4]}_02", f"bls_{at[:4]}_03"])
@@ -167,7 +175,7 @@ class CalendarRollover(unittest.TestCase):
         def page(modified):
             html = ("Schedule of Selected Releases for December 2026" +
                     table(["Friday, December 25, 2026", "", "Holiday"],
-                          ["Wednesday, December 30, 2026", "10:00 AM", "Metro"]) +
+                          ["Wednesday, December 30, 2026", "10:00 AM", "Consumer Price Index"]) +
                     "Last Modified Date: " + modified)
             return html.encode(), "text/html"
         fresh = page("December 07, 2026")
@@ -180,7 +188,7 @@ class CalendarRollover(unittest.TestCase):
         with patch.object(probe, "get", side_effect=fetch):
             view = self.handoff(jobs)
         row, = view["calendar"]
-        self.assertEqual(row[0:2], ["Metro", "2026-12-30T23:00:00+08:00"])
+        self.assertEqual(row[0:2], ["Consumer Price Index", "2026-12-30T23:00:00+08:00"])
         self.assertTrue(row[4].startswith(probe.BLS_PRIMARY + "/"))
         self.assertEqual(view["calendar_rechecks"], {
             "bls_2027_01": "https://www.bls.gov/schedule/2027/01_sched_list.htm"})
@@ -197,42 +205,32 @@ class CalendarRollover(unittest.TestCase):
 
 
     def test_official_ical_fallback(self):
-        raw = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261230T150000Z\r\nSUMMARY:Metro\r\n"
-               b" area\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20270101T050000\r\n"
-               b"SUMMARY:Next\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261231T160000Z\r\nSTATUS:CANCELLED\r\n"
-               b"SUMMARY:Canceled\r\nEND:VEVENT\r\nEND:VCALENDAR")
+        raw = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261230T150000Z\r\nSUMMARY:Consumer Price In\r\n"
+               b" dex\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/New_York:20270101T050000\r\n"
+               b"SUMMARY:Employment Situation\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261231T160000Z\r\nSTATUS:CANCELLED\r\n"
+               b"SUMMARY:Producer Price Index\r\nEND:VEVENT\r\nEND:VCALENDAR")
         with patch.object(probe, "get", side_effect=[TimeoutError(), (raw, "text/calendar")] * 2):
             view = self.handoff(probe.bls_jobs(stamp(self.at)))
         self.assertFalse(view["calendar_errors"])
         self.assertEqual([(r[0], r[1], r[4]) for r in view["calendar"]],
-                         [("Metroarea", "2026-12-30T23:00:00+08:00", probe.BLS_ICAL),
-                          ("Next", "2027-01-01T18:00:00+08:00", probe.BLS_ICAL)])
+                         [("Consumer Price Index", "2026-12-30T23:00:00+08:00", probe.BLS_ICAL),
+                          ("Employment Situation", "2027-01-01T18:00:00+08:00", probe.BLS_ICAL)])
 
-    def test_fed_un_annual_sections_and_cross_year_ranges(self):
+    def test_fed_annual_sections_and_cross_year_ranges(self):
         fed = " ".join(f"{year} FOMC Meetings January 1-2 March 5-6* Apr/May 30-1 June 1-2 "
                        "July 7-8 September 1-2 October 3-4 December 30-31" for year in (2026, 2027))
-        un = ("Meetings to be held at UNOG in 2026" + table(["Forum", "31-Dec", "2-Jan"]) +
-              " Meetings to be held at UNOG in 2027" + table(["Other", "4 Jan.", "7 Jan."]))
-        def fetch(url):
-            return (fed if url == probe.FED_CAL else un).encode(), "text/html"
-        with patch.object(probe, "get", side_effect=fetch):
-            jobs = [job for job in probe.schedule_jobs(stamp(self.at))
-                    if job[0].startswith(("fed_meeting_", "intl_un"))]
+        jobs = [j for j in probe.schedule_jobs(stamp(self.at)) if j[0].startswith("fed_meeting_")]
+        with patch.object(probe, "get", return_value=(fed.encode(), "text/html")):
             view = self.handoff(jobs)
-        self.assertEqual(len(view["calendar_status"]), 4)
+        self.assertEqual(len(view["calendar_status"]), 2)
         self.assertFalse(view["calendar_errors"])
-        dates = [(row[0], row[6]["local_start_date"], row[6]["local_end_date"])
-                 for row in view["calendar"]]
+        dates = [(row[0], row[6]["local_start_date"], row[6]["local_end_date"]) for row in view["calendar"]]
         self.assertCountEqual(dates, [("FOMC meeting", "2026-12-30", "2026-12-31"),
-                                      ("FOMC meeting", "2027-01-01", "2027-01-02"),
-                                      ("Forum", "2026-12-31", "2027-01-02")])
-        un = un.split(" Meetings to be held")[0]
-        fed = fed.partition("2027 FOMC")[0]
-        with patch.object(probe, "get", side_effect=fetch):
+                                      ("FOMC meeting", "2027-01-01", "2027-01-02")])
+        with patch.object(probe, "get", return_value=(fed.partition("2027 FOMC")[0].encode(), "text/html")):
             view = self.handoff(jobs)
-        self.assertEqual(view["calendar_errors"], {"intl_un_2027": ["UN_YEAR_NOT_LISTED"],
-                                                   "fed_meeting_calendar_2027": ["FED_YEAR_NOT_LISTED"]})
-        self.assertEqual(len(view["calendar"]), 2)
+        self.assertEqual(view["calendar_errors"], {"fed_meeting_calendar_2027": ["FED_YEAR_NOT_LISTED"]})
+        self.assertEqual(len(view["calendar"]), 1)
 
     def test_nbs_index_and_unlisted_year(self):
         def parse(raw, year):
@@ -256,18 +254,26 @@ class CalendarRollover(unittest.TestCase):
         self.assertEqual(missing["calendar_status"]["nbs_annual_schedule_2027"], "COVERAGE_LIMITED")
         self.assertEqual(missing["calendar_errors"], {"nbs_annual_schedule_2027": ["NBS_YEAR_NOT_LISTED"]})
 
+    def test_no_core_bls_event_is_normal_and_filtered_before_handoff(self):
+        html = ("Schedule of Selected Releases for December 2026" +
+                table(["Wednesday, December 30, 2026", "10:00 AM", "Metropolitan Area Employment and Unemployment"],
+                      ["Tuesday, December 29, 2026", "10:00 AM", "State Employment and Unemployment"]))
+        with patch.object(probe, "get", return_value=(html.encode(), "text/html")) as fetch:
+            self.assertEqual(probe.bls_month(probe.BLS_PRIMARY, 2026, 12, DAY)["sample"], [])
+            view = self.handoff([next(probe.bls_jobs(stamp(self.at)))])
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(view["calendar_status"], {"bls_2026_12": "PROBE_OK"})
+        self.assertFalse(view["calendar"])
+        self.assertFalse(view["calendar_errors"])
+        self.assertNotIn("calendar_rechecks", view)
+
     def test_rolling_tables_across_year_and_month(self):
         self.at = "2026-12-29T19:40:00+08:00"
         pages = {
             "census_retail": "Advance Monthly Retail Trade Report" + table(["December 2026", "January 4, 2027"]),
-            "census_trade": table(["December 2026", "January 4, 2027", "MON"]),
-            "census_m3": table(["November 2026", "12/30/2026", "1/4/2027"]),
-            "eurostat": "BEGIN:VEVENT\nDTSTART;VALUE=DATE:20261231\nDTEND;VALUE=DATE:20270103\nSUMMARY:EU\nEND:VEVENT",
             "ecb": "04/01/2027 Governing Council monetary policy meeting",
-            "boj": "last update: December 25, 2026" + table(["Dec. 30", "8:50", "Stats"], ["Jan. 4", "8:50", "Policy"]),
+            "boj": "<h2>2027</h2>" + table(["Date of MPM", "Minutes"], ["Jan. 4 (Mon.), 5 (Tue.)", "-"]),
             "boe": "2027 confirmed dates Monday 4 January January MPC Summary and minutes",
-            "ons": "<li>GDP Release date: 4 January 2027 7:00am | Confirmed</li>",
-            "itu": table(["2026-12-31", "2027-01-02", "ITU", "Forum", "Standards", "", "Confirmed"]),
         }
         def get(url):
             key = next(k for k, (_, _, u) in cal.SOURCES.items() if u == url)
@@ -275,30 +281,14 @@ class CalendarRollover(unittest.TestCase):
         jobs = [j for j in cal.jobs(stamp(self.at).date(), get, as_of=stamp(self.at)) if j[0][5:] in pages]
         view = self.handoff(jobs)
         self.assertFalse(view["calendar_errors"])
-        self.assertEqual(len(view["calendar"]), 11)
-        self.assertEqual(next(r[6]["local_end_date"] for r in view["calendar"] if r[0] == "EU"), "2027-01-02")
-        pages["boj"] = pages["boj"].replace("2026", "2025")
-        pages["census_m3"] = table(["November 2026", "12/30/2026", "TBD"])
+        self.assertEqual(len(view["calendar"]), 4)
+        pages["boj"] = pages["boj"].replace("2027", "2025")
+        pages["census_retail"] = table(["November 2026", "December 30, 2026"])
         view = self.handoff(jobs)
         self.assertEqual(view["calendar_errors"], {"intl_boj": ["CALENDAR_OUTDATED"],
-                                                   "intl_census_m3": ["CALENDAR_NEXT_YEAR_NOT_LISTED"]})
-        self.assertTrue(any(r[0].startswith("Advance durable") for r in view["calendar"]))
-        self.assertFalse(any(r[0] == "Policy" for r in view["calendar"]))
-
-    def test_ons_continuation_and_partial_failure(self):
-        self.at = "2026-05-29T19:40:00+08:00"
-        first = "".join(f"<li>Item {n} Release date: 1 June 2026 7:00am | Confirmed</li>" for n in range(100))
-        second = "<li>Growth Release date: 2 June 2026 7:00am | Confirmed</li>"
-        def collect(page):
-            get = unittest.mock.Mock(side_effect=[(first.encode(), "text/html"), page])
-            job = next(j for j in cal.jobs(stamp(self.at).date(), get, as_of=stamp(self.at)) if j[0] == "intl_ons")
-            return self.handoff([job])
-        view = collect((second.encode(), "text/html"))
-        self.assertEqual(len(view["calendar"]), 101)
-        self.assertIn("page=2&", view["calendar"][-1][4])
-        partial = collect(TimeoutError())
-        self.assertEqual(len(partial["calendar"]), 100)
-        self.assertEqual(partial["calendar_errors"], {"intl_ons": ["ONS_PAGE:TimeoutError"]})
+                                                   "intl_census_retail": ["CALENDAR_NEXT_YEAR_NOT_LISTED"]})
+        self.assertTrue(any(r[0].startswith("Advance retail") for r in view["calendar"]))
+        self.assertFalse(any(r[0].startswith("Bank of Japan") for r in view["calendar"]))
 
     def test_month_change_window_edges_and_partial_diagnostics(self):
         self.at = "2026-05-29T19:40:00+08:00"
@@ -307,18 +297,18 @@ class CalendarRollover(unittest.TestCase):
                         schedule_kind="official_calendar")
         instants = ["2026-05-29T19:40:00+08:00", "2026-05-29T19:40:01+08:00",
                     "2026-06-05T19:40:00+08:00", "2026-06-05T19:40:01+08:00"]
-        view = self.handoff([("intl_eurostat", lambda: {"events": list(map(release, instants))}, "fixture")])
+        view = self.handoff([("intl_ecb", lambda: {"events": list(map(release, instants))}, "fixture")])
         self.assertEqual([row[1] for row in view["calendar"]], instants[1:3])
         html = table(["April 2026", "May 30, 2026"]).encode()
         job = next(j for j in cal.jobs(stamp(self.at).date(), lambda url: (html, "text/html"),
-                                       as_of=stamp(self.at)) if j[0] == "intl_census_trade")
+                                       as_of=stamp(self.at)) if j[0] == "intl_census_retail")
         view = self.handoff([job])
-        self.assertEqual(view["calendar_errors"], {"intl_census_trade": ["CALENDAR_NEXT_MONTH_NOT_LISTED"]})
+        self.assertEqual(view["calendar_errors"], {"intl_census_retail": ["CALENDAR_NEXT_MONTH_NOT_LISTED"]})
         self.assertEqual(len(view["calendar"]), 1)
 
     def test_undated_mirror_and_wrong_period_cannot_mask_gap(self):
         page = ("Schedule of Selected Releases for December 2026" +
-                table(["Wednesday, December 30, 2026", "10:00 AM", "Metro"]))
+                table(["Wednesday, December 30, 2026", "10:00 AM", "Consumer Price Index"]))
         responses = [(page.replace("December", "November").encode(), "text/html"),
                      TimeoutError(), (page.encode(), "text/html")]
         with patch.object(probe, "get", side_effect=responses * 2):

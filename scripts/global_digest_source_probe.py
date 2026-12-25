@@ -9,7 +9,7 @@ import json
 import math
 import re
 from html.parser import HTMLParser
-from global_digest_calendars import (NY, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
+from global_digest_calendars import (NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
@@ -30,8 +30,6 @@ def now():
 
 def get(url, referer=None):
     headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
-    if urlsplit(url).hostname in {"www.ungeneva.org", "www.itu.int"}:
-        headers["Accept-Language"] = "en"
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
@@ -382,6 +380,7 @@ def bls_month(base, year, month, today):
     if updated and (updated > today or (base == BLS_MIRROR and (today - updated).days > 90)):
         raise ValueError("BLS_STALE_SCHEDULE")
     rows = []
+    recognized = False
     for cells in table(html):
         if not re.match(r"^\w+day,?\s", cells[0], re.I):
             continue
@@ -393,13 +392,16 @@ def bls_month(base, year, month, today):
         when = dt.datetime.strptime(day.replace(",", ""), "%A %B %d %Y")
         if (when.year, when.month) != (year, month):
             raise ValueError("BLS_MONTH_IDENTITY")
+        recognized = True
+        if not BLS_CORE.match(title):
+            continue
         if not day.lower().startswith(when.strftime("%A").lower()):
             raise ValueError("BLS_WEEKDAY_MISMATCH")
         if not title or not re.fullmatch(r"\d{1,2}:\d\d [AP]M", clock, re.I):
             raise ValueError("BLS_ROW_UNPARSED")
         dt.datetime.strptime(clock, "%I:%M %p")
         rows.append(" ".join(cells))
-    if not rows:
+    if not recognized:
         raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
     return {"source_url": url, "month": f"{year}-{month:02d}", "sample": rows,
             "last_modified": updated.isoformat() if updated else None}
@@ -409,6 +411,7 @@ def bls_ical(year, month, today):
     raw, _ = get(BLS_ICAL)
     rows = []
     latest = dt.date.min
+    recognized = False
     for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
         head, start = fields["DTSTART"]
         if re.fullmatch(r"\d{8}", start):
@@ -427,8 +430,11 @@ def bls_ical(year, month, today):
             title = fields["SUMMARY"][1].replace(r"\,", ",").strip()
             if not title:
                 raise ValueError("BLS_TITLE_EMPTY")
+            recognized = True
+            if not BLS_CORE.match(title):
+                continue
             rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + title)
-    if not rows:
+    if not recognized:
         raise ValueError("BLS_ICAL_MONTH_NOT_LISTED")
     if latest < today:
         raise ValueError("BLS_ICAL_OUTDATED")
@@ -490,6 +496,8 @@ def parse_nbs_calendar(raw,year):
         if len(by_id)<10:
             continue
         for (_,title),rr in by_id.items():
+            if not title.startswith(NBS_CORE):
+                continue
             for m in range(1,13):
                 cell=" ".join(dict.fromkeys(row[m-1] for row in rr))
                 days=re.findall(r"(\d{1,2})/([一二三四五六日天])",cell)
@@ -728,17 +736,19 @@ def customs_events(tables, year):
             if month in months:
                 raise ValueError("CUSTOMS_DUPLICATE_MONTH")
             months.add(month)
-            for title, value in zip(CUSTOMS_HEADER[1:], values[1:], strict=True):
-                value = "".join(str(value).split())
-                if value in ("nan", "–", "-", "—", ""):
-                    continue
-                d = re.fullmatch(r"(\d{1,2})日星期([一二三四五六日天])", value)
-                if not d:
-                    raise ValueError("CUSTOMS_CELL_UNPARSED")
-                date = dt.date(year, month, int(d[1]))
-                if "一二三四五六日"[date.weekday()] != d[2].replace("天", "日"):
-                    raise ValueError("CUSTOMS_WEEKDAY_MISMATCH")
-                events.append({"title":"中国海关统计"+title, "beijing_date":date.isoformat(), "time_precision":"date"})
+            # Only the first publication carries the new trade figures.
+            if len(values) != len(CUSTOMS_HEADER):
+                raise ValueError("CUSTOMS_DOC_COLUMNS")
+            value = "".join(str(values[1]).split())
+            if value in ("nan", "–", "-", "—", ""):
+                continue
+            d = re.fullmatch(r"(\d{1,2})日星期([一二三四五六日天])", value)
+            if not d:
+                raise ValueError("CUSTOMS_CELL_UNPARSED")
+            date = dt.date(year, month, int(d[1]))
+            if "一二三四五六日"[date.weekday()] != d[2].replace("天", "日"):
+                raise ValueError("CUSTOMS_WEEKDAY_MISMATCH")
+            events.append({"title":"中国海关统计快讯", "beijing_date":date.isoformat(), "time_precision":"date"})
         if months == set(range(1, 13)) and events:
             matching.append(events)
     if len(matching) != 1:
