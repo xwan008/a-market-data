@@ -1,6 +1,7 @@
 """Collect the current global digest data from configured sources."""
 from __future__ import annotations
 import argparse
+import calendar
 import concurrent.futures
 import datetime as dt
 import hashlib
@@ -367,7 +368,6 @@ def hot_aggregate():
     return parse_aggregate(raw)
 
 def bls_month(base, year, month, today):
-    import calendar
     url = f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
     raw, kind = get(url)
     if kind != "text/html":
@@ -434,7 +434,47 @@ def bls_ical(year, month):
     return {"source_url": BLS_ICAL, "month": f"{year}-{month:02d}", "sample": rows}
 
 
-def bls_calendar(year, month, today):
+# FRED republishes only a subset. Never infer an empty BLS month from this list.
+FRED_BLS_RELEASES = {
+    "Metropolitan Area Employment and Unemployment", "Employment Situation",
+    "Consumer Price Index", "Producer Price Index", "Employment Cost Index",
+    "Job Openings and Labor Turnover Survey", "U.S. Import and Export Price Indexes",
+    "Productivity and Costs", "State Employment and Unemployment",
+}
+
+
+def fred_bls_window(year, month, first, last):
+    start = max(first, dt.date(year, month, 1))
+    end = min(last, dt.date(year, month, calendar.monthrange(year, month)[1]))
+    url = f"https://fred.stlouisfed.org/releases/calendar?view=week&vs={start}&ve={end}"
+    raw, _ = get(url)
+    html = raw.decode("utf-8", errors="replace")
+    if "All times are US Central Time" not in flat(html):
+        raise ValueError("BLS_FRED_TIMEZONE")
+    rows = []
+    day = clock = None
+    for cells in table(html):
+        header = re.match(r"^\w+day,? ([A-Za-z]+ \d+, 20\d\d)", cells[0])
+        if header:
+            day = dt.datetime.strptime(header[1], "%B %d, %Y").date()
+            clock = None
+            continue
+        if not day or not start <= day <= end or len(cells) < 2:
+            continue
+        if cells[0]:
+            clock = (dt.datetime.strptime(cells[0], "%I:%M %p").time()
+                     if re.fullmatch(r"\d{1,2}:\d{2} [ap]m", cells[0], re.I) else None)
+        if clock and cells[1] in FRED_BLS_RELEASES:
+            local = dt.datetime.combine(day, clock, ZoneInfo("America/Chicago")).astimezone(ZoneInfo(NY))
+            if start <= local.date() <= end:
+                rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + cells[1])
+    if not rows:
+        raise ValueError("BLS_FRED_NO_MATCH")
+    return {"source_url": url, "month": f"{year}-{month:02d}", "sample": list(dict.fromkeys(rows)),
+            "coverage_error": "BLS_FRED_PARTIAL"}
+
+
+def bls_calendar(year, month, today, last):
     errors = []
     for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, today)),
                         ("ical", lambda: bls_ical(year, month)),
@@ -443,13 +483,16 @@ def bls_calendar(year, month, today):
             return load()
         except Exception as exc:
             errors.append(f"{label}:{calendar_error(exc)}")
-    return {"probe_errors": errors}
+    try:
+        return {**fred_bls_window(year, month, today, last), "upstream_errors": errors}
+    except Exception as exc:
+        return {"probe_errors": errors + ["fred:" + calendar_error(exc)]}
 
 
 def bls_jobs(as_of):
     first, last = local_dates(as_of, NY)
     for year, month in sorted({(d.year, d.month) for d in (first, last)}):
-        yield (f"bls_{year}_{month:02d}", lambda y=year, m=month: bls_calendar(y, m, first),
+        yield (f"bls_{year}_{month:02d}", lambda y=year, m=month: bls_calendar(y, m, first, last),
                f"{BLS_PRIMARY}/schedule/{year}/{month:02d}_sched_list.htm")
 
 

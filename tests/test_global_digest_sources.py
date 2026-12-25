@@ -173,7 +173,7 @@ class CalendarRollover(unittest.TestCase):
         fresh = page("December 07, 2026")
         stale = page("September 29, 2025")
         def fetch(url):
-            if "/2027/" in url or url == probe.BLS_ICAL:
+            if "/2027/" in url or url == probe.BLS_ICAL or "fred.stlouisfed.org" in url:
                 raise probe.HTTPError(url, 404, "private response", {}, None)
             return fresh
         jobs = list(probe.bls_jobs(stamp(self.at)))
@@ -182,12 +182,12 @@ class CalendarRollover(unittest.TestCase):
         row, = view["calendar"]
         self.assertEqual(row[0:2], ["Metro", "2026-12-30T23:00:00+08:00"])
         self.assertTrue(row[4].startswith(probe.BLS_PRIMARY + "/"))
-        self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["primary:HTTP_404", "ical:HTTP_404", "mirror:HTTP_404"]})
+        self.assertEqual(view["calendar_errors"], {"bls_2027_01": ["primary:HTTP_404", "ical:HTTP_404", "mirror:HTTP_404", "fred:HTTP_404"]})
         with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), fresh]):
             view = self.handoff(jobs[:1])
         self.assertTrue(view["calendar"][0][4].startswith(probe.BLS_MIRROR + "/"))
         self.assertFalse(view["calendar_errors"])
-        with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), stale] * 2):
+        with patch.object(probe, "get", side_effect=[TimeoutError(), TimeoutError(), stale, TimeoutError()] * 2):
             view = self.handoff(jobs[:1])
         self.assertFalse(view["calendar"])
         self.assertIn("mirror:BLS_STALE_SCHEDULE", view["calendar_errors"]["bls_2026_12"])
@@ -204,6 +204,20 @@ class CalendarRollover(unittest.TestCase):
         self.assertEqual([(r[0], r[1], r[4]) for r in view["calendar"]],
                          [("Metroarea", "2026-12-30T23:00:00+08:00", probe.BLS_ICAL),
                           ("Next", "2027-01-01T18:00:00+08:00", probe.BLS_ICAL)])
+
+    def test_fred_only_recovers_known_releases_and_keeps_gap(self):
+        fred = table(["Wednesday December 30, 2026"], ["9:00 am", "Other"],
+                     ["", "Metropolitan Area Employment and Unemployment"],
+                     ["N/A", "Consumer Price Index"], ["Thursday December 31, 2026"],
+                     ["", "Employment Situation"]) + "All times are US Central Time."
+        with patch.object(probe, "get", side_effect=[TimeoutError()] * 3 + [(fred.encode(), "text/html")]):
+            view = self.handoff([next(probe.bls_jobs(stamp(self.at)))])
+        row, = view["calendar"]
+        self.assertEqual(row[1], "2026-12-30T23:00:00+08:00")
+        self.assertEqual(row[3], "reprinted_release_calendar")
+        self.assertIn("fred.stlouisfed.org", row[4])
+        self.assertEqual(view["calendar_status"]["bls_2026_12"], "COVERAGE_LIMITED")
+        self.assertIn("BLS_FRED_PARTIAL", view["calendar_errors"]["bls_2026_12"])
 
     def test_fed_un_annual_sections_and_cross_year_ranges(self):
         fed = " ".join(f"{year} FOMC Meetings January 1-2 March 5-6* Apr/May 30-1 June 1-2 "

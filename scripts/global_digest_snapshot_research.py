@@ -258,7 +258,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 raise ValueError(data["parse_error"])
             if data.get("coverage_error"):
                 row["status"] = "COVERAGE_LIMITED"
-                row["errors"] = [data["coverage_error"]]
+                row["errors"] = [*data.get("upstream_errors", []), data["coverage_error"]]
             if row["name"].startswith("intl_"):
                 for event in data["events"]:
                     dest = upcoming if event.get("beijing_at") else dated_only
@@ -304,7 +304,9 @@ def normalize(probe, cutoff, expected_dates=None):
                         raise ValueError("BLS_TITLE_EMPTY")
                     upcoming.append({"title":title,"beijing_at":local.astimezone(BJ).isoformat(),
                                      "region":"US","source_url":data["source_url"],
-                                     "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
+                                     "observed_at":row["observed_at"],"schedule_kind":(
+                                         "reprinted_release_calendar" if data.get("coverage_error") == "BLS_FRED_PARTIAL"
+                                         else "published_release_calendar")})
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,OverflowError) as exc:
             row["status"]="PARSE_FAILED"
             reason = data.get("parse_error") or calendar_error(exc)
@@ -475,7 +477,7 @@ def main():
         r["name"]: [urlsplit(r["data"]["source_url"]).hostname, r["data"].get("last_modified"),
                     [e["beijing_at"][:10] for e in snapshot["upcoming_schedule_candidates"]
                      if e["source_url"] == r["data"]["source_url"]]]
-        for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] == "PROBE_OK"
+        for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] in ("PROBE_OK", "COVERAGE_LIMITED")
     }))
     print("DIGEST_DATES", json.dumps({
         r["name"]: r["dates"] or [e.split(":")[0] for e in r["errors"]] for r in snapshot["source_attempts"]

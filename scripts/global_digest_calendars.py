@@ -4,8 +4,8 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import re
-from zoneinfo import ZoneInfo
 from urllib.error import HTTPError, URLError
+from zoneinfo import ZoneInfo
 
 from global_digest_research_material import clean
 
@@ -207,7 +207,7 @@ def geneva_date(label, year):
 
 def conferences(key, html, today):
     if key == "un":
-        sections = re.split(r"HELD AT UNOG IN\s+(20\d\d)", html, flags=re.I)
+        sections = re.split(r"HELD\s+AT\s+UNOG\s+IN\s+(20\d\d)", html.replace("&nbsp;", " "), flags=re.I)
         if len(sections) == 1:
             raise ValueError("UN_YEAR_HEADING")
         blocks = [section for year, section in zip(sections[1::2], sections[2::2]) if int(year) == today.year]
@@ -257,11 +257,44 @@ def last_day(row, zone):
     return dt.date.fromisoformat(row["local_end_date"])
 
 
+def ons_pages(raw, get, last):
+    """Follow only the ONS calendar's own ordered pages while they overlap."""
+    rows = []
+    page = 1
+    previous = None
+    while True:
+        html = raw.decode("utf-8-sig", errors="replace")
+        url = SOURCES["ons"][2].replace("page=1&", f"page={page}&")
+        dates = re.findall(r"Release date:\s*(\d{1,2} \w+ 20\d\d)", flat(html), re.I)
+        if not dates or raw == previous:
+            if not rows:
+                raise ValueError("UNRECOGNIZED_CALENDAR")
+            return {"events": rows, "coverage_error": "ONS_PAGE_UNAVAILABLE"}
+        rows.extend(dict(row, source_url=url) for row in policy("ons", html, last))
+        # Include a second page starting on the same day as the last row.
+        if date(dates[-1], "%d %B %Y") > last or len(dates) < 100:
+            return {"events": rows}
+        page += 1
+        if page > 5:
+            return {"events": rows, "coverage_error": "ONS_PAGE_LIMIT"}
+        previous = raw
+        try:
+            raw, _ = get(SOURCES["ons"][2].replace("page=1&", f"page={page}&"))
+        except Exception as exc:
+            return {"events": rows, "coverage_error": "ONS_PAGE:" + calendar_error(exc)}
+
+
 def collect_page(key, url, get, first, last, year):
     raw, _ = get(url)
     try:
         reference = dt.date(year, 1, 1) if key == "un" else first
-        events = parse(key, raw, reference, bea_year=year, url=url)
+        if key == "ons":
+            result = ons_pages(raw, get, last)
+            if result.get("coverage_error"):
+                return result
+            events = result["events"]
+        else:
+            events = parse(key, raw, reference, bea_year=year, url=url)
     except (ValueError, KeyError, OverflowError) as exc:
         code = calendar_error(exc)
         if code == "WRONG_UN_CALENDAR_YEAR":
@@ -277,6 +310,8 @@ def collect_page(key, url, get, first, last, year):
             result["coverage_error"] = "CALENDAR_OUTDATED"
         elif horizon.year < last.year:
             result["coverage_error"] = "CALENDAR_NEXT_YEAR_NOT_LISTED"
+        elif horizon < last and horizon.month != last.month:
+            result["coverage_error"] = "CALENDAR_NEXT_MONTH_NOT_LISTED"
     return result
 
 
