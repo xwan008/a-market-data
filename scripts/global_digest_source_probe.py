@@ -8,7 +8,7 @@ import json
 import math
 import re
 from html.parser import HTMLParser
-from global_digest_calendars import (BJ, NY, CALENDAR_PREFIXES, calendar_error, flat,
+from global_digest_calendars import (NY, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
@@ -102,6 +102,7 @@ ASIA_INDEX = {"hsi": ("HSI", ("恒生指数",)),
 EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 HOT_AGG = "https://top.goodssoft.com/"
 BLS_PRIMARY = "https://www.bls.gov"
+BLS_ICAL = BLS_PRIMARY + "/schedule/news_release/bls.ics"
 BLS_MIRROR = "https://blsmon1.bls.gov"
 
 def error_label(exc):
@@ -407,11 +408,39 @@ def bls_month(base, year, month, today):
             "last_modified": updated.isoformat() if updated else None}
 
 
+def bls_ical(year, month):
+    raw, _ = get(BLS_ICAL)
+    rows = []
+    for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
+        head, start = fields["DTSTART"]
+        if re.fullmatch(r"\d{8}", start):
+            continue  # No published clock.
+        tzid = re.search(r'TZID="?([^";]+)', head)
+        if start.endswith("Z"):
+            zone = UTC
+        elif not tzid or tzid[1] in (NY, "Eastern Standard Time", "US/Eastern"):
+            zone = ZoneInfo(NY)  # BLS publishes in Eastern time.
+        else:
+            raise ValueError("BLS_UNKNOWN_TIMEZONE")
+        instant = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=zone)
+        local = instant.astimezone(ZoneInfo(NY))
+        if (local.year, local.month) == (year, month):
+            title = fields["SUMMARY"][1].replace(r"\,", ",").strip()
+            if not title:
+                raise ValueError("BLS_TITLE_EMPTY")
+            rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + title)
+    if not rows:
+        raise ValueError("BLS_ICAL_MONTH_NOT_LISTED")
+    return {"source_url": BLS_ICAL, "month": f"{year}-{month:02d}", "sample": rows}
+
+
 def bls_calendar(year, month, today):
     errors = []
-    for label, base in (("primary", BLS_PRIMARY), ("mirror", BLS_MIRROR)):
+    for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, today)),
+                        ("ical", lambda: bls_ical(year, month)),
+                        ("mirror", lambda: bls_month(BLS_MIRROR, year, month, today))):
         try:
-            return bls_month(base, year, month, today)
+            return load()
         except Exception as exc:
             errors.append(f"{label}:{calendar_error(exc)}")
     return {"probe_errors": errors}

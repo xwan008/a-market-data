@@ -124,7 +124,7 @@ def us_releases(key, html):
                         dt.time(8, 30) if retail else None)
 
 
-def eurostat(raw):
+def ical_events(raw):
     text = re.sub(r"\r?\n[ \t]", "", raw)
     for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
         fields = {}
@@ -132,8 +132,12 @@ def eurostat(raw):
             head, sep, value = line.partition(":")
             if sep:
                 fields[head.split(";")[0]] = (head, value)
-        if fields.get("STATUS", ("", ""))[1] == "CANCELLED":
-            continue
+        if fields.get("STATUS", ("", ""))[1] != "CANCELLED":
+            yield fields
+
+
+def eurostat(raw):
+    for fields in ical_events(raw):
         head, start = fields["DTSTART"]
         title = fields["SUMMARY"][1].replace(r"\,", ",").replace(r"\n", " ")
         if re.fullmatch(r"\d{8}", start):
