@@ -5,7 +5,8 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS
+from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS, BLS_PRIMARY
+from global_digest_calendars import SOURCES
 from global_digest_snapshot_research import stamp
 from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
@@ -97,13 +98,16 @@ def build(snapshot):
             "discovery_sources":snapshot.get("discovery_source_status",[]),
             "source_selection":{"huxiu_rss":huxiu_selection}}
     counts=Counter(x["research_material"]["kind"] for x in published)
-    # Supply fixed official month URLs only for unverified periods. Never take
-    # a follow-up URL from a remote response or exception.
-    out["calendar_rechecks"] = {
-        name: f"https://www.bls.gov/schedule/{month[1]}/{month[2]}_sched_list.htm"
-        for name, status in out["calendar_source_status"].items()
-        if status != "PROBE_OK" and (month := re.fullmatch(r"bls_(20\d{2})_(0[1-9]|1[0-2])", name))
-    }
+    # Only fixed official calendars can be rechecked. Never follow URLs from a response.
+    out["calendar_rechecks"] = {}
+    for name, status in out["calendar_source_status"].items():
+        if status == "PROBE_OK":
+            continue
+        month = re.fullmatch(r"bls_(20\d{2})_(0[1-9]|1[0-2])", name)
+        if month:
+            out["calendar_rechecks"][name] = f"{BLS_PRIMARY}/schedule/{month[1]}/{month[2]}_sched_list.htm"
+        elif name == "intl_ism":
+            out["calendar_rechecks"][name] = SOURCES["ism"][2]
     out["calendar_errors"] = {
         r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
         for r in snapshot.get("calendar_sources", [])

@@ -318,6 +318,35 @@ class CalendarRollover(unittest.TestCase):
                          ["primary:BLS_MONTH_IDENTITY", "ical:TimeoutError", "mirror:BLS_MIRROR_UNDATED"])
         self.assertEqual(list(view["calendar_rechecks"]), ["bls_2026_12"])
 
+    def test_ism_recheck_only_on_failure_and_holiday_dates(self):
+        def fail():
+            raise probe.HTTPError("https://example.org/unused", 404, "not found", {}, None)
+        url = cal.SOURCES["ism"][2]
+        view = self.handoff([("intl_ism", fail, "fixture"), ("intl_bea", fail, "fixture")])
+        self.assertEqual(view["calendar_rechecks"], {"intl_ism": url})
+        self.at = "2027-01-01T19:40:00+08:00"
+        html = "<h3>2027 ISM PMI Reports Release Dates</h3>" + table(
+            ["Month", "Manufacturing PMI", "Services PMI"], ["January", "Tuesday, Jan. 5*", "Thursday, Jan. 7"],
+            ["February", "Monday, Feb. 1", "Wednesday, Feb. 3"])
+        job = next(j for j in cal.jobs(stamp(self.at).date(), lambda u: (html.encode(), "text/html"),
+                                       as_of=stamp(self.at)) if j[0] == "intl_ism")
+        view = self.handoff([job])
+        self.assertNotIn("calendar_rechecks", view)
+        self.assertEqual([r[1] for r in view["calendar"]], ["2027-01-05T23:00:00+08:00", "2027-01-07T23:00:00+08:00"])
+
+    def test_scope_is_series_specific(self):
+        for title in ("Consumer Price Index for December", "Producer Price Index for October",
+                      "The Employment Situation for July", "Job Openings and Labor Turnover Survey"):
+            self.assertTrue(cal.BLS_CORE.match(title), title)
+        for title in ("Metropolitan Area Employment and Unemployment", "State Employment and Unemployment",
+                      "Real Earnings", "Employment Cost Index", "U.S. Import and Export Price Indexes"):
+            self.assertFalse(cal.BLS_CORE.match(title), title)
+        for title in ("采购经理指数月度报告", "工业经济效益月度报告", "工业生产者价格指数月度报告",
+                      "居民消费价格指数月度报告", "国民经济运行情况"):
+            self.assertTrue(title.startswith(cal.NBS_CORE))
+        for title in ("能源生产情况月度报告", "规模以上文化及相关产业生产经营季度报告", "全国居民收支情况季度报告"):
+            self.assertFalse(title.startswith(cal.NBS_CORE))
+
     def test_local_dates_and_bounded_errors(self):
         # US spring-forward makes a local midnight fall within the 168-hour window.
         self.assertEqual(cal.local_dates(stamp("2027-03-07T23:30:00-05:00"), cal.NY)[1], dt.date(2027, 3, 15))

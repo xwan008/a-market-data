@@ -105,6 +105,8 @@ def bea_releases(html, expected_year, url):
             continue
         if release is None or release >= len(cells) or cells[release].casefold() == "view":
             raise ValueError("BEA_RELEASE_COLUMN")
+        if not cells[release]:
+            raise ValueError("BEA_RELEASE_COLUMN")
         if not BEA_CORE.match(cells[release]):
             continue
         if when[2] and int(when[2]) != expected_year:
