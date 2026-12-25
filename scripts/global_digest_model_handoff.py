@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS, BLS_PRIMARY
+from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS, bls_url
 from global_digest_calendars import SOURCES
 from global_digest_snapshot_research import stamp
 from global_digest_session_review import copper_expected_date
@@ -105,7 +105,7 @@ def build(snapshot):
             continue
         month = re.fullmatch(r"bls_(20\d{2})_(0[1-9]|1[0-2])", name)
         if month:
-            out["calendar_rechecks"][name] = f"{BLS_PRIMARY}/schedule/{month[1]}/{month[2]}_sched_list.htm"
+            out["calendar_rechecks"][name] = bls_url(int(month[1]), int(month[2]))
         elif name == "intl_ism":
             out["calendar_rechecks"][name] = SOURCES["ism"][2]
     out["calendar_errors"] = {

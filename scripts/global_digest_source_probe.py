@@ -8,8 +8,11 @@ import hashlib
 import json
 import math
 import re
+from functools import partial
 from html.parser import HTMLParser
-from global_digest_calendars import (NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
+from itertools import count
+from threading import Lock
+from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
@@ -362,8 +365,40 @@ def hot_aggregate():
     raw,_=get(HOT_AGG)
     return parse_aggregate(raw)
 
+
+def period_jobs(periods, collect):
+    """Share the same page (including failures) across periods, once per retry round."""
+    pages = {}
+    lock = Lock()
+
+    def fetch(attempt, url):
+        request = concurrent.futures.Future()
+        with lock:
+            shared = pages.setdefault((attempt, url), request)
+        if shared is request:
+            try:
+                request.set_result(get(url))
+            except Exception as exc:
+                request.set_exception(exc)
+        return shared.result()
+
+    for period in periods:
+        def run(period=period, attempts=count()):
+            return collect(period, partial(fetch, next(attempts)))
+        yield period, run
+
+
+def bls_url(year, month, base=BLS_PRIMARY):
+    return f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
+
+
+def bls_event(when, title, url):
+    return {"title": title, "beijing_at": when.astimezone(BJ).isoformat(), "region": "US",
+            "source_url": url, "schedule_kind": "published_release_calendar"}
+
+
 def bls_month(base, year, month, today):
-    url = f"{base}/schedule/{year}/{month:02d}_sched_list.htm"
+    url = bls_url(year, month, base)
     raw, kind = get(url)
     if kind != "text/html":
         raise ValueError("EXPECTED_HTML")
@@ -380,84 +415,135 @@ def bls_month(base, year, month, today):
     if updated and (updated > today or (base == BLS_MIRROR and (today - updated).days > 90)):
         raise ValueError("BLS_STALE_SCHEDULE")
     rows = []
+    result = {"source_url": url, "events": rows, "last_modified": updated.isoformat() if updated else None}
     recognized = False
+    # The row parser alone cannot see a truncated final row or a missing table end.
+    markup = html.lower()
+    if (markup.rfind("</table") < markup.rfind("<tr") or
+            len(re.findall(r"<tr\b", html, re.I)) != len(re.findall(r"</tr\s*>", html, re.I))):
+        result["coverage_error"] = "BLS_TABLE_INCOMPLETE"
     for cells in table(html):
+        series = BLS_CORE.match(cells[-1])
+        if series:
+            result.setdefault("series", []).append(series.lastgroup)
         if not re.match(r"^\w+day,?\s", cells[0], re.I):
+            if series:
+                result["coverage_error"] = "BLS_ROW_UNPARSED"
             continue
-        if len(cells) != 3:
-            raise ValueError("BLS_ROW_UNPARSED")
+        if len(cells) != 3 or not cells[2]:
+            result["coverage_error"] = "BLS_ROW_UNPARSED"
+            continue
         day, clock, title = cells
-        if not clock:  # Federal holiday, not a timed statistical release.
+        if not clock and not series:  # Federal holiday.
             continue
-        when = dt.datetime.strptime(day.replace(",", ""), "%A %B %d %Y")
+        try:
+            when = dt.datetime.strptime(day.replace(",", "") + " " + clock, "%A %B %d %Y %I:%M %p")
+        except ValueError:
+            result["coverage_error"] = "BLS_ROW_UNPARSED"
+            continue
         if (when.year, when.month) != (year, month):
             raise ValueError("BLS_MONTH_IDENTITY")
         recognized = True
-        if not BLS_CORE.match(title):
+        if not series:
             continue
         if not day.lower().startswith(when.strftime("%A").lower()):
-            raise ValueError("BLS_WEEKDAY_MISMATCH")
-        if not title or not re.fullmatch(r"\d{1,2}:\d\d [AP]M", clock, re.I):
-            raise ValueError("BLS_ROW_UNPARSED")
-        dt.datetime.strptime(clock, "%I:%M %p")
-        rows.append(" ".join(cells))
-    if not recognized:
-        raise ValueError("BLS_NO_DATED_RELEASE_ROWS")
-    return {"source_url": url, "month": f"{year}-{month:02d}", "sample": rows,
-            "last_modified": updated.isoformat() if updated else None}
+            result["coverage_error"] = "BLS_WEEKDAY_MISMATCH"
+            continue
+        rows.append(bls_event(when.replace(tzinfo=ZoneInfo(NY)), title, url))
+    if not recognized and not result.get("series"):
+        raise ValueError(result.get("coverage_error", "BLS_NO_DATED_RELEASE_ROWS"))
+    return result
 
 
-def bls_ical(year, month, today):
-    raw, _ = get(BLS_ICAL)
+def bls_start(fields):
+    head, start = fields["DTSTART"]
+    tzid = re.search(r'TZID="?([^";]+)', head)
+    if start.endswith("Z"):
+        zone = UTC
+    elif not tzid or tzid[1] in (NY, "Eastern Standard Time", "US/Eastern"):
+        zone = ZoneInfo(NY)
+    else:
+        raise ValueError("BLS_UNKNOWN_TIMEZONE")
+    instant = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=zone)
+    return instant.astimezone(ZoneInfo(NY))
+
+
+def bls_ical(year, month, through, fetch):
+    raw, _ = fetch(BLS_ICAL)
     rows = []
+    result = {"source_url": BLS_ICAL, "events": rows}
     latest = dt.date.min
     recognized = False
-    for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
-        head, start = fields["DTSTART"]
-        if re.fullmatch(r"\d{8}", start):
-            continue  # No published clock.
-        tzid = re.search(r'TZID="?([^";]+)', head)
-        if start.endswith("Z"):
-            zone = UTC
-        elif not tzid or tzid[1] in (NY, "Eastern Standard Time", "US/Eastern"):
-            zone = ZoneInfo(NY)  # BLS publishes in Eastern time.
-        else:
-            raise ValueError("BLS_UNKNOWN_TIMEZONE")
-        instant = dt.datetime.strptime(start.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=zone)
-        local = instant.astimezone(ZoneInfo(NY))
-        latest = max(latest, local.date())
-        if (local.year, local.month) == (year, month):
-            title = fields["SUMMARY"][1].replace(r"\,", ",").strip()
-            if not title:
-                raise ValueError("BLS_TITLE_EMPTY")
-            recognized = True
-            if not BLS_CORE.match(title):
+    try:
+        for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
+            title = fields.get("SUMMARY", ("", ""))[1].replace(r"\,", ",").strip()
+            start = fields.get("DTSTART", ("", ""))[1]
+            if re.fullmatch(r"\d{8}", start):
+                series = BLS_CORE.match(title)
+                if series and start.startswith(f"{year}{month:02d}"):
+                    result.setdefault("series", []).append(series.lastgroup)
+                    result["coverage_error"] = "BLS_TIME_MISSING"
                 continue
-            rows.append(local.strftime("%A, %B %d, %Y %I:%M %p ") + title)
-    if not recognized:
-        raise ValueError("BLS_ICAL_MONTH_NOT_LISTED")
-    if latest < today:
-        raise ValueError("BLS_ICAL_OUTDATED")
-    return {"source_url": BLS_ICAL, "month": f"{year}-{month:02d}", "sample": rows}
+            try:
+                local = bls_start(fields)
+            except (KeyError, ValueError, OverflowError) as exc:
+                result["coverage_error"] = calendar_error(exc)
+                continue
+            latest = max(latest, local.date())
+            if (local.year, local.month) != (year, month):
+                continue
+            if not title:
+                result["coverage_error"] = "BLS_TITLE_EMPTY"
+                continue
+            recognized = True
+            if BLS_CORE.match(title):
+                rows.append(bls_event(local, title, BLS_ICAL))
+    except ValueError as exc:
+        result["coverage_error"] = calendar_error(exc)
+    if not recognized and not result.get("series"):
+        raise ValueError(result.get("coverage_error", "BLS_ICAL_MONTH_NOT_LISTED"))
+    # Unlike the official month table, a rolling feed can end mid-window.
+    if latest < through or not rows:
+        result.setdefault("coverage_error", "BLS_ICAL_INCOMPLETE")
+    return result
 
 
-def bls_calendar(year, month, today):
+def bls_calendar(period, first, last, fetch):
+    year, month = period
+    through = min(last, dt.date(year, month, calendar.monthrange(year, month)[1]))
     errors = []
-    for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, today)),
-                        ("ical", lambda: bls_ical(year, month, today)),
-                        ("mirror", lambda: bls_month(BLS_MIRROR, year, month, today))):
+    incomplete = None
+    known = {}
+    required = set()
+    for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, first)),
+                        ("ical", lambda: bls_ical(year, month, through, fetch)),
+                        ("mirror", lambda: bls_month(BLS_MIRROR, year, month, first))):
         try:
-            return load()
+            data = load()
         except Exception as exc:
             errors.append(f"{label}:{calendar_error(exc)}")
-    return {"probe_errors": errors}
+            continue
+        # Abbreviations differ between sources. A fallback must cover the
+        # series and times already seen, even when two releases coincide.
+        required.update(data.pop("series", ()))
+        listed = {(BLS_CORE.match(r["title"]).lastgroup, r["beijing_at"]): r for r in data["events"]}
+        if (not data.get("coverage_error") and known.keys() <= listed.keys()
+                and required <= {series for series, _ in listed}):
+            return {**data, "events": list(listed.values())}
+        if incomplete is None:
+            incomplete = data
+        for key, row in listed.items():
+            known.setdefault(key, row)
+    if incomplete is None:
+        return {"probe_errors": errors}
+    return {**incomplete, "events": list(known.values())}
 
 
 def bls_jobs(as_of):
     first, last = local_dates(as_of, NY)
-    for year, month in sorted({(d.year, d.month) for d in (first, last)}):
-        yield (f"bls_{year}_{month:02d}", lambda y=year, m=month: bls_calendar(y, m, first),
-               f"{BLS_PRIMARY}/schedule/{year}/{month:02d}_sched_list.htm")
+    periods = sorted({(d.year, d.month) for d in (first, last)})
+    for (year, month), job in period_jobs(periods, lambda p, fetch: bls_calendar(p, first, last, fetch)):
+        yield f"bls_{year}_{month:02d}", job, bls_url(year, month)
 
 
 def parse_nbs_calendar(raw,year):
@@ -530,17 +616,17 @@ def parse_nbs_calendar(raw,year):
     return {"year":year,"events":events,"count":len(events),"schedule_kind":"published_preliminary_plan",
             "adjustments_verified":False,"source_url":NBS}
 
-def nbs_annual(year):
+def nbs_annual(year, fetch):
     # The current page may already have moved forward, or not yet switched.
     try:
-        raw, kind = get(NBS)
+        raw, kind = fetch(NBS)
         if kind != "text/html":
             raise ValueError("EXPECTED_HTML")
         return parse_nbs_calendar(raw, year)
     except Exception as exc:
         primary = calendar_error(exc)
     try:
-        index, _ = get(NBS_INDEX)
+        index, _ = fetch(NBS_INDEX)
     except Exception as exc:
         return {"probe_errors": ["current:" + primary, "index:" + calendar_error(exc)]}
     links = re.findall(r"""<a\b[^>]*?\shref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""",
@@ -559,16 +645,16 @@ def nbs_annual(year):
         return {"probe_errors": [primary, "NBS_YEAR_NOT_LISTED"]}
     url = years[year]
     try:
-        raw, _ = get(url)
+        raw, _ = fetch(url)
         return {**parse_nbs_calendar(raw, year), "source_url": url}
     except Exception as exc:
         return {"probe_errors": ["current:" + primary, "archive:" + calendar_error(exc)]}
 
 
 def annual_jobs(name, first, last, collect, url):
-    for year in range(first.year, last.year + 1):
+    for year, job in period_jobs(range(first.year, last.year + 1), collect):
         key = name if year == first.year else f"{name}_{year}"
-        yield key, lambda year=year: collect(year), url
+        yield key, job, url
 
 
 def parse_rss_candidates(raw,url):
@@ -779,9 +865,9 @@ def customs_calendar(year):
     return result
 
 
-def fed_calendar(year):
+def fed_calendar(year, fetch):
     import html
-    raw,kind=get(FED_CAL)
+    raw,kind=fetch(FED_CAL)
     if kind!="text/html": raise ValueError("FED_EXPECTED_HTML")
     txt=" ".join(html.unescape(re.sub(r"<[^>]+>"," ",raw.decode("utf-8",errors="replace"))).split())
     section=re.search(rf"\b{year} FOMC Meetings\b(.*?)(?:\b\d{{4}} FOMC Meetings\b|$)",txt)

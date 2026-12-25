@@ -243,9 +243,6 @@ def normalize(probe, cutoff, expected_dates=None):
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(CALENDAR_PREFIXES)]
 
-    # BLS published release times use Eastern local time.
-    import re
-    import calendar
     upcoming=[]
     dated_only=[]
     schedule_errors=[]
@@ -260,10 +257,16 @@ def normalize(probe, cutoff, expected_dates=None):
             if data.get("coverage_error"):
                 row["status"] = "COVERAGE_LIMITED"
                 row["errors"] = [data["coverage_error"]]
-            if row["name"].startswith("intl_"):
+            if row["name"].startswith(("intl_", "bls_")):
                 for event in data["events"]:
-                    dest = upcoming if event.get("beijing_at") else dated_only
-                    dest.append({**event, "observed_at":row["observed_at"]})
+                    item = {**event, "observed_at": row["observed_at"]}
+                    if event.get("beijing_at"):
+                        stamp(event["beijing_at"])
+                        upcoming.append(item)
+                    elif row["name"].startswith("bls_"):
+                        raise ValueError("BLS_TIME_MISSING")
+                    else:
+                        dated_only.append(item)
             elif row["name"].startswith("nbs_annual_schedule"):
                 for e in data["events"]:
                     t=stamp(e["beijing_at"])
@@ -288,24 +291,6 @@ def normalize(probe, cutoff, expected_dates=None):
                                        "timezone":e["timezone"],"region":"US","projection":e["projection"],
                                        "source_url":data["source_url"],"observed_at":row["observed_at"],
                                        "schedule_kind":"official_meeting_calendar","time_precision":"local_date_range"})
-            elif row["name"].startswith("bls_"):
-                yr,mo=map(int,data["month"].split("-"))
-                month_name=calendar.month_name[mo]
-                pattern=rf"(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+{month_name}\s+(\d{{1,2}}),?\s+{yr}\s+(\d{{1,2}}:\d{{2}}\s+(?:AM|PM))\s+(.+)"
-                for raw in data["sample"]:
-                    m=re.fullmatch(pattern,raw.strip(),re.I)
-                    if not m:
-                        raise ValueError("BLS_ROW_UNPARSED")
-                    wd,d,clock,title=m.groups()
-                    local=dt.datetime.strptime(f"{yr}-{mo:02d}-{int(d):02d} {clock.upper()}","%Y-%m-%d %I:%M %p").replace(tzinfo=ZoneInfo("America/New_York"))
-                    if calendar.day_name[local.weekday()].lower()!=wd.lower():
-                        raise ValueError("BLS_WEEKDAY_MISMATCH")
-                    title=re.split(r"\s+(?:NOTE:|Last Modified Date:|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+"+month_name+r"\s+\d)",title,1)[0].strip()
-                    if not title:
-                        raise ValueError("BLS_TITLE_EMPTY")
-                    upcoming.append({"title":title,"beijing_at":local.astimezone(BJ).isoformat(),
-                                     "region":"US","source_url":data["source_url"],
-                                     "observed_at":row["observed_at"],"schedule_kind":"published_release_calendar"})
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,OverflowError) as exc:
             row["status"]="PARSE_FAILED"
             reason = data.get("parse_error") or calendar_error(exc)
@@ -473,7 +458,7 @@ def main():
     # Only dates and bounded diagnostics, never titles, response bodies or prices.
     print("BLS_CALENDARS", json.dumps({
         r["name"]: [urlsplit(r["data"]["source_url"]).hostname, r["data"].get("last_modified"),
-                    len(r["data"]["sample"])]
+                    len(r["data"]["events"])]
         for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] == "PROBE_OK"
     }))
     print("DIGEST_DATES", json.dumps({

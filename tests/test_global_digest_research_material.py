@@ -175,19 +175,21 @@ class CalendarTests(unittest.TestCase):
         # A bad second row invalidates only its own source, even on a shared URL.
         shared = "https://example.test/calendar"
         valid = dict(source_url=shared, events=[dict(title="Release", beijing_at="2026-12-13T09:00:00+08:00")])
-        bls = dict(month="2026-12", source_url=shared, sample=[
-            "Monday, December 14, 2026 10:00 AM Good",
-            "Monday, December 15, 2026 10:00 AM Bad weekday"])
-        name = "bls_official_mirror_2026_12"
+        release = dict(title="CPI", beijing_at="2026-12-14T21:30:00+08:00", region="US",
+                       source_url=shared, schedule_kind="published_release_calendar")
+        bls = dict(source_url=shared, events=[release, dict(release, beijing_at=None)])
+        name = "bls_2026_12"
         snapshot, view = self.handoff(CUT, [("nbs_annual_schedule","PROBE_OK",valid),
                                             (name,"PROBE_OK",bls), ("fed_meeting_calendar","PROBE_FAILED",{})])
-        self.assertEqual(snapshot["schedule_parse_errors"], [{"source":name,"reason":"BLS_WEEKDAY_MISMATCH"}])
+        self.assertEqual(snapshot["schedule_parse_errors"], [{"source":name,"reason":"BLS_TIME_MISSING"}])
+        self.assertEqual(view["calendar_rechecks"], {name: "https://www.bls.gov/schedule/2026/12_sched_list.htm"})
         self.assertEqual(view["calendar_status"], {name:"PARSE_FAILED","nbs_annual_schedule":"PROBE_OK",
                                                    "fed_meeting_calendar":"PROBE_FAILED"})
         self.assertEqual([e[0] for e in view["calendar"]], ["Release"])
-        bls["sample"] = ["Monday, December 28, 2026 10:00 AM Outside window"]
+        bls["events"] = [dict(release, beijing_at="2026-12-28T21:30:00+08:00")]
         _, view = self.handoff(CUT, [(name,"PROBE_OK",bls)])
         self.assertEqual(view["calendar_status"][name], "PROBE_OK")
+        self.assertNotIn("calendar_rechecks", view)
         self.assertFalse(view["calendar"])
 
     def test_customs_year_boundary_and_partial_failure(self):

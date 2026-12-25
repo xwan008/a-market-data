@@ -22,8 +22,7 @@ SOURCES = {
 }
 BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
-
-
+ISM_SERIES = ("ISM Manufacturing PMI", "ISM Services PMI")
 CALENDAR_PREFIXES = ("intl_", "bls_", "nbs_annual_", "customs_annual_", "fed_meeting_")
 
 
@@ -79,8 +78,8 @@ def event(key, title, day, clock=None, *, end=None, zone=None):
 
 # Match the published series, not a keyword anywhere in an unrelated release.
 BLS_CORE = re.compile(
-    r"^(?:The )?(?:Employment Situation|Consumer Price Index|Producer Price Index|"
-    r"Job Openings and Labor Turnover Survey|CPI|PPI|JOLTS)\b", re.I)
+    r"^(?:The )?(?:(?P<jobs>Employment Situation)|(?P<cpi>Consumer Price Index|CPI)|"
+    r"(?P<ppi>Producer Price Index|PPI)|(?P<jolts>Job Openings and Labor Turnover Survey|JOLTS))\b", re.I)
 BEA_CORE = re.compile(
     r"^(?:(?:U\.S\. )?(?:Gross Domestic Product|GDP)(?!\s+by\b|\s+and Personal Income by\b)"
     r"|Personal Income and Outlays|PCE Price Index)\b", re.I)
@@ -142,21 +141,30 @@ def annual_tables(html):
 
 
 def ism_releases(html):
+    releases = {}
     for year, block in annual_tables(html):
         if not re.search(r"Manufacturing.*?Services", flat(block), re.I):
             continue
         for cells in table(block):
-            if len(cells) < 3 or cells[0] not in calendar.month_name[1:]:
+            if cells[0] not in calendar.month_name[1:]:
                 continue  # Exclude the separate planning forecast rows.
             month = MONTH[cells[0][:3].lower()]
-            for title, cell in zip(("ISM Manufacturing PMI", "ISM Services PMI"), cells[1:3]):
-                match = re.match(r"(\w+day),?\s+([A-Za-z]+)\.?\s+(\d{1,2})", cell, re.I)
+            # Keep the other series if one date is missing or invalid.
+            for title, cell in zip(ISM_SERIES, cells[1:3]):
+                match = re.match(r"(\w+day),?\s+([A-Za-z]+)\.?\s+(\d{1,2})\b", cell, re.I)
                 if not match or MONTH.get(match[2][:3].lower()) != month:
-                    raise ValueError("ISM_RELEASE_DATE")
+                    continue
+                if not 1 <= int(match[3]) <= calendar.monthrange(year, month)[1]:
+                    continue
                 day = dt.date(year, month, int(match[3]))
                 if day.strftime("%A").lower() != match[1].lower():
-                    raise ValueError("ISM_WEEKDAY_MISMATCH")
-                yield event("ism", title, day, dt.time(10))
+                    continue
+                slot = year, month, title
+                if releases.setdefault(slot, day) != day:
+                    releases[slot] = None  # Conflicting dates need official review.
+    for (_, _, title), day in releases.items():
+        if day:
+            yield event("ism", title, day, dt.time(10))
 
 
 def boj_meetings(html):
@@ -200,15 +208,28 @@ def boe_meetings(html):
 
 
 def ical_events(raw):
-    text = re.sub(r"\r?\n[ \t]", "", raw)
-    for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
-        fields = {}
-        for line in block.strip().splitlines():
+    # Yield only closed events. A valid prefix must not mask a broken tail.
+    text = re.sub(r"\r?\n[ \t]", "", raw).strip()
+    if not text.startswith("BEGIN:VCALENDAR"):
+        raise ValueError("BLS_ICAL_FORMAT")
+    fields = None
+    for line in text.splitlines():
+        if line == "BEGIN:VEVENT":
+            if fields is not None:
+                raise ValueError("BLS_ICAL_INCOMPLETE")
+            fields = {}
+        elif line == "END:VEVENT":
+            if fields is None:
+                raise ValueError("BLS_ICAL_INCOMPLETE")
+            if fields.get("STATUS", ("", ""))[1] != "CANCELLED":
+                yield fields
+            fields = None
+        elif fields is not None:
             head, sep, value = line.partition(":")
             if sep:
                 fields[head.split(";")[0]] = (head, value)
-        if fields.get("STATUS", ("", ""))[1] != "CANCELLED":
-            yield fields
+    if fields is not None or not text.endswith("END:VCALENDAR"):
+        raise ValueError("BLS_ICAL_INCOMPLETE")
 
 
 PARSERS = {"census_retail": retail_releases, "ism": ism_releases, "boj": boj_meetings,
@@ -238,9 +259,15 @@ def collect_page(key, url, get, first, last, year):
     except (ValueError, KeyError, OverflowError) as exc:
         return {"parse_error": calendar_error(exc)}
     result = {"events": events}
-    # Annual tables can legitimately end before Dec 31. Only rolling lists
-    # need a future horizon; a release beyond the window is evidence, too.
-    if key != "bea":
+    if key == "ism":
+        # A seven-day window touches at most two months. A later month says
+        # nothing about a missing pair, and an intact pair may be in the past.
+        listed = {(last_day(row, NY).strftime("%Y_%m"), row["title"]) for row in events}
+        missing = [month for month in sorted({first.strftime("%Y_%m"), last.strftime("%Y_%m")})
+                   if any((month, title) not in listed for title in ISM_SERIES)]
+        if missing:
+            result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(missing)
+    elif key != "bea":
         zone = SOURCES[key][1]
         horizon = max(last_day(row, zone) for row in events)
         if horizon < first:
