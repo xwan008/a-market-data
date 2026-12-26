@@ -1,6 +1,6 @@
 # 全球日报采集实现说明
 
-业务以 [日报协议](../skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md) 为准，交接以 [采集执行契约](../skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md) 为准。
+业务以[日报协议](../skill/GLOBAL_TREND_RESEARCH_PROTOCOL.md)为准，交接以[采集执行契约](../skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md)为准。
 
 Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模型筛选、研究和发布。
 
@@ -16,11 +16,12 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | global_digest_research_budget.py | 按标题+URL去重、保留原编号、预分组及分批、生成目标65000/硬上限80000字符的模型交接预算 |
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |
 
-生产交付为 research/global_digest_latest.json（schema_version=3），包含行情、资讯与热榜候选、日程、来源状态和数据缺口。候选原始记录含标题、链接及可用的300字符以内RSS短材料，仅作当期追溯。虎嗅作为补充信源，仅保留近12小时内最新最多20条，记录信源级筛选计数，模型按采集契约读取当期讨论及 research_view（完整标题、最多180字符且动态缩短的来源描述、短编号和程序批次清单）及 research_budget；总预算包含行情、日程、热榜、期次核验和入选引用。模型分批执行一次轻度研究并生成固定五栏目日报；不主动搜索或读取文章正文。
+生产交付为 `research/global_digest_latest.json`（schema_version=3）。信源和备用路径见[采集程序](../scripts/global_digest_source_probe.py)与[日程模块](../scripts/global_digest_calendars.py)，当期实际覆盖以快照为准。采集和研究覆盖独立于最终展示数量。
 
-## 日程范围
+## 验证
 
-只请求中美核心宏观数据及美欧日英议息所需的日程源。具体系列见[采集执行契约](../skill/GLOBAL_DIGEST_COLLECTOR_CONTRACT.md#未来七天日程)。同页其他栏目只用于识别表格、日期或版本，不作为候选。BLS 受限时传递对应官方月表。ISM 年表不足时按纽约发布月和指标补查官网月报中的下次发布预告。官网月报不可用时只接受 ISM 通过美通社发布的同份月报。仍有缺口时，除年表外仅交接未核实项目的月报链接，定向复核仍受原范围和预算约束。正常空窗口不触发补采。
+- PR 工作流用生产路径实采，核验规范化、材料长度、候选覆盖、批次、预算和日程精度。只输出聚合统计，不提交实际资讯、不上传 artifact。
+- 编辑规则变更用真实当期快照另做只读试排。核对同一事件是否跨栏重复、引用与原编号是否对应、行情与日程是否完整。检查材料少、无新增或局部受限时是否按协议简写。采集测试无法判断成稿质量。
 
 ## 讨论配置
 
