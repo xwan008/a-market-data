@@ -14,8 +14,6 @@ from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
-from valuation import in_window
-
 ROOT=Path(__file__).resolve().parents[1]
 INDEX=ROOT/"data/low_risk/index.json"
 TREND=ROOT/"research/trend_handoff.json"
@@ -201,6 +199,7 @@ class Screening(NamedTuple):
 def scan(root, trend, index, finance_snapshot, structure=None):
     """Freeze the universe and score each hard-eligible peer once per run."""
     from prepare_trend_buy_candidates import validated_core_patch
+    from valuation import in_window
     day=trend.get("trade_date")
     # Every research run uses the same authoritative upstream pair and route gate.
     from validate_theme_handoff_routes import check_theme_routes, routes_by_industry

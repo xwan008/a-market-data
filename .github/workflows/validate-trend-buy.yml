@@ -192,7 +192,7 @@ jobs:
           print("EXPIRED_VALUATIONS_EXCLUDED", day, screen.audit["universe"])
           # Reproduce the historical policy ONLY for parity of this archived decision.
           from unittest.mock import patch
-          archived = patch.object(builder, "in_window", lambda stamp, ref, prev:
+          archived = patch("valuation.in_window", lambda stamp, ref, prev:
                                   ref == day and stamp == "2026-12-08")
           with archived:
               current = intake.prepare(root, objective_groups=objective)
