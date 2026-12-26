@@ -21,6 +21,7 @@ def build_daily_fundamentals(
     codes: list[str],
     previous_stocks: dict[str, dict],
     trade_date: str | None,
+    tencent: dict | None = None,
 ) -> tuple[dict[str, dict], dict]:
     out = {}
     financial_count = 0
@@ -34,7 +35,7 @@ def build_daily_fundamentals(
         out[code] = item
 
     stats = {
-        **base.refresh_valuations(out, previous_stocks, trade_date),
+        **base.refresh_valuations(out, previous_stocks, trade_date, tencent),
         "financial_usable": financial_count,
         "financial_refresh_mode": "carried_forward_from_weekly_refresh",
         "roe_usable": sum(1 for x in out.values() if x.get("roe") is not None),
@@ -68,7 +69,7 @@ def main() -> int:
         status = "closed_or_no_trade"
 
     codes = sorted(set(sina) | set(tencent))
-    fundamentals, fundamental_stats = build_daily_fundamentals(codes, previous_stocks, trade_date)
+    fundamentals, fundamental_stats = build_daily_fundamentals(codes, previous_stocks, trade_date, tencent)
 
     stocks: dict[str, dict] = {}
     stats = {"high": 0, "medium": 0, "invalid": 0}

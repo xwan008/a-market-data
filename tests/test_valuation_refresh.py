@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import fetch_market as market
 import fetch_daily_market as daily
+import fetch_market_resilient as resilient
 import valuation
 
 DAY = "2026-12-25"
@@ -203,3 +204,94 @@ class ValuationRefreshTests(unittest.TestCase):
                 valuation.check_coverage(stats, 101)
             with self.assertRaises(SystemExit):
                 valuation.check_coverage({**stats, "valuation_usable": 100}, 100)
+
+
+class DynamicPETests(unittest.TestCase):
+    def setUp(self):
+        self.financial = {"report_date": "2026-09-30", "notice_date": "2026-10-28",
+                          "net_profit": 75, "deduct_net_profit": 4}
+        self.dated = {"market_cap": 1000, "pe_ttm": 13, "pb": 2,
+                      "source": "dated", "valuation_date": DAY}
+        self.quote = {"date": DAY, "time": "15:00:01", "pe_dynamic": 10.01, "price": 11}
+
+    def resolve(self, snapshot, quote):
+        row = dict(self.financial)
+        stats = valuation.apply_snapshot({"a": row}, {}, {"a": snapshot}, DAY, [], tencent={"a": quote})
+        return row, stats
+
+    def test_source_order_and_fields_do_not_cross_dates(self):
+        row, stats = self.resolve({**self.dated, "pe_dynamic": -6}, self.quote)
+        self.assertEqual(row["pe_dynamic"], -6)
+        self.assertEqual(stats["pe_dynamic_sources"], {"eastmoney_f9": 1})
+        row, stats = self.resolve(self.dated, self.quote)
+        self.assertEqual(row["pe_dynamic"], 10.01)
+        self.assertEqual(row["sources"]["pe_dynamic"], "tencent_dynamic")
+        self.assertEqual(stats["pe_dynamic_disagreements"], 0)
+        self.assertEqual((row["pb"], row["pe_ttm"], row["market_cap"]), (2, 13, 1000))
+        row, stats = self.resolve({**self.dated, "valuation_date": PREVIOUS}, self.quote)
+        self.assertEqual(row["valuation_date"], DAY)
+        self.assertEqual(row["pe_dynamic"], 10.01)
+        self.assertIsNone(row["pb"])
+        self.assertIsNone(row["market_cap"])
+        row, _ = self.resolve({**self.dated, "valuation_date": PREVIOUS}, {})
+        self.assertIsNone(row["pe_dynamic"])
+
+    def test_unusable_tencent_falls_through_to_parent_profit(self):
+        for change in ({"date": PREVIOUS}, {"date": "2026-12-28"}, {"time": "14:59:59"},
+                       {"time": None}, {"pe_dynamic": None}, {"pe_dynamic": float("nan")},
+                       {"pe_dynamic": 0}, {"price": 0}):
+            with self.subTest(change=change):
+                row, stats = self.resolve(self.dated, {**self.quote, **change})
+                self.assertEqual(row["pe_dynamic"], 10.0)
+                self.assertEqual(stats["pe_dynamic_sources"], {"calculated_annualized_parent_profit": 1})
+
+    def test_disagreement_is_audit_only(self):
+        row, stats = self.resolve(self.dated, {**self.quote, "pe_dynamic": -8.11})
+        self.assertEqual(row["pe_dynamic"], -8.11)
+        self.assertIn("valuation_pe_dynamic_disagreement", row["warnings"])
+        self.assertEqual(stats["pe_dynamic_disagreements"], 1)
+        self.assertEqual(stats["valuation_fresh_usable"], 1)
+
+    def test_quarterly_annualization_losses_and_revision_dates(self):
+        for quarter, end in enumerate(("03-31", "06-30", "09-30", "12-31"), 1):
+            f = {"report_date": "2025-" + end, "notice_date": "2026-03-18", "net_profit": -100}
+            self.assertEqual(valuation.annualized_pe(1200, f, DAY), -3 * quarter)
+        for cap in (None, 0, -200, float("nan")):
+            self.assertIsNone(valuation.annualized_pe(cap, self.financial, DAY))
+        for bad in ({"net_profit": 0}, {"net_profit": None}, {"net_profit": True},
+                    {"net_profit": float("inf")}, {"report_date": "2026-07-01"},
+                    {"report_date": "2026-12-31"}, {"notice_date": None},
+                    {"notice_date": "2026-12-26"}, {"financial_update_date": "2026-12-26"},
+                    {"core_profit_update_date": "2026-12-26"}):
+            self.assertIsNone(valuation.annualized_pe(1000, {**self.financial, **bad}, DAY))
+
+    def test_quote_adapter_reuses_one_request_and_ignores_other_ratios(self):
+        provider = Mock()
+        provider.market_snapshot.return_value = {
+            "sz000001": {"now": 11, "datetime": datetime(2026, 12, 25, 15, 1),
+                         "PE": 100, "市盈(静)": 88, "市盈(动)": "10.01"},
+            "sz000002": {"now": 3, "PE": 100, "市盈(静)": 88},
+        }
+        with patch.dict(sys.modules, {"easyquotation": Mock(use=Mock(return_value=provider))}):
+            quotes = resilient.fetch_easyquotation_snapshot("tencent")
+        provider.market_snapshot.assert_called_once_with(prefix=True)
+        self.assertEqual(quotes["000001"]["pe_dynamic"], 10.01)
+        self.assertIsNone(quotes["000002"]["pe_dynamic"])
+        self.assertEqual(self.resolve({}, quotes["000001"])[0]["pe_dynamic"], 10.01)
+
+    def test_daily_weekly_identical_with_tencent_and_without_list(self):
+        code = "000001"
+        old = {code: {"fundamentals": {**self.financial, "pe_dynamic": 80,
+                                      "valuation_date": PREVIOUS, "market_cap": 8000}}}
+        quotes = {code: self.quote}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(market, "fetch_eastmoney_valuation_snapshot",
+                return_value={code: self.dated}), patch.object(market, "fetch_eastmoney_financial_snapshot",
+                return_value={code: self.financial}), patch.object(market, "LATEST_PATH", Path(tmp) / "latest.json"):
+            for quote, expected in ((quotes, 10.01), ({}, 10.0)):
+                weekly = market.build_fundamentals([code], trade_date=DAY, now=datetime.now(), tencent=quote)
+                weekday = daily.build_daily_fundamentals([code], old, DAY, tencent=quote)
+                for rows, stats in (weekly, weekday):
+                    self.assertEqual(rows[code]["pe_dynamic"], expected)
+                    self.assertEqual(rows[code]["market_cap"], 1000)
+                    self.assertEqual(stats["valuation_fresh_by_field"]["pe_dynamic"], 1)
+                    self.assertEqual(stats["valuation_stale_fallback"], 0)

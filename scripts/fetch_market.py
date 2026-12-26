@@ -88,16 +88,54 @@ def calculate_change_pct(price, prev_close) -> float | None:
     return (current / previous - 1) * 100
 
 
+def normalize_easyquotation_timestamp(item: dict) -> tuple[object, object]:
+    """Normalize provider timestamps without weakening date verification.
+
+    Sina exposes separate ``date`` / ``time`` fields, while easyquotation 0.7.7's
+    Tencent adapter exposes a Python ``datetime`` object. Preserve the native
+    fields when present and use ``datetime`` only as a fallback.
+    """
+    quote_date = item.get("date")
+    quote_time = item.get("time")
+    raw_datetime = item.get("datetime")
+
+    if raw_datetime is None or (quote_date and quote_time):
+        return quote_date, quote_time
+
+    parsed: datetime | None = None
+    if isinstance(raw_datetime, datetime):
+        parsed = raw_datetime
+    else:
+        text = str(raw_datetime).strip()
+        for fmt in (None, "%Y%m%d%H%M%S", "%Y/%m/%d %H:%M:%S"):
+            try:
+                parsed = datetime.fromisoformat(text) if fmt is None else datetime.strptime(text, fmt)
+                break
+            except ValueError:
+                continue
+
+    if parsed is not None:
+        quote_date = quote_date or parsed.date().isoformat()
+        quote_time = quote_time or parsed.time().replace(microsecond=0).isoformat()
+
+    return quote_date, quote_time
+
+
 def fetch_easyquotation_snapshot(provider: str) -> dict[str, dict]:
     import easyquotation
 
     q = easyquotation.use(provider)
-    raw = q.market_snapshot(prefix=True)
+    return parse_market_snapshot(provider, q.market_snapshot(prefix=True))
+
+
+def parse_market_snapshot(provider, raw):
+    """Extract quotes and the explicit dynamic multiple in the same provider pass."""
     out: dict[str, dict] = {}
     for symbol, item in raw.items():
         if not is_main_board_symbol(symbol):
             continue
         code = normalize_code(symbol)
+        quote_date, quote_time = normalize_easyquotation_timestamp(item)
         out[code] = {
             "name": item.get("name"),
             "price": item.get("now"),
@@ -106,9 +144,11 @@ def fetch_easyquotation_snapshot(provider: str) -> dict[str, dict]:
             "high": item.get("high"),
             "low": item.get("low"),
             "volume": item.get("turnover"),
-            "date": item.get("date"),
-            "time": item.get("time"),
+            "date": quote_date,
+            "time": quote_time,
         }
+        if provider == "tencent":
+            out[code]["pe_dynamic"] = metric_number(item.get("市盈(动)"))
     return out
 
 
@@ -239,10 +279,10 @@ def fetch_eastmoney_valuation_snapshot(codes, trade_date, errors):
     return out
 
 
-def refresh_valuations(rows, previous_stocks, day):
+def refresh_valuations(rows, previous_stocks, day, tencent):
     errors = []
     snapshot = fetch_eastmoney_valuation_snapshot(rows, day, errors)
-    stats = apply_snapshot(rows, previous_stocks, snapshot, day, errors)
+    stats = apply_snapshot(rows, previous_stocks, snapshot, day, errors, tencent=tencent)
     return {**stats, "errors": errors}
 
 
@@ -271,6 +311,7 @@ def parse_financial_row(item: dict) -> dict:
     return {
         "report_date": report_date,
         "notice_date": notice_date,
+        "financial_update_date": str(item["UPDATE_DATE"])[:10] if item.get("UPDATE_DATE") else None,
         "roe": first_metric(item, "WEIGHTAVG_ROE", "ROEJQ"),
         "revenue_yoy": first_metric(item, "YSTZ", "TOTALOPERATEREVETZ"),
         "net_profit_yoy": first_metric(item, "SJLTZ", "PARENTNETPROFITTZ"),
@@ -362,6 +403,7 @@ def build_fundamentals(
     *,
     trade_date: str | None,
     now: datetime,
+    tencent: dict | None = None,
 ) -> tuple[dict[str, dict], dict]:
     financials, financial_error = safe_fetch(
         lambda: fetch_eastmoney_financial_snapshot(codes, now.date()),
@@ -384,7 +426,7 @@ def build_fundamentals(
 
     previous = json.loads(LATEST_PATH.read_text(encoding="utf-8")) if LATEST_PATH.exists() else {}
     stats = {
-        **refresh_valuations(out, previous.get("stocks") or {}, trade_date),
+        **refresh_valuations(out, previous.get("stocks") or {}, trade_date, tencent),
         "financial_usable": len(financials),
         "roe_usable": sum(1 for x in out.values() if x.get("roe") is not None),
         "deduct_profit_growth_usable": sum(
@@ -458,6 +500,7 @@ def main() -> int:
         codes,
         trade_date=trade_date,
         now=now,
+        tencent=tencent,
     )
 
     stocks: dict[str, dict] = {}
