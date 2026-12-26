@@ -313,7 +313,8 @@ def collect_ism(get, first, last, retry):
         try:
             raw, _ = get(report)
             events.append(ism_notice(raw, month, title, report))
-        except (OSError, HTTPException, ValueError):
+        except (OSError, HTTPException, ValueError) as exc:
+            print("ISM_MONTHLY", title, month, calendar_error(exc))
             missing.add(month.strftime("%Y_%m"))
     if not events:
         raise failure
