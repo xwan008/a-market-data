@@ -22,58 +22,21 @@ def build_daily_fundamentals(
     previous_stocks: dict[str, dict],
     trade_date: str | None,
 ) -> tuple[dict[str, dict], dict]:
-    valuation, valuation_error = base.safe_fetch(
-        lambda: base.fetch_eastmoney_valuation_snapshot(codes, trade_date),
-        "eastmoney_valuation",
-    )
-
-    out: dict[str, dict] = {}
-    fresh_count = stale_count = financial_count = 0
-
+    out = {}
+    financial_count = 0
     for code in codes:
-        previous = ((previous_stocks.get(code) or {}).get("fundamentals") or {})
-        item = dict(previous)
-        warnings = [
-            warning
-            for warning in (item.get("warnings") or [])
-            if warning not in {"valuation_unavailable", "valuation_stale_fallback"}
-        ]
+        item = dict((previous_stocks.get(code) or {}).get("fundamentals") or {})
         sources = dict(item.get("sources") or {})
-        fresh = valuation.get(code) or {}
-
-        if fresh:
-            fresh_count += 1
-            for key in ("valuation_date", "pe_dynamic", "pe_ttm", "pb", "market_cap"):
-                if key in fresh:
-                    item[key] = fresh.get(key)
-            sources["valuation"] = "eastmoney_market_cross_section"
-        elif any(item.get(key) is not None for key in ("pe_dynamic", "pe_ttm", "pb", "market_cap")):
-            stale_count += 1
-            warnings.append("valuation_stale_fallback")
-        else:
-            warnings.append("valuation_unavailable")
-
         if item.get("report_date"):
             financial_count += 1
         sources.setdefault("financial", "weekly_verified_snapshot" if item.get("report_date") else None)
         item["sources"] = sources
-        item["warnings"] = sorted(set(warnings))
         out[code] = item
 
-    valuation_usable = sum(
-        1
-        for item in out.values()
-        if any(item.get(key) is not None for key in ("pe_dynamic", "pe_ttm", "pb", "market_cap"))
-    )
     stats = {
-        "valuation_usable": valuation_usable,
-        "valuation_fresh_usable": fresh_count,
-        "valuation_stale_fallback": stale_count,
+        **base.refresh_valuations(out, previous_stocks, trade_date),
         "financial_usable": financial_count,
         "financial_refresh_mode": "carried_forward_from_weekly_refresh",
-        "pe_dynamic_usable": sum(1 for x in out.values() if x.get("pe_dynamic") is not None),
-        "pe_ttm_usable": sum(1 for x in out.values() if x.get("pe_ttm") is not None),
-        "pb_usable": sum(1 for x in out.values() if x.get("pb") is not None),
         "roe_usable": sum(1 for x in out.values() if x.get("roe") is not None),
         "deduct_profit_growth_usable": sum(
             1
@@ -81,7 +44,6 @@ def build_daily_fundamentals(
             if x.get("deduct_net_profit_yoy") is not None
             or x.get("deduct_basic_eps_yoy") is not None
         ),
-        "errors": [valuation_error] if valuation_error else [],
     }
     return out, stats
 

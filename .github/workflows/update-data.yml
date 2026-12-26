@@ -92,8 +92,10 @@ jobs:
                       )
                   except (OSError, ValueError, KeyError) as exc:
                       print(f"derived_data_not_ready:{exc}")
+              from scripts.valuation import fresh_enough
               already_fresh = (
-                  latest_trade_date == today
+                  fresh_enough(latest.get("fundamental_stats") or {}, len(latest.get("stocks") or {}))
+                  and latest_trade_date == today
                   and latest_market_status == "closed"
                   and low_risk_trade_date == today
                   and low_risk_valid
@@ -153,7 +155,9 @@ jobs:
           quote_coverage = usable / total if total else 0
           invalid_ratio = invalid / total if total else 1
           fundamental = latest.get("fundamental_stats") or {}
-          valuation_coverage = int(fundamental.get("valuation_usable") or 0) / total if total else 0
+          from scripts.valuation import check_coverage
+          if status == "closed":
+              check_coverage(fundamental, total)
           financial_coverage = int(fundamental.get("financial_usable") or 0) / total if total else 0
           errors = fundamental.get("errors") or []
           fatal_errors = [error for error in errors if not str(error).startswith("eastmoney_valuation:")]
@@ -163,7 +167,6 @@ jobs:
               and source_ok
               and quote_coverage >= 0.99
               and invalid_ratio <= 0.01
-              and valuation_coverage >= 0.95
               and financial_coverage >= 0.95
               and not fatal_errors
           )
@@ -174,7 +177,8 @@ jobs:
               "market_status": status,
               "stocks": total,
               "quote_coverage": round(quote_coverage, 4),
-              "valuation_coverage": round(valuation_coverage, 4),
+              "valuation_fresh_usable": fundamental.get("valuation_fresh_usable"),
+              "valuation_stale_fallback": fundamental.get("valuation_stale_fallback"),
               "financial_coverage": round(financial_coverage, 4),
               "persist": persist,
           }, ensure_ascii=False))

@@ -1,0 +1,176 @@
+"""Production adapters with fixture pages; these tests never contact a market feed."""
+from contextlib import redirect_stdout
+from datetime import datetime
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import fetch_market as market
+import fetch_daily_market as daily
+import valuation
+
+DAY = "2026-12-25"
+PREVIOUS = "2026-12-24"
+CODES = ["000001", "000002", "000003"]
+
+
+def dated(code, day=DAY, pages=1):
+    return {"result": {"pages": pages, "data": [{
+        "SECURITY_CODE": code, "TRADE_DATE": day + " 00:00:00",
+        "PE_TTM": 12.5, "PB_MRQ": 2, "TOTAL_MARKET_CAP": 1000,
+    }]}}
+
+
+def listed(code, stamp=20261225, total=1):
+    return {"data": {"total": total, "diff": [
+        {"f12": code, "f297": stamp, "f23": 2.1, "f9": 11, "f20": 1000}]}}
+
+
+def previous(stamp):
+    return {"fundamentals": {"valuation_date": stamp, "pb": 1.1,
+                             "pe_dynamic": 20, "report_date": "2026-09-30"}}
+
+
+class ValuationRefreshTests(unittest.TestCase):
+    def fetch(self, handler):
+        def request(url, params, **kwargs):
+            response = Mock()
+            response.json.return_value = handler(params)
+            return response
+        errors = []
+        with patch.object(market.requests, "get", side_effect=request), patch.object(market.time, "sleep"):
+            rows = market.fetch_eastmoney_valuation_snapshot(CODES, DAY, errors)
+        return rows, errors
+
+    def test_list_page_two_fails_both_hosts_only_that_page_retried(self):
+        calls = []
+        def handler(p):
+            if "reportName" in p:
+                self.assertIn(DAY, p["filter"])
+                return dated("000002")
+            if p["fs"] == "m:1+t:2":
+                return listed("600000")
+            calls.append(p["pn"])
+            if p["pn"] == 2:
+                raise market.requests.HTTPError("502")
+            return listed(CODES[p["pn"] - 1], total=210)
+        rows, errors = self.fetch(handler)
+        self.assertEqual(calls, [1, 2, 2, 3])
+        self.assertEqual(set(rows), set(CODES))
+        self.assertEqual(rows["000002"]["pe_ttm"], 12.5)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("page=2", errors[0])
+
+    def test_dated_page_failure_retains_neighbors_and_list(self):
+        calls = []
+        def handler(p):
+            if "pn" in p:
+                return listed("000002")
+            n = p["pageNumber"]
+            calls.append(n)
+            return {"result": None} if n == 2 else dated(CODES[n - 1], pages=3)
+        rows, errors = self.fetch(handler)
+        self.assertEqual(calls, [1, 2, 2, 3])
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(rows["000002"]["pe_dynamic"], 11)
+        self.assertEqual(rows["000003"]["pe_ttm"], 12.5)
+
+    def test_date_filter_does_not_substitute_for_response_date(self):
+        def handler(p):
+            if "pn" in p:
+                return listed("000001", None)
+            return dated("000001", PREVIOUS)
+        rows, errors = self.fetch(handler)
+        self.assertFalse(rows)
+        self.assertTrue(errors)
+
+    def test_delayed_list_does_not_override_dated_pb(self):
+        rows, errors = self.fetch(lambda p: listed("000001", 20261224)
+                                  if "pn" in p else dated("000001"))
+        self.assertEqual(rows["000001"]["pb"], 2)
+        self.assertNotIn("pe_dynamic", rows["000001"])
+        self.assertTrue(errors)
+
+    def test_correct_date_preserves_original_pb_preference(self):
+        rows, errors = self.fetch(lambda p: listed("000001") if "pn" in p else dated("000001"))
+        self.assertFalse(errors)
+        self.assertEqual(rows["000001"]["pb"], 2.1)
+        self.assertEqual(rows["000001"]["pe_ttm"], 12.5)
+
+    def test_trading_calendar_handles_holiday_and_weekend(self):
+        fake = Mock()
+        fake.tool_trade_date_hist_sina.return_value = {"trade_date": [
+            "2026-09-30", "2026-10-09", "2026-10-12"]}
+        with patch.dict(sys.modules, {"akshare": fake}):
+            self.assertEqual(valuation.previous_session("2026-10-09"), "2026-09-30")
+            self.assertEqual(valuation.previous_session("2026-10-12"), "2026-10-09")
+            with self.assertRaises(ValueError):
+                valuation.previous_session("2026-10-10")
+
+    def test_only_one_session_never_reset_original_date(self):
+        codes = ["a", "b", "c", "d", "e"]
+        old = dict(zip(codes, map(previous, [PREVIOUS, "2026-12-11", None, "2026-12-28", DAY])))
+        rows = {k: {} for k in codes}
+        with patch.object(valuation, "previous_session", return_value=PREVIOUS) as cal:
+            stats = valuation.apply_snapshot(rows, old, {}, DAY, [])
+            cal.assert_called_once()
+        self.assertEqual(stats["valuation_fresh_usable"], 0)
+        self.assertEqual(stats["valuation_stale_fallback"], 2)
+        self.assertEqual(stats["valuation_out_of_window"], 3)
+        self.assertEqual(rows["a"]["valuation_date"], PREVIOUS)
+        for code in "bcd":
+            self.assertIsNone(rows[code]["pb"])
+            self.assertIsNone(rows[code]["valuation_date"])
+        self.assertTrue(valuation.in_window(PREVIOUS, DAY, PREVIOUS))
+        self.assertFalse(valuation.in_window(PREVIOUS, DAY, None))
+        self.assertFalse(valuation.in_window("2026-12-11", DAY, PREVIOUS))
+        self.assertFalse(valuation.in_window("2026-12-28", DAY, "2026-12-28"))
+        self.assertFalse(valuation.in_window(None, DAY, None))
+        with patch.object(valuation, "previous_session", return_value=DAY):
+            next_rows = {"a": {}}
+            valuation.apply_snapshot(next_rows, {"a": {"fundamentals": rows["a"]}}, {}, "2026-12-28", [])
+        self.assertIsNone(next_rows["a"]["pb"])
+
+    def test_unknown_calendar_and_cap_only_fail_closed(self):
+        errors = []
+        with patch.object(valuation, "previous_session", side_effect=ValueError):
+            stats = valuation.apply_snapshot({"x": {}}, {"x": previous(PREVIOUS)},
+                {"x": {"market_cap": 3, "valuation_date": DAY}}, DAY, errors)
+        self.assertEqual(stats["valuation_usable"], 0)
+        self.assertIn("calendar", errors[0])
+
+    def test_daily_and_weekly_do_not_relabel_old_fields(self):
+        code = CODES[0]
+        old = {code: previous(PREVIOUS)}
+        new = {code: {"valuation_date": DAY, "source": "dated", "pe_ttm": 14}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(market, "fetch_eastmoney_valuation_snapshot",
+                return_value=new), patch.object(market, "fetch_eastmoney_financial_snapshot",
+                return_value={code: {"report_date": "2026-09-30"}}):
+            path = Path(tmp) / "latest.json"
+            path.write_text(json.dumps({"stocks": old}))
+            with patch.object(market, "LATEST_PATH", path):
+                weekly = market.build_fundamentals([code], trade_date=DAY, now=datetime.now())
+                week_day = daily.build_daily_fundamentals([code], old, DAY)
+        for rows, stats in (weekly, week_day):
+            self.assertEqual(rows[code]["report_date"], "2026-09-30")
+            self.assertEqual(rows[code]["pe_ttm"], 14)
+            self.assertIsNone(rows[code]["pe_dynamic"])
+            self.assertIsNone(rows[code]["pb"])
+            self.assertEqual(stats["valuation_fresh_usable"], 1)
+
+    def test_fallback_warns_retries_and_expired_coverage_blocks(self):
+        stats = {"valuation_fresh_usable": 0, "valuation_stale_fallback": 95, "valuation_usable": 95}
+        self.assertFalse(valuation.fresh_enough(stats, 100))
+        with redirect_stdout(io.StringIO()) as stream:
+            valuation.check_coverage(stats, 100)
+            self.assertIn("::warning", stream.getvalue())
+            with self.assertRaisesRegex(SystemExit, "VALUATION_COVERAGE_FAILED"):
+                valuation.check_coverage(stats, 101)
+            with self.assertRaises(SystemExit):
+                valuation.check_coverage({**stats, "valuation_usable": 100}, 100)

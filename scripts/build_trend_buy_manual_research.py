@@ -14,6 +14,8 @@ from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
+from valuation import in_window
+
 ROOT=Path(__file__).resolve().parents[1]
 INDEX=ROOT/"data/low_risk/index.json"
 TREND=ROOT/"research/trend_handoff.json"
@@ -276,6 +278,8 @@ def scan(root, trend, index, finance_snapshot, structure=None):
             patch,reason=validated_core_patch(c,finance_snapshot["records"].get(c["code"]),day)
             row={**c,**patch}
             fail=hard_reason(row)
+            if not in_window(row.get("valuation_date"), day, index.get("valuation_previous_trade_date")):
+                fail="VALUATION_OUT_OF_WINDOW"
             if not isnum(row.get("deduct_net_profit_yoy")):
                 audit["financial_hard_filter_unknown_core_codes"].append(c["code"])
             if fail:

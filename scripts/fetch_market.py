@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from valuation import apply_snapshot
 from validate import normalize_quote_date, parse_quote_time, validate_price, validate_quote_fields
 
 TZ = ZoneInfo("Asia/Shanghai")
@@ -125,123 +127,121 @@ def safe_fetch(fn, label: str) -> tuple[dict[str, dict], str | None]:
         return {}, f"{label}:{type(exc).__name__}:{exc}"
 
 
-def fetch_eastmoney_list_page(market_filter: str, page: int) -> dict:
-    last_error: Exception | None = None
-    for url in EASTMONEY_LIST_URLS:
-        try:
-            response = requests.get(
-                url,
-                params={
-                    "pn": page,
-                    "pz": 100,
-                    "po": 1,
-                    "np": 1,
-                    "ut": EASTMONEY_UT,
-                    "fltt": 2,
-                    "invt": 2,
-                    "fid": "f12",
-                    "fs": market_filter,
-                    "fields": "f12,f14,f9,f23,f20",
-                },
-                headers=EASTMONEY_HEADERS,
-                timeout=15,
-            )
-            response.raise_for_status()
-            payload = response.json()
-            if payload.get("data") is not None:
-                return payload
-        except Exception as exc:
-            last_error = exc
-    if last_error:
-        raise last_error
-    raise RuntimeError("eastmoney list returned no data")
-
-
-def fetch_eastmoney_pe_ttm(codes: set[str], trade_date: str | None) -> dict[str, dict]:
-    if not trade_date:
-        return {}
-    out: dict[str, dict] = {}
-    page = 1
-    pages = 1
-    while page <= pages:
-        response = requests.get(
-            EASTMONEY_FINANCE_URL,
-            params={
-                "sortColumns": "SECURITY_CODE",
-                "sortTypes": "1",
-                "pageSize": 500,
-                "pageNumber": page,
-                "reportName": "RPT_VALUEANALYSIS_DET",
-                "columns": "SECURITY_CODE,TRADE_DATE,PE_TTM,PB_MRQ,TOTAL_MARKET_CAP",
-                "filter": f"(TRADE_DATE='{trade_date}')",
-                "source": "WEB",
-                "client": "WEB",
-            },
-            headers=EASTMONEY_HEADERS,
-            timeout=20,
-        )
-        response.raise_for_status()
-        result = (response.json().get("result") or {})
-        pages = int(result.get("pages") or 0)
-        rows = result.get("data") or []
-        if not rows:
+def _valuation_pages(label, urls, params, decode, errors):
+    """Retry only failed pages, including malformed 200 responses, within a source budget."""
+    deadline = time.monotonic() + 100
+    page, pages = 1, None
+    while page <= (pages or 2):  # A second page can recover the count if page 1 failed.
+        if time.monotonic() >= deadline:
+            errors.append(f"eastmoney_valuation:{label}:page={page}:budget_exhausted")
             break
-        for item in rows:
-            code = normalize_code(item.get("SECURITY_CODE") or "")
-            if code not in codes:
+        for attempt, url in enumerate(urls):
+            try:
+                if attempt:
+                    time.sleep(1)
+                response = requests.get(url, params=params(page), headers=EASTMONEY_HEADERS, timeout=10)
+                response.raise_for_status()
+                count, rows = decode(response.json())
+                if not 1 <= count <= 200 or not rows:
+                    raise ValueError("empty page or invalid page count")
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+                failure = f"{type(exc).__name__}:{str(exc).split(' for url:')[0][:100]}"
                 continue
-            row_date = item.get("TRADE_DATE")
-            out[code] = {
-                "valuation_date": str(row_date)[:10] if row_date else trade_date,
-                "pe_ttm": metric_number(item.get("PE_TTM")),
-                "pb": metric_number(item.get("PB_MRQ")),
-                "market_cap": metric_number(item.get("TOTAL_MARKET_CAP")),
-            }
+            pages = count if pages is None else pages
+            yield rows
+            break
+        else:
+            errors.append(f"eastmoney_valuation:{label}:page={page}:{failure}")
         page += 1
-    return out
 
 
-def fetch_eastmoney_valuation_snapshot(codes: list[str], trade_date: str | None) -> dict[str, dict]:
-    """Fetch main-board valuation cross-section without per-stock requests."""
-    wanted = set(codes)
-    out: dict[str, dict] = {}
+def fetch_eastmoney_pe_ttm(codes, trade_date, errors):
+    def params(page):
+        return {
+            "sortColumns": "SECURITY_CODE", "sortTypes": "1",
+            "pageSize": 500, "pageNumber": page,
+            "reportName": "RPT_VALUEANALYSIS_DET",
+            "columns": "SECURITY_CODE,TRADE_DATE,PE_TTM,PB_MRQ,TOTAL_MARKET_CAP",
+            "filter": f"(TRADE_DATE='{trade_date}')", "source": "WEB", "client": "WEB",
+        }
 
-    for market_filter in ("m:0+t:6", "m:1+t:2"):
-        page = 1
-        total = 1
-        while (page - 1) * 100 < total:
-            payload = fetch_eastmoney_list_page(market_filter, page)
-            data = payload.get("data") or {}
-            total = int(data.get("total") or 0)
-            rows = data.get("diff") or []
-            if not rows:
-                break
-            for item in rows:
-                code = normalize_code(item.get("f12") or "")
-                if code not in wanted:
-                    continue
+    def decode(payload):
+        result = payload["result"]
+        rows = result["data"]
+        if not isinstance(rows, list) or any(
+            not isinstance(r, dict) or not r.get("SECURITY_CODE")
+            or str(r.get("TRADE_DATE"))[:10] != trade_date for r in rows
+        ):
+            raise ValueError("invalid dated valuation page")
+        return int(result["pages"]), rows
+
+    out = {}
+    for rows in _valuation_pages("dated", (EASTMONEY_FINANCE_URL,) * 2, params, decode, errors):
+        for item in rows:
+            code = normalize_code(item["SECURITY_CODE"])
+            if code in codes:
                 out[code] = {
                     "valuation_date": trade_date,
-                    "pe_dynamic": metric_number(item.get("f9")),
-                    "pe_ttm": None,
-                    "pb": metric_number(item.get("f23")),
-                    "market_cap": metric_number(item.get("f20")),
+                    "pe_ttm": metric_number(item.get("PE_TTM")),
+                    "pb": metric_number(item.get("PB_MRQ")),
+                    "market_cap": metric_number(item.get("TOTAL_MARKET_CAP")),
+                    "source": "eastmoney_RPT_VALUEANALYSIS_DET",
                 }
-            page += 1
-
-    try:
-        ttm = fetch_eastmoney_pe_ttm(wanted, trade_date)
-    except Exception:
-        ttm = {}
-    for code, item in ttm.items():
-        base = out.setdefault(code, {})
-        base["valuation_date"] = item.get("valuation_date") or base.get("valuation_date")
-        base["pe_ttm"] = item.get("pe_ttm")
-        if base.get("pb") is None:
-            base["pb"] = item.get("pb")
-        if base.get("market_cap") is None:
-            base["market_cap"] = item.get("market_cap")
     return out
+
+
+def fetch_eastmoney_valuation_snapshot(codes, trade_date, errors):
+    """Dated values survive list outages. Only join fields with the same trading date."""
+    if not trade_date:
+        return {}
+    wanted = set(codes)
+    out = fetch_eastmoney_pe_ttm(wanted, trade_date, errors)
+
+    def decode(payload):
+        data = payload["data"]
+        rows = data["diff"]
+        if not isinstance(rows, list) or any(not isinstance(r, dict) or not r.get("f12") for r in rows):
+            raise ValueError("invalid market list")
+        return (int(data["total"]) + 99) // 100, rows
+
+    for market in ("m:0+t:6", "m:1+t:2"):
+        def params(page):
+            return {
+                "pn": page, "pz": 100, "po": 1, "np": 1, "ut": EASTMONEY_UT,
+                "fltt": 2, "invt": 2, "fid": "f12", "fs": market,
+                "fields": "f12,f9,f23,f20,f297",
+            }
+
+        rejected = 0
+        for rows in _valuation_pages(market, EASTMONEY_LIST_URLS, params, decode, errors):
+            for item in rows:
+                code = normalize_code(item["f12"])
+                if code not in wanted:
+                    continue
+                if str(item.get("f297")) != trade_date.replace("-", ""):
+                    rejected += 1
+                    continue
+                # Keep the historical list PB convention when available. PB_MRQ is a fallback.
+                extra = {"pe_dynamic": metric_number(item.get("f9")),
+                         "pb": metric_number(item.get("f23")),
+                         "market_cap": metric_number(item.get("f20"))}
+                row = out.setdefault(code, {"valuation_date": trade_date})
+                supplied = [k for k, v in extra.items() if v is not None]
+                for key in supplied:
+                    row[key] = extra[key]
+                if supplied:
+                    row["source"] = ("eastmoney_RPT_VALUEANALYSIS_DET+" if row.get("source") else "") + (
+                        "eastmoney_market_cross_section[" + ",".join(supplied) + "]")
+        if rejected:
+            errors.append(f"eastmoney_valuation:{market}:unverified_date={rejected}")
+    return out
+
+
+def refresh_valuations(rows, previous_stocks, day):
+    errors = []
+    snapshot = fetch_eastmoney_valuation_snapshot(rows, day, errors)
+    stats = apply_snapshot(rows, previous_stocks, snapshot, day, errors)
+    return {**stats, "errors": errors}
 
 
 def completed_quarter_ends(as_of: date, count: int = 2) -> list[str]:
@@ -361,10 +361,6 @@ def build_fundamentals(
     trade_date: str | None,
     now: datetime,
 ) -> tuple[dict[str, dict], dict]:
-    valuation, valuation_error = safe_fetch(
-        lambda: fetch_eastmoney_valuation_snapshot(codes, trade_date),
-        "eastmoney_valuation",
-    )
     financials, financial_error = safe_fetch(
         lambda: fetch_eastmoney_financial_snapshot(codes, now.date()),
         "eastmoney_financial",
@@ -372,33 +368,22 @@ def build_fundamentals(
 
     out: dict[str, dict] = {}
     for code in codes:
-        v = valuation.get(code) or {}
         f = financials.get(code) or {}
         warnings = []
-        if not v:
-            warnings.append("valuation_unavailable")
         if not f:
             warnings.append("financial_unavailable")
         out[code] = {
-            "valuation_date": v.get("valuation_date") or trade_date,
-            "pe_dynamic": v.get("pe_dynamic"),
-            "pe_ttm": v.get("pe_ttm"),
-            "pb": v.get("pb"),
-            "market_cap": v.get("market_cap"),
             **f,
             "sources": {
-                "valuation": "eastmoney_market_cross_section" if v else None,
                 "financial": "eastmoney_RPT_LICO_FN_CPD" if f else None,
             },
             "warnings": warnings,
         }
 
+    previous = json.loads(LATEST_PATH.read_text(encoding="utf-8")) if LATEST_PATH.exists() else {}
     stats = {
-        "valuation_usable": len(valuation),
+        **refresh_valuations(out, previous.get("stocks") or {}, trade_date),
         "financial_usable": len(financials),
-        "pe_dynamic_usable": sum(1 for x in out.values() if x.get("pe_dynamic") is not None),
-        "pe_ttm_usable": sum(1 for x in out.values() if x.get("pe_ttm") is not None),
-        "pb_usable": sum(1 for x in out.values() if x.get("pb") is not None),
         "roe_usable": sum(1 for x in out.values() if x.get("roe") is not None),
         "deduct_profit_growth_usable": sum(
             1
@@ -406,8 +391,9 @@ def build_fundamentals(
             if x.get("deduct_net_profit_yoy") is not None
             or x.get("deduct_basic_eps_yoy") is not None
         ),
-        "errors": [x for x in (valuation_error, financial_error) if x],
     }
+    if financial_error:
+        stats["errors"].append(financial_error)
     return out, stats
 
 
