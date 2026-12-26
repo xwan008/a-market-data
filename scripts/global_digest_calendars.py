@@ -312,10 +312,43 @@ def ism_notice(raw, month, title, url):
             raise ValueError("ISM_WEEKDAY_MISMATCH")
         days.add(day)
     if not days:
-        raise ValueError("ISM_NOTICE_MISSING")
+        return None
     if len(days) > 1:
         raise ValueError("ISM_NOTICE_CONFLICT")
     return {**event("ism", title, days.pop(), dt.time(10)), "source_url": url}
+
+
+def ism_monthly_events(get, gaps):
+    unavailable = []
+    for month, title, report in gaps:
+        try:
+            notice = ism_notice(get(report)[0], month, title, report)
+        except (OSError, HTTPException):
+            notice = None
+        except ValueError:
+            # A contradictory notice needs review, even if a copy is available.
+            continue
+        if notice:
+            yield notice
+        else:
+            unavailable.append((month, title))
+    if not unavailable:
+        return
+
+    # Same monthly reports published by ISM through its newswire. Fetch
+    # the issuer index at most once, even if both months are unavailable.
+    try:
+        index = get(ISM_NEWSROOM)[0].decode("utf-8", errors="replace")
+    except (OSError, HTTPException, ValueError):
+        return
+    for month, title in unavailable:
+        try:
+            report = ism_newsroom_url(index, month, title)
+            notice = ism_notice(get(report)[0], month, title, report)
+        except (OSError, HTTPException, ValueError):
+            continue
+        if notice:
+            yield notice
 
 
 def collect_ism(get, first, last, retry):
@@ -323,38 +356,14 @@ def collect_ism(get, first, last, retry):
     try:
         raw, _ = get(url.rstrip("/") if retry else url)
         events = parse("ism", raw, first)
-    except (OSError, HTTPException, ValueError) as exc:
+    except (OSError, HTTPException, ValueError):
         if not retry:
             raise
-        failure = exc
-        events = []
-
-    unavailable = []
-    for month, title, report in ism_gaps(first, last, events):
-        try:
-            raw, _ = get(report)
-            events.append(ism_notice(raw, month, title, report))
-        except (OSError, HTTPException):
-            unavailable.append((month, title))
-        except ValueError as exc:
-            if str(exc) == "ISM_NOTICE_MISSING":
-                unavailable.append((month, title))
-    if unavailable:
-        # Same monthly reports published by ISM through its newswire.
-        try:
-            index = get(ISM_NEWSROOM)[0].decode("utf-8", errors="replace")
-            print("ISM_INDEX",len(index),index.count("-pmi-report-"))
-        except (OSError, HTTPException, ValueError) as exc:
-            print("ISM_INDEX_FAILURE",calendar_error(exc))
-            index = ""
-        for month, title in unavailable:
-            try:
-                report = ism_newsroom_url(index, month, title)
-                events.append(ism_notice(get(report)[0], month, title, report))
-            except (OSError, HTTPException, ValueError) as exc:
-                print("ISM_ISSUE_FAILURE",calendar_error(exc))
-    if not events:
-        raise failure
+        events = list(ism_monthly_events(get, ism_gaps(first, last, [])))
+        if not events:
+            raise
+    else:
+        events.extend(ism_monthly_events(get, ism_gaps(first, last, events)))
     result = {"events": events}
     missing = {month.strftime("%Y_%m") for month, _, _ in ism_gaps(first, last, events)}
     if missing:

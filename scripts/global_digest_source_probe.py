@@ -33,14 +33,17 @@ def now():
 
 def get(url, referer=None):
     headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
-    if urlsplit(url).hostname == "www.ismworld.org":
+    host = urlsplit(url).hostname
+    if host == "www.ismworld.org":
         headers.update({"Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9"})
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
     with urlopen(request, timeout=10) as response:
-        if urlsplit(url).hostname == "api.stock.naver.com" and response.geturl() != url:
+        if host == "api.stock.naver.com" and response.geturl() != url:
             raise ValueError("NAVER_INDEX_REDIRECT")
+        if host in {"www.ismworld.org", "www.prnewswire.com"} and not response.geturl().startswith(f"https://{host}/"):
+            raise URLError("ISM cross-site redirect")
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError("RESPONSE_TOO_LARGE")
