@@ -12,17 +12,23 @@ MIN_COVERAGE = .95
 def previous_session(day: str) -> str:
     # Use the same exchange calendar as trend_buy_revision, never weekdays.
     import akshare as ak
-    sessions = sorted({str(x)[:10] for x in ak.tool_trade_date_hist_sina()["trade_date"]})
-    i = sessions.index(day)
-    if not i or (date.fromisoformat(day) - date.fromisoformat(sessions[i - 1])).days > 14:
+    sessions = sorted({date.fromisoformat(str(x)[:10]) for x in ak.tool_trade_date_hist_sina()["trade_date"]})
+    i = sessions.index(date.fromisoformat(day))
+    if not i or (sessions[i] - sessions[i - 1]).days > 14:
         raise ValueError("previous session not verified")
-    return sessions[i - 1]
+    return sessions[i - 1].isoformat()
 
 
 def in_window(stamp, day, previous):
     """The previous session is frozen once at collection, never inferred from the last run."""
-    return bool(day and stamp and (stamp == day or
-                (isinstance(previous, str) and previous < day and stamp == previous)))
+    if not isinstance(day, str) or not isinstance(stamp, str):
+        return False
+    try:
+        if date.fromisoformat(stamp).isoformat() != stamp:
+            return False
+    except ValueError:
+        return False
+    return stamp == day or (stamp == previous and stamp < day)
 
 
 def usable(row):
@@ -33,6 +39,7 @@ def usable(row):
 def apply_snapshot(rows, stocks, snapshot, day, errors):
     """Replace an entire valuation at a time. Never stamp yesterday's PE with today's PB."""
     fresh = reused = expired = 0
+    fresh_fields = dict.fromkeys(FIELDS, 0)
     prior = None
     checked = False
     for code, row in rows.items():
@@ -45,6 +52,8 @@ def apply_snapshot(rows, stocks, snapshot, day, errors):
             fresh += 1
             values = new
             source = new["source"]
+            for key in FIELDS:
+                fresh_fields[key] += int(new.get(key) is not None)
         elif usable(old):
             stamp = old.get("valuation_date")
             if day and isinstance(stamp, str) and stamp < day and not checked:
@@ -70,6 +79,9 @@ def apply_snapshot(rows, stocks, snapshot, day, errors):
         row["warnings"] = sorted(set(warnings))
     return {
         "valuation_usable": fresh + reused,
+        "valuation_fresh_coverage": round(fresh / len(rows), 6) if rows else 0,
+        "valuation_fallback_coverage": round(reused / len(rows), 6) if rows else 0,
+        "valuation_fresh_by_field": fresh_fields,
         "valuation_fresh_usable": fresh,
         "valuation_stale_fallback": reused,
         "valuation_out_of_window": expired,
@@ -88,11 +100,14 @@ def check_coverage(stats, total):
     reused = stats.get("valuation_stale_fallback", 0)
     usable_count = stats.get("valuation_usable", 0)
     errors = [e for e in stats.get("errors", []) if str(e).startswith("eastmoney_valuation:")]
+    by_field = stats.get("valuation_fresh_by_field", {})
+    fields = " ".join(f"{k}={n}/{total}" for k, n in by_field.items())
     message = (f"fresh={fresh}/{total} fallback={reused} "
                f"out_of_window={stats.get('valuation_out_of_window', 0)} "
-               f"usable={usable_count}/{total} source_errors={len(errors)}")
+               f"usable={usable_count}/{total} source_errors={len(errors)} {fields}")
     print("VALUATION_COVERAGE", message)
     if not total or usable_count != fresh + reused or usable_count / total < MIN_COVERAGE:
         raise SystemExit("VALUATION_COVERAGE_FAILED " + message)
-    if errors or reused or not fresh_enough(stats, total):
+    if errors or reused or not fresh_enough(stats, total) or any(
+            n / total < MIN_COVERAGE for n in by_field.values()):
         print("::warning title=Valuation refresh degraded::" + message)

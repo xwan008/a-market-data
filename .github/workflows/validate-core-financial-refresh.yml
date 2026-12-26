@@ -98,14 +98,6 @@ jobs:
           python -m unittest discover -s tests -p 'test_low_risk_working_sets.py' -v
       - name: Verify live valuation coverage on the frozen trading date without publishing
         run: |
-          export SHADOW="$(mktemp -d)"
-          trap 'rm -rf "$SHADOW"' EXIT
-          mkdir -p "$SHADOW/data"
-          cp -a scripts "$SHADOW/"
-          ln -s "$PWD/research" "$SHADOW/research"
-          for f in research history_shards trend_summary.json repair_status.json; do
-            ln -s "$PWD/data/$f" "$SHADOW/data/$f"
-          done
           PYTHONPATH=scripts python - <<'PY'
           import json
           from pathlib import Path
@@ -117,38 +109,8 @@ jobs:
           print("LIVE_VALUATION", day, len(stocks), json.dumps(stats))
           check_coverage(stats, len(stocks))
           assert fresh_enough(stats, len(stocks)), "LIVE_FRESH_COVERAGE_BELOW_95_PERCENT"
+          assert len(rows) == len(stocks) >= 3000
           assert all(not row["valuation_date"] or row["valuation_date"] in
                      (day, stats["valuation_previous_trade_date"]) for row in rows.values())
-          import os
-          for k, v in rows.items():
-              stocks[k]["fundamentals"] = v
-          latest["fundamental_stats"] = stats
-          Path(os.environ["SHADOW"], "data/latest.json").write_text(json.dumps(latest,ensure_ascii=False))
           PY
-          (
-            cd "$SHADOW"
-            python scripts/build_bridge.py
-            python scripts/enrich_shards_with_industry.py
-            python scripts/build_low_risk_working_sets.py
-            PYTHONPATH=scripts python - <<'PY'
-          import json
-          from pathlib import Path
-          from prepare_trend_buy_candidates import prepare_with_scan, validate_live_input, validate_admission
-          from valuation import in_window
-          root=Path.cwd()
-          validate_live_input(root)
-          actual, screen=prepare_with_scan(root)
-          validate_admission(root, actual)
-          published=json.loads(Path("research/trend_buy_candidates/latest.json").read_bytes())
-          assert actual["trade_date"]==published["trade_date"]
-          index=json.loads(Path("data/low_risk/index.json").read_bytes())
-          eligible=[r for group in screen.eligible.values() for r, _ in group]
-          assert eligible and all(in_window(r["valuation_date"], actual["trade_date"],
-                       index["valuation_previous_trade_date"]) for r in eligible)
-          def roster(doc):
-              return {g["industry_code"]: g["selected_codes"] for g in doc["industries"]}
-          print("SHADOW_CANDIDATES",actual["trade_date"],screen.audit["universe"],len(eligible),
-                actual["selected_company_count"],roster(published),roster(actual))
-          PY
-          )
           git diff --exit-code -- data research

@@ -67,6 +67,24 @@ class ValuationRefreshTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("page=2", errors[0])
 
+    def test_first_page_outage_and_wrong_date_host_do_not_poison_rest(self):
+        calls = []
+        def handler(p):
+            if "pageNumber" in p:
+                if p["pageNumber"] == 1:
+                    raise market.requests.Timeout("timed out")
+                return dated("000002", pages=2)
+            calls.append(p["fs"])
+            if p["fs"] == "m:1+t:2":
+                return listed("600000")
+            return listed("000001", 20261224 if len(calls) == 1 else 20261225)
+        rows, errors = self.fetch(handler)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("dated:page=1", errors[0])
+        self.assertEqual(rows["000002"]["pe_ttm"], 12.5)
+        self.assertEqual(rows["000001"]["pb"], 2.1)
+        self.assertEqual(calls.count("m:0+t:6"), 2)
+
     def test_dated_page_failure_retains_neighbors_and_list(self):
         calls = []
         def handler(p):
@@ -163,6 +181,17 @@ class ValuationRefreshTests(unittest.TestCase):
             self.assertIsNone(rows[code]["pe_dynamic"])
             self.assertIsNone(rows[code]["pb"])
             self.assertEqual(stats["valuation_fresh_usable"], 1)
+            self.assertEqual(stats["valuation_fresh_coverage"], 1)
+            self.assertEqual(stats["valuation_fresh_by_field"],
+                             {"pe_ttm": 1, "pe_dynamic": 0, "pb": 0, "market_cap": 0})
+
+    def test_field_gap_warns_even_if_total_coverage_is_complete(self):
+        stats = {"valuation_fresh_usable": 100, "valuation_usable": 100,
+                 "valuation_fresh_by_field": {"pe_ttm": 100, "pb": 100, "pe_dynamic": 12}}
+        with redirect_stdout(io.StringIO()) as log:
+            valuation.check_coverage(stats, 100)
+        self.assertIn("::warning", log.getvalue())
+        self.assertIn("pe_dynamic=12/100", log.getvalue())
 
     def test_fallback_warns_retries_and_expired_coverage_blocks(self):
         stats = {"valuation_fresh_usable": 0, "valuation_stale_fallback": 95, "valuation_usable": 95}

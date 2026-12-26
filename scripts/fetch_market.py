@@ -63,11 +63,11 @@ def positive_number(value) -> float | None:
 
 
 def metric_number(value) -> float | None:
-    if value in (None, "", "-", "--"):
+    if isinstance(value, bool) or value in (None, "", "-", "--"):
         return None
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
 
@@ -144,7 +144,7 @@ def _valuation_pages(label, urls, params, decode, errors):
                 count, rows = decode(response.json())
                 if not 1 <= count <= 200 or not rows:
                     raise ValueError("empty page or invalid page count")
-            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
                 failure = f"{type(exc).__name__}:{str(exc).split(' for url:')[0][:100]}"
                 continue
             pages = count if pages is None else pages
@@ -202,6 +202,8 @@ def fetch_eastmoney_valuation_snapshot(codes, trade_date, errors):
         rows = data["diff"]
         if not isinstance(rows, list) or any(not isinstance(r, dict) or not r.get("f12") for r in rows):
             raise ValueError("invalid market list")
+        if not any(str(r.get("f297")) == trade_date.replace("-", "") for r in rows):
+            raise ValueError("no same-day market list rows")
         return (int(data["total"]) + 99) // 100, rows
 
     for market in ("m:0+t:6", "m:1+t:2"):
@@ -230,7 +232,7 @@ def fetch_eastmoney_valuation_snapshot(codes, trade_date, errors):
                 for key in supplied:
                     row[key] = extra[key]
                 if supplied:
-                    row["source"] = ("eastmoney_RPT_VALUEANALYSIS_DET+" if row.get("source") else "") + (
+                    row["source"] = ("eastmoney_RPT_VALUEANALYSIS_DET+" if "pe_ttm" in row else "") + (
                         "eastmoney_market_cross_section[" + ",".join(supplied) + "]")
         if rejected:
             errors.append(f"eastmoney_valuation:{market}:unverified_date={rejected}")
