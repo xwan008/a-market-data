@@ -19,6 +19,17 @@ PRODUCT_CALENDARS={"wti":"CMEGlobex_Crude"}
 # also avoids mistaking a just-closed/unfinished provider bar for a final bar.
 BUFFER=dt.timedelta(minutes=15)
 
+# Temporary, bounded extension of the pinned XSHG calendar (ends 2026).
+# The official 2027 SSE/SZSE notices agree; weekends are excluded separately.
+# https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml
+# https://www.szse.cn/English/services/trading/calendar/
+CN_2027_CLOSED = frozenset("""
+    0101 0205 0208 0209 0210 0211 0212 0405 0503 0504 0505
+    0609 0915 1001 1004 1005 1006 1007
+""".split())
+CN_2027_START = dt.date(2027, 1, 1)
+CN_2027_END = dt.date(2027, 12, 31)
+
 # LME closed days only, not non-prompt days or substitute prompt dates.
 # https://www.lme.com/-/media/files/trading/lme-trading-calendar-2025-2035.pdf
 LME_CLOSED = {
@@ -81,11 +92,22 @@ def session_reference(key,cutoff):
     name=CALENDARS[key]
     c=xc.get_calendar(name)
     local=cutoff.astimezone(ZoneInfo(ZONES[name])).date()
-    if not (c.first_session.date()<=local<=c.last_session.date()):
+    # Extend only the known pinned mainland boundary, never an unknown year,
+    # other exchange, or unexpectedly shortened source calendar.
+    cn_extension=(name=="XSHG" and c.last_session.date()==dt.date(2026,12,31)
+                  and CN_2027_START<=local<=CN_2027_END)
+    if not (c.first_session.date()<=local<=c.last_session.date()) and not cn_extension:
         raise ValueError("CALENDAR_COVERAGE_OUT_OF_RANGE")
     end=pd.Timestamp(local.isoformat())
     start=end-pd.Timedelta(days=30)
-    schedule=c.schedule.loc[start:end]
+    schedule=c.schedule.loc[start:end, ["close"]]
+    if cn_extension:
+        days=pd.bdate_range(max(start,pd.Timestamp(CN_2027_START)),end)
+        days=days[~days.strftime("%m%d").isin(CN_2027_CLOSED)]
+        # Normal SSE/SZSE close at 15:00 local; retain the existing 15-minute
+        # publication buffer and actual library sessions for December 2026.
+        closes=(days+pd.Timedelta(hours=15)).tz_localize(ZONES[name]).tz_convert("UTC")
+        schedule=pd.concat([schedule,pd.DataFrame({"close":closes},index=days)])
     completed=schedule[schedule["close"]<=pd.Timestamp(cutoff-BUFFER)]
     if len(completed)<2:
         raise ValueError("INSUFFICIENT_CALENDAR_SESSIONS")
