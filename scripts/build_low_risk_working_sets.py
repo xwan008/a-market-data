@@ -389,14 +389,7 @@ def main() -> None:
     if written_codes != expected_codes:
         raise SystemExit("written industry files do not exactly cover mapped company universe")
 
-    # Bind the verified previous exchange session to the same dated, frozen index.
-    health_path = shard_dir.parent / "health.json"
-    health = load_json(health_path) if health_path.exists() else {}
-    stats = health.get("fundamental_stats") or {}
     index_payload = {
-        "valuation_previous_trade_date": (
-            stats.get("valuation_previous_trade_date") if health.get("trade_date") == trade_date else None
-        ),
         "runtime_format": INDEX_FORMAT,
         "trade_date": trade_date,
         "generated_at": generated_at,

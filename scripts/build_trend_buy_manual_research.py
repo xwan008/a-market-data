@@ -199,7 +199,6 @@ class Screening(NamedTuple):
 def scan(root, trend, index, finance_snapshot, structure=None):
     """Freeze the universe and score each hard-eligible peer once per run."""
     from prepare_trend_buy_candidates import validated_core_patch
-    from valuation import in_window
     day=trend.get("trade_date")
     # Every research run uses the same authoritative upstream pair and route gate.
     from validate_theme_handoff_routes import check_theme_routes, routes_by_industry
@@ -277,8 +276,6 @@ def scan(root, trend, index, finance_snapshot, structure=None):
             patch,reason=validated_core_patch(c,finance_snapshot["records"].get(c["code"]),day)
             row={**c,**patch}
             fail=hard_reason(row)
-            if not in_window(row.get("valuation_date"), day, index.get("valuation_previous_trade_date")):
-                fail="VALUATION_OUT_OF_WINDOW"
             if not isnum(row.get("deduct_net_profit_yoy")):
                 audit["financial_hard_filter_unknown_core_codes"].append(c["code"])
             if fail:
