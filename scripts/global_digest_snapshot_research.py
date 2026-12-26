@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+from global_digest_news import PAGES
 from global_digest_calendars import CALENDAR_PREFIXES, calendar_error
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
@@ -317,10 +318,11 @@ def normalize(probe, cutoff, expected_dates=None):
     feed_scopes={"techmeme_rss":"tech_intl","hacker_news_rss":"tech_intl",
                  "nbs_release_candidates":"macro_cn","fed_press_rss":"macro_intl",
                  "google_trends_us_rss":"society_intl","ithome_rss":"tech_cn",
-                 **{name:scope for name,(_,scope) in NEWS_FEEDS.items()}}
+                 **{name:scope for name,(_,scope) in NEWS_FEEDS.items()},
+                 **{name:spec[2] for name,spec in PAGES.items()}}
     for name,scope in feed_scopes.items():
-        rr=source(name)
-        if not rr:
+        rr=rows.get(name)
+        if not rr or rr["status"] not in ("PROBE_OK", "PARTIAL"):
             continue
         observed=stamp(rr["finished_at"])
         for item in rr["data"]["items"]:
@@ -346,7 +348,8 @@ def normalize(probe, cutoff, expected_dates=None):
             "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
                                         "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
                                         "primary_error":rows.get(name,{}).get("data",{}).get("primary_error"),
-                                        "rejected_titles":rows.get(name,{}).get("data",{}).get("rejected_titles",0)}
+                                        "rejected_titles":rows.get(name,{}).get("data",{}).get("rejected_titles",0),
+                                        "coverage":rows.get(name,{}).get("data",{}).get("coverage")}
                                        for name,scope in feed_scopes.items()],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],

@@ -11,6 +11,7 @@ from global_digest_snapshot_research import stamp
 from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
+from global_digest_selection import select_news
 
 HUXIU_MAX_PER_EDITION = 20
 
@@ -23,6 +24,13 @@ def limit_huxiu(eligible):
     selected = [row for i, row in enumerate(eligible) if row.get('source_id') != 'huxiu_rss' or i in keep]
     return selected, {'eligible': len(huxiu), 'retained': len(keep),
                       'excluded_by_limit': len(huxiu) - len(keep), 'limit': HUXIU_MAX_PER_EDITION}
+
+
+def select_candidates(feeds):
+    eligible, huxiu = limit_huxiu([r for r in feeds if r.get("within_window_candidate")])
+    selected, stats = select_news(eligible)
+    return selected, {"huxiu_rss": huxiu, **stats}
+
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -75,7 +83,7 @@ def build(snapshot):
                              "reason": "COPPER_REFERENCE_OVERDUE" if expected else "LME_CALENDAR_UNAVAILABLE",
                              "expected_date": expected, "trade_date": q["trade_date"]})
     feeds=snapshot.get("rss_candidates",[])
-    eligible,huxiu_selection=limit_huxiu([x for x in feeds if x.get("within_window_candidate")])
+    eligible,selection=select_candidates(feeds)
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
     published=[compact_candidate(x) for x in eligible]
@@ -86,7 +94,7 @@ def build(snapshot):
             "unverified_feed_clues":[metadata_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[]),
-            "source_selection":{"huxiu_rss":huxiu_selection}}
+            "source_selection":selection}
     counts=Counter(x["research_material"]["kind"] for x in published)
     # Construct official recheck URLs locally. Never follow URLs from a response.
     out["calendar_rechecks"] = {}

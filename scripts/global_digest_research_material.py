@@ -1,7 +1,6 @@
-"""Build small RSS research materials. These are not verified facts or summaries.
+"""Build small news research materials. These are not verified facts or summaries.
 
-Return only bounded, source-provided RSS descriptions and link metadata.
-No article page fetching, full-body field, or historical archive.
+Keep only bounded descriptions and link metadata. No article bodies.
 """
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ PLACEHOLDERS = {"comments", "discussion", "read more", "阅读全文", "阅读�
 FEED_METADATA_FIELDS = (
     "title", "url", "published_at", "provider_date_raw", "discussion_url",
     "source", "source_id", "discovery_scope", "observed_at",
-    "within_window_candidate", "content_verified",
+    "within_window_candidate", "content_verified", "also_reported",
 )
 
 
@@ -81,7 +80,11 @@ def rss_title(node):
     """Accept plain text only. Inspect the whole title before applying the size cap."""
     if node is None or len(node):
         return ""
-    title = (node.text or "").strip()
+    return plain_title(node.text or "")
+
+
+def plain_title(value):
+    title = value.strip()
     check = title
     for _ in range(4):
         if re.search(r"<[a-zA-Z!?/]", check):
@@ -120,7 +123,7 @@ def compact_candidate(item):
     if not isinstance(text, str) or len(text) > MAX_CHARS:
         raise ValueError("INVALID_RESEARCH_MATERIAL_LENGTH")
     kind = m.get("kind", "TITLE_ONLY")
-    if kind not in {"RSS_EXCERPT", "RSS_DESCRIPTION", "TITLE_ONLY"}:
+    if kind not in {"RSS_EXCERPT", "RSS_DESCRIPTION", "META_DESCRIPTION", "META_EXCERPT", "TITLE_ONLY"}:
         raise ValueError("INVALID_RESEARCH_MATERIAL_KIND")
     if (kind == "TITLE_ONLY") != (not text):
         raise ValueError("INCONSISTENT_RESEARCH_MATERIAL")

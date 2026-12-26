@@ -10,7 +10,9 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | global_digest_calendars.py | 美国 BEA、Census 零售和 ISM 核心数据，欧日英议息日历。与 source_probe 中的中美来源共用七天窗口 |
 | global_digest_snapshot_research.py | 规范化行情、资讯、日程 |
 | global_digest_session_review.py | 仅选择最近完成的交易日 |
-| global_digest_research_material.py | 清洗 RSS description、限制每篇最多300字符并保留关联链接 |
+| global_digest_news.py | 华尔街见闻 RSS、凤凰新闻和联合早报公开元数据。固定入口，同站链接，限制请求数量和时间 |
+| global_digest_selection.py | 对五家限额来源去重、按信息价值排序、统计每个来源的淘汰原因。只在筛选后生成引用编号 |
+| global_digest_research_material.py | 清洗来源描述、限制每篇最多300字符并保留关联链接 |
 | global_digest_model_handoff.py | 打包当期原始索引、行情、日程、缺口及来源 |
 | global_digest_research_budget.py | 按标题+URL去重、保留原编号、预分组及分批、生成目标65000/硬上限80000字符的模型交接预算 |
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |

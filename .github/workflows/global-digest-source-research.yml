@@ -14,7 +14,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'tests/probe_digest_candidates.py'
+      - 'scripts/global_digest_news.py'
+      - 'scripts/global_digest_selection.py'
+      - 'tests/test_global_digest_selection.py'
       - 'scripts/global_digest_calendars.py'
       - 'tests/test_global_digest_sources.py'
       - 'tests/test_global_digest_sessions.py'
@@ -153,17 +155,18 @@ jobs:
           python scripts/global_digest_model_handoff.py --self-test
           python tests/test_global_digest_research_material.py
           python tests/test_global_digest_sources.py
+          python tests/test_global_digest_selection.py
           if test -s research/global_digest_latest.json; then
             PYTHONPATH=scripts python - <<'PY'
           import json
           from pathlib import Path
           from global_digest_research_budget import attach_view, compact_json, references
-          from global_digest_model_handoff import limit_huxiu
+          from global_digest_model_handoff import select_candidates
           from collections import Counter
           d=json.loads(Path('research/global_digest_latest.json').read_text(encoding='utf-8'))
-          rows,selection=limit_huxiu(d['current_window_feed_candidates'])
+          rows,selection=select_candidates(d['current_window_feed_candidates'])
           d['current_window_feed_candidates']=rows
-          d['source_selection']=d.get('source_selection') or {'huxiu_rss':selection}
+          d['source_selection']=selection
           d['material_coverage']={'candidate_count':len(rows),'with_text':sum(bool(r['research_material']['text']) for r in rows),'by_kind':dict(Counter(r['research_material']['kind'] for r in rows))}
           d=attach_view(d)
           assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
@@ -308,16 +311,30 @@ jobs:
           rows=d['current_window_feed_candidates']
           import sys
           sys.path.insert(0,'scripts')
-          from global_digest_model_handoff import limit_huxiu
-          expected,selection=limit_huxiu([r for r in s['rss_candidates'] if r.get('within_window_candidate')])
-          assert d['source_selection']['huxiu_rss']==selection
+          from global_digest_model_handoff import select_candidates
+          from global_digest_selection import LIMITS
+          from global_digest_research_budget import compact_json, references
+          expected,selection=select_candidates(s['rss_candidates'])
+          assert d['source_selection']==selection
+          assert [r['url'] for r in rows]==[r['url'] for r in expected]
+          counts=Counter(r['source_id'] for r in rows)
+          for name, cap in LIMITS.items():
+              stat=selection[name]
+              assert counts[name]==stat['retained']==min(cap,stat['eligible']-stat['duplicates'])
+              assert stat['eligible']==counts[name]+stat['duplicates']+stat['excluded_by_limit']
+          added={'wallstreetcn_rss','ifeng_news','zaobao_realtime'}
+          sources={r['name']:r for r in d['discovery_sources'] if r['name'] in added}
+          assert set(sources)==added and all(r['status']!='NOT_RUN' for r in sources.values())
+          assert all(r['published_at'] and r['title'] and r['research_material']['text']
+                     for r in rows if r['source_id'] in added)
+          print('NEWS_COVERAGE',d['cutoff_at'],{k:v.get('coverage') for k,v in sources.items()})
           assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
           print('SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
           assert d['schema_version']==3
           assert len(rows)==len(expected)
           assert d['cutoff_at']==s['cutoff_at']
           assert all(len(r['research_material']['text'])<=300 for r in rows)
-          assert all(r['research_material']['field'] in ('description', None) for r in rows)
+          assert all(r['research_material']['field'] in ('description', 'og:description', None) for r in rows)
           assert all(not (set(r)&{'description','content_encoded','body','full_text'}) for r in rows)
           assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
           assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
@@ -333,6 +350,21 @@ jobs:
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
           assert all(len(r[2][1:])<=180 for r in feed)
           assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
+          batches=0
+          ids=[]
+          for key,group in view['feed'].items():
+              start=0
+              for a,z,n in view['batch_manifest']['feed'][key]:
+                  assert start==a<z<=len(group) and z-a<=20
+                  assert len(compact_json(group[a:z]))==n and (n<=5000 or z-a==1)
+                  start=z
+                  batches+=1
+              assert start==len(group)
+              ids.append(group[0][0][0])
+          refs=references(d,ids)
+          assert all(refs[i][1:]==[rows[int(i[1:])-1][k] for k in ('url','published_at')] for i in ids)
+          print('REHEARSAL',{'batches':batches,'unique':len(feed),'references_checked':len(refs),
+                             'calendar_rechecks':list(view.get('calendar_rechecks',{}))})
           assert len(view['calendar'])==len(d['calendar_candidates'])
           for packed, original in zip(view['calendar'], d['calendar_candidates']):
               assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
@@ -351,9 +383,6 @@ jobs:
           print('HANDOFF_SMOKE '+json.dumps({'markets':len(d['markets']),'required_markets':d['required_markets'],'market_gaps':len(d['gaps']),'candidates':len(rows),'with_text':d['material_coverage']['with_text'],'chars':sum(len(r['research_material']['text']) for r in rows),'by_scope':dict(by_scope),'with_text_by_scope':dict(with_text),'calendar':len(d['calendar_candidates']),'discovery':{r['name']:r['status'] for r in d['discovery_sources']},'bytes':(root/'global_digest_handoff.json').stat().st_size},sort_keys=True))
           assert rows and d['material_coverage']['with_text']>0, 'NO_LIVE_SHORT_MATERIAL'
           PY
-      - name: Sample alternative news sources (PR opt-in, counts only)
-        if: contains(github.event.pull_request.body, '[digest-trial]')
-        run: python tests/probe_digest_candidates.py "$RUNNER_TEMP/global_digest_handoff.json"
       - name: Clean local test data
         if: always()
         run: rm -f "$RUNNER_TEMP/global_digest_probe.json" "$RUNNER_TEMP/global_digest_snapshot.json" "$RUNNER_TEMP/global_digest_handoff.json"

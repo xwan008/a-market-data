@@ -12,6 +12,7 @@ from functools import partial
 from html.parser import HTMLParser
 from itertools import combinations, count
 from threading import Lock
+import global_digest_news as news
 from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
@@ -60,7 +61,14 @@ def run_one(name, fn, source):
         try:
             data = fn()
         except Exception as exc:
-            code = calendar_error(exc) if calendar_job else error_label(exc)
+            if name in news.PAGES or source == news.WALLSTREET:
+                code = "HTTP_" + str(exc.code) if isinstance(exc, HTTPError) else type(exc).__name__
+                if code in {"HTTP_401", "HTTP_403", "HTTP_429"}:
+                    errors.append(code)
+                    parse_failed = False
+                    break
+            else:
+                code = calendar_error(exc) if calendar_job else error_label(exc)
             errors.append(code)
             parse_failed = calendar_job and isinstance(exc, (ValueError, KeyError, OverflowError))
         else:
@@ -71,13 +79,19 @@ def run_one(name, fn, source):
                 errors.append(data["parse_error"])
                 parse_failed = True
             else:
-                return {"name": name, "source": source, "status": "PROBE_OK",
+                status = "PROBE_OK"
+                if name in news.PAGES or source == news.WALLSTREET:
+                    if not data["items"]:
+                        status = "PROBE_FAILED"
+                    elif data["coverage"]["limited"]:
+                        status = "PARTIAL"
+                return {"name": name, "source": source, "status": status,
                         "attempts": attempt, "prior_errors": errors, "started_at": started,
                         "finished_at": now(), "elapsed_s": round(time.monotonic()-t, 3), "data": data}
     if parse_failed:
         errors = list(dict.fromkeys(errors))
     return {"name": name, "source": source, "status": "PARSE_FAILED" if parse_failed else "PROBE_FAILED",
-            "attempts": 2, "errors": errors, "started_at": started, "finished_at": now(),
+            "attempts": attempt, "errors": errors, "started_at": started, "finished_at": now(),
             "elapsed_s": round(time.monotonic()-t, 3)}
 
 # Configured market instruments.
@@ -665,7 +679,8 @@ def parse_rss_candidates(raw,url):
         raise ValueError("NOT_RSS_CHANNEL")
     items=[]
     rejected = 0
-    for item in channel.findall("item"):
+    entries = channel.findall("item")
+    for item in entries:
         node = item.find("title")
         title = rss_title(node)
         if not title:
@@ -673,34 +688,51 @@ def parse_rss_candidates(raw,url):
                 rejected += 1
             continue
         link=(item.findtext("link") or "").strip()
+        if url == news.WALLSTREET and not re.fullmatch(r"https://wallstreetcn\.com/articles/\d+", link):
+            continue
         u=urlsplit(link)
         if u.scheme not in ("https","http") or not u.netloc:
             continue
         pub=item.findtext("pubDate")
         published=None
         if pub:
-            parsed=parsedate_to_datetime(pub)
-            if parsed.tzinfo:
-                published=parsed.isoformat()
+            try:
+                parsed=parsedate_to_datetime(pub)
+                if parsed.tzinfo:
+                    published=parsed.isoformat()
+            except (ValueError, TypeError, OverflowError):
+                pass
+        short = material(item,title)
+        if url == news.WALLSTREET and not (published and news.distinct_summary(title, short["text"])):
+            continue
         items.append({"title":title,"url":link,"published_at":published,
                       "provider_date_raw":pub,
-                      "research_material":material(item,title),
+                      "research_material":short,
                       "related_news":related_news(item)})
         if url != HN_RSS:
             items[-1]["discussion_url"] = item.findtext("comments")
     if not items:
         raise ValueError("NO_SAFE_RSS_TITLES" if rejected else "NO_RSS_ITEMS")
-    return {"source_url":url,"count":len(items),"items":items[:100],"rejected_titles":rejected}
+    result = {"source_url": url, "count": len(items), "items": items, "rejected_titles": rejected}
+    if url == news.WALLSTREET:
+        result["coverage"] = {"links": len(entries), "complete": len(items),
+                              "incomplete": len(entries)-len(items), "limited": False}
+    elif url not in (ITHOME, CNS_FINANCE):
+        result["items"] = items[:100]
+    return result
 
 def rss_probe(url):
-    raw,_=get(url)
+    raw = news.fetch(url) if url == news.WALLSTREET else get(url)[0]
     return parse_rss_candidates(raw,url)
 
 FED_PRESS_PAGE="https://www.federalreserve.gov/newsevents/pressreleases.htm"
 FED_PRESS_FEED="https://www.federalreserve.gov/feeds/press_all.xml"
+ITHOME = "https://www.ithome.com/rss/"
+CNS_FINANCE = "https://www.chinanews.com.cn/rss/finance.xml"
 NEWS_FEEDS={
+    "wallstreetcn_rss":(news.WALLSTREET,"macro_intl"),
     "huxiu_rss":("https://rss.huxiu.com/","society_cn"),
-    "cns_finance_rss":("https://www.chinanews.com.cn/rss/finance.xml","macro_cn"),
+    "cns_finance_rss":(CNS_FINANCE,"macro_cn"),
     "bbc_business_rss":("https://feeds.bbci.co.uk/news/business/rss.xml","macro_intl"),
     "cns_society_rss":("https://www.chinanews.com.cn/rss/society.xml","society_cn"),
     "bbc_world_rss":("https://feeds.bbci.co.uk/news/world/rss.xml","society_intl"),
@@ -1098,11 +1130,12 @@ def main():
         self_test()
         return
     started = now()
-    jobs = [*schedule_jobs(dt.datetime.fromisoformat(started)),
+    jobs = [(name, partial(news.page_feed, name), spec[0]) for name, spec in news.PAGES.items()]
+    jobs += [*schedule_jobs(dt.datetime.fromisoformat(started)),
             ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
             ("fed_press_rss",fed_press,FED_PRESS_FEED),
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
-            ("ithome_rss",lambda:rss_probe("https://www.ithome.com/rss/"),"https://www.ithome.com/rss/"),
+            ("ithome_rss",lambda:rss_probe(ITHOME),ITHOME),
             ("techmeme_rss",lambda:rss_probe("https://www.techmeme.com/feed.xml"),"https://www.techmeme.com/feed.xml"),
             ("hacker_news_rss",lambda:rss_probe(HN_RSS),HN_RSS)]
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
