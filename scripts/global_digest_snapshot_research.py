@@ -1,4 +1,4 @@
-"""Normalize collected quotes, news, topics and dates for the daily digest."""
+"""Normalize collected quotes, news and dates for the daily digest."""
 from __future__ import annotations
 import argparse
 import datetime as dt
@@ -227,18 +227,6 @@ def normalize(probe, cutoff, expected_dates=None):
             markets[key]={"status":"MISSING_OR_CONFLICT","errors":errors}
             continue
         markets[key]={"status":"CANDIDATE_ONLY","selected":candidates[0],"errors":errors}
-    hot=source("hot_aggregate")
-    hot_candidates=None
-    if hot:
-        data=hot["data"]
-        hot_candidates={"observed_at":hot["finished_at"],"source":hot["source"],
-                        "counts":data["counts"],"items":data["items"],
-                        "observed_by_cutoff":stamp(hot["finished_at"])<=cutoff}
-    supplemental_domestic=[]
-    rr=source("baidu_hot_fallback")
-    if rr:
-        supplemental_domestic.append({"name":rr["name"],"data":rr["data"],"source":rr["source"],
-                                         "observed_at":rr["finished_at"],"observed_by_cutoff":stamp(rr["finished_at"])<=cutoff})
     calendar_sources=[{"name":k,"status":v["status"],"observed_at":v["finished_at"],
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(CALENDAR_PREFIXES)]
@@ -346,16 +334,13 @@ def normalize(probe, cutoff, expected_dates=None):
             feeds.append({**item,"source":rr["data"].get("source_url",rr["source"]),"source_id":name,"discovery_scope":scope,"observed_at":rr["finished_at"],
                           "within_window_candidate":eligible,"content_verified":False})
 
-    feed_scopes["hot_aggregate"]="society_cn"
-    if "baidu_hot_fallback" in rows:
-        feed_scopes["baidu_hot_fallback"]="society_cn"
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
     return {"schema_version":1,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
             "market_candidates":markets,
             "candidate_count":count,"required_count":len(YAHOO),
             "missing_markets":[k for k,v in markets.items() if v["status"]!="CANDIDATE_ONLY"],
-            "domestic_hotlist_candidates":hot_candidates,"supplemental_domestic_candidates":supplemental_domestic,"calendar_sources":calendar_sources,
+            "calendar_sources":calendar_sources,
             "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
             "rss_candidates":feeds,
             "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),

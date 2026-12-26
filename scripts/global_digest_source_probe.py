@@ -104,7 +104,6 @@ ASIA_INDEX = {"hsi": ("HSI", ("恒生指数",)),
               "nikkei": ("N225", ("日经225", "日经225指数")),
               "kospi": ("KS11", ("韩国KOSPI", "韩国综合指数", "韩国KOSPI指数", "韩国综合"))}
 EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
-HOT_AGG = "https://top.goodssoft.com/"
 BLS_PRIMARY = "https://www.bls.gov"
 BLS_ICAL = BLS_PRIMARY + "/schedule/news_release/bls.ics"
 BLS_MIRROR = "https://blsmon1.bls.gov"
@@ -348,28 +347,6 @@ class Links(HTMLParser):
             href,parts=self.current
             self.links.append((href," ".join(" ".join(parts).split())))
             self.current=None
-
-def parse_aggregate(raw,base=HOT_AGG):
-    parser=Links()
-    parser.feed(raw.decode("utf-8",errors="replace"))
-    results={"zhihu":[]}
-    seen=set()
-    for href,title in parser.links:
-        u=urlsplit(urljoin(base,href))
-        host=u.hostname or ""
-        question=host=="www.zhihu.com" and re.fullmatch(r"/question/\d+/?",u.path)
-        # Only outbound topic links, not generic entry/navigation links.
-        if question and u.scheme=="https" and len(title)>=5 and u.geturl() not in seen:
-            results["zhihu"].append({"title_raw":title[:250],"url":u.geturl()})
-            seen.add(u.geturl())
-    if not any(results.values()):
-        raise ValueError("NO_OUTBOUND_TOPIC_LINKS")
-    return {"counts":{k:len(v) for k,v in results.items()},"missing_platforms":[k for k,v in results.items() if not v],"items":results}
-
-def hot_aggregate():
-    raw,_=get(HOT_AGG)
-    return parse_aggregate(raw)
-
 
 def period_jobs(periods, collect):
     """Share the same page (including failures) across periods, once per retry round."""
@@ -925,22 +902,6 @@ def nbs_release_candidates():
     return {"source_url":url,"count":len(items),"items":items[:100]}
 
 
-BAIDU_HOT="https://top.baidu.com/board?tab=realtime"
-def baidu_fallback():
-    raw,kind=get(BAIDU_HOT)
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    parser=Links();parser.feed(raw.decode("utf-8",errors="replace"))
-    items=[];seen=set()
-    for href,title in parser.links:
-        u=urlsplit(urljoin(BAIDU_HOT,href))
-        if u.hostname!="www.baidu.com" or u.path!="/s" or not u.query or len(title)<5 or u.geturl() in seen:
-            continue
-        seen.add(u.geturl());items.append({"title_raw":title[:250],"url":u.geturl()})
-    if not items: raise ValueError("NO_BAIDU_TOPIC_LINKS")
-    return {"count":len(items),"items":items[:100]}
-
-
-
 # Sina spot-linked reference quotes and LME three-month daily reference.
 PUBLIC_COMMODITIES={
     "gold":("https://finance.sina.com.cn/futures/quotes/XAU.shtml","XAU/USD"),
@@ -1071,7 +1032,6 @@ def self_test():
     try: parse_yahoo(json.dumps(fixture).encode(),"nasdaq_composite",obs)
     except ValueError: pass
     else: raise AssertionError("ETF substitution")
-    assert parse_aggregate(b'<a href="https://www.zhihu.com/question/123">test topic</a>')["counts"]["zhihu"]==1
     assert error_label(HTTPError("https://example.org",403,"Forbidden",{},None))=="HTTP_403"
     print("6 source parser checks passed")
     assert len(YAHOO)==14 and YAHOO["hsi"][0]=="^HSI"
@@ -1147,8 +1107,7 @@ def main():
             ("hacker_news_rss",lambda:rss_probe(HN_RSS),HN_RSS)]
     jobs += [(name,lambda url=url:rss_probe(url),url) for name,(url,scope) in NEWS_FEEDS.items()]
     jobs += [("cn_tencent_batch",lambda:cn_batch("tencent"),"Tencent / independent quote source"),
-             ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source"),
-             ("hot_aggregate",hot_aggregate,HOT_AGG)]
+             ("cn_sina_batch",lambda:cn_batch("sina"),"Sina / independent quote source")]
     jobs += [("yahoo_"+key,lambda key=key:yahoo(key),YBASE+quote(value[0],safe=""))
              for key,value in YAHOO.items() if key not in CN and key not in PUBLIC_COMMODITIES]
     jobs += [("eastmoney_"+key,lambda key=key:eastmoney_index(key),eastmoney_url(key)) for key in ASIA_INDEX]
@@ -1161,10 +1120,6 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
-    agg=next((r for r in results if r["name"]=="hot_aggregate"),{})
-    counts=agg.get("data",{}).get("counts",{})
-    if not counts.get("zhihu"):
-        results.append(run_one("baidu_hot_fallback",baidu_fallback,BAIDU_HOT))
     report = {"schema_version": 3, "started_at": started, "finished_at": now(),
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
               "probe_total": len(results)}
