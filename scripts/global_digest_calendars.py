@@ -15,6 +15,7 @@ BJ = ZoneInfo("Asia/Shanghai")
 NY = "America/New_York"
 UK = "Europe/London"
 ISM_REPORTS = "https://www.ismworld.org/supply-management-news-and-reports/reports/"
+ISM_NEWSROOM = "https://www.prnewswire.com/news/institute-for-supply-management/"
 SOURCES = {
     "bea": ("US", NY, "https://www.bea.gov/news/schedule/full"),
     "census_retail": ("US", NY, "https://www.census.gov/retail/release_schedule.html"),
@@ -264,6 +265,12 @@ def last_day(row, zone):
     return dt.date.fromisoformat(row["local_end_date"])
 
 
+def ism_issue(month):
+    # The October report previews November data, released in December.
+    data_month = month - dt.timedelta(days=1)
+    return data_month.replace(day=1) - dt.timedelta(days=1)
+
+
 def ism_gaps(first, last, events):
     """Check both PMI releases per New York month before filtering the seven days."""
     listed = {(last_day(row, NY).replace(day=1), row["title"]) for row in events}
@@ -271,17 +278,29 @@ def ism_gaps(first, last, events):
         for title, path in ISM_SERIES.items():
             if (month, title) in listed:
                 continue
-            # The October report previews November data, released in December.
-            data_month = month - dt.timedelta(days=1)
-            issue = data_month.replace(day=1) - dt.timedelta(days=1)
-            url = f"{ISM_REPORTS}ism-pmi-reports/{path}/{issue:%B}/".lower()
+            url = f"{ISM_REPORTS}ism-pmi-reports/{path}/{ism_issue(month):%B}/".lower()
             yield month, title, url
+
+
+def ism_newsroom_url(index, month, title):
+    # Only the issuer's own release for this exact series and issue. The
+    # index provides an identifier, never a publication date or a host.
+    sector = title.split()[1].lower()
+    slug = f"{ism_issue(month):%B-%Y}-ism-{sector}-pmi-report".lower()
+    paths = set(re.findall(
+        rf'''\bhref=["'](?:https://www\.prnewswire\.com)?(/news-releases/{sector}-pmi-at-[\d-]+-{slug}-\d+\.html)["']''',
+        index))
+    if len(paths) != 1:
+        raise ValueError("ISM_ISSUE_MISSING_OR_CONFLICT")
+    return "https://www.prnewswire.com" + paths.pop()
 
 
 def ism_notice(raw, month, title, url):
     # Monthly URLs have no year. Require the named series, reference period
     # and full release date in one next-release notice, never the issue date.
     text = " ".join(flat(raw.decode("utf-8-sig", errors="replace")).replace("®", "").split())
+    if url.startswith("https://www.prnewswire.com/") and "SOURCE Institute for Supply Management" not in text:
+        raise ValueError("ISM_WRONG_ISSUER")
     period = month - dt.timedelta(days=1)
     sector = title.split()[1]
     pattern = (rf"\bThe next (?:ISM {sector}|{sector} ISM) PMI Report featuring {period:%B %Y} data "
@@ -292,8 +311,10 @@ def ism_notice(raw, month, title, url):
         if day.strftime("%A").lower() != weekday.lower():
             raise ValueError("ISM_WEEKDAY_MISMATCH")
         days.add(day)
-    if len(days) != 1:
-        raise ValueError("ISM_NOTICE_MISSING_OR_CONFLICT")
+    if not days:
+        raise ValueError("ISM_NOTICE_MISSING")
+    if len(days) > 1:
+        raise ValueError("ISM_NOTICE_CONFLICT")
     return {**event("ism", title, days.pop(), dt.time(10)), "source_url": url}
 
 
@@ -308,17 +329,34 @@ def collect_ism(get, first, last, retry):
         failure = exc
         events = []
 
-    missing = set()
-    for month, title, report in list(ism_gaps(first, last, events)):
+    unavailable = []
+    for month, title, report in ism_gaps(first, last, events):
         try:
             raw, _ = get(report)
             events.append(ism_notice(raw, month, title, report))
+        except (OSError, HTTPException):
+            unavailable.append((month, title))
+        except ValueError as exc:
+            if str(exc) == "ISM_NOTICE_MISSING":
+                unavailable.append((month, title))
+    if unavailable:
+        # Same monthly reports published by ISM through its newswire.
+        try:
+            index = get(ISM_NEWSROOM)[0].decode("utf-8", errors="replace")
+            print("ISM_INDEX",len(index),index.count("-pmi-report-"))
         except (OSError, HTTPException, ValueError) as exc:
-            print("ISM_MONTHLY", title, month, calendar_error(exc))
-            missing.add(month.strftime("%Y_%m"))
+            print("ISM_INDEX_FAILURE",calendar_error(exc))
+            index = ""
+        for month, title in unavailable:
+            try:
+                report = ism_newsroom_url(index, month, title)
+                events.append(ism_notice(get(report)[0], month, title, report))
+            except (OSError, HTTPException, ValueError) as exc:
+                print("ISM_ISSUE_FAILURE",calendar_error(exc))
     if not events:
         raise failure
     result = {"events": events}
+    missing = {month.strftime("%Y_%m") for month, _, _ in ism_gaps(first, last, events)}
     if missing:
         result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(sorted(missing))
     return result

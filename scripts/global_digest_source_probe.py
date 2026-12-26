@@ -44,11 +44,6 @@ def get(url, referer=None):
         raw = response.read(LIMIT + 1)
         if len(raw) > LIMIT:
             raise ValueError("RESPONSE_TOO_LARGE")
-        if urlsplit(url).hostname == "www.ismworld.org":
-            print("ISM_RESPONSE", url.split("/reports/")[-1], len(raw), response.headers.get_content_type(),
-                  "encoded", bool(response.headers.get("Content-Encoding")), "redirect", response.geturl()!=url,
-                  "table", raw.lower().count(b"<table"), "PMI", raw.count(b"PMI"), "notices", raw.count(b"will be released"),
-                  "html", b"<html" in raw.lower(), "scripts", raw.lower().count(b"<script"))
         return raw, response.headers.get_content_type()
 
 def run_one(name, fn, source):
