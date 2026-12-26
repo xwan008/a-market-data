@@ -5,6 +5,12 @@ on:
       - 'experiments/financial_field_source_probe.py'
       - '.github/workflows/validate-core-financial-refresh.yml'
       - 'scripts/refresh_core_financial_only.py'
+      - 'scripts/valuation.py'
+      - 'scripts/fetch_market.py'
+      - 'scripts/fetch_daily_market.py'
+      - 'scripts/fetch_market_resilient.py'
+      - 'tests/test_valuation_refresh.py'
+      - '.github/workflows/update-data.yml'
       - 'tests/test_core_financial_refresh.py'
       - '.github/workflows/update-weekly-research.yml'
       - '.github/workflows/update-core-financial-only.yml'
@@ -24,13 +30,13 @@ jobs:
       - run: python -m pip install requests
       - name: Probe latest and prior year public report field coverage
         run: python experiments/financial_field_source_probe.py
-      - name: Validate both scheduled workflow YAML files
+      - name: Validate market workflow YAML files
         run: |
           python -m pip install pyyaml
           python - <<'PY'
           import yaml
           from pathlib import Path
-          for name in ('update-weekly-research.yml','update-core-financial-only.yml'):
+          for name in ('update-weekly-research.yml','update-core-financial-only.yml','update-data.yml'):
               p=Path('.github/workflows')/name
               doc=yaml.safe_load(p.read_text(encoding='utf-8'))
               assert 'jobs' in doc, name
@@ -74,3 +80,56 @@ jobs:
       - name: Verify snapshot and official output files unchanged
         run: |
           git diff --exit-code -- data/latest.json research/trend_buy_formal_result.json research/trend_buy_handoff.json
+  valuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Test valuation outage, expiry and delivery gates
+        run: |
+          python -m unittest discover -s tests -p 'test_valuation_refresh.py' -v
+          python -m unittest discover -s tests -p 'test_daily_data_delivery_workflow.py' -v
+      - name: Verify live valuation coverage on the frozen trading date without publishing
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from pathlib import Path
+          from fetch_daily_market import build_daily_fundamentals
+          import fetch_market as market
+          from fetch_market_resilient import install_resilient_adapters
+          from valuation import apply_snapshot, check_coverage, fresh_enough
+          latest = json.loads(Path("data/latest.json").read_bytes())
+          day, stocks = latest["trade_date"], latest["stocks"]
+          install_resilient_adapters()
+          tencent, problem = market.safe_fetch(market.fetch_tencent_snapshot, "tencent")
+          if problem:
+              print("::warning::Tencent quotes unavailable, verifying formula fallback")
+          rows, stats = build_daily_fundamentals(list(stocks), stocks, day, tencent)
+          print("LIVE_VALUATION", day, len(stocks), json.dumps(stats))
+          check_coverage(stats, len(stocks))
+          assert fresh_enough(stats, len(stocks)), "LIVE_FRESH_COVERAGE_BELOW_95_PERCENT"
+          assert len(rows) == len(stocks) >= 3000
+          # Remove native PE and all history in memory. Test both fallback paths on real inputs.
+          caps = {code: {"market_cap": f["market_cap"], "valuation_date": day, "source": "dated_cap"}
+                  for code, f in rows.items() if f["valuation_date"] == day and f["market_cap"]
+                  and "valuation_stale_fallback" not in f["warnings"]}
+          for label, quotes in (("NO_LIST", tencent), ("NO_LIST_OR_TENCENT", {})):
+              shadow = {code: dict(f) for code, f in rows.items()}
+              audit = apply_snapshot(shadow, {}, caps, day, [], tencent=quotes)
+              count = audit["valuation_fresh_by_field"]["pe_dynamic"]
+              print("DYNAMIC_PE_REPLAY", label, day, count, audit["pe_dynamic_sources"],
+                    "disagreements", audit["pe_dynamic_disagreements"])
+              assert not audit["valuation_stale_fallback"]
+              assert not audit["pe_dynamic_sources"].get("eastmoney_f9")
+              assert count == sum(f["pe_dynamic"] is not None for f in shadow.values())
+              assert count / len(stocks) >= .95, "DYNAMIC_PE_REPLAY_COVERAGE"
+          assert all(not row["valuation_date"] or row["valuation_date"] in
+                     (day, stats["valuation_previous_trade_date"]) for row in rows.values())
+          PY
+          git diff --exit-code -- data research

@@ -46,9 +46,10 @@ jobs:
                       ZoneInfo("Asia/Shanghai"))
                   stats=current.get("fundamental_stats") or {}
                   n=len(current.get("stocks") or {})
+                  from scripts.valuation import fresh_enough
                   core=int(stats.get("deduct_profit_growth_usable") or 0)
                   if (stamp.date()==now.date() and stamp.hour>=16
-                          and n>=3000 and core/n>=.75):
+                          and n>=3000 and core/n>=.75 and fresh_enough(stats, n)):
                       allowed=False
                       reason="externally_refreshed_this_sunday_with_core_financial_coverage"
                   else:
@@ -82,21 +83,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Preserve previous verified market dataset
-        shell: bash
-        run: |
-          if [ -f data/latest.json ]; then
-            cp data/latest.json /tmp/latest.previous.json
-          fi
-
       - name: Refresh full financial and valuation data
         run: python scripts/fetch_market_resilient.py
-
-      - name: Restore prior valuation if the valuation source is transiently unavailable
-        run: |
-          python scripts/restore_valuation_fallback.py \
-            --current data/latest.json \
-            --previous /tmp/latest.previous.json
 
       - name: Enrich core earnings from verified F10 batches (no quote refresh)
         run: |
@@ -171,18 +159,19 @@ jobs:
           total = len(stocks)
           stats = latest.get('fundamental_stats') or {}
           financial = int(stats.get('financial_usable') or 0)
-          valuation = int(stats.get('valuation_usable') or 0)
+          from scripts.valuation import check_coverage
           status = str(latest.get('market_status') or '')
 
           assert status in {'closed', 'closed_or_no_trade'}, status
           assert total >= 3000, total
           assert financial / total >= 0.95, (financial, total)
-          assert valuation / total >= 0.95, (valuation, total)
+          check_coverage(stats, total)
           print({
               'trade_date': latest.get('trade_date'),
               'stocks': total,
               'financial_coverage': round(financial / total, 4),
-              'valuation_coverage': round(valuation / total, 4),
+              'valuation_fresh_usable': stats.get('valuation_fresh_usable'),
+              'valuation_stale_fallback': stats.get('valuation_stale_fallback'),
           })
           PY
 
