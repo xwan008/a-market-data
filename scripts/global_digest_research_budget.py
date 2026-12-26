@@ -131,6 +131,8 @@ def make_view(snapshot):
 
     if snapshot.get("calendar_rechecks"):
         common["calendar_rechecks"] = snapshot["calendar_rechecks"]
+        if snapshot.get("ism_monthly_rechecks"):
+            common["ism_monthly_rechecks"] = snapshot["ism_monthly_rechecks"]
     discussion = snapshot.get("discussion")
     reserve = 0
     if discussion:
