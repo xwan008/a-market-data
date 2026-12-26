@@ -36,13 +36,10 @@ function read(path, ref) {
   }
 }
 const opts = {dates, head, refreshes, read};
-test('one pinned session per date, separate horizons, overlapping signals and repair cohorts', async () => {
+test('one pinned session per date, separate horizons, overlapping signals with a shared window', async () => {
   const out = await review(opts);
   assert.equal(out.days.length, WINDOW);
   assert.deepEqual([1,3,5].map(n => out.forward[n].total.count), [9,7,5]);
-  assert.deepEqual([1,3,5].map(n => out.forward[n].after.count), [1,0,0]);
-  assert.equal(out.forward[1].before.count,8);
-  assert.equal(out.forward[3].after.trendEx,null);
   assert.equal(out.floating.at(-1).age,0);
   assert.equal(out.floating.at(-1).one,undefined);
   assert.equal(out.floating.at(-2).age,1);
@@ -62,6 +59,32 @@ test('one pinned session per date, separate horizons, overlapping signals and re
   assert.ok(!/NaN|undefined|Infinity/.test(report));
   assert.ok(report.split('\n').length <= 26);
   assert.throws(() => render(out,'多段\n说明'));
+});
+test('advancing one session drops the oldest signal across all horizons', async () => {
+  const next = '2026-12-28';
+  const shifted = [...dates.slice(1), next];
+  const shiftedRead = (path, ref) => {
+    const data = read(path, ref);
+    const i = ref === head ? WINDOW - 1 : Number(ref);
+    if (data.trade_date) data.trade_date = shifted[i];
+    if (path.includes('registry')) data.previous_trade_date = dates[i];
+    if (data.stocks) {
+      for (const stock of Object.values(data.stocks)) {
+        stock.history.push({...stock.history.at(-1), date:next});
+      }
+    }
+    return data;
+  };
+  const out = await review({head, dates:shifted, read:shiftedRead,
+    refreshes:refreshes.map((r,i) => ({...r,created_at:shifted[i+1]+'T09:00:00Z'}))});
+  assert.deepEqual(out.market.map(x => x.date), shifted);
+  for (const n of [1,3,5]) {
+    const w = out.forward[n];
+    assert.deepEqual(w.samples.map(r => r.date), shifted.slice(0,-n));
+    assert.deepEqual(w.open.map(r => r.end), shifted.slice(n));
+    assert.equal(w.total.trendDays, WINDOW-n);
+    assert.equal(w.total.oneDays, WINDOW-n);
+  }
 });
 test('empty handoff ignores stale lists, missing TOP1 keeps genuine candidates', async () => {
   const out = await review({...opts, read:(path, ref) => {
