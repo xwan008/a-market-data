@@ -1,0 +1,26 @@
+name: Validate ten-session close review
+
+on:
+  pull_request:
+    paths:
+      - 'skill/TREND_CLOSE_REVIEW.md'
+      - 'scripts/trend_close_review.js'
+      - 'tests/trend_close_review.test.js'
+      - '.github/workflows/validate-trend-close-review.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/trend_close_review.js
+            tests/trend_close_review.test.js
+          sparse-checkout-cone-mode: false
+      - run: node --test tests/trend_close_review.test.js
