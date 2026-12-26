@@ -93,6 +93,14 @@ class Selection(unittest.TestCase):
             self.assertEqual({r['url'] for r in selected},
                              {r['url'] for r in select_candidates(reversed_rows)[0]})
 
+    def test_summary_progress_beats_longer_routine_items(self):
+        name = "ifeng_news"
+        background = [row(name, i, f"第{i}场行业交流会举行", summary="各方围绕未来发展交流意见。" * 12)
+                      for i in range(LIMITS[name])]
+        update = row(name, "update", "当地电力项目进展", EARLY, "电网公司称该项目已投运，能向周边地区提供能源。")
+        rows, _ = select_candidates(background + [update])
+        self.assertIn(update, rows)
+
     def test_cross_source_copy_and_substantive_updates(self):
         title = "央行宣布下调金融机构存款准备金率0.5个百分点"
         a = row("wallstreetcn_rss", "a", title)
@@ -104,6 +112,16 @@ class Selection(unittest.TestCase):
         self.assertEqual(selected[0]['also_reported'][0]['url'], b['url'])
         self.assertEqual(stats['ifeng_news']['duplicates'], 1)
         self.assertEqual(stats['ithome_rss']['retained'], 0)
+
+    def test_figure_in_summary_and_conflicting_update(self):
+        title = "北部地区跨海交通工程正式通车"
+        summary = "跨海交通工程连接两个临海城市，通车后车辆无需再经高速绕行，行车时间显著缩短。"
+        a = row("ithome_rss", "a", title + "，全长120公里", summary=summary)
+        b = row("cns_finance_rss", "b", "我国" + title, summary=summary + "全长120公里。")
+        c = row("ifeng_news", "c", title + "，全长125公里", summary=summary)
+        selected, _ = select_candidates([a, b, c])
+        self.assertEqual(len(selected), 2)
+        self.assertIn(c["url"], [r["url"] for r in selected])
 
     def test_existing_source_does_not_use_new_quota(self):
         a = row("cns_society_rss", "a", "多地开展公共交通检查")
