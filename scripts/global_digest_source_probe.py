@@ -33,6 +33,8 @@ def now():
 
 def get(url, referer=None):
     headers = {"User-Agent": "global-digest-collector", "Accept": "*/*"}
+    if urlsplit(url).hostname == "www.ismworld.org":
+        headers.update({"Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9"})
     if referer:
         headers["Referer"] = referer
     request = Request(url, headers=headers)

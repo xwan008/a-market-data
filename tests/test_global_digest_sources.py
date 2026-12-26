@@ -146,6 +146,17 @@ class Calendars(unittest.TestCase):
 
 class CalendarRollover(unittest.TestCase):
     at = "2026-12-25T19:40:00+08:00"
+    ism_table = cal.SOURCES["ism"][2]
+    ism_base = "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/"
+    ism_january = ("<h3>2027 ISM PMI<sup>&reg;</sup> Reports Release Dates</h3>" + table(
+        ["Month", "Manufacturing PMI", "Services PMI"],
+        ["January", "Tuesday, Jan. 5<sup>*</sup>", "Thursday, Jan. 7"])).encode()
+
+    @staticmethod
+    def notice(sector, period, when):
+        return (f"<p>The next ISM<sup>&reg;</sup> {sector} PMI® Report featuring {period} data "
+                f"will be released at 10:00 a.m.&nbsp;ET on {when}.</p>").encode()
+
     january = [
         ["Tuesday, January 05, 2027", "10:00 AM", "JOLTS"],
         ["Friday, January 08, 2027", "08:30 AM", "Employment Situation"],
@@ -280,6 +291,95 @@ class CalendarRollover(unittest.TestCase):
                                    probe.bls_url(2027, 1, probe.BLS_MIRROR): same.encode()}, "bls_")
         self.assertEqual(view["calendar_rechecks"], {"bls_2027_01": url})
         self.assertEqual([r[0] for r in view["calendar"]], ["JOLTS"])
+
+    def test_ism_two_table_formats_and_no_redundant_requests(self):
+        self.at = "2026-12-30T19:40:00+08:00"
+        old = ("<h3>2026 ISM PMI Reports Release Dates</h3>" + table(
+            ["Month", "Manufacturing PMI", "Services PMI"], ["December 2026", "1", "3"],
+            ["July 2026", "1", "6<sup>**</sup>"], ["January 2027", "2", "4"],
+            ["ISM Supply Chain Planning Forecast", "December 16", "December 16"])).encode()
+        self.assertEqual([r["beijing_at"] for r in cal.parse("ism", old, DAY)], [
+            "2026-12-01T23:00:00+08:00", "2026-12-03T23:00:00+08:00",
+            "2026-07-01T22:00:00+08:00", "2026-07-06T22:00:00+08:00"])
+        with patch.object(probe, "get", return_value=(old + self.ism_january, "text/html")) as fetch:
+            view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_ism")
+        fetch.assert_called_once_with(self.ism_table)
+        self.assertNotIn("ism_monthly_rechecks", view)
+        self.assertEqual([r[1] for r in view["calendar"]], ["2027-01-05T23:00:00+08:00"])
+
+    def test_ism_december_rollover_recovered_from_two_october_notices(self):
+        self.at = "2026-12-26T07:41:16+08:00"
+        pages = {
+            self.ism_table: self.ism_january,
+            self.ism_base + "pmi/october/": self.notice("Manufacturing", "November 2026", "Tuesday, December 1, 2026"),
+            self.ism_base + "services/october/": self.notice("Services", "November 2026", "Thursday, December 3, 2026"),
+        }
+        with patch.object(probe, "get", side_effect=lambda url: (pages[url], "text/html")) as fetch:
+            view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_ism")
+        self.assertEqual([call.args[0] for call in fetch.call_args_list], list(pages))
+        self.assertEqual(view["calendar_status"], {"intl_ism": "PROBE_OK"})
+        self.assertEqual(view["calendar_errors"], {})
+        self.assertFalse(view["calendar"])
+        self.assertNotIn("calendar_rechecks", view)
+        self.assertNotIn("ism_monthly_rechecks", view)
+
+    def test_ism_unrecognized_then_404_recovers_both_years_and_holiday_dates(self):
+        self.at = "2027-01-01T07:41:00+08:00"  # Still December in New York.
+        pages = {
+            self.ism_table: b"<html>unrecognized</html>",
+            self.ism_base + "pmi/october/": self.notice("Manufacturing", "November 2026", "Tuesday, December 1, 2026"),
+            self.ism_base + "services/october/": self.notice("Services", "November 2026", "Thursday, December 3, 2026"),
+            self.ism_base + "pmi/november/": self.notice("Manufacturing", "December 2026", "Tuesday, January 5, 2027"),
+            self.ism_base + "services/november/": self.notice("Services", "December 2026", "Thursday, January 7, 2027"),
+        }
+        def get(url):
+            if url == self.ism_table.rstrip("/"):
+                raise probe.HTTPError(url, 404, "not found", {}, None)
+            return pages[url], "text/html"
+        with patch.object(probe, "get", side_effect=get) as fetch:
+            view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_ism")
+        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual(view["calendar_status"], {"intl_ism": "PROBE_OK"})
+        self.assertNotIn("calendar_rechecks", view)
+        self.assertEqual([(r[0], r[1], r[4]) for r in view["calendar"]], [
+            ("ISM Manufacturing PMI", "2027-01-05T23:00:00+08:00", self.ism_base + "pmi/november/"),
+            ("ISM Services PMI", "2027-01-07T23:00:00+08:00", self.ism_base + "services/november/")])
+
+    def test_ism_monthly_recheck_keeps_only_unverified_slots(self):
+        self.at = "2026-12-30T19:40:00+08:00"
+        page = self.ism_base + "services/october/"
+        good = self.notice("Services", "November 2026", "Thursday, December 3, 2026")
+        for bad in (good.replace(b"Services", b"Manufacturing"), good.replace(b"November", b"October"),
+                    good.replace(b"2026", b"2025"), good.replace(b"Thursday", b"Monday"),
+                    good.replace(b"10:00", b"11:00"), good.replace(b"December 3", b"December 32"),
+                    good + good.replace(b"December 3", b"December 10"), b"<a href='https://invalid/'>More</a>"):
+            with self.subTest(bad=bad):
+                view = self.calendar_view({
+                    self.ism_table: self.ism_january, page: bad,
+                    self.ism_base + "pmi/october/": self.notice("Manufacturing", "November 2026",
+                                                               "Tuesday, December 1, 2026"),
+                }, "intl_ism")
+                self.assertEqual(view["calendar_errors"], {"intl_ism": ["ISM_INCOMPLETE_2026_12"]})
+                self.assertEqual(view["calendar_rechecks"], {"intl_ism": self.ism_table})
+                self.assertEqual(view["ism_monthly_rechecks"], [["2026-12", "ISM Services PMI", page]])
+                self.assertEqual([r[0] for r in view["calendar"]], ["ISM Manufacturing PMI"])
+
+    def test_ism_total_outage_handoff_and_single_cell_recovery(self):
+        self.at = "2026-12-26T07:41:00+08:00"
+        view = self.calendar_view({}, "intl_ism")
+        self.assertEqual(view["calendar_status"]["intl_ism"], "PROBE_FAILED")
+        self.assertEqual(view["ism_monthly_rechecks"], [
+            [month, series, self.ism_base + path + "/" + issue + "/"]
+            for month, issue in [("2026-12", "october"), ("2027-01", "november")]
+            for series, path in [("ISM Manufacturing PMI", "pmi"), ("ISM Services PMI", "services")]])
+        self.at = "2027-01-04T19:40:00+08:00"
+        page = self.ism_base + "services/november/"
+        pages = {self.ism_table: self.ism_january.replace(b"Thursday, Jan. 7", b""),
+                 page: self.notice("Services", "December 2026", "Thursday, January 7, 2027")}
+        view = self.calendar_view(pages, "intl_ism")
+        self.assertEqual([r[4] for r in view["calendar"]], [self.ism_table, page])
+        self.assertNotIn("ism_monthly_rechecks", view)
+        self.assertNotIn("calendar_rechecks", view)
 
     def test_ism_cross_year_partial_keeps_confirmed_dates_and_rejects_conflicts(self):
         url = cal.SOURCES["ism"][2]

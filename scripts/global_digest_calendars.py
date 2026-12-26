@@ -4,6 +4,8 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import re
+from http.client import HTTPException
+from itertools import count
 from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
@@ -12,17 +14,18 @@ from global_digest_research_material import clean
 BJ = ZoneInfo("Asia/Shanghai")
 NY = "America/New_York"
 UK = "Europe/London"
+ISM_REPORTS = "https://www.ismworld.org/supply-management-news-and-reports/reports/"
 SOURCES = {
     "bea": ("US", NY, "https://www.bea.gov/news/schedule/full"),
     "census_retail": ("US", NY, "https://www.census.gov/retail/release_schedule.html"),
-    "ism": ("US", NY, "https://www.ismworld.org/supply-management-news-and-reports/reports/rob-report-calendar/"),
+    "ism": ("US", NY, ISM_REPORTS + "rob-report-calendar/"),
     "ecb": ("EU", "Europe/Berlin", "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"),
     "boj": ("Japan", "Asia/Tokyo", "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"),
     "boe": ("UK", UK, "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates/"),
 }
 BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
-ISM_SERIES = ("ISM Manufacturing PMI", "ISM Services PMI")
+ISM_SERIES = {"ISM Manufacturing PMI": "pmi", "ISM Services PMI": "services"}
 CALENDAR_PREFIXES = ("intl_", "bls_", "nbs_annual_", "customs_annual_", "fed_meeting_")
 
 
@@ -143,22 +146,30 @@ def annual_tables(html):
 def ism_releases(html):
     releases = {}
     for year, block in annual_tables(html):
-        if not re.search(r"Manufacturing.*?Services", flat(block), re.I):
-            continue
+        columns = False
         for cells in table(block):
-            # An empty cell preserves column identity. A missing cell does not.
-            if len(cells) != 3 or cells[0] not in calendar.month_name[1:]:
+            if cells[0].lower() == "month":
+                columns = (len(cells) == 3 and "manufacturing" in cells[1].lower()
+                           and "services" in cells[2].lower())
                 continue
-            month = MONTH[cells[0][:3].lower()]
+            # An empty cell preserves column identity. A missing cell does not.
+            if not columns or len(cells) != 3:
+                continue
+            label = cells[0].removesuffix(f" {year}")
+            if label not in calendar.month_name[1:]:
+                continue
+            month = MONTH[label[:3].lower()]
             # Keep the other series if one date is missing or invalid.
             for title, cell in zip(ISM_SERIES, cells[1:3]):
-                match = re.match(r"(\w+day),?\s+([A-Za-z]+)\.?\s+(\d{1,2})\b", cell, re.I)
-                if not match or MONTH.get(match[2][:3].lower()) != month:
+                # Older tables use e.g. "December 2026 | 1 | 3". New ones
+                # include weekdays and holiday footnotes in the date cells.
+                match = re.fullmatch(r"(?:(\w+day),?\s+([A-Za-z]+)\.?\s+)?(\d{1,2})\s*\**", cell, re.I)
+                if not match or (match[2] and MONTH.get(match[2][:3].lower()) != month):
                     continue
                 if not 1 <= int(match[3]) <= calendar.monthrange(year, month)[1]:
                     continue
                 day = dt.date(year, month, int(match[3]))
-                if day.strftime("%A").lower() != match[1].lower():
+                if match[1] and day.strftime("%A").lower() != match[1].lower():
                     continue
                 slot = year, month, title
                 if releases.setdefault(slot, day) != day:
@@ -253,22 +264,75 @@ def last_day(row, zone):
     return dt.date.fromisoformat(row["local_end_date"])
 
 
-def collect_page(key, url, get, first, last, year):
+def ism_gaps(first, last, events):
+    """Check both PMI releases per New York month before filtering the seven days."""
+    listed = {(last_day(row, NY).replace(day=1), row["title"]) for row in events}
+    for month in sorted({first.replace(day=1), last.replace(day=1)}):
+        for title, path in ISM_SERIES.items():
+            if (month, title) in listed:
+                continue
+            # The October report previews November data, released in December.
+            data_month = month - dt.timedelta(days=1)
+            issue = data_month.replace(day=1) - dt.timedelta(days=1)
+            url = f"{ISM_REPORTS}ism-pmi-reports/{path}/{issue:%B}/".lower()
+            yield month, title, url
+
+
+def ism_notice(raw, month, title, url):
+    # Monthly URLs have no year. Require the named series, reference period
+    # and full release date in one next-release notice, never the issue date.
+    text = " ".join(flat(raw.decode("utf-8-sig", errors="replace")).replace("®", "").split())
+    period = month - dt.timedelta(days=1)
+    sector = title.split()[1]
+    pattern = (rf"\bThe next (?:ISM {sector}|{sector} ISM) PMI Report featuring {period:%B %Y} data "
+               rf"will be released at 10:00 a\.m\. ET on (\w+day), {month:%B} (\d{{1,2}}), {month:%Y}\b")
+    days = set()
+    for weekday, number in re.findall(pattern, text, re.I):
+        day = month.replace(day=int(number))
+        if day.strftime("%A").lower() != weekday.lower():
+            raise ValueError("ISM_WEEKDAY_MISMATCH")
+        days.add(day)
+    if len(days) != 1:
+        raise ValueError("ISM_NOTICE_MISSING_OR_CONFLICT")
+    return {**event("ism", title, days.pop(), dt.time(10)), "source_url": url}
+
+
+def collect_ism(get, first, last, retry):
+    url = SOURCES["ism"][2]
+    try:
+        raw, _ = get(url.rstrip("/") if retry else url)
+        events = parse("ism", raw, first)
+    except (OSError, HTTPException, ValueError) as exc:
+        if not retry:
+            raise
+        failure = exc
+        events = []
+
+    missing = set()
+    for month, title, report in list(ism_gaps(first, last, events)):
+        try:
+            raw, _ = get(report)
+            events.append(ism_notice(raw, month, title, report))
+        except (OSError, HTTPException, ValueError):
+            missing.add(month.strftime("%Y_%m"))
+    if not events:
+        raise failure
+    result = {"events": events}
+    if missing:
+        result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(sorted(missing))
+    return result
+
+
+def collect_page(key, url, get, first, last, year, *, retry=False):
+    if key == "ism":
+        return collect_ism(get, first, last, retry)
     raw, _ = get(url)
     try:
         events = parse(key, raw, first, bea_year=year, url=url)
     except (ValueError, KeyError, OverflowError) as exc:
         return {"parse_error": calendar_error(exc)}
     result = {"events": events}
-    if key == "ism":
-        # A seven-day window touches at most two months. A later month says
-        # nothing about a missing pair, and an intact pair may be in the past.
-        listed = {(last_day(row, NY).strftime("%Y_%m"), row["title"]) for row in events}
-        missing = [month for month in sorted({first.strftime("%Y_%m"), last.strftime("%Y_%m")})
-                   if any((month, title) not in listed for title in ISM_SERIES)]
-        if missing:
-            result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(missing)
-    elif key != "bea":
+    if key != "bea":
         zone = SOURCES[key][1]
         horizon = max(last_day(row, zone) for row in events)
         if horizon < first:
@@ -292,6 +356,6 @@ def jobs(today, get, *, as_of=None):
                 name += f"_{year}"
                 page = BEA_NEXT
 
-            def collect(key=key, page=page, first=first, last=last, year=year):
-                return collect_page(key, page, get, first, last, year)
+            def collect(key=key, page=page, first=first, last=last, year=year, attempts=count()):
+                return collect_page(key, page, get, first, last, year, retry=next(attempts) > 0)
             yield name, collect, page

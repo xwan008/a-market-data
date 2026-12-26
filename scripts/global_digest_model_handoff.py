@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS, bls_url
-from global_digest_calendars import SOURCES
+from global_digest_calendars import NY, SOURCES, ism_gaps, local_dates
 from global_digest_snapshot_research import stamp
 from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
@@ -98,16 +98,22 @@ def build(snapshot):
             "discovery_sources":snapshot.get("discovery_source_status",[]),
             "source_selection":{"huxiu_rss":huxiu_selection}}
     counts=Counter(x["research_material"]["kind"] for x in published)
-    # Only fixed official calendars can be rechecked. Never follow URLs from a response.
+    # Construct official recheck URLs locally. Never follow URLs from a response.
     out["calendar_rechecks"] = {}
-    for name, status in out["calendar_source_status"].items():
-        if status == "PROBE_OK":
+    for source in snapshot.get("calendar_sources", []):
+        if source["status"] == "PROBE_OK":
             continue
+        name = source["name"]
         month = re.fullmatch(r"bls_(20\d{2})_(0[1-9]|1[0-2])", name)
         if month:
             out["calendar_rechecks"][name] = bls_url(int(month[1]), int(month[2]))
         elif name == "intl_ism":
             out["calendar_rechecks"][name] = SOURCES["ism"][2]
+            first, last = local_dates(stamp(out["started_at"]), NY)
+            events = (source.get("data") or {}).get("events", []) if source["status"] == "COVERAGE_LIMITED" else []
+            out["ism_monthly_rechecks"] = [
+                [day.strftime("%Y-%m"), title, url] for day, title, url in ism_gaps(first, last, events)
+            ]
     out["calendar_errors"] = {
         r["name"]: r.get("errors") or [(r.get("data") or {}).get("parse_error") or r["status"]]
         for r in snapshot.get("calendar_sources", [])
