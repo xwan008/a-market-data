@@ -17,6 +17,7 @@ on:
       - 'scripts/global_digest_calendars.py'
       - 'scripts/global_digest_discussions.py'
       - 'tests/test_global_digest_sources.py'
+      - 'tests/test_global_digest_sessions.py'
       - 'scripts/global_digest_source_probe.py'
       - 'scripts/global_digest_snapshot_research.py'
       - 'scripts/global_digest_session_review.py'
@@ -192,9 +193,17 @@ jobs:
           print('SAVED_SNAPSHOT_BUDGET',json.dumps(b,sort_keys=True))
           PY
           fi
-      - name: Install existing repository requirements
-        if: github.event_name == 'workflow_dispatch'
-        run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
+      - name: Install market calendar dependencies
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            deps=(-r requirements.txt)
+          else
+            deps=("pandas>=2.2,<3")
+          fi
+          python -m pip install "${deps[@]}" exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
+      - name: Completed market session regression (no external requests)
+        if: github.event_name == 'pull_request'
+        run: python tests/test_global_digest_sessions.py
       - name: Collect live source data
         if: github.event_name == 'workflow_dispatch'
         run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
