@@ -4,8 +4,6 @@
 // sessions and a JSON reader. No filesystem, network or publication side effects.
 const WINDOW = 10;  // Even, shared by all three sections.
 const HORIZONS = [1, 3, 5];
-// #248 and #249 landed after the regular 2026-12-23 close.
-const EXIT_REVISION = '2026-12-24';
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -212,9 +210,7 @@ async function review({dates, head, refreshes, read, turnover = {}, revisions = 
   for (const n of HORIZONS) {
     const samples = days.slice(0, -n).map((_, i) => batch(days, bars, offset, i, i+n));
     const open = days.slice(0, -n).map((_, i) => batch(days, bars, offset, i, i+n, true));
-    forward[n] = {samples, open, total: summarize(samples), fromOpen: summarize(open),
-      before: summarize(samples.filter(x => x.date < EXIT_REVISION)),
-      after: summarize(samples.filter(x => x.date >= EXIT_REVISION))};
+    forward[n] = {samples, open, total: summarize(samples), fromOpen: summarize(open)};
   }
   // Pending positions have different ages. Never average them into a fixed horizon.
   const floating = days.map((d,i) => i === WINDOW - 1 ? {date:d.date, age:0} :
@@ -264,10 +260,6 @@ function render({days, market, forward, floating, halves}, conclusion) {
     signal('TOP1 次日开盘起', (_,w) => num(w.fromOpen.one)),
     signal('有效批次（趋势 / TOP1）', t => t.trendDays + ' / ' + t.oneDays)
   ];
-  if (days[0].date < EXIT_REVISION && today.date >= EXIT_REVISION) {
-    const compare = part => num(part.trendEx) + '（' + part.trendExDays + '）';
-    lines.push(signal('退出修订前 → 后超额（批）', (_,w) => compare(w.before) + ' → ' + compare(w.after)));
-  }
   const latest = floating.slice(0,-1).reverse().find(r => r.age < HORIZONS[HORIZONS.length - 1] && r.one != null);
   const open = latest && forward[1].open.find(r => r.date === latest.date);
   lines.push('', '今日确认 ' + day.confirmed.size + '、新仓 ' + day.priority.size +
@@ -275,8 +267,6 @@ function render({days, market, forward, floating, halves}, conclusion) {
     (latest ? latest.date.slice(5) + ' 批 TOP1 截至今日 ' + num(latest.one) + '%（' + latest.age + ' 日）' +
       (latest.age === 1 && open.one != null ? '，开盘后 ' + num(open.one) + '%' : '') + '。' : ''));
   const notes = [];
-  if (days[0].date < EXIT_REVISION && today.date >= EXIT_REVISION)
-    notes.push(EXIT_REVISION.slice(5) + ' 起按新规信号分组，混合窗口不评价修复成效');
   if (series.some(x => x.amount == null)) notes.push('成交额有缺口');
   if (windows.some(w => w.total.missing || w.fromOpen.missing)) notes.push('部分报价不可用，已按项剔除');
   if (windows.some(w => w.total.trendExDays < w.total.trendDays ||
@@ -286,4 +276,4 @@ function render({days, market, forward, floating, halves}, conclusion) {
   return lines.join('\n');
 }
 
-module.exports = {WINDOW, EXIT_REVISION, review, render, snapshot, series, quote, batch, summarize};
+module.exports = {WINDOW, review, render, snapshot, series, quote, batch, summarize};
