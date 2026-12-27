@@ -1,8 +1,8 @@
 {
   "schema_version": 7,
-  "generated_at": "2026-12-25T17:01:46.474134+08:00",
+  "generated_at": "2026-12-27T17:01:51.591406+08:00",
   "trade_date": "2026-12-25",
-  "market_status": "closed",
+  "market_status": "closed_or_no_trade",
   "shard_key_length": 5,
   "shard": "60346",
   "stocks": {
@@ -21,13 +21,9 @@
         "tencent": 12.29
       },
       "fundamentals": {
-        "valuation_date": "2026-12-11",
-        "pe_dynamic": 105.82,
-        "pe_ttm": -3524.5495408,
-        "pb": 4.6,
-        "market_cap": 9642226136.0,
         "report_date": "2026-09-30",
         "notice_date": "2026-10-17",
+        "financial_update_date": "2026-10-17",
         "roe": 3.24,
         "revenue_yoy": -23.5008384409,
         "net_profit_yoy": 29.68,
@@ -41,13 +37,17 @@
         "deduct_basic_eps_prev_year": null,
         "deduct_basic_eps_yoy": null,
         "sources": {
-          "valuation": "previous_verified_snapshot",
           "financial": "eastmoney_RPT_LICO_FN_CPD",
+          "valuation": "eastmoney_RPT_VALUEANALYSIS_DET",
+          "pe_dynamic": "tencent_dynamic",
           "core_profit": "eastmoney_RPT_F10_FINANCE_MAINFINADATA"
         },
-        "warnings": [
-          "valuation_stale_fallback"
-        ],
+        "warnings": [],
+        "valuation_date": "2026-12-25",
+        "pe_ttm": -2672.22170613,
+        "pe_dynamic": 80.23,
+        "pb": 3.49099302,
+        "market_cap": 7310484837.56,
         "deduct_net_profit": 14964880.64,
         "nonrecurring_profit_share_pct": 78.1022,
         "core_profit_notice_date": "2026-10-17",
