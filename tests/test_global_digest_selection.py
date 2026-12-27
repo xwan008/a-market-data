@@ -49,6 +49,11 @@ def check_live_sources(snapshot, handoff):
 
 
 class Ingestion(unittest.TestCase):
+    def handoff(self, result):
+        result.update(started_at=EARLY, finished_at=NOW)
+        raw = dict(schema_version=3, started_at=EARLY, finished_at=NOW, results=[result])
+        return build(normalize(raw, stamp(NOW)))
+
     def test_live_checks_distinguish_quiet_windows_from_failures(self):
         sources, records = [], []
         for name in ("wallstreetcn_rss", "ifeng_news", "zaobao_realtime"):
@@ -94,6 +99,30 @@ class Ingestion(unittest.TestCase):
         self.assertEqual(stamp(news.article(url, (page+unrelated+current).encode())["published_at"]), stamp(EARLY))
 
     @patch("global_digest_news.time.sleep")
+    def test_normal_sampling_is_complete_even_when_index_is_larger(self, sleep):
+        index = ''.join(f'<a href="/c/a{i}"></a>' for i in range(61)).encode()
+        with patch.object(news, "fetch", side_effect=[index]+[HTML.encode()]*60) as fetch:
+            result = probe.run_one("ifeng_news", lambda: news.page_feed("ifeng_news"), news.PAGES["ifeng_news"][0])
+        self.assertEqual(fetch.call_count, 61)  # index plus 60 sampled pages
+        self.assertTrue(fetch.call_args.args[0].endswith("/c/a60"))
+        self.assertEqual(result["status"], "PROBE_OK")
+        coverage = result["data"]["coverage"]
+        self.assertFalse(coverage["limited"])
+        self.assertEqual((coverage["links"], coverage["sampled"], coverage["complete"]), (61, 60, 60))
+        self.assertFalse(self.handoff(result)["research_view"].get("source_errors"))
+
+    @patch("global_digest_news.time")
+    def test_time_limit_keeps_completed_pages(self, clock):
+        clock.monotonic.side_effect = [0, 1, news.SOURCE_SECONDS]
+        index = b'<a href="/c/a"></a><a href="/c/b"></a>'
+        with patch.object(news, "fetch", side_effect=[index, HTML.encode()]):
+            result = probe.run_one("ifeng_news", lambda: news.page_feed("ifeng_news"), news.PAGES["ifeng_news"][0])
+        self.assertEqual(result["status"], "PARTIAL")
+        out = self.handoff(result)
+        self.assertEqual(out["research_view"]["source_errors"], {"ifeng_news": "TIME_LIMIT"})
+        self.assertEqual(out["source_selection"]["ifeng_news"]["retained"], 1)
+
+    @patch("global_digest_news.time.sleep")
     def test_partial_metadata_survives_to_view(self, sleep):
         for name, path in (("ifeng_news", "/c/abc"), ("zaobao_realtime", "/realtime/world/story20261226-1")):
             index = ''.join(f'<a href="{p}"></a>' for p in
@@ -101,11 +130,10 @@ class Ingestion(unittest.TestCase):
             with patch.object(news, 'fetch', side_effect=[index.encode(), HTML.encode(), b'', OSError()]):
                 result = probe.run_one(name, lambda: news.page_feed(name), news.PAGES[name][0])
             self.assertEqual(result['status'], 'PARTIAL')
-            self.assertEqual(result['data']['coverage'], dict(links=3, attempted=3, complete=1,
+            self.assertEqual(result['data']['coverage'], dict(links=3, sampled=3, attempted=3, complete=1,
                                                               incomplete=1, errors=1, limited=True))
-            result.update(started_at=EARLY, finished_at=NOW)
-            data = normalize(dict(schema_version=3, started_at=EARLY, finished_at=NOW, results=[result]), stamp(NOW), {})
-            d = build(data)
+            d = self.handoff(result)
+            self.assertEqual(d['research_view']['source_errors'], {name: 'REQUEST_FAILED'})
             self.assertEqual(d['source_selection'][name]['retained'], 1)
             self.assertEqual(d['current_window_feed_candidates'][0]['research_material']['kind'], 'META_DESCRIPTION')
             self.assertIn(news.PAGES[name][2] + '/' + name, d['research_view']['feed'])
@@ -116,6 +144,21 @@ class Ingestion(unittest.TestCase):
             result = probe.run_one('ifeng_news', lambda: news.page_feed('ifeng_news'), news.PAGES['ifeng_news'][0])
         self.assertEqual(result['status'], 'PROBE_FAILED')
         self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(self.handoff(result)['research_view']['source_errors'], {'ifeng_news': 'HTTP_429'})
+
+    @patch("global_digest_news.time.sleep")
+    def test_no_usable_pages_and_successful_retry(self, sleep):
+        index = b'<a href="/c/abc"></a>'
+        for responses, status, cause in (
+            ([index, b''], 'PROBE_FAILED', 'NO_VALID_METADATA'),
+            ([index, HTTPError('url', 403, 'forbidden', {}, None)], 'PROBE_FAILED', 'HTTP_403'),
+            ([TimeoutError(), index, HTML.encode()], 'PROBE_OK', None),
+        ):
+            with self.subTest(status=status, cause=cause), patch.object(news, 'fetch', side_effect=responses):
+                result = probe.run_one('ifeng_news', lambda: news.page_feed('ifeng_news'), news.PAGES['ifeng_news'][0])
+                self.assertEqual(result['status'], status)
+                view = self.handoff(result)['research_view']
+                self.assertEqual(view.get('source_errors', {}).get('ifeng_news'), cause)
 
     def test_rss_requires_article_time_and_summary_and_scans_past_100(self):
         item = ('<item><title>新闻</title><link>https://wallstreetcn.com/articles/123</link>'

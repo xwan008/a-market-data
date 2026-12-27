@@ -62,7 +62,7 @@ def run_one(name, fn, source):
             data = fn()
         except Exception as exc:
             if name in news.PAGES or source == news.WALLSTREET:
-                code = "HTTP_" + str(exc.code) if isinstance(exc, HTTPError) else type(exc).__name__
+                code = news.failure_code(exc)
                 if code in {"HTTP_401", "HTTP_403", "HTTP_429"}:
                     errors.append(code)
                     parse_failed = False
