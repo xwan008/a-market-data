@@ -78,10 +78,13 @@ def fingerprint(row):
 def conflict(a, b):
     if a.negative != b.negative or (any(a.direction) and any(b.direction) and a.direction != b.direction):
         return True
-    # Compare like units. An extra year or a value supplied only in the
-    # abstract is not itself a correction.
-    if any(a.facts[u].isdisjoint(b.facts[u]) for u in a.facts.keys() & b.facts.keys()):
+    if a.labels and b.labels and a.labels.isdisjoint(b.labels):
         return True
+    # Extra detail is fine, but one shared figure cannot hide a revised one.
+    for unit in a.facts.keys() & b.facts.keys():
+        left, right = a.facts[unit], b.facts[unit]
+        if left - right and right - left:
+            return True
     for number in a.numbers & b.numbers:
         left = {u for u, values in a.facts.items() if number in values}
         right = {u for u, values in b.facts.items() if number in values}
@@ -91,7 +94,7 @@ def conflict(a, b):
 
 
 def same_story(a, b):
-    if conflict(a, b) or (a.labels and b.labels and a.labels.isdisjoint(b.labels)):
+    if conflict(a, b):
         return False
     same_numbers = a.numbers == b.numbers
     if same_numbers and (a.url == b.url or (a.title and a.title == b.title)):

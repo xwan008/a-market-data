@@ -69,7 +69,6 @@ class Ingestion(unittest.TestCase):
         with self.assertRaises(AssertionError):
             check_live_sources(snapshot, handoff)
 
-
     def test_metadata_only(self):
         article = news.article("url", HTML.encode())
         self.assertEqual(article["published_at"], EARLY)
@@ -157,6 +156,8 @@ class Selection(unittest.TestCase):
             ("央行下调利率10个基点", "央行下调利率25个基点", SUMMARY, SUMMARY),
             ("投资总额调整为100万元", "投资总额调整为100亿元", SUMMARY, SUMMARY),
             ("道路通行情况", "道路通行情况", "事故造成15个收费站封闭。", "事故造成40个收费站封闭。"),
+            ("救援最新消息", "救援最新消息", "事故造成1人受伤，3人失联。", "事故造成1人受伤，5人失联。"),
+            ("央行公告", "央行公告", "下调10个基点，涉及2个期限。", "下调25个基点，涉及2个期限。"),
             ("电力需求情况", "电力需求情况", "用电需求提高两成。", "用电需求减少两成。"),
         ]
         for left, right, text1, text2 in cases:
