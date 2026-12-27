@@ -17,9 +17,9 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | global_digest_research_budget.py | 折叠相同标题、URL 和描述的记录、保留原编号、预分组及分批、生成目标65000/硬上限80000字符的模型交接预算 |
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |
 
-生产交付为 `research/global_digest_latest.json`（schema_version=3）。信源和备用路径见[采集程序](../scripts/global_digest_source_probe.py)与[日程模块](../scripts/global_digest_calendars.py)，当期实际覆盖以快照为准。采集和研究覆盖独立于最终展示数量。
+每期从当次采集结果生成 `research/global_digest_latest.json`（schema_version=3）。发布后读回比对此次写入的文件。上期文件缺失、损坏或超出预算均不影响本期采集。信源和备用路径见[采集程序](../scripts/global_digest_source_probe.py)与[日程模块](../scripts/global_digest_calendars.py)，当期实际覆盖以快照为准。采集和研究覆盖独立于最终展示数量。
 
 ## 验证
 
-- PR 工作流用生产路径实采，核验规范化、材料长度、候选覆盖、批次、预算和日程精度。三家新增入口分别核验筛选前的有效数据、覆盖计数和时间窗口，有可用文章但窗口内无新增可通过，整个来源不可用时实采检查失败。生产任务仍按来源独立降级。只输出聚合统计，不提交实际资讯、不上传 artifact。
+- PR 只用独立测试数据和本轮实采结果，核验规范化、材料长度、候选覆盖、批次、预算和日程精度。三家新增入口分别核验筛选前的有效数据、覆盖计数和时间窗口，有可用文章但窗口内无新增可通过，整个来源不可用时实采检查失败。生产任务仍按来源独立降级。只输出聚合统计，不提交实际资讯、不上传 artifact。
 - 编辑规则变更用真实当期快照另做只读试排。核对同一事件是否跨栏重复、引用与原编号是否对应、行情与日程是否完整。检查材料少、无新增或局部受限时是否按协议简写。采集测试无法判断成稿质量。

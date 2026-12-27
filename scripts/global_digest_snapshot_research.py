@@ -336,6 +336,18 @@ def normalize(probe, cutoff, expected_dates=None):
             feeds.append({**item,"source":rr["data"].get("source_url",rr["source"]),"source_id":name,"discovery_scope":scope,"observed_at":rr["finished_at"],
                           "within_window_candidate":eligible,"content_verified":False})
 
+    def discovery_status(name, scope):
+        row = rows.get(name, {})
+        data = row.get("data") or {}
+        # A recovered retry or a successful fallback is not a current failure.
+        error = data.get("error")
+        if row.get("errors"):
+            error = row["errors"][-1].split(":", 1)[0]
+        return {"name": name, "scope": scope, "status": row.get("status", "NOT_RUN"),
+                "source": data.get("source_url", row.get("source")),
+                "primary_error": data.get("primary_error"), "error": error,
+                "rejected_titles": data.get("rejected_titles", 0), "coverage": data.get("coverage")}
+
     count=sum(x["status"]=="CANDIDATE_ONLY" for x in markets.values())
     return {"schema_version":1,
             "cutoff_at":cutoff.isoformat(),"probe_started_at":started.isoformat(),
@@ -345,12 +357,7 @@ def normalize(probe, cutoff, expected_dates=None):
             "calendar_sources":calendar_sources,
             "upcoming_schedule_candidates":upcoming,"date_only_schedule_candidates":date_candidates,"schedule_parse_errors":schedule_errors,
             "rss_candidates":feeds,
-            "discovery_source_status":[{"name":name,"scope":scope,"status":rows.get(name,{}).get("status","NOT_RUN"),
-                                        "source":rows.get(name,{}).get("data",{}).get("source_url",rows.get(name,{}).get("source")),
-                                        "primary_error":rows.get(name,{}).get("data",{}).get("primary_error"),
-                                        "rejected_titles":rows.get(name,{}).get("data",{}).get("rejected_titles",0),
-                                        "coverage":rows.get(name,{}).get("data",{}).get("coverage")}
-                                       for name,scope in feed_scopes.items()],
+            "discovery_source_status":[discovery_status(name, scope) for name,scope in feed_scopes.items()],
             "source_attempts":[{"name":v["name"],"status":v["status"],"source":v["source"],
                                 "started_at":v["started_at"],"finished_at":v["finished_at"],
                                 "errors":v.get("errors",v.get("prior_errors",[])),

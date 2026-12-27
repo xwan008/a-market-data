@@ -156,47 +156,6 @@ jobs:
           python tests/test_global_digest_research_material.py
           python tests/test_global_digest_sources.py
           python tests/test_global_digest_selection.py
-          if test -s research/global_digest_latest.json; then
-            PYTHONPATH=scripts python - <<'PY'
-          import json
-          from pathlib import Path
-          from global_digest_research_budget import attach_view, compact_json, references
-          from global_digest_model_handoff import select_candidates
-          from collections import Counter
-          d=json.loads(Path('research/global_digest_latest.json').read_text(encoding='utf-8'))
-          rows,selection=select_candidates(d['current_window_feed_candidates'])
-          d['current_window_feed_candidates']=rows
-          d['source_selection']=selection
-          d['material_coverage']={'candidate_count':len(rows),'with_text':sum(bool(r['research_material']['text']) for r in rows),'by_kind':dict(Counter(r['research_material']['kind'] for r in rows))}
-          d=attach_view(d)
-          assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
-          print('SAVED_SNAPSHOT_SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
-          b=d['research_budget']; v=d['research_view']
-          assert b['status']=='OK', b
-          assert len(compact_json(v))==b['view_chars']<=70000
-          original=d['current_window_feed_candidates']
-          all_ids=[]
-          assert set(v['batch_manifest']) == {'feed'}
-          for key, ranges in v['batch_manifest']['feed'].items():
-              rows=v['feed'][key]
-              assert [i for a,z,_ in ranges for i in range(a,z)]==list(range(len(rows)))
-              assert all(z-a<=20 and len(compact_json(rows[a:z]))==n for a,z,n in ranges)
-              for row in rows:
-                  all_ids.extend(row[0])
-                  assert all(row[1]==original[int(i[1:])-1]['title'] for i in row[0])
-          assert sorted(all_ids)==sorted('F'+str(i) for i in range(1,len(original)+1))
-          ids=[r[0][0] for rows in v['feed'].values() for r in rows][:10]
-          assert len(references(d,ids))==len(ids)
-          assert len(v['calendar'])==len(d['calendar_candidates'])
-          for packed, original in zip(v['calendar'], d['calendar_candidates']):
-              assert packed[:6]==[original.get(k) for k in ('title','beijing_at','region','schedule_kind','source_url','adjustments_verified')]
-              extra=packed[6] if len(packed)>6 else {}
-              for k in ('beijing_date','local_start_date','local_end_date','timezone','time_precision','projection','official_announcement_url'):
-                  assert extra.get(k)==original.get(k), ('CALENDAR_PRECISION_LOST',k)
-          print('CALENDAR_PRECISION_OK',len(v['calendar']),sum(r[1] is None for r in v['calendar']))
-          print('SAVED_SNAPSHOT_BUDGET',json.dumps(b,sort_keys=True))
-          PY
-          fi
       - name: Install market calendar dependencies
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then

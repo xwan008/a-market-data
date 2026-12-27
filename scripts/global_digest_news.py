@@ -6,7 +6,7 @@ import json
 import re
 import time
 from html.parser import HTMLParser
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -142,6 +142,19 @@ def article(url, raw):
     raise ValueError("SUMMARY")
 
 
+def failure_code(exc):
+    """Keep a short reason without passing provider text to the digest."""
+    if isinstance(exc, HTTPError):
+        return f"HTTP_{exc.code}"
+    if isinstance(exc, URLError):
+        exc = exc.reason
+    if isinstance(exc, TimeoutError):
+        return "TIMEOUT"
+    if isinstance(exc, ValueError):
+        return "INVALID_RESPONSE"
+    return "REQUEST_FAILED"
+
+
 def page_feed(source):
     root = PAGES[source][0]
     urls = links(source, fetch(root))
@@ -153,9 +166,11 @@ def page_feed(source):
         urls[round(i * (len(urls)-1) / (PAGE_LIMIT-1))] for i in range(PAGE_LIMIT)]
     deadline = time.monotonic() + SOURCE_SECONDS
     items = []
-    counts = {"links": len(urls), "attempted": 0, "errors": 0, "incomplete": 0}
+    counts = {"links": len(urls), "sampled": len(sample), "attempted": 0, "errors": 0, "incomplete": 0}
+    error = None
     for url in sample:
         if time.monotonic() >= deadline:
+            error = "TIME_LIMIT"
             break
         time.sleep(0.5)
         counts["attempted"] += 1
@@ -163,6 +178,7 @@ def page_feed(source):
             raw = fetch(url)
         except (OSError, ValueError) as exc:
             counts["errors"] += 1
+            error = failure_code(exc)
             if isinstance(exc, HTTPError) and exc.code in (401, 403, 429):
                 break
             continue
@@ -171,5 +187,8 @@ def page_feed(source):
         except ValueError:
             counts["incomplete"] += 1
     counts["complete"] = len(items)
-    counts["limited"] = bool(counts["errors"] or counts["attempted"] < len(urls))
-    return {"source_url": root, "items": items, "count": len(items), "coverage": counts}
+    # Only interruptions within the planned sample indicate partial collection.
+    counts["limited"] = bool(error)
+    if not items and not error:
+        error = "NO_VALID_METADATA"
+    return {"source_url": root, "items": items, "count": len(items), "coverage": counts, "error": error}

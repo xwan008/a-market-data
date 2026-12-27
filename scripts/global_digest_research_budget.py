@@ -114,6 +114,8 @@ def make_view(snapshot):
         "calendar_errors": {k: list(dict.fromkeys(v)) for k, v in snapshot.get("calendar_errors", {}).items()},
         "source_status": [[x.get(k) for k in ("name", "scope", "status")]
                           for x in snapshot["discovery_sources"]],
+        "source_errors": {x["name"]: x["error"] for x in snapshot["discovery_sources"]
+                          if x.get("error") and x["status"] in ("PARTIAL", "PROBE_FAILED", "PARSE_FAILED")},
         "material_coverage": snapshot["material_coverage"],
         "source_selection": snapshot.get("source_selection", {}),
         "feed_counts": dict(feed_counts),
