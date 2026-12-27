@@ -114,11 +114,10 @@ class ResearchMaterialTests(unittest.TestCase):
         self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
         self.assertTrue(all(len(r[2][1:])<=180 for r in rows))
         self.assertLess(budget["description_limit"],180)
-        for kind in ("feed","hot"):
-            for group, ranges in view["batch_manifest"][kind].items():
-                source=view[kind][group]
-                self.assertEqual([i for start,end,_ in ranges for i in range(start,end)],list(range(len(source))))
-                self.assertTrue(all(end-start<=20 and size==len(compact_json(source[start:end])) for start,end,size in ranges))
+        for group, ranges in view["batch_manifest"]["feed"].items():
+            source=view["feed"][group]
+            self.assertEqual([i for start,end,_ in ranges for i in range(start,end)],list(range(len(source))))
+            self.assertTrue(all(end-start<=20 and size==len(compact_json(source[start:end])) for start,end,size in ranges))
         with self.assertRaisesRegex(ValueError,"REFERENCE_BUDGET_EXCEEDED"):
             references(out,[f"F{i}" for i in range(1,401)])
 

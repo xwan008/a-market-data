@@ -11,6 +11,7 @@ from global_digest_snapshot_research import stamp
 from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
+from global_digest_selection import select_news
 
 HUXIU_MAX_PER_EDITION = 20
 
@@ -23,6 +24,13 @@ def limit_huxiu(eligible):
     selected = [row for i, row in enumerate(eligible) if row.get('source_id') != 'huxiu_rss' or i in keep]
     return selected, {'eligible': len(huxiu), 'retained': len(keep),
                       'excluded_by_limit': len(huxiu) - len(keep), 'limit': HUXIU_MAX_PER_EDITION}
+
+
+def select_candidates(feeds):
+    eligible, huxiu = limit_huxiu([r for r in feeds if r.get("within_window_candidate")])
+    selected, stats = select_news(eligible)
+    return selected, {"huxiu_rss": huxiu, **stats}
+
 
 def build(snapshot):
     markets={}; gaps=[]
@@ -74,29 +82,19 @@ def build(snapshot):
                 gaps.append({"module": "markets", "key": key,
                              "reason": "COPPER_REFERENCE_OVERDUE" if expected else "LME_CALENDAR_UNAVAILABLE",
                              "expected_date": expected, "trade_date": q["trade_date"]})
-    hot=snapshot.get("domestic_hotlist_candidates") or {}
-    domestic=[]
-    if hot.get("observed_by_cutoff"):
-        for platform,items in hot.get("items",{}).items():
-            if platform != "zhihu": continue
-            domestic.extend({"platform":platform,**x,"source":hot["source"],"observed_at":hot["observed_at"]} for x in items)
-    for extra in snapshot.get("supplemental_domestic_candidates",[]):
-        if not extra.get("observed_by_cutoff"): continue
-        if extra["name"]=="baidu_hot_fallback":
-            domestic.extend({"platform":"baidu",**x,"source":extra["source"],"observed_at":extra["observed_at"]} for x in extra["data"].get("items",[]))
     feeds=snapshot.get("rss_candidates",[])
-    eligible,huxiu_selection=limit_huxiu([x for x in feeds if x.get("within_window_candidate")])
+    eligible,selection=select_candidates(feeds)
     clues=[x for x in feeds if not x.get("within_window_candidate") and not x.get("published_at")]
     schedule=[x for x in snapshot.get("upcoming_schedule_candidates",[])+snapshot.get("date_only_schedule_candidates",[]) if x.get("observed_by_cutoff")]
     published=[compact_candidate(x) for x in eligible]
     out={"schema_version":3,"result_kind":"global_digest","cutoff_at":snapshot["cutoff_at"],
             "started_at":snapshot["probe_started_at"],"markets":markets,"gaps":gaps,
-            "required_markets":len(YAHOO),"domestic_topic_candidates":domestic,
+            "required_markets":len(YAHOO),
             "current_window_feed_candidates":published,
             "unverified_feed_clues":[metadata_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
             "discovery_sources":snapshot.get("discovery_source_status",[]),
-            "source_selection":{"huxiu_rss":huxiu_selection}}
+            "source_selection":selection}
     counts=Counter(x["research_material"]["kind"] for x in published)
     # Construct official recheck URLs locally. Never follow URLs from a response.
     out["calendar_rechecks"] = {}
@@ -137,7 +135,6 @@ def self_test():
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
-    p.add_argument("--discussions",action="store_true")
     p.add_argument("--snapshot",type=Path)
     p.add_argument("--output",type=Path,default=Path("global_digest_model_handoff.json"))
     a=p.parse_args()
@@ -148,10 +145,6 @@ def main():
     print("CALENDAR_RECHECKS", json.dumps(sorted(out["calendar_rechecks"])))
     print("RSS_REJECTED", json.dumps({r["name"]:r["rejected_titles"]
                                       for r in out["discovery_sources"] if r.get("rejected_titles")}))
-    if a.discussions:
-        from global_digest_discussions import sample
-        out["discussion"] = sample(out)
-        attach_view(out)
     a.output.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf-8")
     print("DIGEST_DATA",len(out["markets"]),"/",out["required_markets"],"markets",len(out["current_window_feed_candidates"]),"news")
 
