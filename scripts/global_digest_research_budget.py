@@ -29,7 +29,7 @@ def shorten(text, limit):
 
 
 def group_rows(rows):
-    """Only merge exact title+URL matches, preserving every original ID and origin."""
+    """Only merge identical title, URL and description, preserving every original ID and origin."""
     groups = {}
     seen = {}
     counts = Counter()
@@ -42,23 +42,20 @@ def group_rows(rows):
             (row.get("source_id") or "unknown"))
         counts[group] += 1
         # No URL means no safe exact duplicate identity.
-        key = (title, url) if title and url else (ref, None)
+        material = row.get("research_material") or {}
+        key = (title, url, material.get("text")) if title and url else (ref, None)
         if key in seen:
             item = seen[key]
             item["ids"].append(ref)
             if group not in item["origins"]:
                 item["origins"].append(group)
-            material = row.get("research_material") or {}
-            if len(material.get("text") or "") > len(item["material"].get("text") or ""):
-                item["material"] = material
-                item["material_id"] = ref
             for k, rel in enumerate(row.get("related_news") or [], 1):
                 entry = [ref + "." + str(k), rel["title"]]
                 if entry not in item["related"]:
                     item["related"].append(entry)
             continue
         item = {"ids": [ref], "title": title, "origins": [group]}
-        item.update(material=row.get("research_material") or {}, material_id=ref,
+        item.update(material=material,
                     related=[[ref + "." + str(k), rel["title"]]
                              for k, rel in enumerate(row.get("related_news") or [], 1)])
         seen[key] = item
@@ -140,8 +137,6 @@ def make_view(snapshot):
             extra = {}
             if len(item["origins"]) > 1:
                 extra["o"] = item["origins"][1:]
-            if short and item["material_id"] != item["ids"][0]:
-                extra["m"] = item["material_id"]
             if item["related"]:
                 extra["r"] = item["related"]
             if extra:

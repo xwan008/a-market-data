@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import time
 from html.parser import HTMLParser
@@ -39,15 +40,57 @@ def fetch(url):
 class Page(HTMLParser):
     def __init__(self, raw):
         super().__init__()
-        self.meta, self.links = {}, []
+        self.meta, self.links, self.articles = {}, [], []
+        self.json_ld = False
         self.feed(raw.decode("utf-8", "replace"))
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "script":
+            self.json_ld = (a.get("type") or "").lower() == "application/ld+json"
         if tag == "a" and a.get("href"):
             self.links.append(a["href"])
         if tag == "meta" and a.get("content"):
             self.meta[(a.get("property") or a.get("name") or "").lower()] = a["content"]
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.json_ld = False
+
+    def handle_data(self, data):
+        if not self.json_ld:
+            return
+        try:
+            obj = json.loads(data)
+        except (ValueError, RecursionError):
+            return
+        # Only top-level article entities, never nested recommendations.
+        for node in obj if isinstance(obj, list) else [obj]:
+            if isinstance(node, dict):
+                self.articles.append(node)
+                if isinstance(node.get("@graph"), list):
+                    self.articles.extend(node["@graph"])
+
+    def publication_date(self, url, title):
+        direct = self.meta.get("article:published_time")
+        if direct:
+            return direct
+        dates = set()
+        for node in self.articles:
+            if not isinstance(node, dict) or node.get("@type") not in ("Article", "NewsArticle", "ReportageNewsArticle"):
+                continue
+            link = node.get("url") or node.get("mainEntityOfPage")
+            if isinstance(link, dict):
+                link = link.get("@id")
+            if link:
+                if not isinstance(link, str) or link.split("?")[0].split("#")[0].rstrip("/") != url.rstrip("/"):
+                    continue
+            elif normalized(str(node.get("headline", ""))) != normalized(title):
+                continue
+            date = node.get("datePublished")
+            if isinstance(date, str) and published(date):
+                dates.add(date)
+        return dates.pop() if len(dates) == 1 else None
 
 
 def links(source, raw):
@@ -81,14 +124,12 @@ def distinct_summary(title, summary):
 
 
 def article(url, raw):
-    meta = Page(raw).meta
+    page = Page(raw)
+    meta = page.meta
     title = plain_title(meta.get("og:title", ""))
     if not title:
         raise ValueError("TITLE")
-    date = meta.get("article:published_time")
-    if not date:
-        match = re.search(rb'"datePublished"\s*:\s*"([^"]{10,50})"', raw)
-        date = match[1].decode("ascii", "replace") if match else None
+    date = page.publication_date(url, title)
     stamp = published(date)
     if not stamp:
         raise ValueError("TIME")

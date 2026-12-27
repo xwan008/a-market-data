@@ -14,7 +14,7 @@ MAX_CHARS = 300
 BOUNDARY = re.compile(r"[。！？；\n]|[.!?;](?=\s|$)")
 PLACEHOLDERS = {"comments", "discussion", "read more", "阅读全文", "阅读更多", "查看全文"}
 FEED_METADATA_FIELDS = (
-    "title", "url", "published_at", "provider_date_raw", "discussion_url",
+    "title", "url", "published_at", "provider_date_raw",
     "source", "source_id", "discovery_scope", "observed_at",
     "within_window_candidate", "content_verified", "also_reported",
 )

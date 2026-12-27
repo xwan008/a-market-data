@@ -310,33 +310,33 @@ jobs:
           s=json.loads((root/'global_digest_snapshot.json').read_text())
           rows=d['current_window_feed_candidates']
           import sys
-          sys.path.insert(0,'scripts')
-          from global_digest_model_handoff import select_candidates
+          sys.path[:0]=['scripts','tests']
+          from test_global_digest_selection import check_live_sources
           from global_digest_selection import LIMITS
           from global_digest_research_budget import compact_json, references
-          expected,selection=select_candidates(s['rss_candidates'])
-          assert d['source_selection']==selection
-          assert [r['url'] for r in rows]==[r['url'] for r in expected]
+          coverage=check_live_sources(s,d)
+          print('NEWS_COVERAGE',d['cutoff_at'],coverage)
+          eligible=[r for r in s['rss_candidates'] if r['within_window_candidate']]
+          inputs=Counter(r['source_id'] for r in eligible)
           counts=Counter(r['source_id'] for r in rows)
+          def identity(r):
+              return (r['source_id'],r['url'],r['title'],r['published_at'],
+                      (r.get('research_material') or {}).get('text',''))
+          assert not Counter(map(identity,rows))-Counter(map(identity,eligible))
           for name, cap in LIMITS.items():
-              stat=selection[name]
-              assert counts[name]==stat['retained']==min(cap,stat['eligible']-stat['duplicates'])
-              assert stat['eligible']==counts[name]+stat['duplicates']+stat['excluded_by_limit']
-          added={'wallstreetcn_rss','ifeng_news','zaobao_realtime'}
-          sources={r['name']:r for r in d['discovery_sources'] if r['name'] in added}
-          assert set(sources)==added and all(r['status']!='NOT_RUN' for r in sources.values())
-          assert all(r['published_at'] and r['title'] and r['research_material']['text']
-                     for r in rows if r['source_id'] in added)
-          print('NEWS_COVERAGE',d['cutoff_at'],{k:v.get('coverage') for k,v in sources.items()})
-          assert sum(r.get('source_id')=='huxiu_rss' for r in rows)<=20
+              stat=d['source_selection'][name]
+              assert inputs[name]==stat['eligible'] and stat['limit']==cap
+              assert counts[name]==stat['retained']==min(cap,inputs[name]-stat['duplicates'])
+              assert inputs[name]==counts[name]+stat['duplicates']+stat['excluded_by_limit']
+          assert counts['huxiu_rss']==min(20,inputs['huxiu_rss'])
+          for name in inputs.keys()-LIMITS.keys()-{'huxiu_rss'}:
+              assert inputs[name]==counts[name]
           print('SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
           assert d['schema_version']==3
-          assert len(rows)==len(expected)
           assert d['cutoff_at']==s['cutoff_at']
           assert all(len(r['research_material']['text'])<=300 for r in rows)
           assert all(r['research_material']['field'] in ('description', 'og:description', None) for r in rows)
           assert all(not (set(r)&{'description','content_encoded','body','full_text'}) for r in rows)
-          assert all(r['research_material']['text']==(e.get('research_material') or {}).get('text','') for r,e in zip(rows,expected))
           assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
           assert d['material_coverage']['candidate_count']==len(rows)
           budget=d['research_budget']; view=d['research_view']

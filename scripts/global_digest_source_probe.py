@@ -709,8 +709,6 @@ def parse_rss_candidates(raw,url):
                       "provider_date_raw":pub,
                       "research_material":short,
                       "related_news":related_news(item)})
-        if url != HN_RSS:
-            items[-1]["discussion_url"] = item.findtext("comments")
     if not items:
         raise ValueError("NO_SAFE_RSS_TITLES" if rejected else "NO_RSS_ITEMS")
     result = {"source_url": url, "count": len(items), "items": items, "rejected_titles": rejected}
