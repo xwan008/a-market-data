@@ -110,16 +110,20 @@ class MixedIndustryExitTests(unittest.TestCase):
     def check(self):
         return migration_gate(self.old, self.new, self.sha)
 
-    def test_mixed_close_only_routes_confirmed_and_tracks_survivors(self):
-        # Two still confirmed, one recovered, two pending, one D3, one timeout, one invalidated.
-        kept = ["S480201", "S480301", "S640101", "S490201", "S420901"]
-        self.assign(self.prior, [self.rows[c] for c in kept + ["S370603", "S480401", "S480501"]])
+    def terminal_row(self):
         terminal = copy.deepcopy(self.rows["S370603"])
         day = self.new["trade_date"]
         terminal.update(evidence_trade_date=day, market_reason="首次验证到期，仍缺乏广度与相对强度共振。")
         ep = terminal["industry_lifecycle"]["episodes"][0]
         ep.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", d123_decision_trade_date=day)
         ep["state_history"].append({"trade_date": day, "event": "daily_review", "from": "观察", "to": "观察"})
+        return terminal
+
+    def test_mixed_close_only_routes_confirmed_and_tracks_survivors(self):
+        # Two still confirmed, one recovered, two pending, one D3, one timeout, one invalidated.
+        kept = ["S480201", "S480301", "S640101", "S490201", "S420901"]
+        self.assign(self.prior, [self.rows[c] for c in kept + ["S370603", "S480401", "S480501"]])
+        terminal = self.terminal_row()
         self.assign(self.theme, [self.today[c] for c in kept] + [terminal])
         self.theme["in_new_position_priority"] = True
         self.review["evidence"].extend(f for r in self.gate["reviews"] if r != self.review
@@ -264,6 +268,49 @@ class MixedIndustryExitTests(unittest.TestCase):
         self.assertIn("S480401:cross_theme_industry_exit_conflict", str(self.check()))
         self.assign(other, self.theme["industry_assessments"])
         self.assertEqual(self.check(), [])
+
+    def test_same_day_whole_exit_retains_first_d3_and_earlier_timeout_once(self):
+        # Close with a D2 survivor, an unconfirmed D3 and a repair timeout.
+        terminal = self.terminal_row()
+        self.assign(self.prior, [self.rows[c] for c in ("S490201", "S370603", "S480401")])
+        self.assign(self.theme, [self.today["S490201"], terminal])
+        for t in (self.prior, self.theme):
+            t.update(market_state="观察", in_new_position_priority=False)
+            t["confirmation_audit"].update(core_industry_codes=[], decision_state="观察",
+                                           specific_blocker="最后一个存续行业仍在验证，缺少独立的持续承接。")
+        counters = [f for r in self.gate["reviews"] for f in r["evidence"]
+                    if f.get("industry_code") == "S490201"]
+        self.review.update(previous_market_state="观察", proposed_market_state="观察", evidence=[self.timeout])
+        self.gate["reviews"] = [self.review]
+        self.assertEqual(self.check(), [])
+
+        draft = copy.deepcopy(self.new)
+        draft["trends"] = []
+        stamp = datetime.fromisoformat(self.new["generated_at"]) + timedelta(minutes=5)
+        draft["generated_at"] = stamp.isoformat()
+        reason = "最后一个行业经同日复核出现市场结构及广度反证，结束主题跟踪。"
+        closing = dict(self.review, decision="EXIT", exit_reason_code="MARKET_INVALIDATED",
+                       proposed_market_state="失效", evidence=counters, reason=reason)
+        draft["scan_audit"]["same_day_revisions"] = [dict(
+            previous_registry_blob_sha=self.sha, previous_generated_at=self.new["generated_at"],
+            revised_at=draft["generated_at"], reason=reason, changes=[], exits=[closing])]
+        revised = assemble(self.new, draft, self.sha)
+        self.assertNotIn("industry_assessments", closing)
+        with patch.object(registry_engine, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = stamp + timedelta(seconds=1)
+            self.assertEqual(migration_gate(self.new, revised, self.sha), [])
+            handoff = build_handoff(revised, pending_health(revised))
+            self.assertEqual(handoff["signals"], [])
+            self.assertEqual(research_input(revised, handoff)["active_industries"], [])
+            report = render(revised, handoff)
+            self.assertEqual(report.count("－城商行Ⅲ | 修复到期"), 1)
+            self.assertEqual(report.count("－医疗研发外包 | D3未确认（2026-12-28）"), 1)
+            self.assertIn(terminal["market_reason"], report)
+            receipt = revised["scan_audit"]["same_day_revisions"][-1]["exits"][0]
+            self.assertEqual(receipt["industry_assessments"], [terminal])
+            for wrong in ([], [terminal, terminal], [dict(terminal, market_reason="改写原结论")]):
+                receipt["industry_assessments"] = wrong
+                self.assertTrue(migration_gate(self.new, revised, self.sha))
 
     def test_single_receipt_same_day_only_for_pure_timeout(self):
         self.assign(self.theme, self.theme["industry_assessments"][:3])
