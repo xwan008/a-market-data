@@ -298,8 +298,7 @@ jobs:
           handoff=build_handoff(registry,health)
           assert not validate(registry,handoff,health)
           assert [s['industry_codes'] for s in frozen['signals']]==[s['industry_codes'] for s in handoff['signals']]
-          if any('theme_health' in s for s in frozen['signals']):
-              assert not validate(registry,frozen,health)
+          assert not validate(registry,frozen,health)
           path.write_text(json.dumps(handoff,ensure_ascii=False))
           handoff=json.loads(path.read_bytes())
           index=json.loads(Path('data/low_risk/index.json').read_text(encoding='utf-8'))
