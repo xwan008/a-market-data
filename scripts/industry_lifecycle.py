@@ -11,6 +11,8 @@ import re
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 TRACK = {"趋势确认", "候选趋势", "观察"}
+RECOVERY_LIMIT = 3
+RECOVERY_TIMEOUT = "RECOVERY_TIMEOUT"
 DISCOVERY_BASES = {
     "ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
     "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE",
@@ -184,7 +186,6 @@ def _history_errors(episode, code, day):
     prefix = f"{code}:{episode.get('episode_id', 'unknown')}"
     if not isinstance(history, list) or not history:
         return [f"{prefix}:industry_history_missing"], [], {}
-    sessions = []
     state_by_date = {}
     previous_state = None
     previous_date = None
@@ -210,15 +211,13 @@ def _history_errors(episode, code, day):
                 errors.append(f"{prefix}:industry_history_date_order_invalid")
             if date == previous_date and event.get("event") != "same_day_revision":
                 errors.append(f"{prefix}:industry_history_duplicate_date")
-        if date not in sessions:
-            sessions.append(date)
         previous_state = event.get("to")
         previous_date = date
         state_by_date[date] = event.get("to")
     if history and isinstance(history[-1], dict):
         if history[-1].get("trade_date") != day:
             errors.append(f"{prefix}:industry_history_not_current")
-    return errors, sessions, state_by_date
+    return errors, list(state_by_date), state_by_date
 
 
 def _episode_errors(episode, code, day):
@@ -304,6 +303,22 @@ def industry_review_phase(row):
     return None, None, None
 
 
+def industry_recovery_days(row, *, before=None):
+    """Consecutive downgraded closes. Only the last decision on each date counts."""
+    if industry_review_phase(row)[1] != "CONFIRMED":
+        return 0
+    history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
+    dates = set()
+    for event in reversed(history):
+        day = event.get("trade_date")
+        if not day or day in dates or (before and day >= before):
+            continue
+        if event.get("to") == "趋势确认":
+            return len(dates)
+        dates.add(day)
+    return 0
+
+
 def industry_tracking_active(row):
     return (row.get("market_state") in TRACK
             and industry_review_phase(row)[1] in {"PENDING", "CONFIRMED"})
@@ -346,12 +361,11 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     if (not isinstance(life, dict) or set(life) != {"episodes"}
             or not isinstance(life.get("episodes"), list) or len(life["episodes"]) != 1):
         return [f"{code}:independent_industry_episode_required"]
-    episodes = life["episodes"]
-    if not all(isinstance(x, dict) for x in episodes):
+    latest = life["episodes"][0]
+    if not isinstance(latest, dict):
         return [f"{code}:industry_episodes_invalid"]
 
-    errors.extend(_episode_errors(episodes[0], code, day))
-    latest = episodes[-1]
+    errors.extend(_episode_errors(latest, code, day))
     history = latest.get("state_history") or []
     if not history or history[-1].get("to") != current.get("market_state"):
         errors.append(f"{code}:industry_current_state_history_mismatch")
@@ -363,89 +377,58 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     old_life = (previous or {}).get("industry_lifecycle") or {}
     old_episodes = old_life.get("episodes")
     if previous is None:
-        if (len(episodes) != 1 or latest.get("trigger_trade_date") != day
-                or latest.get("d123_stage") != "D1"):
+        if latest.get("trigger_trade_date") != day or latest.get("d123_stage") != "D1":
             errors.append(f"{code}:new_industry_must_start_d1")
         return errors
     if (set(old_life) != {"episodes"} or not isinstance(old_episodes, list)
-            or len(old_episodes) != 1):
+            or len(old_episodes) != 1 or not isinstance(old_episodes[0], dict)):
         return errors + [f"{code}:previous_independent_episode_required"]
 
     prior = old_episodes[0]
+    # Exclude today's superseded decision on a correction. A late recovery
+    # cannot revive a cycle that was already due to close on a prior date.
+    elapsed = industry_recovery_days(previous, before=day)
+    if elapsed >= RECOVERY_LIMIT or (
+            elapsed == RECOVERY_LIMIT - 1 and current.get("market_state") != "趋势确认"):
+        errors.append(f"{code}:industry_recovery_expired")
     if (prior.get("d123_decision") == "CONFIRMED"
             and prior.get("d123_decision_trade_date") != day
             and prior.get("confirmation_evidence") != latest.get("confirmation_evidence")):
         errors.append(f"{code}:industry_confirmation_evidence_rewritten")
 
-    if same_day:
-        if len(episodes) != len(old_episodes):
-            errors.append(f"{code}:same_day_industry_episode_count_changed")
-            return errors
-        if episodes[:-1] != old_episodes[:-1]:
-            errors.append(f"{code}:same_day_industry_episode_history_rewritten")
-        old, new = old_episodes[-1], episodes[-1]
-        immutable = (
-            "episode_id", "trigger_trade_date", "initial_discovery_basis",
-            "trigger_evidence", "backfill_audit",
-        )
-        if any(old.get(key) != new.get(key) for key in immutable):
-            errors.append(f"{code}:same_day_industry_episode_identity_changed")
-        if any(old.get(key) != new.get(key) for key in (
-            "d123_stage", "d123_decision", "d123_decision_trade_date"
-        )):
-            errors.append(f"{code}:same_day_industry_d123_changed")
-        old_history, new_history = old.get("state_history"), new.get("state_history")
-        if not isinstance(old_history, list) or not isinstance(new_history, list) or (
-            new_history[:len(old_history)] != old_history
-        ):
-            errors.append(f"{code}:same_day_industry_history_rewritten")
-        elif current.get("market_state") == previous.get("market_state"):
-            if new_history != old_history:
-                errors.append(f"{code}:same_day_industry_unnecessary_history_event")
-        elif (
-            len(new_history) != len(old_history) + 1
-            or new_history[-1].get("trade_date") != day
-            or new_history[-1].get("event") != "same_day_revision"
-            or new_history[-1].get("from") != previous.get("market_state")
-            or new_history[-1].get("to") != current.get("market_state")
-        ):
-            errors.append(f"{code}:same_day_industry_revision_event_missing")
-        return errors
-
-    if not industry_tracking_active(previous):
+    if not same_day and not industry_tracking_active(previous):
         return errors + [f"{code}:expired_industry_must_not_be_in_previous_active_baseline"]
-    old_last = old_episodes[0]
-    new_last = episodes[-1]
-    immutable = (
-        "episode_id", "trigger_trade_date", "initial_discovery_basis",
-        "trigger_evidence", "backfill_audit",
-    )
-    if any(old_last.get(key) != new_last.get(key) for key in immutable):
-        errors.append(f"{code}:industry_episode_identity_rewritten")
-    old_history, new_history = old_last.get("state_history"), new_last.get("state_history")
-    if not isinstance(old_history, list) or not isinstance(new_history, list) or (
-        new_history[:len(old_history)] != old_history
-    ):
-        errors.append(f"{code}:industry_history_rewritten")
-    elif (
-        len(new_history) != len(old_history) + 1
-        or new_history[-1].get("trade_date") != day
-        or new_history[-1].get("from") != previous.get("market_state")
-        or new_history[-1].get("to") != current.get("market_state")
-    ):
-        errors.append(f"{code}:industry_daily_history_event_missing")
 
-    old_decision = old_last.get("d123_decision")
-    if old_decision in {"CONFIRMED", "NOT_CONFIRMED"}:
-        for key in ("d123_stage", "d123_decision", "d123_decision_trade_date"):
-            if old_last.get(key) != new_last.get(key):
-                errors.append(f"{code}:industry_final_d123_rewritten")
+    immutable = ("episode_id", "trigger_trade_date", "initial_discovery_basis", "trigger_evidence", "backfill_audit")
+    if any(prior.get(key) != latest.get(key) for key in immutable):
+        issue = "same_day_industry_episode_identity_changed" if same_day else "industry_episode_identity_rewritten"
+        errors.append(f"{code}:{issue}")
+
+    old_history = prior.get("state_history")
+    if (not isinstance(old_history, list) or not isinstance(history, list)
+            or history[:len(old_history)] != old_history):
+        issue = "same_day_industry_history_rewritten" if same_day else "industry_history_rewritten"
+        errors.append(f"{code}:{issue}")
+    elif same_day and current.get("market_state") == previous.get("market_state"):
+        if history != old_history:
+            errors.append(f"{code}:same_day_industry_unnecessary_history_event")
+    elif (len(history) != len(old_history) + 1 or history[-1].get("trade_date") != day
+          or history[-1].get("from") != previous.get("market_state")
+          or (same_day and history[-1].get("event") != "same_day_revision")):
+        issue = "same_day_industry_revision_event_missing" if same_day else "industry_daily_history_event_missing"
+        errors.append(f"{code}:{issue}")
+
+    if same_day or prior.get("d123_decision") in {"CONFIRMED", "NOT_CONFIRMED"}:
+        if any(prior.get(key) != latest.get(key) for key in (
+                "d123_stage", "d123_decision", "d123_decision_trade_date")):
+            issue = "same_day_industry_d123_changed" if same_day else "industry_final_d123_rewritten"
+            errors.append(f"{code}:{issue}")
     else:
-        expected_stage = {"D1": "D2", "D2": "D3"}.get(old_last.get("d123_stage"))
-        if new_last.get("d123_stage") != expected_stage:
+        expected_stage = {"D1": "D2", "D2": "D3"}.get(prior.get("d123_stage"))
+        if latest.get("d123_stage") != expected_stage:
             errors.append(f"{code}:industry_d123_progression_invalid")
-        if new_last.get("d123_decision") in {"CONFIRMED", "NOT_CONFIRMED"} and (
-            new_last.get("d123_decision_trade_date") != day
+        if latest.get("d123_decision") in {"CONFIRMED", "NOT_CONFIRMED"} and (
+            latest.get("d123_decision_trade_date") != day
         ):
             errors.append(f"{code}:industry_new_verdict_date_invalid")
     return errors
