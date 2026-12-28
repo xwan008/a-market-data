@@ -11,11 +11,15 @@ import json
 from pathlib import Path
 
 try:
-    from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active
+    from scripts.industry_lifecycle import (
+        REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
+    )
     from scripts.validate_trend_publication_pair import validate
     from scripts.trend_research_boundary import research_view
 except ModuleNotFoundError:
-    from industry_lifecycle import industry_review_phase, industry_tracking_active
+    from industry_lifecycle import (
+        REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
+    )
     from validate_trend_publication_pair import validate
     from trend_research_boundary import research_view
 
@@ -63,7 +67,9 @@ def _change(row):
     before, after = event.get("from"), event.get("to")
     if before is None:
         return "新增"
-    return "维持" if before == after else f"{before} → {after}"
+    change = "维持" if before == after else f"{before} → {after}"
+    days = len(industry_repair_dates(row))
+    return f"{change}（修复 {days}/{REPAIR_LIMIT}）" if days else change
 
 
 def render_protection(registry, health=None, health_verified=False, unavailable_reason=None):
@@ -165,8 +171,9 @@ def _render_tables(registry, handoff, health_verified):
             phase = _phase_label(row)
             evidence = row.get("market_reason") or row.get("benefit_reason")
             if not industry_tracking_active(row):
-                if industry_review_phase(row)[2] == registry["trade_date"]:
-                    expired.append((display, phase, evidence))
+                if industry_expiry_date(row) == registry["trade_date"]:
+                    label = "修复到期" if industry_review_phase(row)[1] == "CONFIRMED" else phase
+                    expired.append((display, label, evidence))
                 continue
             active.append((display, row["market_state"], phase, evidence, _change(row)))
     # Whole themes disappear from trends on the close they exit. A later
@@ -189,7 +196,7 @@ def _render_tables(registry, handoff, health_verified):
     parts = [f"### 完整趋势池｜{registry['trade_date']}",
              _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
     if expired:
-        parts += ["### 验证期限退出", _table(["退出对象", "D阶段结论", "依据"], expired)]
+        parts += ["### 验证期限退出", _table(["退出对象", "期限结论", "依据"], expired)]
     scores = registry.get("priority_scores") if health_verified else None
     headers = ["排名", "方向", "趋势健康度", "应对建议", "交接行业"]
     if scores:

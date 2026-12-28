@@ -11,6 +11,7 @@ import re
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 TRACK = {"趋势确认", "候选趋势", "观察"}
+REPAIR_LIMIT = 3
 DISCOVERY_BASES = {
     "ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
     "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE",
@@ -304,9 +305,35 @@ def industry_review_phase(row):
     return None, None, None
 
 
+def industry_repair_dates(row):
+    """Consecutive downgraded closes in this episode. Last revision wins per date."""
+    _, decision, confirmed_on = industry_review_phase(row)
+    if decision != "CONFIRMED" or not confirmed_on or row.get("market_state") not in ("候选趋势", "观察"):
+        return []
+    history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
+    daily = {e["trade_date"]: e["to"] for e in history if e.get("trade_date", "") > confirmed_on}
+    dates = []
+    for day, state in daily.items():
+        if state == "趋势确认":
+            dates.clear()
+        else:
+            dates.append(day)
+    return dates
+
+
+def industry_expiry_date(row):
+    """The first verdict remains frozen even when the later repair window ends."""
+    stage, decision, day = industry_review_phase(row)
+    if stage == "D3" and decision == "NOT_CONFIRMED":
+        return day
+    dates = industry_repair_dates(row)
+    return dates[REPAIR_LIMIT - 1] if len(dates) >= REPAIR_LIMIT else None
+
+
 def industry_tracking_active(row):
     return (row.get("market_state") in TRACK
-            and industry_review_phase(row)[1] in {"PENDING", "CONFIRMED"})
+            and industry_review_phase(row)[1] in {"PENDING", "CONFIRMED"}
+            and industry_expiry_date(row) is None)
 
 
 def industry_route_lifecycle(row):
@@ -378,6 +405,10 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
         errors.append(f"{code}:industry_confirmation_evidence_rewritten")
 
     if same_day:
+        # A correction can change today's close, never reopen an earlier expiry.
+        expired_on = industry_expiry_date(previous)
+        if expired_on and expired_on < day and current.get("market_state") == "趋势确认":
+            errors.append(f"{code}:industry_already_expired")
         if len(episodes) != len(old_episodes):
             errors.append(f"{code}:same_day_industry_episode_count_changed")
             return errors

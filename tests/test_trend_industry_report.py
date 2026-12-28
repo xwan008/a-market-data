@@ -152,6 +152,81 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_repair_expiry_reuses_the_daily_archive(self):
+        for day, name in (("2026-12-22", "综合乘用车"), ("2026-12-25", "机器人")):
+            with self.subTest(day=day):
+                registry, handoff = published(day)
+                original = copy.deepcopy(registry)
+                active, receipt = active_baseline(registry)
+                theme = next(t for t in registry["trends"] if name in t["industry_names"])
+                self.assertIn(theme["episode_id"], receipt["themes"])
+                self.assertNotIn(theme["episode_id"], [t["episode_id"] for t in active["trends"]])
+                self.assertEqual(render(registry, handoff).count(f"－{name} | 修复到期 |"), 1)
+                self.assertEqual(registry, original)
+
+    def test_next_close_archives_the_first_expiry_without_repeating_it(self):
+        # This older ledger retained the same episodes beyond their third close.
+        registry, handoff = published("2026-12-28")
+        _, receipt = active_baseline(registry)
+        dates = {r["industry_code"]: r["decision_trade_date"] for r in receipt["industries"]}
+        self.assertEqual(dates["S280502"], "2026-12-22")
+        self.assertEqual(dates["S640701"], "2026-12-25")
+        report = render(registry, handoff)
+        for name in ("综合乘用车", "机器人"):
+            self.assertNotIn(f"－{name} |", report)
+
+    def test_mixed_industries_and_recovery_at_close(self):
+        registry, handoff = published("2026-12-28")
+        report = render(registry, handoff)
+        view = research_input(registry, handoff)
+        bank = next(t for t in view["active_themes"] if "国有大型银行Ⅲ" in t["industry_names"])
+        self.assertEqual(bank["industry_names"], ["国有大型银行Ⅲ", "股份制银行Ⅲ"])
+        names = {r["assessment"]["industry_name"] for r in view["active_industries"]}
+        for key in ("supporting_evidence", "contrary_evidence"):
+            self.assertFalse({"S480401", "S480501"} & {f.get("industry_code") for f in bank[key]})
+        for name in ("城商行Ⅲ", "农商行Ⅲ"):
+            self.assertNotIn(name, names)
+            self.assertEqual(report.count(f"－{name} | 修复到期 |"), 1)
+        self.assertIn("机床工具", names)
+        self.assertIn("－机床工具 | 趋势确认 |", report)
+        self.assertIn("－保险Ⅲ | 观察 | D2验证中", report)
+        self.assertIn("医疗研发外包订单修复（整主题） | D3未确认", report)
+
+    def test_third_day_can_be_corrected_but_earlier_expiry_cannot_reopen(self):
+        registry, _ = published("2026-12-28")
+        day = registry["trade_date"]
+        for name, allowed in (("城商行Ⅲ", True), ("机器人", False)):
+            old = next(r for t in registry["trends"] for r in t["industry_assessments"]
+                       if r["industry_name"] == name)
+            revised = copy.deepcopy(old)
+            revised["market_state"] = "趋势确认"
+            revised["industry_lifecycle"]["episodes"][0]["state_history"].append({
+                "trade_date": day, "event": "same_day_revision",
+                "from": old["market_state"], "to": "趋势确认"})
+            errors = validate_industry_lifecycle(revised, old, day, same_day=True)
+            if allowed:
+                self.assertEqual(errors, [])
+                self.assertTrue(industry_tracking_active(revised))
+            else:
+                self.assertIn("industry_already_expired", str(errors))
+
+    def test_last_repair_archives_a_frozen_container_but_not_a_live_commodity(self):
+        registry, _ = published("2026-12-25")
+        theme = next(t for t in registry["trends"] if "机器人" in t["industry_names"])
+        registry["trends"] = [theme]
+        theme["trend_basis"] = "COMMODITY"
+        self.assertEqual(len(active_baseline(registry)[0]["trends"]), 1)
+        theme.update(d123_stage="D3", d123_decision="NOT_CONFIRMED",
+                     d123_decision_trade_date="2026-12-17")
+        self.assertEqual(registry_engine._container_errors(theme), [])
+        self.assertFalse(active_baseline(registry)[0]["trends"])
+
+    def test_repair_progress_and_same_day_revision(self):
+        for day, count in (("2026-12-23", 1), ("2026-12-24", 2)):
+            registry, handoff = published(day)
+            line = next(line for line in render(registry, handoff).splitlines() if "－机器人 |" in line)
+            self.assertIn(f"修复 {count}/3", line)
+
     def test_report_shows_whole_theme_exit_once_with_original_date(self):
         registry, handoff = published()
         gate = registry["scan_audit"]["state_migration_gate"]

@@ -594,8 +594,10 @@ def _container_errors(theme):
     episode = theme.get("episode_id")
     if theme.get("market_state") == "趋势确认":
         return [f"{episode}:unconfirmed_container_cannot_confirm"]
-    if not any(industry_tracking_active(row) and industry_review_phase(row)[1] == "CONFIRMED"
-               for row in theme.get("industry_assessments") or [] if isinstance(row, dict)):
+    # A terminal-only container is kept for today's report and archived on the next read.
+    rows = [r for r in theme.get("industry_assessments") or [] if isinstance(r, dict)]
+    active = [r for r in rows if industry_tracking_active(r)]
+    if not any(industry_review_phase(r)[1] == "CONFIRMED" for r in (active or rows)):
         return [f"{episode}:d3_not_confirmed_must_exit"]
     return []
 

@@ -39,6 +39,40 @@ def assessment(code="S330102", state="观察", life=None):
 
 
 class IndustryLifecycleTests(unittest.TestCase):
+    def test_repair_uses_final_close_and_keeps_first_confirmation(self):
+        from scripts.industry_lifecycle import industry_expiry_date, industry_tracking_active
+
+        ep = episode(stage="D1", decision="CONFIRMED", state="趋势确认")
+        ep["d123_decision_trade_date"] = DAY1
+        row = assessment(state="趋势确认", life=ep)
+
+        def close(day, state):
+            history = ep["state_history"]
+            event = "same_day_revision" if history[-1]["trade_date"] == day else "daily_review"
+            history.append({"trade_date": day, "event": event, "from": row["market_state"], "to": state})
+            row["market_state"] = state
+
+        close(DAY2, "候选趋势")
+        close(DAY2, "观察")
+        close(DAY3, "候选趋势")
+        self.assertTrue(industry_tracking_active(row))
+        close(DAY4, "观察")
+        self.assertFalse(industry_tracking_active(row))
+        self.assertEqual(industry_expiry_date(row), DAY4)
+        close(DAY4, "趋势确认")
+        self.assertTrue(industry_tracking_active(row))
+        self.assertIsNone(industry_expiry_date(row))
+        close(DAY4, "候选趋势")
+        self.assertEqual(industry_expiry_date(row), DAY4)
+        close(DAY4, "趋势确认")
+        close("2026-11-20", "观察")
+        close("2026-11-23", "候选趋势")
+        self.assertTrue(industry_tracking_active(row))
+        close("2026-11-24", "候选趋势")
+        self.assertEqual(industry_expiry_date(row), "2026-11-24")
+        self.assertEqual(ep["d123_decision_trade_date"], DAY1)
+        self.assertEqual(ep["d123_decision"], "CONFIRMED")
+
     def test_new_industry_starts_at_d1(self):
         row = assessment()
         self.assertEqual(validate_industry_lifecycle(row, None, DAY1), [])
