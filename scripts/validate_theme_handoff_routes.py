@@ -14,6 +14,8 @@ from pathlib import Path
 def routes_by_industry(signals):
     """Keep every source. A single stable attribution is used for company facts."""
     def key(code, signal):
+        if "industry_health" in signal:
+            return (False, signal["industry_health"][code]["episode_id"], signal["trend_name"])
         health = signal.get("theme_health") or {}
         return (code not in (health.get("confirmed_core_industry_codes") or []),
                 health.get("episode_id", ""), signal.get("trend_name", ""))

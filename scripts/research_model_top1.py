@@ -114,7 +114,23 @@ def validate_pick(pick, roster):
 
 
 def industry_health(handoff):
-    """Scope every observation to its industry before comparing protection levels."""
+    """Use the exact observation supplied for each routed industry."""
+    if handoff.get("schema_version") != 2:
+        return _archived_health(handoff)
+    result = {}
+    for signal in handoff["signals"]:
+        items = signal["industry_health"]
+        require(set(items) == set(signal["industry_codes"]), "INCOMPLETE_HEALTH_HANDOFF")
+        for route in signal["industry_lifecycles"]:
+            code = route["industry_code"]
+            item = items[code]
+            require(item["industry_code"] == code and item["episode_id"] == route["episode_id"]
+                    and result.setdefault(code, item) == item, "INDUSTRY_HEALTH_MISMATCH")
+    return result
+
+
+def _archived_health(handoff):
+    """Read previously locked v1 results only."""
     if __package__:
         from .validate_theme_handoff_routes import routes_by_industry
         from .trend_health import PROTECTION_RANK
@@ -158,16 +174,17 @@ def bind_priority_health(evidence, handoff):
     by_code = {p["top1_code"]: p["industry_code"] for p in evidence["top1_selection"]["items"]
                if p["top1_code"] is not None}
     for row in assessment["items"]:
+        require("theme_health" not in row and "industry_health" not in row, "PRIORITY_HEALTH_UNBOUND")
         item = observations.get(by_code.get(row["code"]))
         if item is None:
-            require(not observations and "theme_health" not in row and "protection_status" not in row,
+            require(handoff.get("schema_version") != 2 and not observations and "protection_status" not in row,
                     "PRIORITY_HEALTH_UNBOUND")
             continue
-        require("theme_health" not in row and row.pop("protection_status", None) == item["protection_status"],
+        require(row.pop("protection_status", None) == item["protection_status"],
                 "PRIORITY_HEALTH_MISMATCH:" + row["code"])
         require(item["protection_status"] != "退出" or row.get("watch_only") is True,
                 "PRIORITY_EXIT_OBSERVE_ONLY")
-        row["theme_health"] = item
+        row["industry_health" if handoff.get("schema_version") == 2 else "theme_health"] = item
 
 
 def normalize_evidence(admission_raw, evidence, *, handoff=None):
@@ -244,7 +261,7 @@ def validate_priority_assessment(evidence):
             and isinstance(assessment["items"], list), "PRIORITY_BINDING_MISMATCH")
     rows, active, watch = {}, set(), set()
     for row in assessment["items"]:
-        require(isinstance(row, dict) and set(row) - {"theme_health"} == PRIORITY_TEXT | {"code", "tier", "watch_only"}
+        require(isinstance(row, dict) and set(row) - {"theme_health", "industry_health"} == PRIORITY_TEXT | {"code", "tier", "watch_only"}
                 and all(nonempty(row[k]) for k in PRIORITY_TEXT)
                 and type(row["watch_only"]) is bool, "PRIORITY_INVALID_EVIDENCE")
         code, tier = row["code"], row["tier"]

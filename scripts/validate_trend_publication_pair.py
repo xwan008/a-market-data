@@ -11,10 +11,10 @@ import re
 from pathlib import Path
 
 try:
-    from scripts import trend_health, trend_priority
+    from scripts import trend_health, trend_priority, trend_research_boundary as boundary
     from scripts.industry_lifecycle import industry_route_lifecycle, industry_review_phase
 except ModuleNotFoundError:
-    import trend_health, trend_priority
+    import trend_health, trend_priority, trend_research_boundary as boundary
     from industry_lifecycle import industry_route_lifecycle, industry_review_phase
 
 SW3_CONTRACT = "SW3_V1"
@@ -44,10 +44,26 @@ def verify_close_input(registry, root):
     return sector
 
 
+def _published_v1(theme, health):
+    """Reproduce a frozen v1 handoff for old readers. Never calculate new theme health."""
+    if health.get("scope") == "SW3":
+        raise ValueError("mixed_health_scope")
+    if theme["market_state"] != "趋势确认":
+        return dict(episode_id=theme["episode_id"], confirmed_core_industry_codes=[],
+                    status="THEME_NOT_CONFIRMED", health="未评估", protection_status="待评估",
+                    protection_change_vs_previous_observation="NOT_COMPARABLE",
+                    reason="主题尚未确认，已确认的子行业单独比较。")
+    row, = [r for r in health["latest"] if r["episode_id"] == theme["episode_id"]]
+    return {**{k: row[k] for k in ("episode_id", "confirmed_core_industry_codes", "status", "health",
+            "protection_status", "protection_change_vs_previous_observation")},
+            "reason": row.get("protection_reason") or row["reason"]}
+
+
 def build_handoff(registry, health):
     """Project the verified order without changing any industry membership."""
     if registry["trade_date"] != health["trade_date"]:
         raise ValueError("HEALTH_HANDOFF_DATE_MISMATCH")
+    archived = registry["schema_version"] == 2
     signals = []
     for theme in trend_priority.ordered_selection(registry):
         allowed = trend_priority.eligible_industries(theme)
@@ -66,13 +82,14 @@ def build_handoff(registry, health):
                 life["d123_stage"] + "确认的" + label
                 for label, life in zip(names, lifecycles)
             ) + "。",
-            "theme_market_state": theme["market_state"],
             "industry_display_names": [name + " - " + label for label in names],
             "industry_lifecycles": lifecycles,
-            "theme_health": trend_health.handoff_observation(theme, health),
+            **({"theme_market_state": theme["market_state"], "theme_health": _published_v1(theme, health)}
+               if archived else {"industry_health": {
+                   row["industry_code"]: trend_health.handoff_observation(row, health) for row in allowed}}),
         })
     return {
-        "schema_version": 1,
+        "schema_version": 1 if archived else 2,
         "result_kind": "a_share_trend_handoff",
         "trade_date": registry["trade_date"],
         "generated_at": registry["generated_at"],
@@ -82,9 +99,17 @@ def build_handoff(registry, health):
 
 
 def validate(registry, handoff, health=None, *, require_health=False):
+    try:
+        return _validate(registry, handoff, health, require_health)
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
+        return ["invalid_publication:" + str(exc)]
+
+
+def _validate(registry, handoff, health, require_health):
     errors = []
-    if registry.get("schema_version") != 2 or handoff.get("schema_version") != 1:
-        errors.append("schema_version_mismatch")
+    archived = registry.get("schema_version") == 2
+    if registry.get("schema_version") not in (2, 3) or handoff.get("schema_version") != (1 if archived else 2):
+        return ["schema_version_mismatch"]
     if registry.get("result_kind") != "a_share_trend_registry":
         errors.append("registry_result_kind_invalid")
     if handoff.get("result_kind") != "a_share_trend_handoff":
@@ -106,18 +131,25 @@ def validate(registry, handoff, health=None, *, require_health=False):
         return errors + ["trends_or_signals_not_list"]
     if not all(isinstance(x, dict) for x in trends + signals):
         return errors + ["trends_or_signals_invalid_items"]
-    if ((require_health or health is not None or any("theme_health" in s for s in signals))
-            and not all("theme_health" in s for s in signals)):
-        errors.append("incomplete_health_handoff")
+    if not archived and any(not isinstance(s.get("industry_health"), dict) for s in signals):
+        return errors + ["incomplete_health_handoff"]
+    if archived and (require_health or health is not None or any("theme_health" in s for s in signals)):
+        if not all("theme_health" in s for s in signals):
+            errors.append("incomplete_health_handoff")
     names = [t.get("trend_name") for t in trends]
     if len(set(names)) != len(names):
         errors.append("duplicate_registry_trend")
-    if any(t.get("market_state") not in {"趋势确认","候选趋势","观察"} or t.get("lifecycle_status") == "已失效" for t in trends):
+    if not archived and any(boundary.THEME_MARKET_FIELDS.intersection(t)
+            or boundary.DECISION_FIELDS.intersection(t.get("confirmation_audit") or {})
+            or not t.get("industry_assessments") for t in trends):
+        errors.append("invalid_industry_group")
+    if any(t.get("lifecycle_status") == "已失效" for t in trends):
         errors.append("nontracking_persisted")
     if scan.get("sw3_lifecycle_contract") != SW3_CONTRACT:
         errors.append("sw3_contract_required")
     if scan.get("active_research_contract") != "ACTIVE_ONLY_V1":
         errors.append("active_research_contract_required")
+    paths = {}
     for theme in trends:
         if any(theme.get(key) is not None for key in ("backfill_audit", "d123_backfill_audit")):
             errors.append(f"{theme.get('trend_name')}:historical_backfill_not_allowed")
@@ -129,7 +161,12 @@ def validate(registry, handoff, health=None, *, require_health=False):
                 or [(a.get("industry_code"), a.get("industry_name")) for a in rows] != list(zip(codes, labels))):
             errors.append(f"{theme.get('trend_name')}:industry_identity_mismatch")
             continue
+        if not archived and len(set(codes)) != len(codes):
+            errors.append("duplicate_industry")
         for row in rows:
+            path = (row.get("industry_name"), row.get("industry_lifecycle"), row.get("market_state"))
+            if not archived and paths.setdefault(row.get("industry_code"), path) != path:
+                errors.append("cross_theme_industry_lifecycle_mismatch")
             life = row.get("industry_lifecycle") or {}
             episodes = life.get("episodes")
             if (set(life) != {"episodes"} or not isinstance(episodes, list)
@@ -148,22 +185,25 @@ def validate(registry, handoff, health=None, *, require_health=False):
     if health is not None:
         try:
             trend_health.comparison_history(health)
-            expected_ids = [t["episode_id"] for t in trends if t["market_state"] == "趋势确认"]
             if (health["trade_date"] != registry["trade_date"] or health["schema_version"] != trend_health.SCHEMA
                     or health["status"] != "FORMAL_AUXILIARY_NON_BINDING"
-                    or [r["episode_id"] for r in health["latest"]] != expected_ids
                     or health["daily_observations"][-1] != {"trade_date": registry["trade_date"], "trends": health["latest"]}):
                 errors.append("health_publication_mismatch")
-            for theme in trends:
-                if theme["market_state"] == "趋势确认" or theme.get("in_new_position_priority") is True:
-                    expected_health[theme["trend_name"]] = trend_health.handoff_observation(theme, health)
+            if not archived:
+                for row in trend_health.confirmed_industries(registry):
+                    expected_health[row["industry_code"]] = trend_health.handoff_observation(row, health)
+                if (health.get("scope") != "SW3" or
+                        [x["industry_code"] for x in health["latest"]] != list(expected_health)):
+                    errors.append("health_publication_mismatch")
         except (KeyError, TypeError, AttributeError, ValueError, IndexError):
             errors.append("health_publication_invalid")
     try:
-        priority = trend_priority.ordered_selection(
-            registry, {s["trend_name"]: s.get("theme_health") for s in signals})
-    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        observations = {s["trend_name"]: ([s.get("theme_health")] if archived
+                        else list(s["industry_health"].values())) for s in signals}
+        priority = trend_priority.ordered_selection(registry, observations)
+    except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as exc:
         return errors + ["priority_invalid:" + str(exc)]
+    seen_health = {}
     actual = [s.get("trend_name") for s in signals]
     expected = [t.get("trend_name") for t in priority]
     if actual != expected:
@@ -181,15 +221,26 @@ def validate(registry, handoff, health=None, *, require_health=False):
             errors.append(f"{name}:nonsequential_rank")
         if source is None:
             continue
-        try:
-            if health is not None and signal.get("theme_health") != expected_health[name]:
+        if archived:
+            item = signal.get("theme_health")
+            if signal.get("theme_market_state") != source.get("market_state") or "industry_health" in signal:
+                errors.append(f"{name}:theme_market_state_mismatch")
+            if item is not None and item.get("episode_id") != source["episode_id"]:
+                errors.append(f"{name}:invalid_health_handoff")
+            if health is not None and item != _published_v1(source, health):
                 errors.append(f"{name}:health_handoff_mismatch")
-            if "theme_health" in signal:
-                trend_health.validate_observation(source, signal["theme_health"])
-        except (KeyError, TypeError, AttributeError, ValueError):
-            errors.append(f"{name}:invalid_health_handoff")
-        if signal.get("theme_market_state") != source.get("market_state"):
-            errors.append(f"{name}:theme_market_state_mismatch")
+        else:
+            items = signal["industry_health"]
+            if ("theme_health" in signal or "theme_market_state" in signal
+                    or set(items) != set(signal["industry_codes"])):
+                errors.append(f"{name}:invalid_health_scope")
+            for industry in trend_priority.eligible_industries(source):
+                code = industry["industry_code"]
+                item = items[code]
+                trend_health.validate_observation(industry, item)
+                if (seen_health.setdefault(code, item) != item or
+                        (health is not None and expected_health.get(code) != item)):
+                    errors.append(f"{code}:health_handoff_mismatch")
         if signal.get("market_state") != "趋势确认":
             errors.append(f"{name}:route_market_state_not_confirmed")
         if signal.get("trend_state") != source.get("trend_state"):

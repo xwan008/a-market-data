@@ -112,6 +112,31 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(events[0]["first_downgrade_date"], next_day)
             self.assertEqual(events[0]["ending"], "lost_confirmation")
 
+    def test_industry_archives_deduplicate_routes_and_track_the_same_code(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(signals, "ROOT", Path(d)):
+            base = Path(d)
+            dates = ["2026-12-24", "2026-12-25"]
+            code = "S480201"
+            for day, state in zip(dates, ("趋势确认", "观察")):
+                folder = base / "archive" / day
+                row = dict(industry_code=code, industry_name="国有大型银行Ⅲ", market_state=state,
+                           industry_lifecycle={"episodes": [{"trigger_trade_date": dates[0]}]})
+                book = dict(schema_version=3, trade_date=day,
+                            trends=[dict(trend_name=n, industry_assessments=[row]) for n in ("A", "B")])
+                save(folder / "manifest.json", {"trade_date": day})
+                save(folder / "trend_registry.json", book)
+                routes = [dict(trend_name=n, industry_codes=[code]) for n in ("A", "B")]
+                save(folder / "trend_handoff.json", dict(trade_date=day, schema_version=2,
+                                                        signals=routes if day == dates[0] else []))
+                universe = signals.frozen_universe(book, day)
+                self.assertEqual(list(universe), [code])
+                save(folder / "universe.json", universe)
+                save(base / "prices" / (day + ".json"), dict(trade_date=day, expected_market_calendar=dates,
+                                                           market_daily_return_pct=0, stocks={}))
+            result = compile_results(base)
+            self.assertEqual(result["one_day_confirmations"], 1)
+            self.assertEqual(result["one_day_recommendations"], 1)
+
     def test_missing_archive_day_right_censors_episode(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)

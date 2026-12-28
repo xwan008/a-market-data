@@ -35,7 +35,16 @@ def load(path: Path) -> dict:
 def frozen_universe(registry: dict, trade_date: str) -> dict:
     """Freeze *as-of* constituent identities, not constituents seen in the future."""
     result = {}
-    for trend in registry.get("trends", []):
+    records = registry.get("trends", [])
+    if registry.get("schema_version") == 3:
+        # One as-of basket per SW3, even if multiple directions reference it.
+        industries = {r["industry_code"]: r for t in records for r in t["industry_assessments"]}
+        records = [dict(trend_name=code, industry_codes=[code], market_state=row["market_state"],
+                        industry_name=row["industry_name"],
+                        first_seen_trade_date=row["industry_lifecycle"]["episodes"][0]["trigger_trade_date"],
+                        last_verified_trade_date=trade_date)
+                   for code, row in industries.items()]
+    for trend in records:
         codes, missing = set(), []
         industry_codes = trend.get("industry_codes") or []
         for industry in industry_codes:
@@ -53,6 +62,7 @@ def frozen_universe(registry: dict, trade_date: str) -> dict:
             codes.update(str(c).zfill(6) for c in entries if str(c).zfill(6).isdigit())
         result[trend["trend_name"]] = {
             "market_state": trend.get("market_state"),
+            "industry_name": trend.get("industry_name"),
             "trend_state": trend.get("trend_state"),
             "lifecycle_status": trend.get("lifecycle_status"),
             "first_seen_trade_date": trend.get("first_seen_trade_date"),

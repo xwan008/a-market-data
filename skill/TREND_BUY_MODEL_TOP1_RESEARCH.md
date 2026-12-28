@@ -118,7 +118,7 @@
 **跨行业比较交接**。锁定的非空 TOP1 不足两只时省略 `priority_assessment`。至少两只时在同一研究文件中与 `top1_selection` 平级提交该对象，仅含相同的 `trade_date`、`source_blob` 和 `items`。每只锁定股恰好一项，仅含以下字段，业务取舍统一按主协议第3.2节执行。
 
 - `code` 为股票代码，`tier` 为从1开始的连续正整数，同档并列。`watch_only` 为布尔值，仅观察的档次排在其他可比档次之后。无法比较时填 `tier=null`、`watch_only=true` 并说明缺口。
-- `protection_status` 原样填写该三级行业在 `industry_health` 中的保护状态，包含“待评估”。缺少视图时按主协议第3.2节从同轮 handoff 读取。程序核对标签并从交接补齐 `theme_health`，禁止模型手填或改写该对象。
+- `protection_status` 原样填写该三级行业在 `industry_health` 中的保护状态，包含“待评估”。缺少视图时按主协议第3.2节从同轮 handoff 读取。程序核对标签并从交接补齐 `industry_health`，禁止模型手填或改写该对象。
 - 六个非空文本字段 `sector`、`structure`、`funds`、`reason`、`risk`、`condition` 按主协议第3.2节填写。文本不预写最终名次。
 
 ### 研究记录与审计

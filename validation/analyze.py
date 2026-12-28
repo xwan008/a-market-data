@@ -237,8 +237,11 @@ def compile_results(base=BASE) -> dict:
     for day, folder in days:
         today = registry_by_day[day]
         handoff_file = folder / "trend_handoff.json"
-        included = (load(handoff_file).get("signals", []) if handoff_file.exists() else [])
-        recommended = {r.get("trend_name") for r in included if r.get("trend_name")}
+        handoff = load(handoff_file) if handoff_file.exists() else {}
+        included = handoff.get("signals", [])
+        recommended = ({code for r in included for code in r["industry_codes"]}
+                       if handoff.get("schema_version") == 2 else
+                       {r["trend_name"] for r in included if r.get("trend_name")})
         for name in sorted(set(active_recommendations) | recommended):
             prior = active_recommendations.get(name)
             record = today.get(name)

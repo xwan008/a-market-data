@@ -72,20 +72,20 @@ class PublicationPairTests(unittest.TestCase):
         proposed = build_handoff(r, health)
         self.assertEqual(validate(r, proposed, health), [])
         for signal in proposed["signals"]:
-            self.assertEqual(signal.pop("theme_health")["protection_status"], "待评估")
-        self.assertEqual(proposed, {**h, "source": {"task": h["source"]["task"]}})
+            self.assertNotIn("theme_health", signal)
+            self.assertNotIn("theme_market_state", signal)
+            self.assertEqual(set(signal["industry_health"]), set(signal["industry_codes"]))
+        self.assertEqual(proposed, h)
         self.assertEqual(r, original)
 
-    def test_generated_handoff_matches_priority_ranks_and_parent_observation(self):
+    def test_generated_handoff_matches_priority_ranks(self):
         r, _ = published()
-        r["trends"][0]["market_state"] = "观察"
         r["trends"][0], r["trends"][1] = r["trends"][1], r["trends"][0]
         for rank, theme in enumerate(r["trends"][:2], 1):
             theme["priority_rank"] = rank
         h = build_handoff(r, pending_health(r))
         self.assertEqual([s["trend_name"] for s in h["signals"]],
                          [t["trend_name"] for t in r["trends"][:2]])
-        self.assertEqual(h["signals"][1]["theme_market_state"], "观察")
         self.assertEqual(validate(r, h), [])
 
     def test_generated_handoff_empty_and_invalid_selection(self):
@@ -123,10 +123,11 @@ class PublicationPairTests(unittest.TestCase):
         h["trade_date"] = "2026-12-07"
         self.assertIn("trade_date_mismatch", validate(r, h))
 
-    def test_parent_observation_can_route_confirmed_child(self):
+    def test_legacy_parent_state_is_forbidden(self):
         r, h = published()
-        r["trends"][0]["market_state"] = h["signals"][0]["theme_market_state"] = "观察"
-        self.assertEqual(validate(r, h), [])
+        r["trends"][0]["market_state"] = "观察"
+        self.assertIn("invalid_industry_group", validate(r, h))
+        r, h = published()
         h["signals"][0]["market_state"] = "观察"
         self.assertTrue(validate(r, h))
 
@@ -172,104 +173,60 @@ class HealthPublicationTests(unittest.TestCase):
         self.handoff = build_handoff(self.registry, self.health)
 
     def test_buy_requires_explicit_health_even_when_all_observations_are_pending(self):
-        self.assertFalse(validate(self.registry, self.handoff, require_health=True))
-        for signal in self.handoff["signals"]:
-            del signal["theme_health"]
-        self.assertFalse(validate(self.registry, self.handoff))
-        self.assertIn("incomplete_health_handoff", validate(self.registry, self.handoff, require_health=True))
-        self.assertTrue(validate(self.registry, self.handoff, self.health))
+        for s in self.handoff["signals"]:
+            del s["industry_health"]
+        self.assertIn("incomplete_health_handoff", validate(self.registry, self.handoff))
 
     def test_mismatch_rejected_but_pending_is_valid(self):
-        self.assertFalse(validate(self.registry, self.handoff, self.health))
-        for key, value in (("episode_id", "other"), ("protection_status", "持有"),
-                           ("protection_change_vs_previous_observation", "IMPROVED"),
-                           ("confirmed_core_industry_codes", ["S999999"]), ("health", "衰减")):
-            with self.subTest(field=key):
-                bad = copy.deepcopy(self.handoff)
-                bad["signals"][0]["theme_health"][key] = value
-                self.assertTrue(validate(self.registry, bad, self.health))
-        bad = copy.deepcopy(self.handoff)
-        del bad["signals"][0]["theme_health"]
-        self.assertTrue(validate(self.registry, bad, self.health))
-        bad = copy.deepcopy(self.health)
-        bad["trade_date"] = "2000-01-01"
-        self.assertTrue(validate(self.registry, self.handoff, bad))
+        self.assertEqual(validate(self.registry, self.handoff, self.health), [])
+        for k, value in (("episode_id", "wrong"), ("protection_status", "持有"),
+                         ("industry_code", "S000000"), ("health", "放缓"), ("reason", "")):
+            h = copy.deepcopy(self.handoff)
+            next(iter(h["signals"][0]["industry_health"].values()))[k] = value
+            self.assertTrue(validate(self.registry, h, self.health))
+            self.assertTrue(validate(self.registry, h))
+        self.health["scope"] = "THEME"
+        self.assertTrue(validate(self.registry, self.handoff, self.health))
+
+    def test_shared_industry_has_one_path_and_one_observation(self):
+        from scripts.research_model_top1 import industry_health
+        t = copy.deepcopy(self.registry["trends"][0])
+        t.update(trend_name="另一产业逻辑", episode_id="另一产业逻辑#2026-12-08")
+        t["industry_assessments"][0]["benefit_level"] = "DIRECT"
+        self.registry["trends"].append(t)
+        health = pending_health(self.registry)
+        self.assertEqual(self.health, health)
+        h = build_handoff(self.registry, health)
+        self.assertEqual(validate(self.registry, h, health), [])
+        self.assertEqual(len(industry_health(h)), 2)
+        code = t["industry_codes"][0]
+        h["signals"][-1]["industry_health"][code]["reason"] = "不同保护判断"
+        self.assertTrue(validate(self.registry, h))
         with self.assertRaises(ValueError):
-            build_handoff(self.registry, bad)
+            industry_health(h)
+        t["industry_assessments"][0]["market_state"] = "观察"
+        self.assertIn("cross_theme_industry_lifecycle_mismatch", validate(self.registry, h))
 
-    def test_partial_coverage_preserves_route_and_buy_comparison(self):
-        from scripts import research_model_top1 as model
-        from trend_buy_priority_fixture import add_priority
-        for item in self.health["latest"]:
-            if item["status"] == "INSUFFICIENT_HISTORY":
-                item.update(status="INCOMPLETE_CORE_COVERAGE", health="未评估",
-                            reason="核心行业在四日窗口内缺少有效数据。")
-        handoff = build_handoff(self.registry, self.health)
-        self.assertFalse(validate(self.registry, handoff, self.health))
-        by_industry = model.industry_health(handoff)
-        self.assertTrue(any(r["status"] == "INCOMPLETE_CORE_COVERAGE" for r in by_industry.values()))
-        self.assertTrue(all(r["protection_status"] == "待评估" for r in by_industry.values()))
-        picks = [{"top1_code": str(600001+n), "industry_code": code, "status": "COMPLETE", "candidate_codes": []}
-                 for n, code in enumerate(list(by_industry)[:2])]
-        day = handoff["trade_date"]
-        evidence = {"as_of_date": day, "top1_selection": {
-            "trade_date": day, "source_blob": "test", "items": picks}}
-        add_priority(evidence)
-        for row in evidence["priority_assessment"]["items"]:
-            row["protection_status"] = "待评估"
-        bad = copy.deepcopy(evidence)
-        bad["priority_assessment"]["items"][0]["protection_status"] = "持有"
-        with self.assertRaisesRegex(ValueError, "PRIORITY_HEALTH_MISMATCH"):
-            model.normalize_evidence(b"", bad, handoff=handoff)
-        actual = model.normalize_evidence(b"", evidence, handoff=handoff)
-        result = model.project_priority(actual, [{"code": p["top1_code"]} for p in picks])
-        self.assertEqual(result["status"], "RANKED")
-        self.assertEqual([x["rank"] for x in result["items"]], [1, 2])
-        self.assertTrue(all(x["theme_health"]["protection_status"] == "待评估"
-                            and not x["watch_only"] for x in result["items"]))
-
-    def test_uncovered_industry_cannot_inherit_assessed_state(self):
-        from scripts.research_model_top1 import industry_health
-        data = {"signals": [{"industry_codes": ["A", "B"], "theme_health": {
-            "confirmed_core_industry_codes": ["A"], "status": "ASSESSED", "health": "衰减",
-            "protection_status": "防御", "protection_change_vs_previous_observation": "WORSENED"}}]}
-        rows = industry_health(data)
-        self.assertEqual(rows["A"]["protection_status"], "防御")
-        self.assertEqual(rows["B"]["protection_status"], "待评估")
-        self.assertEqual(rows["B"]["protection_change_vs_previous_observation"], "NOT_COMPARABLE")
-
-    def test_live_route_rejects_absent_health_before_company_data(self):
-        from scripts.validate_theme_handoff_routes import check_theme_routes
-        for signal in self.handoff["signals"]:
-            del signal["theme_health"]
-        with self.assertRaisesRegex(ValueError, "incomplete_health_handoff"):
-            check_theme_routes(self.handoff, {}, self.registry)
-
-    def test_overlapping_themes_keep_sources_and_one_protection_observation(self):
-        from itertools import permutations
-        from scripts.validate_theme_handoff_routes import routes_by_industry
-        from scripts.research_model_top1 import industry_health
-        def signal(name, protection, change, core=True):
-            return {"trend_name": name, "industry_codes": ["S123456"], "theme_health": {
-                "confirmed_core_industry_codes": ["S123456"] if core else ["S234567"],
-                "episode_id": name + "#2026-12-08", "reason": name + " evidence",
-                "status": "ASSESSED" if protection != "待评估" else "INCOMPLETE_CORE_COVERAGE",
-                "protection_status": protection, "protection_change_vs_previous_observation": change}}
-        shared = [signal("C", "待评估", "NOT_COMPARABLE"), signal("A", "持有", "IMPROVED"),
-                  signal("B", "防御", "WORSENED"), signal("D", "退出", "WORSENED", False)]
-        expected = industry_health({"signals": shared})
-        for order in permutations(shared):
-            self.assertEqual(industry_health({"signals": order}), expected)
-            self.assertEqual(routes_by_industry(order)["S123456"][0]["trend_name"], "A")
-        item = expected["S123456"]
-        self.assertEqual([s["trend_name"] for s in item["sources"]], ["A","B","C","D"])
-        self.assertEqual(item["sources"][-1]["status"], "OUTSIDE_CONFIRMED_CORE")
-        self.assertEqual((item["primary_trend_name"], item["trend_name"], item["protection_status"],
-                          item["protection_change_vs_previous_observation"], item["reason"]),
-                         ("A", "B", "防御", "WORSENED", "B evidence"))
-        shared[2]["theme_health"]["protection_status"] = "持有"
-        self.assertEqual(industry_health({"signals": shared[::-1]})["S123456"]["trend_name"], "A")
-        self.assertEqual(industry_health({"signals": shared[::3]})["S123456"]["protection_status"], "待评估")
+    def test_priority_reads_exact_industry_and_honors_exit(self):
+        from scripts.research_model_top1 import bind_priority_health
+        a, b = self.registry["trends"][:2]
+        for k in ("industry_assessments", "industry_codes", "industry_names"):
+            a[k].extend(b[k])
+        self.registry["trends"].remove(b)
+        self.health["latest"][1].update(status="ASSESSED", health="高风险",
+            protection_status="退出", protection_reason="行业多日结构失效")
+        h = build_handoff(self.registry, self.health)
+        self.assertEqual(validate(self.registry, h, self.health), [])
+        ev = dict(as_of_date=h["trade_date"], top1_selection={"items": [
+            dict(top1_code=str(i), industry_code=c) for i, c in enumerate(a["industry_codes"])]},
+            priority_assessment={"items": [dict(code="0", protection_status="待评估"),
+                                            dict(code="1", protection_status="退出")]})
+        with self.assertRaisesRegex(ValueError, "PRIORITY_EXIT_OBSERVE_ONLY"):
+            bind_priority_health(copy.deepcopy(ev), h)
+        items = ev["priority_assessment"]["items"]
+        items[1]["watch_only"] = True
+        bind_priority_health(ev, h)
+        self.assertEqual([x["industry_health"]["protection_status"] for x in items], ["待评估", "退出"])
 
     def test_invalid_or_misaligned_history_cannot_be_reset(self):
         from scripts import trend_health
@@ -277,7 +234,7 @@ class HealthPublicationTests(unittest.TestCase):
         import json, tempfile
         with tempfile.TemporaryDirectory() as d:
             prior = Path(d) / "prior.json"
-            baseline = trend_health.observation_file({"trade_date": "2026-12-07"}, {}, [], [])
+            baseline = trend_health.observation_file({"trade_date": "2026-12-07", "trends": []}, {}, [], [])
             for bad in ({}, dict(baseline, daily_observations=[]), dict(baseline, latest=[{}]),
                         dict(baseline, sector_history=None), dict(baseline, trade_date="2026-12-08")):
                 prior.write_text(json.dumps(bad))
@@ -294,14 +251,14 @@ class HealthPublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             previous = Path(d) / "seed.json"
             history = [{"trade_date": "2026-12-07", "industries": {}}]
-            baseline = trend_health.observation_file({"trade_date": "2026-12-07"}, {}, history, [])
+            baseline = trend_health.observation_file({"trade_date": "2026-12-07", "trends": []}, {}, history, [])
             previous.write_text(json.dumps(baseline))
             output = trend_health.prepare(self.registry, Path(d) / "missing.json", previous)
             self.assertEqual(output["sector_history"], history)
             proposed = build_handoff(self.registry, output)
             self.assertFalse(validate(self.registry, proposed, output))
-            self.assertTrue(all(s["theme_health"]["protection_status"] == "待评估"
-                                for s in proposed["signals"]))
+            self.assertTrue(all(i["protection_status"] == "待评估"
+                                for s in proposed["signals"] for i in s["industry_health"].values()))
 
 
 if __name__ == "__main__":

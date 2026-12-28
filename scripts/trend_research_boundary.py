@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Separate active research input from the immutable publication baseline.
 
-Terminal rows are excluded; active independent reviews and commodity anchors are retained.
+Each direction is a research grouping of live SW3 episodes.
 This module does not make market judgments or fabricate review evidence.
 """
 import argparse
@@ -25,11 +25,14 @@ CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
 
 
-def frozen_d3_verdict(theme):
-    """Reference the closed theme verdict when only its industry tracking ends later."""
-    if theme.get("d123_stage") == "D3" and theme.get("d123_decision") == "NOT_CONFIRMED":
-        return {key: theme.get(key) for key in (
-            "d123_stage", "d123_trigger_trade_date", "d123_decision", "d123_decision_trade_date")}
+# Old publications are immutable. Only the next full close writes the new schema.
+THEME_MARKET_FIELDS = {
+    "market_state", "state_history", "state_history_append", "initial_discovery_basis",
+    "d123_stage", "d123_trigger_trade_date", "d123_trigger_evidence", "d123_decision",
+    "d123_decision_trade_date", "surge_followup", "d123_backfill_audit", "backfill_audit",
+}
+DECISION_FIELDS = {"decision_state", "specific_blocker", "first_sufficient_evidence_trade_date",
+                   "core_industry_codes", "discovery_basis"}
 
 
 def canonical_registry(registry):
@@ -85,12 +88,7 @@ def active_baseline(registry):
                 "decision_trade_date": verdict_date,
             }
             receipt["industries"].append(record)
-        # A pending theme or an independent commodity anchor is itself a live
-        # research object; an unmapped first observation is not an expired row.
-        theme_pending = (theme.get("d123_decision") == "PENDING"
-                         and theme.get("d123_stage") in {"D1", "D2"})
-        if (rows and not active and not theme_pending
-                and (theme.get("trend_basis", "A_SHARE") == "A_SHARE" or frozen_d3_verdict(theme))):
+        if not active:
             receipt["themes"].append(theme["episode_id"])
             continue
         current = copy.deepcopy(theme)
@@ -120,15 +118,12 @@ def _reason_fields(theme, old=None):
     for key in ("change_reason", "priority_exclusion_reason"):
         yield theme, key, old
     audit = theme.get("confirmation_audit") or {}
-    for key in ("decision_reason", "strongest_counter", "specific_blocker"):
+    for key in ("decision_reason", "strongest_counter"):
         yield audit, key, old.get("confirmation_audit") or {}
     prior_rows = {row["industry_code"]: row for row in old.get("industry_assessments") or []}
     for row in theme.get("industry_assessments") or []:
         for key in ("market_reason", "benefit_reason"):
             yield row, key, prior_rows.get(row["industry_code"], {})
-    history_start = len(old.get("state_history") or [])
-    for event in (theme.get("state_history") or [])[history_start:]:
-        yield event, "reason", {}
 
 
 def check_research_reasons(previous, proposed):
@@ -166,11 +161,13 @@ def _theme_context(theme, retired_codes):
                 e for e in context[field] if not isinstance(e, dict)
                 or e.get("industry_code") not in retired_codes
             ]
-    audit = context.get("confirmation_audit")
-    if isinstance(audit, dict) and isinstance(audit.get("core_industry_codes"), list):
-        audit["core_industry_codes"] = [
-            c for c in audit["core_industry_codes"] if c not in retired_codes
-        ]
+    for field in THEME_MARKET_FIELDS:
+        context.pop(field, None)
+    audit = context.get("confirmation_audit") or {}
+    for field in DECISION_FIELDS:
+        audit.pop(field, None)
+    if isinstance(audit.get("commodity_price_review"), dict):
+        audit["commodity_price_review"].pop("market_blockers", None)
     return context
 
 
@@ -239,22 +236,11 @@ def research_view(registry):
             "active_industries": active_industries}
 
 
-def _append_surge(prior, current, day):
-    if not isinstance(current, dict) or "sessions" in current:
-        raise ValueError("pending surge must use sessions_append")
-    tail = current.pop("sessions_append", None)
-    if (not isinstance(tail, list) or len(tail) != 1
-            or not isinstance(tail[0], dict) or tail[0].get("trade_date") != day):
-        raise ValueError("pending surge requires one current-day session")
-    current["sessions"] = copy.deepcopy(prior["sessions"]) + tail
-    current["trigger_trade_date"] = prior["trigger_trade_date"]
-
-
 def assemble(previous, draft, source_sha):
     """Assemble a cross-day proposal without asking the model to copy old records."""
-    baseline, receipt = active_baseline(previous)
-    old = {t["episode_id"]: t for t in baseline["trends"]}
+    _, receipt = active_baseline(previous)
     proposed = copy.deepcopy(draft)
+    proposed["schema_version"] = 3
     day = proposed["trade_date"]
     if day <= previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
@@ -273,43 +259,7 @@ def assemble(previous, draft, source_sha):
         gate[key] = value
     gate[ARCHIVE_FIELD] = receipt
     proposed.pop("invalidated_history", None)
-    for theme in proposed["trends"]:
-        prior = old.get(theme["episode_id"])
-        if prior is None:
-            if "state_history_append" in theme:
-                raise ValueError("new theme requires its own state_history")
-            continue
-        if "state_history" in theme:
-            raise ValueError("continued theme must use state_history_append")
-        tail = theme.pop("state_history_append", [])
-        if not isinstance(tail, list) or any(
-                not isinstance(e, dict) or e.get("trade_date") != day for e in tail):
-            raise ValueError("state_history_append must contain current-day events")
-        theme["state_history"] = copy.deepcopy(prior["state_history"]) + tail
-        if prior.get("d123_stage") is not None:
-            for key in ("initial_discovery_basis", "d123_trigger_evidence"):
-                if key in theme and theme[key] != prior.get(key):
-                    raise ValueError("immutable theme field changed: " + key)
-                if key in prior:
-                    theme[key] = copy.deepcopy(prior[key])
-        prior_surge = prior.get("surge_followup")
-        if prior_surge is not None:
-            if prior_surge.get("decision") in {"CONFIRMED", "NOT_CONFIRMED"}:
-                if theme.get("surge_followup") not in (None, prior_surge):
-                    raise ValueError("final surge decision cannot be rewritten")
-                theme["surge_followup"] = copy.deepcopy(prior_surge)
-            else:
-                _append_surge(prior_surge, theme.get("surge_followup"), day)
-    for review in gate.get("exits", []):
-        prior = old.get(review.get("episode_id")) or {}
-        verdict = frozen_d3_verdict(prior)
-        if verdict and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
-            review.setdefault("d123_final_audit", verdict)
-        surge = prior.get("surge_followup") or {}
-        final = review.get("d123_final_audit")
-        if (review.get("exit_reason_code") == "D3_NOT_CONFIRMED"
-                and surge.get("decision") == "PENDING" and isinstance(final, dict)):
-            _append_surge(surge, final.get("surge_followup"), day)
+    # Industry histories are already supplied per SW3. No theme state to append.
     return canonical_registry(proposed)
 
 
@@ -359,7 +309,7 @@ def main():
             raise ValueError("REGISTRY_BASELINE_UNAVAILABLE: " + "; ".join(errors))
         draft = load(args.draft)
         # Same-day corrections use the existing full-ledger revision contract;
-        # cross-day drafts retain the existing incremental assembly contract.
+        # cross-day drafts are bound to the effective baseline and its archive receipt.
         proposed = (canonical_registry(draft) if draft.get("trade_date") == previous["trade_date"]
                     else assemble(previous, draft, sha))
         sector = load(args.sector_audit or Path(trend_health.AUDIT_PATH))
