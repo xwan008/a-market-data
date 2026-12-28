@@ -32,6 +32,12 @@ def frozen_d3_verdict(theme):
             "d123_stage", "d123_trigger_trade_date", "d123_decision", "d123_decision_trade_date")}
 
 
+def terminal_industries(theme, day):
+    """Industry verdicts already recorded in the pool before a same-day theme exit."""
+    return [row for row in theme.get("industry_assessments") or []
+            if industry_review_phase(row) == ("D3", "NOT_CONFIRMED", day)]
+
+
 def canonical_registry(registry):
     """Copy the ledger, omitting only empty audit slots."""
     result = copy.deepcopy(registry)
@@ -256,12 +262,25 @@ def _append_surge(prior, current, day):
 
 
 def assemble(previous, draft, source_sha):
-    """Assemble a cross-day proposal without asking the model to copy old records."""
+    """Carry forward immutable records for a new close or a same-day revision."""
+    if draft.get("trade_date") == previous["trade_date"]:
+        proposed = canonical_registry(draft)
+        revisions = proposed["scan_audit"].get("same_day_revisions") or []
+        exits = revisions[-1].get("exits") if revisions else None
+        if exits:
+            # Earlier revisions are immutable. Carry only newly displaced verdicts.
+            prior = {t["episode_id"]: t for t in canonical_registry(previous)["trends"]}
+            for review in exits:
+                closed = terminal_industries(prior.get(review.get("episode_id"), {}), previous["trade_date"])
+                if closed:
+                    review.setdefault("industry_assessments", closed)
+        return proposed
+
     baseline, receipt = active_baseline(previous)
     old = {t["episode_id"]: t for t in baseline["trends"]}
     proposed = copy.deepcopy(draft)
     day = proposed["trade_date"]
-    if day <= previous["trade_date"]:
+    if day < previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
     scan = proposed["scan_audit"]
     if ((previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1"
@@ -363,10 +382,7 @@ def main():
         if errors:
             raise ValueError("REGISTRY_BASELINE_UNAVAILABLE: " + "; ".join(errors))
         draft = load(args.draft)
-        # Same-day corrections use the existing full-ledger revision contract;
-        # cross-day drafts retain the existing incremental assembly contract.
-        proposed = (canonical_registry(draft) if draft.get("trade_date") == previous["trade_date"]
-                    else assemble(previous, draft, sha))
+        proposed = assemble(previous, draft, sha)
         sector = load(args.sector_audit or Path(trend_health.AUDIT_PATH))
         errors = validate_migrations(previous, proposed, sha,
                     snapshot=load(args.snapshot) if args.snapshot else None,

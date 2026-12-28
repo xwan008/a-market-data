@@ -176,7 +176,11 @@ def _deadline_rows(review, trade_date, *, whole_theme):
         else:
             continue
         yield name + "－" + fact["industry_name"], label, fact["finding"]
-    if whole_theme and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
+    if not whole_theme:
+        return
+    for row in review.get("industry_assessments", []):
+        yield name + "－" + row["industry_name"], _phase_label(row), row["market_reason"]
+    if review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
         day = review["d123_final_audit"]["d123_decision_trade_date"]
         phase = f"D3未确认（{day}）"
         if day != trade_date:

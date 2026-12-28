@@ -39,16 +39,6 @@ def fixture():
        "exits":[]}}
     return before,after
 
-def exit_theme(after,facts=None):
-    after["trends"]=[]
-    audit=after["scan_audit"]["state_migration_gate"]
-    audit["reviews"]=[]
-    audit["exits"]=[{"episode_id":"A#"+OLD,"decision":"EXIT",
-        "previous_market_state":"候选趋势","proposed_market_state":"高潮/衰退",
-        "previous_trend_state":"T1","reason":"行情结构走弱和广度收缩经独立证据核实，进入衰退并退出有效跟踪",
-        "evidence":facts if facts is not None else [
-            fact("MARKET_STRUCTURE",impact="STRUCTURAL"),fact("MARKET_BREADTH")]}]
-
 def add_future_audit(after):
     """Prospective research metadata; old published days stay immutable."""
     day = after["trade_date"]
@@ -367,6 +357,19 @@ class TrendRegistryTests(unittest.TestCase):
                  for k in ("MARKET_STRUCTURE", "RELATIVE_STRENGTH")]
         self.assertEqual(engine._industry_review_errors(parent, facts, DAY), [])
 
+    def test_pending_theme_cannot_claim_confirmation_even_with_a_confirmed_industry(self):
+        child = dict(industry_code="S630601", market_state="趋势确认", benefit_level="CORE",
+                     industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
+        for stage in ("D1", "D2"):
+            parent = dict(theme(status="观察"), d123_stage=stage, d123_decision="PENDING",
+                          industry_assessments=[child])
+            self.assertEqual(engine._container_errors(parent), [])
+            self.assertTrue(lifecycle.industry_route_confirmed(child))
+            parent["market_state"] = "趋势确认"
+            self.assertTrue(engine._container_errors(parent))
+            parent["d123_decision"] = "CONFIRMED"
+            self.assertEqual(engine._container_errors(parent), [])
+
     def test_retained_theme_tracks_downgrade_without_a_route_and_closes_once(self):
         child = dict(industry_code="S630601", market_state="候选趋势", benefit_level="CORE",
                      industry_lifecycle={"episodes": [{"d123_decision": "CONFIRMED"}]})
@@ -562,6 +565,15 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         for change in (dict(industry_code="S630602"), dict(trade_date=OLD), dict(direction="COUNTER")):
             self.assertTrue(self.review([self.row], proof[:2] + [dict(proof[2], **change)]))
 
+    def test_downgrade_requires_material_counter_on_own_market_structure(self):
+        for state in ("候选趋势", "观察"):
+            lower = dict(self.row, market_state=state)
+            for change in (dict(dimension="RELATIVE_STRENGTH"), dict(dimension="MARKET_BREADTH"),
+                           dict(impact="NORMAL"), dict(trade_date=OLD), dict(industry_code="S630602")):
+                facts = [self.support, dict(self.counter[0], **change)]
+                self.assertIn("core_downgrade_without_own_counter", str(self.review([lower], facts)))
+            self.assertEqual(self.review([lower], [self.counter[0]]), [])
+
     def test_timeout_is_scoped_to_a_removed_industry_and_its_third_close(self):
         row = self.row
         row.update(industry_name="风电整机", market_state="候选趋势")
@@ -734,6 +746,30 @@ class SameDayExitTests(unittest.TestCase):
         self.assertEqual(engine.validate(self.old, self.new, SHA), [])
         self.exit["evidence"].clear()
         self.assertTrue(engine.validate(self.old, self.new, SHA))
+
+    def test_pending_market_exit_needs_own_counters_without_advancing_stage(self):
+        self.exit.pop("d123_final_audit")
+        self.exit["exit_reason_code"] = "MARKET_INVALIDATED"
+        self.parent.update(trend_basis="A_SHARE", d123_decision="PENDING", d123_decision_trade_date=None)
+        child = self.parent["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]
+        for stage in ("D1", "D2"):
+            self.parent["d123_stage"] = stage
+            child.update(d123_stage=stage, d123_decision="PENDING")
+            self.assertEqual(engine.validate(self.old, self.new, SHA), [])
+            self.exit["evidence"][1]["industry_code"] = "S630602"
+            self.assertIn("industry_exit_without_own_counter", str(engine.validate(self.old, self.new, SHA)))
+            self.exit["evidence"][1]["industry_code"] = "S630601"
+        self.parent["trend_basis"] = "COMMODITY"
+        self.assertIn("exit_without_independent_market_counter", str(engine.validate(self.old, self.new, SHA)))
+
+    def test_exit_target_is_always_inactive(self):
+        self.parent.update(trend_basis="A_SHARE", d123_decision="CONFIRMED")
+        self.exit.pop("d123_final_audit")
+        self.exit["exit_reason_code"] = "MARKET_INVALIDATED"
+        self.assertEqual(engine.validate(self.old, self.new, SHA), [])
+        for target in ("新异动", "高潮/衰退", "观察", None):
+            self.exit["proposed_market_state"] = target
+            self.assertIn("exit_target", str(engine.validate(self.old, self.new, SHA)))
 
     def test_no_extra_d3_or_commodity_invalidation_from_equities(self):
         self.parent.update(d123_stage="D2", d123_decision="PENDING")
