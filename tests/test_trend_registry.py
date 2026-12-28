@@ -98,6 +98,23 @@ class TrendRegistryTests(unittest.TestCase):
         ep.update(d123_decision="PENDING", d123_decision_trade_date=None)
         self.assertTrue(engine.validate(before, after, SHA))
 
+    def test_gold_downgrade_uses_industry_evidence_without_reopening_first_confirmation(self):
+        before, after = [published("2026-12-" + day)[0] for day in ("22", "23")]
+        for book in (before, after):
+            book["trends"] = [t for t in book["trends"] if t["trend_basis"] == "COMMODITY"]
+        group, = after["trends"]
+        gate = after["scan_audit"]["state_migration_gate"]
+        gate.update(previous_registry_blob_sha=SHA, exits=[],
+                    reviews=[r for r in gate["reviews"] if r["episode_id"] == group["episode_id"]])
+        proposed = assemble(before, after, SHA)
+        self.assertEqual(engine.validate(before, proposed, SHA), [])
+        gold, = group["industry_assessments"]
+        self.assertEqual(gold["market_state"], "观察")
+        self.assertEqual(lifecycle.industry_repair_dates(gold), ["2026-12-23"])
+        self.assertFalse(lifecycle.industry_route_confirmed(gold))
+        proposed["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"] = []
+        self.assertIn("S240401:core_downgrade_without_own_counter", engine.validate(before, proposed, SHA))
+
     def test_commodity_has_the_same_market_path_and_no_price_override(self):
         before, after = bank_pair()
         group = after["trends"][0]
@@ -441,6 +458,12 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         with patch("builtins.open", mock_open(read_data=json.dumps(self.data))):
             self.data = None
             self.assertIn("confirmation_sector_audit_invalid", self.check())
+
+    def test_first_confirmation_requires_a_distinct_counter(self):
+        before = copy.deepcopy(self.theme)
+        self.audit["strongest_counter"] = self.audit["decision_reason"] + "！"
+        self.assertEqual(self.check(), ["A:independent_counter_required"])
+        self.assertEqual(self.check({"A": before}), ["A:independent_counter_required"])
 
     def test_confirmation_uses_own_evidence_even_when_review_mentions_another_industry(self):
         self.review["evidence"][-1] = dict(self.facts[-1], industry_code="S280601")

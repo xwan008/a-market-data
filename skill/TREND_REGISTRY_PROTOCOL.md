@@ -158,7 +158,7 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 - `driver_type`＝`INDUSTRIAL_GROWTH` / `CONTENT_COMMERCIALIZATION` / `COMMODITY` / `DEFENSIVE` / `OTHER`，仅用于同一榜内的驱动区别，不是新市场状态；`COMMODITY`必须与`trend_basis=COMMODITY`一致；
 - `catalyst_kind`＝`EVENT` / `SUSTAINED_DRIVER` / `COMMODITY_SUPPLY` / `UNVERIFIED`；`catalyst_fact`（经核对的事实、并指出尚属预期的部分）、`catalyst_source`（URL或有效research/data路径）、`catalyst_available_at`（包含真实时区偏移的ISO 8601时间，不得晚于当日北京时间18:30）；`UNVERIFIED`不能支撑候选或确认；
 - **商品跨时区审计**：`trend_basis=COMMODITY`时，`confirmation_audit.commodity_price_review`记录`reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成时段的`instrument/trade_date/price_basis/source/available_at`，缺失为null并说明）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及`completed_sessions`）、`independent_supply_driver`（`status/finding/source`）及传导缺口 `transmission_gap`。无基准价时解释 `reference_gap`。缺证如实记录，不另设商品裁决。
-- `strongest_counter` 说明最强反证或真实缺口，`decision_reason` 解释当日判断，两者独立。
+- `strongest_counter` 说明最强反证或真实缺口，`decision_reason` 解释当日判断。首次确认及当日改证按第3.4节独立核验。
 
 跨日草案的 `scan_audit.state_migration_gate` 按上轮有效分组逐一记录。仍有行业行（含当天期限终局）的写入 `reviews[]`，提前移除全部关联的写入 `exits[]`。新增分组无需上一轮记录。每项仅含 `episode_id`、`reason`（至少12字）及 `evidence[]`。程序绑定原账本日期、SHA 和自动归档清单。
 
