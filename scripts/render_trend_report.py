@@ -12,13 +12,13 @@ from pathlib import Path
 
 try:
     from scripts.industry_lifecycle import (
-        RECOVERY_LIMIT, RECOVERY_TIMEOUT, industry_recovery_days, industry_review_phase, industry_tracking_active,
+        REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
     from scripts.validate_trend_publication_pair import validate
     from scripts.trend_research_boundary import research_view
 except ModuleNotFoundError:
     from industry_lifecycle import (
-        RECOVERY_LIMIT, RECOVERY_TIMEOUT, industry_recovery_days, industry_review_phase, industry_tracking_active,
+        REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
     from validate_trend_publication_pair import validate
     from trend_research_boundary import research_view
@@ -68,10 +68,8 @@ def _change(row):
     if before is None:
         return "新增"
     change = "维持" if before == after else f"{before} → {after}"
-    days = industry_recovery_days(row)
-    if days >= RECOVERY_LIMIT:
-        return f"{change}（修复已到期）"
-    return f"{change}（修复 {days}/{RECOVERY_LIMIT}）" if days else change
+    days = len(industry_repair_dates(row))
+    return f"{change}（修复 {days}/{REPAIR_LIMIT}）" if days else change
 
 
 def render_protection(registry, health=None, health_verified=False, unavailable_reason=None):
@@ -164,26 +162,6 @@ def render(registry, handoff, *, health_verified=False):
     return _render_tables(registry, handoff, health_verified)
 
 
-def _deadline_rows(review, trade_date, *, whole_theme):
-    """Only an exit record can carry the final verdict of a departing theme."""
-    name = review["episode_id"].rsplit("#", 1)[0]
-    for fact in review.get("evidence") or []:
-        reason = fact.get("exit_reason_code")
-        if reason == RECOVERY_TIMEOUT:
-            label = "修复到期"
-        elif whole_theme and reason == "D3_NOT_CONFIRMED":
-            label = f"D3未确认（{fact['trade_date']}）"
-        else:
-            continue
-        yield name + "－" + fact["industry_name"], label, fact["finding"]
-    if whole_theme and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
-        day = review["d123_final_audit"]["d123_decision_trade_date"]
-        phase = f"D3未确认（{day}）"
-        if day != trade_date:
-            phase += "，本轮结束行业跟踪"
-        yield name + "（整主题）", phase, review["reason"]
-
-
 def _render_tables(registry, handoff, health_verified):
     active, expired = [], []
     for theme in registry["trends"]:
@@ -193,17 +171,26 @@ def _render_tables(registry, handoff, health_verified):
             phase = _phase_label(row)
             evidence = row.get("market_reason") or row.get("benefit_reason")
             if not industry_tracking_active(row):
-                if industry_review_phase(row)[2] == registry["trade_date"]:
-                    expired.append((display, phase, evidence))
+                if industry_expiry_date(row) == registry["trade_date"]:
+                    label = "修复到期" if industry_review_phase(row)[1] == "CONFIRMED" else phase
+                    expired.append((display, label, evidence))
                 continue
             active.append((display, row["market_state"], phase, evidence, _change(row)))
+    # Whole themes disappear from trends on the close they exit. A later
+    # container closure must retain the date of the original D3 verdict.
     scan = registry["scan_audit"]
-    gate = scan["state_migration_gate"]
-    for batch in [gate, *scan.get("same_day_revisions", [])]:
-        for review in batch.get("reviews" if batch is gate else "changes", []):
-            expired.extend(_deadline_rows(review, registry["trade_date"], whole_theme=False))
-        for review in batch.get("exits", []):
-            expired.extend(_deadline_rows(review, registry["trade_date"], whole_theme=True))
+    exits = list(scan["state_migration_gate"].get("exits") or [])
+    for revision in scan.get("same_day_revisions") or []:
+        exits.extend(revision.get("exits") or [])
+    for exit_row in exits:
+        if exit_row.get("exit_reason_code") != "D3_NOT_CONFIRMED":
+            continue
+        day = exit_row["d123_final_audit"]["d123_decision_trade_date"]
+        name = exit_row["episode_id"].rsplit("#", 1)[0]
+        phase = f"D3未确认（{day}）"
+        if day != registry["trade_date"]:
+            phase += "，本轮结束行业跟踪"
+        expired.append((name + "（整主题）", phase, exit_row["reason"]))
     order = {"趋势确认": 0, "候选趋势": 1, "观察": 2}
     active.sort(key=lambda row: order[row[1]])
     parts = [f"### 完整趋势池｜{registry['trade_date']}",

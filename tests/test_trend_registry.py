@@ -350,18 +350,12 @@ class TrendRegistryTests(unittest.TestCase):
                       engine._d123_stage_errors(row, None, day))
 
 
-    def test_first_theme_timeout_requires_each_industry_own_verdict(self):
-        episode = dict(d123_stage="D2", d123_decision="PENDING")
-        child = dict(industry_code="S630601", industry_name="风电整机", market_state="候选趋势",
-                     industry_lifecycle={"episodes": [episode]})
+    def test_first_theme_timeout_does_not_expire_confirmed_industry(self):
+        child = dict(industry_code="S630601", market_state="候选趋势",
+                     industry_lifecycle={"episodes": [{"d123_decision": "PENDING"}]})
         parent = dict(theme(), d123_stage="D2", d123_decision="PENDING", industry_assessments=[child])
-        expiry = dict(fact("MARKET_STRUCTURE", "SUPPORT"), industry_code="S630601",
-                      industry_name="风电整机", exit_reason_code="D3_NOT_CONFIRMED")
-        self.assertTrue(engine._industry_review_errors(parent, [], DAY))
-        self.assertEqual(engine._industry_review_errors(parent, [expiry], DAY), [])
-        self.assertTrue(engine._industry_review_errors(parent, [expiry], DAY, same_day=True))
-        episode["d123_decision"] = "CONFIRMED"
-        self.assertTrue(engine._industry_review_errors(parent, [expiry], DAY))
+        self.assertEqual(engine._industry_review_errors(parent, [], DAY), [])
+        child["industry_lifecycle"]["episodes"][0]["d123_decision"] = "CONFIRMED"
         self.assertIn("S630601:industry_exit_without_own_counter", str(engine._industry_review_errors(parent, [], DAY)))
         facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
                  for k in ("MARKET_STRUCTURE", "RELATIVE_STRENGTH")]
@@ -555,32 +549,7 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         self.assertEqual(self.review([lower], self.counter), [])
         self.prior["industry_assessments"] = [lower]
         self.assertEqual(self.review([lower], []), [])
-        self.assertIn("industry_recovery_without_own_support", str(self.review([self.row], [self.support])))
-        proof = [dict(self.support, dimension=k)
-                 for k in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")]
-        self.assertEqual(self.review([self.row], proof), [])
-        for change in (dict(industry_code="S630602"), dict(trade_date=OLD), dict(direction="COUNTER")):
-            self.assertTrue(self.review([self.row], proof[:2] + [dict(proof[2], **change)]))
-
-    def test_timeout_is_scoped_to_a_removed_industry_and_its_third_close(self):
-        row = self.row
-        row.update(industry_name="风电整机", market_state="候选趋势")
-        history = row["industry_lifecycle"]["episodes"][0]["state_history"] = [
-            dict(trade_date="2026-10-14", to="趋势确认"), dict(trade_date="2026-10-15", to="观察")]
-        self.prior["industry_assessments"].append(dict(row, industry_code="S630602"))
-        sibling = self.prior["industry_assessments"][1]
-        timeout = dict(self.support, exit_reason_code="RECOVERY_TIMEOUT", industry_name="风电整机")
-        self.assertTrue(self.review([sibling], [timeout]))
-        history.append(dict(trade_date=OLD, to="候选趋势"))
-        self.assertEqual(self.review([sibling], [timeout]), [])
-        self.assertTrue(self.review([row, sibling], [timeout]))
-        self.assertTrue(self.review([sibling], [timeout, timeout]))
-        for change in (dict(industry_code="S630602"), dict(industry_name="别的行业"),
-                       dict(trade_date=OLD), dict(dimension="MARKET_BREADTH")):
-            self.assertTrue(self.review([sibling], [dict(timeout, **change)]))
-        self.assertTrue(engine._industry_review_errors(self.prior, [timeout], DAY))
-        counters = [dict(e, industry_code="S630602") for e in self.counter]
-        self.assertEqual(engine._industry_review_errors(self.prior, [timeout, *counters], DAY), [])
+        self.assertEqual(self.review([self.row], [self.support]), [])
 
     def test_review_notes_are_scoped_and_read_only(self):
         from scripts.render_trend_report import _render_tables
@@ -712,28 +681,6 @@ class SameDayExitTests(unittest.TestCase):
             self.assertTrue(engine.validate(self.old, proposed, SHA))
         self.new["scan_audit"]["state_migration_gate"]["exits"].append(self.exit)
         self.assertIn("same_day_original_close_audit_rewritten", engine.validate(self.old, self.new, SHA))
-
-    def test_recovery_timeout_cannot_rewrite_d3_or_invalidate_commodity(self):
-        row = self.parent["industry_assessments"][0]
-        row["industry_name"] = "风电整机"
-        history = row["industry_lifecycle"]["episodes"][0]["state_history"] = [
-            dict(trade_date="2026-10-14", to="趋势确认"), dict(trade_date=OLD, to="观察"),
-            dict(trade_date=DAY, to="候选趋势"), dict(trade_date=DAY, to="观察")]
-        self.exit["evidence"] = [dict(self.exit["evidence"][0], direction="SUPPORT",
-                                      exit_reason_code="RECOVERY_TIMEOUT", industry_name="风电整机")]
-        self.assertIn("invalid_recovery_exit", str(engine.validate(self.old, self.new, SHA)))
-        history.insert(1, dict(trade_date="2026-10-15", to="候选趋势"))
-        self.assertEqual(engine.validate(self.old, self.new, SHA), [])
-        self.exit["exit_reason_code"] = "RECOVERY_TIMEOUT"
-        self.exit.pop("d123_final_audit")
-        self.parent["trend_basis"] = "A_SHARE"
-        self.assertTrue(engine.validate(self.old, self.new, SHA))
-        self.parent.update(d123_decision="CONFIRMED", trend_basis="COMMODITY")
-        self.assertTrue(engine.validate(self.old, self.new, SHA))
-        self.parent["trend_basis"] = "A_SHARE"
-        self.assertEqual(engine.validate(self.old, self.new, SHA), [])
-        self.exit["evidence"].clear()
-        self.assertTrue(engine.validate(self.old, self.new, SHA))
 
     def test_no_extra_d3_or_commodity_invalidation_from_equities(self):
         self.parent.update(d123_stage="D2", d123_decision="PENDING")

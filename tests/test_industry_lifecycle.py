@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from scripts.industry_lifecycle import industry_recovery_days, validate_industry_lifecycle
+from scripts.industry_lifecycle import validate_industry_lifecycle
 
 DAY1 = "2026-11-16"
 DAY2 = "2026-11-17"
@@ -39,6 +39,40 @@ def assessment(code="S330102", state="观察", life=None):
 
 
 class IndustryLifecycleTests(unittest.TestCase):
+    def test_repair_uses_final_close_and_keeps_first_confirmation(self):
+        from scripts.industry_lifecycle import industry_expiry_date, industry_tracking_active
+
+        ep = episode(stage="D1", decision="CONFIRMED", state="趋势确认")
+        ep["d123_decision_trade_date"] = DAY1
+        row = assessment(state="趋势确认", life=ep)
+
+        def close(day, state):
+            history = ep["state_history"]
+            event = "same_day_revision" if history[-1]["trade_date"] == day else "daily_review"
+            history.append({"trade_date": day, "event": event, "from": row["market_state"], "to": state})
+            row["market_state"] = state
+
+        close(DAY2, "候选趋势")
+        close(DAY2, "观察")
+        close(DAY3, "候选趋势")
+        self.assertTrue(industry_tracking_active(row))
+        close(DAY4, "观察")
+        self.assertFalse(industry_tracking_active(row))
+        self.assertEqual(industry_expiry_date(row), DAY4)
+        close(DAY4, "趋势确认")
+        self.assertTrue(industry_tracking_active(row))
+        self.assertIsNone(industry_expiry_date(row))
+        close(DAY4, "候选趋势")
+        self.assertEqual(industry_expiry_date(row), DAY4)
+        close(DAY4, "趋势确认")
+        close("2026-11-20", "观察")
+        close("2026-11-23", "候选趋势")
+        self.assertTrue(industry_tracking_active(row))
+        close("2026-11-24", "候选趋势")
+        self.assertEqual(industry_expiry_date(row), "2026-11-24")
+        self.assertEqual(ep["d123_decision_trade_date"], DAY1)
+        self.assertEqual(ep["d123_decision"], "CONFIRMED")
+
     def test_new_industry_starts_at_d1(self):
         row = assessment()
         self.assertEqual(validate_industry_lifecycle(row, None, DAY1), [])
@@ -137,38 +171,6 @@ class IndustryLifecycleTests(unittest.TestCase):
         fresh = assessment(state="候选趋势", life=second)
         self.assertEqual(validate_industry_lifecycle(fresh, None, DAY4), [])
         self.assertTrue(validate_industry_lifecycle(fresh, old, DAY4))
-
-    def test_recovery_clock_only_resets_on_a_confirmed_close(self):
-        old = assessment(state="趋势确认", life=episode(decision="CONFIRMED", state="趋势确认"))
-        ep = old["industry_lifecycle"]["episodes"][0]
-        ep.update(d123_decision_trade_date=DAY1, confirmation_evidence=[
-            dict(fact(), industry_code=old["industry_code"], dimension=k, impact="STRUCTURAL")
-            for k in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")])
-
-        def change(previous, day, state, *, revision=False, expired=False):
-            new = copy.deepcopy(previous)
-            new["market_state"] = state
-            new["industry_lifecycle"]["episodes"][0]["state_history"].append({
-                "trade_date": day, "from": previous["market_state"], "to": state,
-                "event": "same_day_revision" if revision else "daily_review"})
-            errors = validate_industry_lifecycle(new, previous, day, same_day=revision)
-            self.assertEqual(errors, ["S330102:industry_recovery_expired"] if expired else [])
-            return new
-
-        first = change(old, DAY2, "候选趋势")
-        revised = change(first, DAY2, "观察", revision=True)
-        self.assertEqual(industry_recovery_days(revised), 1)
-        second = change(revised, DAY3, "候选趋势")
-        self.assertEqual(industry_recovery_days(second), 2)
-        for state in ("观察", "候选趋势"):
-            overdue = change(second, DAY4, state, expired=True)
-            change(overdue, "2026-11-20", "趋势确认", expired=True)
-        restored = change(second, DAY4, "趋势确认")
-        self.assertEqual(industry_recovery_days(restored), 0)
-        change(restored, DAY4, "观察", revision=True, expired=True)
-        again = change(restored, "2026-11-20", "观察")
-        self.assertEqual(industry_recovery_days(again), 1)
-        self.assertEqual(industry_recovery_days(assessment()), 0)
 
     def test_confirmed_episode_cannot_be_reset_to_d1(self):
         old = assessment(state="趋势确认")

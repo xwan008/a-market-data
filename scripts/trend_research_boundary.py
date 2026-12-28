@@ -13,11 +13,11 @@ from pathlib import Path
 
 try:
     from scripts.industry_lifecycle import (
-        industry_recovery_days, industry_review_phase, industry_route_confirmed, industry_tracking_active,
+        industry_expiry_date, industry_review_phase, industry_route_confirmed, industry_tracking_active,
     )
 except ModuleNotFoundError:
     from industry_lifecycle import (
-        industry_recovery_days, industry_review_phase, industry_route_confirmed, industry_tracking_active,
+        industry_expiry_date, industry_review_phase, industry_route_confirmed, industry_tracking_active,
     )
 
 CONTRACT = "ACTIVE_ONLY_V1"
@@ -75,10 +75,8 @@ def active_baseline(registry):
             if industry_tracking_active(row):
                 active.append(row)
                 continue
-            stage, decision, verdict_date = industry_review_phase(row)
-            if not (
-                    stage == "D3" and decision == "NOT_CONFIRMED"
-                    and isinstance(verdict_date, str) and verdict_date <= date):
+            verdict_date = industry_expiry_date(row)
+            if not isinstance(verdict_date, str) or verdict_date > date:
                 raise ValueError("inactive industry has no auditable terminal verdict")
             retired.append(row)
             record = {
@@ -91,8 +89,8 @@ def active_baseline(registry):
         # research object; an unmapped first observation is not an expired row.
         theme_pending = (theme.get("d123_decision") == "PENDING"
                          and theme.get("d123_stage") in {"D1", "D2"})
-        if (rows and not active and theme.get("trend_basis", "A_SHARE") == "A_SHARE"
-                and not theme_pending):
+        if (rows and not active and not theme_pending
+                and (theme.get("trend_basis", "A_SHARE") == "A_SHARE" or frozen_d3_verdict(theme))):
             receipt["themes"].append(theme["episode_id"])
             continue
         current = copy.deepcopy(theme)
@@ -233,9 +231,6 @@ def research_view(registry):
                 "d123_stage": stage, "d123_decision": decision,
                 "d123_decision_trade_date": day, "assessment": copy.deepcopy(row),
             }
-            days = industry_recovery_days(row)
-            if days:
-                item["recovery_days"] = days
             note = notes.get((theme["episode_id"], row["industry_code"]))
             if note:
                 item["review_note"] = note

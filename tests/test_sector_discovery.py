@@ -198,7 +198,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("期限内未确认行业按真实有效收盘推进剩余期限", protocol)
         self.assertIn("曾确认行业冻结首次验证结论", protocol)
         self.assertIn("修复限三个交易日", protocol)
-        self.assertIn("RECOVERY_TIMEOUT", eligibility)
+        self.assertIn("修复到期", eligibility)
         self.assertIn("只读取 `active_industry_input.json` 作为模型研究输入", protocol)
         self.assertIn("原始文件及脚本只供程序直接使用、不回显", protocol)
         self.assertIn("产物与健康度结果独立", protocol)
