@@ -12,9 +12,13 @@ import re
 from pathlib import Path
 
 try:
-    from scripts.industry_lifecycle import industry_review_phase, industry_route_confirmed, industry_tracking_active
+    from scripts.industry_lifecycle import (
+        industry_recovery_days, industry_review_phase, industry_route_confirmed, industry_tracking_active,
+    )
 except ModuleNotFoundError:
-    from industry_lifecycle import industry_review_phase, industry_route_confirmed, industry_tracking_active
+    from industry_lifecycle import (
+        industry_recovery_days, industry_review_phase, industry_route_confirmed, industry_tracking_active,
+    )
 
 CONTRACT = "ACTIVE_ONLY_V1"
 CONTRACT_FIELD = "active_research_contract"
@@ -229,6 +233,9 @@ def research_view(registry):
                 "d123_stage": stage, "d123_decision": decision,
                 "d123_decision_trade_date": day, "assessment": copy.deepcopy(row),
             }
+            days = industry_recovery_days(row)
+            if days:
+                item["recovery_days"] = days
             note = notes.get((theme["episode_id"], row["industry_code"]))
             if note:
                 item["review_note"] = note

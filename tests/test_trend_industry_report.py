@@ -385,6 +385,48 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render(registry, handoff)
 
+    def test_replay_confirmed_industry_timeouts(self):
+        # Dec 24 carries the corrected Dec 23 observation as well as the initial close.
+        for start, end, code, name, path in (
+            ("2026-12-21", "2026-12-22", "S280502", "综合乘用车", ["候选趋势"] * 3),
+            ("2026-12-24", "2026-12-25", "S640701", "机器人", ["观察", "候选趋势", "观察"]),
+        ):
+            with self.subTest(industry=name):
+                previous, handoff = published(start)
+                current, _ = published(end)
+                item = next(x for x in research_input(previous, handoff)["active_industries"]
+                            if x["assessment"]["industry_code"] == code)
+                self.assertEqual(item["recovery_days"], 2)
+                self.assertIn("修复 2/3", render(previous, handoff))
+                eid = item["theme_episode_id"]
+                gate = current["scan_audit"]["state_migration_gate"]
+                sha = gate["previous_registry_blob_sha"]
+                self.assertIn(code + ":industry_recovery_expired", migration_gate(previous, current, sha))
+
+                # Isolate this theme and reuse its actual closing evidence for every sibling.
+                trend = next(t for t in current["trends"] if t["episode_id"] == eid)
+                names = dict(zip(trend["industry_codes"], trend["industry_names"]))
+                row = next(a for a in trend["industry_assessments"] if a["industry_code"] == code)
+                history = row["industry_lifecycle"]["episodes"][0]["state_history"]
+                closes = {h["trade_date"]: h["to"] for h in history}
+                self.assertEqual(list(closes.values())[-4:], ["趋势确认", *path])
+                previous["trends"] = [t for t in previous["trends"] if t["episode_id"] == eid]
+                review = next(r for r in gate["reviews"] if r["episode_id"] == eid)
+                for fact in review["evidence"]:
+                    if fact["dimension"] == "MARKET_STRUCTURE":
+                        fact.update(exit_reason_code="RECOVERY_TIMEOUT", industry_name=names[fact["industry_code"]])
+                review.update(decision="EXIT", proposed_market_state="失效", exit_reason_code="RECOVERY_TIMEOUT",
+                              reason="全部行业三个交易日未恢复趋势确认，本轮修复到期。")
+                gate.update(reviews=[], exits=[review], new_confirmation_reviews=[],
+                            active_baseline_archive=active_baseline(previous)[1])
+                current.update(trends=[], priority_scores={})
+                self.assertEqual(migration_gate(previous, current, sha), [])
+                handoff = build_handoff(current, pending_health(current))
+                self.assertEqual(research_input(current, handoff)["active_industries"], [])
+                report = render(current, handoff)
+                self.assertEqual(report.count(f"－{name} | 修复到期 |"), 1)
+                self.assertNotIn("D3未确认", report)
+
     def test_actual_close_assembly_cli_replay(self):
         """Replay actual Dec 7 -> Dec 8 decisions through the new CLI, no writes."""
         import hashlib

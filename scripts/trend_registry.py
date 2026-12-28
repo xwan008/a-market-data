@@ -8,7 +8,8 @@ try:
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, industry_review_phase, industry_route_confirmed,
+        DAY, SHA, SOURCE, TRACK, RECOVERY_LIMIT, RECOVERY_TIMEOUT, confirmation_market_errors,
+        industry_recovery_days, industry_review_phase, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
@@ -19,7 +20,8 @@ except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, industry_review_phase, industry_route_confirmed,
+        DAY, SHA, SOURCE, TRACK, RECOVERY_LIMIT, RECOVERY_TIMEOUT, confirmation_market_errors,
+        industry_recovery_days, industry_review_phase, industry_route_confirmed,
         industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
@@ -31,9 +33,7 @@ STATES = {"失效": 0, "高潮/衰退": 1, "观察": 2, "新异动": 2,
           "候选趋势": 3, "趋势确认": 4}
 T_STATES = {"T0", "T1", "T2", "待核验"}
 T_STATE_RANK = {"待核验": 0, "T0": 1, "T1": 2, "T2": 3}
-TRACK = {"趋势确认", "候选趋势", "观察"}
-MARKET = {"趋势确认", "候选趋势", "观察", "新异动", "高潮/衰退", "失效"}
-SHA = re.compile(r"^[0-9a-f]{40}$")
+MARKET = set(STATES)
 
 
 def _pseudo_counter_gap(e):
@@ -600,6 +600,15 @@ def _container_errors(theme):
     return []
 
 
+def _industry_baseline(themes):
+    rows = {}
+    for theme in themes:
+        for row in theme.get("industry_assessments") or []:
+            if isinstance(row, dict) and row.get("industry_code"):
+                rows.setdefault(row["industry_code"], row)
+    return rows
+
+
 def _industry_review_errors(prior, evidence, day, *, now=None):
     """Apply the same per-industry evidence rule on partial and whole-theme exits."""
     episode = prior["episode_id"]
@@ -620,8 +629,27 @@ def _industry_review_errors(prior, evidence, day, *, now=None):
             return [f"{episode}:empty_confirmed_theme_must_exit"]
 
     errors = []
+    # The existing structure finding is also the per-industry timeout receipt.
+    # A timeout never supplies a missing market counter for a sibling.
+    removed = {r["industry_code"]: r for r in rows if r["industry_code"] not in current}
+    expired = set()
+    for fact in evidence:
+        if fact.get("exit_reason_code") != RECOVERY_TIMEOUT:
+            continue
+        code = fact.get("industry_code")
+        row = removed.get(code) if isinstance(code, str) else None
+        if (not row or code in expired or fact["trade_date"] != day
+                or fact["dimension"] != "MARKET_STRUCTURE"
+                or not fact.get("industry_name") or fact["industry_name"] != row.get("industry_name")
+                or industry_recovery_days(row, before=day) < RECOVERY_LIMIT - 1):
+            errors.append(f"{episode}:{code}:invalid_recovery_exit")
+        else:
+            expired.add(code)
+
     for row in rows:
         code = row["industry_code"]
+        if code in expired:
+            continue
         scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
         if code not in current:
             if not _market_state_evidence(scoped, "COUNTER", "0000-00-00"):
@@ -632,6 +660,10 @@ def _industry_review_errors(prior, evidence, day, *, now=None):
             if not any(e["direction"] == "COUNTER" and e["impact"] in {"STRUCTURAL", "CRITICAL"}
                        for e in scoped):
                 errors.append(f"{episode}:{code}:core_downgrade_without_own_counter")
+        elif (row["market_state"] != "趋势确认" and industry_review_phase(row)[1] == "CONFIRMED"
+              and current[code].get("market_state") == "趋势确认"
+              and not _market_state_evidence(scoped, "SUPPORT", "0000-00-00", require_confirmation=True)):
+            errors.append(f"{episode}:{code}:industry_recovery_without_own_support")
     return errors
 
 
@@ -820,6 +852,13 @@ def _exit_review_errors(prior_by_id, curr_by_id, exits, before, day):
         errors.extend(_industry_review_errors(prior, valid, day))
         if reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day, same_day=same_day))
+        elif reason_code == RECOVERY_TIMEOUT:
+            if (prior.get("trend_basis", "A_SHARE") != "A_SHARE"
+                    or prior.get("d123_decision") != "CONFIRMED"
+                    or review.get("proposed_market_state") != "失效"
+                    or any(industry_review_phase(r)[1] == "PENDING" for r in prior.get("industry_assessments") or [])
+                    or not any(f.get("exit_reason_code") == RECOVERY_TIMEOUT for f in valid)):
+                errors.append(f"{episode}:invalid_theme_recovery_exit")
         elif reason_code == "MARKET_INVALIDATED":
             if same_day and prior.get("d123_decision") != "CONFIRMED":
                 errors.append(f"{episode}:same_day_market_exit_requires_confirmation")
@@ -901,11 +940,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
         return errors + ["same_day_trends_invalid"]
     prev_by_id = {t.get("episode_id"): t for t in prev_trends}
     new_by_id = {t.get("episode_id"): t for t in new_trends}
-    previous_industry_by_code = {}
-    for theme in prev_trends:
-        for row in theme.get("industry_assessments", []) or []:
-            if isinstance(row, dict) and row.get("industry_code"):
-                previous_industry_by_code.setdefault(row["industry_code"], row)
+    previous_industry_by_code = _industry_baseline(prev_trends)
     if (len(prev_by_id) != len(prev_trends) or len(new_by_id) != len(new_trends)
             or list(new_by_id) != [eid for eid in prev_by_id if eid in new_by_id]):
         return errors + ["same_day_episode_set_or_order_changed"]
@@ -922,6 +957,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
         "market_state", "in_new_position_priority", "priority_exclusion_reason", "change_reason",
         "last_verified_trade_date", "contrary_evidence",
         "supporting_evidence", "confirmation_audit", "industry_assessments",
+        "industry_codes", "industry_names",
         "state_history", "d123_stage", "d123_trigger_trade_date", "d123_decision",
         "d123_decision_trade_date", "d123_backfill_audit",
     }
@@ -970,8 +1006,14 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
             errors.append(str(eid) + ":same_day_d123_stage_or_verdict_changed")
         errors.extend(_container_errors(cur))
         assessments = cur.get("industry_assessments")
-        if not isinstance(assessments, list) or (
-                len(assessments) != len(cur.get("industry_codes") or [])):
+        # Corrections may remove audited industries, never add, reorder or rename them.
+        codes = cur.get("industry_codes") or []
+        kept = [(r["industry_code"], r["industry_name"]) for r in old.get("industry_assessments") or []
+                if r["industry_code"] in codes or not industry_tracking_active(r)]
+        if (not isinstance(assessments, list) or len(assessments) != len(kept)
+                or codes != [c for c, _ in kept] or cur.get("industry_names") != [n for _, n in kept]
+                or kept != [(r.get("industry_code"), r.get("industry_name"))
+                            for r in assessments if isinstance(r, dict)]):
             errors.append(str(eid) + ":same_day_sw3_assessments_invalid")
         else:
             for row in assessments:
@@ -999,6 +1041,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                         for e in evidence)):
             errors.append(str(eid) + ":same_day_revision_evidence_insufficient")
             continue
+        errors.extend(_industry_review_errors(old, evidence, day, now=cur))
         if not isinstance(info.get("reason"), str) or len(info["reason"].strip()) < 15:
             errors.append(str(eid) + ":same_day_change_reason_missing")
         if cur.get("market_state") != old.get("market_state"):
@@ -1117,11 +1160,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         errors.append("invalid_close_mode")
     prior_by_id = {t.get("episode_id"): t for t in previous["trends"]}
     curr_by_id = {t.get("episode_id"): t for t in proposed["trends"]}
-    previous_industry_by_code = {}
-    for theme in previous["trends"]:
-        for row in theme.get("industry_assessments", []) or []:
-            if isinstance(row, dict) and row.get("industry_code"):
-                previous_industry_by_code.setdefault(row["industry_code"], row)
+    previous_industry_by_code = _industry_baseline(previous["trends"])
     if len(prior_by_id) != len(previous["trends"]):
         errors.append("duplicate_previous_episode_id")
     if any(not tracking(item) for item in previous["trends"]):
