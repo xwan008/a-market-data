@@ -350,12 +350,18 @@ class TrendRegistryTests(unittest.TestCase):
                       engine._d123_stage_errors(row, None, day))
 
 
-    def test_first_theme_timeout_does_not_expire_confirmed_industry(self):
-        child = dict(industry_code="S630601", market_state="候选趋势",
-                     industry_lifecycle={"episodes": [{"d123_decision": "PENDING"}]})
+    def test_first_theme_timeout_requires_each_industry_own_verdict(self):
+        episode = dict(d123_stage="D2", d123_decision="PENDING")
+        child = dict(industry_code="S630601", industry_name="风电整机", market_state="候选趋势",
+                     industry_lifecycle={"episodes": [episode]})
         parent = dict(theme(), d123_stage="D2", d123_decision="PENDING", industry_assessments=[child])
-        self.assertEqual(engine._industry_review_errors(parent, [], DAY), [])
-        child["industry_lifecycle"]["episodes"][0]["d123_decision"] = "CONFIRMED"
+        expiry = dict(fact("MARKET_STRUCTURE", "SUPPORT"), industry_code="S630601",
+                      industry_name="风电整机", exit_reason_code="D3_NOT_CONFIRMED")
+        self.assertTrue(engine._industry_review_errors(parent, [], DAY))
+        self.assertEqual(engine._industry_review_errors(parent, [expiry], DAY), [])
+        self.assertTrue(engine._industry_review_errors(parent, [expiry], DAY, same_day=True))
+        episode["d123_decision"] = "CONFIRMED"
+        self.assertTrue(engine._industry_review_errors(parent, [expiry], DAY))
         self.assertIn("S630601:industry_exit_without_own_counter", str(engine._industry_review_errors(parent, [], DAY)))
         facts = [dict(fact(k, impact="STRUCTURAL"), industry_code="S630601")
                  for k in ("MARKET_STRUCTURE", "RELATIVE_STRENGTH")]

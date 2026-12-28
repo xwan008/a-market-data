@@ -587,16 +587,24 @@ def _d123_stage_errors(item, previous, day):
     return errors
 
 
-def _container_errors(theme):
-    """A downgraded industry keeps its history, but loses today's route."""
-    if not frozen_d3_verdict(theme):
+def _container_errors(theme, prior=None):
+    """Pending industries may finish their own window, never extend a settled theme."""
+    frozen = frozen_d3_verdict(theme)
+    if not frozen and (theme.get("d123_decision") != "CONFIRMED" or theme.get("trend_basis") == "COMMODITY"):
         return []
     episode = theme.get("episode_id")
-    if theme.get("market_state") == "趋势确认":
+    if frozen and theme.get("market_state") == "趋势确认":
         return [f"{episode}:unconfirmed_container_cannot_confirm"]
-    if not any(industry_tracking_active(row) and industry_review_phase(row)[1] == "CONFIRMED"
-               for row in theme.get("industry_assessments") or [] if isinstance(row, dict)):
-        return [f"{episode}:d3_not_confirmed_must_exit"]
+    active = [r for r in theme.get("industry_assessments") or []
+              if isinstance(r, dict) and industry_tracking_active(r)]
+    if not active:
+        return [f"{episode}:d3_not_confirmed_must_exit"] if frozen else []
+    if any(industry_review_phase(r)[1] == "CONFIRMED" for r in active):
+        return []
+    pending = {r["industry_code"] for r in (prior or {}).get("industry_assessments") or []
+               if industry_review_phase(r)[1] == "PENDING"}
+    if any(r.get("industry_code") not in pending for r in active):
+        return [f"{episode}:pending_industry_cannot_extend_theme"]
     return []
 
 
@@ -646,8 +654,7 @@ def _industry_review_errors(prior, evidence, day, *, now=None, same_day=False):
     current = {r.get("industry_code"): r for r in (now or {}).get("industry_assessments") or []
                if isinstance(r, dict)}
     recovery_exit = any(f.get("exit_reason_code") == RECOVERY_TIMEOUT for f in evidence)
-    container = frozen_d3_verdict(prior)
-    if now is None and container and not rows:
+    if now is None and frozen_d3_verdict(prior) and not rows:
         return [f"{episode}:missing_container_industries"]
     if (now is not None and prior.get("d123_decision") == "CONFIRMED"
             and prior.get("trend_basis", "A_SHARE") == "A_SHARE"):
@@ -683,10 +690,6 @@ def _industry_review_errors(prior, evidence, day, *, now=None, same_day=False):
     for row in rows:
         code = row["industry_code"]
         if code in expired:
-            continue
-        # An ordinary theme's own first D3 audit covers unconfirmed candidates.
-        if (now is None and not container and not recovery_exit
-                and industry_review_phase(row)[1] == "PENDING"):
             continue
         scoped = [e for e in evidence if e.get("industry_code") == code and e["trade_date"] == day]
         if code not in current:
@@ -888,7 +891,9 @@ def _exit_review_errors(prior_by_id, curr_by_id, exits, before, day):
             errors.append(f"{episode}:exit_evidence_invalid")
         reason_code = review.get("exit_reason_code")
         errors.extend(_industry_review_errors(prior, valid, day, same_day=same_day))
-        if reason_code == "D3_NOT_CONFIRMED":
+        if frozen_d3_verdict(prior) and reason_code != "D3_NOT_CONFIRMED":
+            errors.append(f"{episode}:frozen_d3_exit_reason_mismatch")
+        elif reason_code == "D3_NOT_CONFIRMED":
             errors.extend(_d123_terminal_exit_errors(review, prior, day, same_day=same_day))
         elif reason_code == RECOVERY_TIMEOUT:
             if (prior.get("trend_basis", "A_SHARE") != "A_SHARE"
@@ -1041,7 +1046,7 @@ def _same_day_revision_errors(previous, proposed, source_sha, snapshot=None, sec
                              "d123_backfill_audit"))
         if phase_changed:
             errors.append(str(eid) + ":same_day_d123_stage_or_verdict_changed")
-        errors.extend(_container_errors(cur))
+        errors.extend(_container_errors(cur, old))
         assessments = cur.get("industry_assessments")
         # Corrections may remove audited industries, never add, reorder or rename them.
         codes = cur.get("industry_codes") or []
@@ -1271,7 +1276,7 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         errors.extend(_research_audit_errors(theme, day, prior))
         errors.extend(_surge_review_errors(theme, prior, day))
         errors.extend(_d123_stage_errors(theme, prior, day))
-        errors.extend(_container_errors(theme))
+        errors.extend(_container_errors(theme, prior))
     # Independent SW3-level routing audit.
     # This checks the presence, identity and provenance of each independent
     # industry decision; it does NOT automatically confirm stock-price trends.

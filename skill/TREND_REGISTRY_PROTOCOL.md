@@ -136,8 +136,8 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 
 ### 2.3 行业退出、主题存续与商品第一锚
 
-- **A股行业与主题。** 同一主题内各行业独立退出。确认行业保留交接资格，仍在首次验证或修复期的候选和观察行业继续跟踪，各自期限不变。A股主题按自身结构复核，维持或恢复确认须有至少一个当轮确认的合格行业。曾确认的A股主题不再有有效行业时退出。判定A股主题市场失效须有本轮结构性反证及独立的广度或相对强弱反证。
-- **主题D3未确认。** 行业按自身期限和证据复核。若仍有曾独立确认的有效行业（含修复期内仍有支撑的行业），主题仅作为研究容器存续，冻结原D3结论和日期，不再转为确认。仅有待确认行业不能维持容器。最后一个有效行业退出时结束跟踪，沿用主题原D3结论并记录当轮行业退出依据。
+- **A股主题。** 先逐行业复核，再判断主题。有当轮合格确认行业才可维持或恢复主题确认。修复期内的行业继续跟踪，暂停交接。主题首次验证结束后，无有效行业即结束跟踪。
+- **主题首次验证结束后只剩待确认行业。** 仅跟踪上一版已在该主题内验证的行业，直至各自确认、结构失效或首次D3到期。不得靠新增待确认行业延长主题。主题自身D3未确认时，冻结原结论和日期，只承载行业跟踪，不再转为确认。
 - **商品第一锚。** 按第0.2节独立判断商品。升级、降级须同时具备商品自身重大`MARKET_STRUCTURE`与`COMMODITY_ANCHOR`证据。判定商品市场失效还须独立供需或产业基础反证，不以A股广度替代。商品走强不能替代A股行业的支撑，行业退出或结束D3未通过的主题容器也不代表商品失效。
 
 ## 3. 数据契约与下游资格
@@ -169,12 +169,12 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 
 - **单日爆发验证**：`trends[]`内`surge_followup`记录`trigger_trade_date`、不可改写且有序的`sessions[]`、`decision`（PENDING/CONFIRMED/NOT_CONFIRMED）、`decision_trade_date`。每个`sessions[]`含真实`trade_date`、八维`dimensions`，每维`status`/`finding`/`source`；`funding_strength`另含`measurement_basis`（`PRICE_VOLUME_PROXY`价量代理／`VERIFIED_NET_FLOW`已验证净流向／`UNVERIFIED`）及`observation_window`，代理不证明净流入或买方身份；`breadth.status=SUPPORTED`须真实`sample_size`和`advancing_count`。`market_environment=EVENT_LIQUIDITY_SHOCK`时D2/D3确认须`event_independent_evidence`记录冲击外独立行业事实、来源、审查状态。未核实标UNVERIFIED/INSUFFICIENT，不虚报净流入。
 
-**主题退出记录**　主题退出时从`trends`移除，按第2节结论记录原因、真实日期和证据。首次收盘写入`scan_audit.state_migration_gate.exits`，同日纠错写入第4.1节的本次修订。两者沿用相同的退出依据和记录格式。
+**主题退出记录**　整主题退出时从`trends`移除，收盘记入`scan_audit.state_migration_gate.exits`，同日修订记入本次`exits`。以`exit_reason_code`区分原因。两种期限退出均填`proposed_market_state=失效`，只表示本轮跟踪结束，不推断市场破位或产业失效。
 
-- `MARKET_INVALIDATED`记录主题市场失效依据。
-- 已确认的A股主题因行业修复到期而不再有有效行业时，填`exit_reason_code=RECOVERY_TIMEOUT`、`proposed_market_state=失效`，同时有其他行业首次D3未通过或结构失效时，按第3.3节分别记录。这里只结束本轮跟踪，不推断产业失效，不改变商品锚或主题原D3结论。
-- `D3_NOT_CONFIRMED`记录期限终局，无须为到期未确认虚构市场反证。首次到期直接退出时，`scan_audit.state_migration_gate.exits[].d123_final_audit`保存`d123_stage=D3`、`d123_decision=NOT_CONFIRMED`、原始触发日、冻结结论日、退出前观察/候选状态、当轮`confirmation_audit`、完整八维`dimensions`（每维`status`/`finding`/`source`）。单日爆发另保留`surge_followup`第三次及此前冻结的八维记录。
-- 延后结束跟踪仍用`D3_NOT_CONFIRMED`。`exits[].d123_final_audit`引用上一正式账本的原D3阶段、触发日、结论及结论日，不重新裁决。跨日由组装程序带入，同日修订在草案中原样引用。
+- **主题D3未确认**用`D3_NOT_CONFIRMED`。延后结束跟踪时，无论最后一个行业因何退出，都必须沿用此原因。`d123_final_audit`引用原D3阶段、触发日、结论及结论日。跨日由组装程序带入，同日修订原样引用。
+- 主题首次D3当日直接退出时，`d123_final_audit`保存`d123_stage=D3`、`d123_decision=NOT_CONFIRMED`、原始触发日、冻结结论日、退出前观察/候选状态、当轮`confirmation_audit`、完整八维`dimensions`（每维`status`/`finding`/`source`）。单日爆发另保留完整三次`surge_followup`八维记录。
+- **修复到期**用`RECOVERY_TIMEOUT`，仅适用于曾确认的A股主题因行业修复到期而无有效行业的情形。若最后只发生行业首次D3未通过，保留当日行业终局记录，下一轮连同主题自动归档。
+- **主题市场失效**用`MARKET_INVALIDATED`。A股须有当轮结构性反证及独立的广度或相对强弱反证，商品按第2.3节核验。
 
 ### 3.3 产业状态、三级行业身份与handoff资格
 
@@ -195,8 +195,8 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 - 从趋势确认降为候选或观察时，程序校验`STRUCTURAL/CRITICAL`级`COUNTER`。广度或相对强弱的佐证由模型核实，不单列为行业降级的发布条件。
 - 行业市场失效退出须有本行业当日`MARKET_STRUCTURE`的`STRUCTURAL/CRITICAL`级`COUNTER`及广度或相对强弱反证。结构失效当日退出，不等待修复期满。
 - 修复到期时，在该行业一条当日`MARKET_STRUCTURE`证据上标记`exit_reason_code=RECOVERY_TIMEOUT`及原`industry_name`。方向按事实填，保留来源，`finding`说明未达标的具体缺口。结构失效或修复到期均移出行业列表、评估及核心范围。
-- 首次D3未通过且主题存续时，保留行业当日`D3/NOT_CONFIRMED`终局记录，仅在到期表展示，下一轮自动归档。整主题退出时，如需逐行业记录首次D3到期，在`exits[].evidence`按上述格式标记`exit_reason_code=D3_NOT_CONFIRMED`，只适用于上一收盘为`D2/PENDING`的行业。同日修订不推进D阶段。
-- 整主题退出逐一覆盖仍在跟踪的曾确认行业。因修复到期退出或延后关闭容器时，逐项覆盖所有存续行业，不能借用其他行业的反证或期限。两种期限同时届满时分别记录，主题退出原因按第3.2节确定，无需虚构结构破坏。
+- 行业首次D3未通过时，主题仍在`trends`中则保留行业当日`D3/NOT_CONFIRMED`终局记录，仅在到期表展示，下一轮自动归档。整主题移除时，在`exits[].evidence`按上述格式标记`exit_reason_code=D3_NOT_CONFIRMED`，只适用于上一收盘为`D2/PENDING`的行业。同日修订不推进D阶段。
+- 整主题退出须逐一覆盖上一版所有有效行业，包括待确认行业。每个行业均须有本行业的结构失效反证或到期记录，主题结论和其他行业证据不能替代。混合退出分别记录，主题原因按第3.2节确定。
 
 **交接资格与入选范围**：合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。降级后暂停交接，重新确认后按当轮条件参与取舍。未入选新仓榜、产业失效或映射不足均不直接判为市场失效。父主题处于观察或候选时，其合格子行业仍可参与。模型在至少有一个合格行业的主题中选出0—3个方向，按研究原序列入草案，填写 `in_new_position_priority`。
 

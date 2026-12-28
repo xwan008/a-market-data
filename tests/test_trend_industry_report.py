@@ -161,6 +161,62 @@ class MixedIndustryExitTests(unittest.TestCase):
         remaining, = research_input(self.new, handoff)["active_industries"]
         self.assertEqual((remaining["assessment"]["industry_code"], remaining["d123_stage"]), ("S490201", "D2"))
 
+    def test_frozen_theme_allows_existing_d2_only_until_its_own_verdict(self):
+        self.assign(self.prior, [self.rows["S480401"], self.rows["S420901"]])
+        self.assign(self.theme, [self.today["S420901"]])
+        for t in (self.prior, self.theme):
+            t.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", d123_decision_trade_date="2026-12-25",
+                     market_state="观察", in_new_position_priority=False)
+            t["confirmation_audit"].update(core_industry_codes=[], decision_state="观察",
+                                           specific_blocker="已有行业尚在验证，主题首次判断未获确认。")
+        self.review.update(previous_market_state="观察", proposed_market_state="观察", evidence=[self.timeout])
+        self.gate["reviews"] = [self.review]
+        self.assertEqual(self.check(), [])
+        handoff = build_handoff(self.new, pending_health(self.new))
+        self.assertEqual(handoff["signals"], [])
+        remaining, = research_input(self.new, handoff)["active_industries"]
+        self.assertEqual((remaining["assessment"]["industry_code"], remaining["d123_stage"]), ("S420901", "D2"))
+
+        # No new pending sibling may roll the deadline forward.
+        self.assign(self.theme, [self.today["S420901"], self.today["S730205"]])
+        self.assertIn("pending_industry_cannot_extend_theme", str(self.check()))
+
+    def test_market_exit_cannot_absorb_a_pending_sibling(self):
+        self.assign(self.prior, [self.rows["S480501"], self.rows["S490201"]])
+        facts = [f for f in self.review["evidence"] if f["industry_code"] == "S480501"]
+        sibling = [f for r in self.gate["reviews"] for f in r["evidence"]
+                   if f.get("industry_code") == "S490201"]
+        exit_row = dict(self.review, decision="EXIT", proposed_market_state="失效",
+                        exit_reason_code="MARKET_INVALIDATED", evidence=facts)
+        self.gate.update(reviews=[], exits=[exit_row])
+        self.new["trends"] = []
+        self.assertIn("S490201:industry_exit_without_own_counter", str(self.check()))
+        exit_row["evidence"] = facts + sibling
+        self.assertEqual(self.check(), [])
+
+    def test_archived_container_exit_cannot_replace_frozen_d3_with_market_exit(self):
+        old, _ = published("2026-12-22")
+        new, _ = published("2026-12-23")
+        gate = new["scan_audit"]["state_migration_gate"]
+        for code in ("S270105", "S630803"):
+            with self.subTest(code=code):
+                parent = next(t for t in old["trends"] if code in t["industry_codes"])
+                prior = dict(old, trends=[parent])
+                original = next(e for e in gate["exits"] if e["episode_id"] == parent["episode_id"])
+                draft = copy.deepcopy(new)
+                draft.update(trends=[], priority_scores={})
+                closing = copy.deepcopy(original)
+                draft["scan_audit"]["state_migration_gate"].update(
+                    reviews=[], exits=[closing], new_confirmation_reviews=[],
+                    active_baseline_archive=active_baseline(prior)[1])
+                sha = gate["previous_registry_blob_sha"]
+                self.assertEqual(migration_gate(prior, draft, sha), [])
+                report = render(draft, build_handoff(draft, pending_health(draft)))
+                self.assertIn(f"D3未确认（{parent['d123_decision_trade_date']}），本轮结束行业跟踪", report)
+                closing.update(exit_reason_code="MARKET_INVALIDATED")
+                closing.pop("d123_final_audit")
+                self.assertIn("frozen_d3_exit_reason", str(migration_gate(prior, draft, sha)))
+
     def test_last_two_industries_expire_for_different_reasons(self):
         self.assign(self.prior, [self.rows["S480401"], self.rows["S370603"]])
         first_d3 = dict(self.timeout, industry_code="S370603", industry_name="医疗研发外包",
