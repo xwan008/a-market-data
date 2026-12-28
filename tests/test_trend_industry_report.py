@@ -1,18 +1,15 @@
 """Current independent contract: replay actual decisions, not historical rules."""
 import copy
-from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
-                                             active_baseline, assemble, canonical_registry, check_research_reasons,
+                                             active_baseline, canonical_registry, check_research_reasons,
                                              publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
-from scripts import trend_registry as registry_engine
 from scripts.trend_registry import validate as migration_gate
 from scripts.trend_health import health_one, observation_file
 from scripts.validate_trend_publication_pair import validate as pair_gate
@@ -392,7 +389,6 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         archive = root / "validation" / "archive"
         previous_path = archive / "2026-12-07" / "trend_registry.json"
-        previous_handoff = previous_path.with_name("trend_handoff.json")
         published_path = archive / "2026-12-08" / "trend_registry.json"
         published_handoff = published_path.with_name("trend_handoff.json")
         previous = industry_snapshot(json.loads(previous_path.read_text("utf-8")))
@@ -437,6 +433,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             health = json.loads(health_output.read_bytes())
             self.assertEqual(pair_gate(assembled, generated_handoff, health), [])
             self.assertEqual(generated_handoff["schema_version"], 2)
+            self.assertEqual(len(generated_handoff["signals"]), len(handoff["signals"]))
             for signal, frozen in zip(generated_handoff["signals"], handoff["signals"]):
                 self.assertEqual(signal["industry_codes"], frozen["industry_codes"])
                 self.assertTrue(all(i["protection_status"] == "待评估"

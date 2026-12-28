@@ -72,6 +72,32 @@ class TrendRegistryTests(unittest.TestCase):
         after["trends"][0]["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["state_history"][0]["from"] = "观察"
         self.assertTrue(engine.validate(before, after, SHA))
 
+    def test_first_d3_and_repair_limit_are_independent_in_one_group(self):
+        before, after = bank_pair()
+        prior = json.loads((ARCHIVE / "2026-12-25/trend_registry.json").read_text())
+        close = json.loads((ARCHIVE / "2026-12-28/trend_registry.json").read_text())
+        # Combine an actual D2 pending row with the bank rows to exercise simultaneous deadlines.
+        theme = next(t for t in prior["trends"] if "磁性材料" in t["industry_names"])
+        terminal = next(r for r in close["scan_audit"]["state_migration_gate"]["exits"]
+                        if r["episode_id"] == theme["episode_id"])
+        for book in (before, after):
+            for k in ("industry_assessments", "industry_codes", "industry_names"):
+                book["trends"][0][k].extend(copy.deepcopy(theme[k]))
+        day = after["trade_date"]
+        row = after["trends"][0]["industry_assessments"][-1]
+        ep = row["industry_lifecycle"]["episodes"][0]
+        ep["state_history"].append({"trade_date": day, "event": "daily_review",
+                                    "from": row["market_state"], "to": "观察", "reason": terminal["reason"]})
+        ep.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", d123_decision_trade_date=day)
+        row.update(market_state="观察", market_reason=terminal["reason"], evidence_trade_date=day)
+        after["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"].extend(terminal["evidence"])
+        self.assertEqual(engine.validate(before, after, SHA), [])
+        live, receipt = active_baseline(after)
+        self.assertEqual(live["trends"][0]["industry_codes"], ["S480201", "S480301"])
+        self.assertEqual(len(receipt["industries"]), 3)
+        ep.update(d123_decision="PENDING", d123_decision_trade_date=None)
+        self.assertTrue(engine.validate(before, after, SHA))
+
     def test_commodity_has_the_same_market_path_and_no_price_override(self):
         before, after = bank_pair()
         group = after["trends"][0]
@@ -82,6 +108,24 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertEqual(len(active_baseline(after)[1]["industries"]), 2)
         group["industry_assessments"][0]["benefit_level"] = "RELATED"
         self.assertIn("S480201:confirmed_without_direct_benefit", engine.validate(before, after, SHA))
+
+    def test_cross_theme_market_is_shared_but_benefit_is_per_link(self):
+        from scripts.trend_priority import eligible_industries
+        from scripts.trend_health import confirmed_industries
+        before, after = bank_pair()
+        group = after["trends"][0]
+        indirect = copy.deepcopy(group)
+        now = after["trade_date"]
+        indirect.update(trend_name="第二条产业逻辑", episode_id="第二条产业逻辑#" + now,
+                        first_seen_trade_date=now, in_new_position_priority=False)
+        for row in indirect["industry_assessments"]:
+            row["benefit_level"] = "RELATED"
+        after["trends"].insert(0, indirect)
+        self.assertEqual(engine.validate(before, after, SHA), [])
+        self.assertEqual(confirmed_industries(after), eligible_industries(group))
+        self.assertEqual(eligible_industries(indirect), [])
+        indirect["industry_assessments"][0]["market_state"] = "观察"
+        self.assertIn("cross_theme_industry_lifecycle_mismatch", engine.validate(before, after, SHA))
 
     def test_no_empty_container_or_silent_withdrawal(self):
         before, after = bank_pair()
@@ -131,6 +175,10 @@ class TrendRegistryTests(unittest.TestCase):
             row["market_state"] = ep["state_history"][-1]["to"] = "观察"
             self.assertEqual(engine.validate(before, after, SHA), [])
             self.assertEqual(len(lifecycle.industry_repair_dates(row)), 3)
+            missing = copy.deepcopy(after)
+            for k in ("industry_assessments", "industry_codes", "industry_names"):
+                missing["trends"][0][k].pop()
+            self.assertIn("S480501:same_day_terminal_record_removed", engine.validate(before, missing, SHA))
             after["scan_audit"]["state_migration_gate"]["reviews"] = []
             self.assertIn("same_day_original_close_audit_rewritten", engine.validate(before, after, SHA))
 

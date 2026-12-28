@@ -12,10 +12,10 @@ from pathlib import Path
 
 try:
     from scripts import trend_health, trend_priority, trend_research_boundary as boundary
-    from scripts.industry_lifecycle import industry_route_lifecycle, industry_review_phase
+    from scripts.industry_lifecycle import industry_route_lifecycle, industry_review_phase, index_industries
 except ModuleNotFoundError:
     import trend_health, trend_priority, trend_research_boundary as boundary
-    from industry_lifecycle import industry_route_lifecycle, industry_review_phase
+    from industry_lifecycle import industry_route_lifecycle, industry_review_phase, index_industries
 
 SW3_CONTRACT = "SW3_V1"
 
@@ -141,7 +141,8 @@ def _validate(registry, handoff, health, require_health):
         errors.append("duplicate_registry_trend")
     if not archived and any(boundary.THEME_MARKET_FIELDS.intersection(t)
             or boundary.DECISION_FIELDS.intersection(t.get("confirmation_audit") or {})
-            or not t.get("industry_assessments") for t in trends):
+            or "market_blockers" in ((t.get("confirmation_audit") or {}).get("commodity_price_review") or {})
+            for t in trends):
         errors.append("invalid_industry_group")
     if any(t.get("lifecycle_status") == "已失效" for t in trends):
         errors.append("nontracking_persisted")
@@ -149,24 +150,20 @@ def _validate(registry, handoff, health, require_health):
         errors.append("sw3_contract_required")
     if scan.get("active_research_contract") != "ACTIVE_ONLY_V1":
         errors.append("active_research_contract_required")
-    paths = {}
+    if not archived:
+        index_industries(registry, errors)
     for theme in trends:
         if any(theme.get(key) is not None for key in ("backfill_audit", "d123_backfill_audit")):
             errors.append(f"{theme.get('trend_name')}:historical_backfill_not_allowed")
         rows = theme.get("industry_assessments") or []
         codes, labels = theme.get("industry_codes") or [], theme.get("industry_names") or []
-        if (not isinstance(rows, list) or len(codes) != len(labels)
+        if archived and (not isinstance(rows, list) or len(codes) != len(labels)
                 or len(rows) != len(codes)
                 or any(not isinstance(a, dict) for a in rows)
                 or [(a.get("industry_code"), a.get("industry_name")) for a in rows] != list(zip(codes, labels))):
             errors.append(f"{theme.get('trend_name')}:industry_identity_mismatch")
             continue
-        if not archived and len(set(codes)) != len(codes):
-            errors.append("duplicate_industry")
         for row in rows:
-            path = (row.get("industry_name"), row.get("industry_lifecycle"), row.get("market_state"))
-            if not archived and paths.setdefault(row.get("industry_code"), path) != path:
-                errors.append("cross_theme_industry_lifecycle_mismatch")
             life = row.get("industry_lifecycle") or {}
             episodes = life.get("episodes")
             if (set(life) != {"episodes"} or not isinstance(episodes, list)

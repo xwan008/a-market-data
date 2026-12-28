@@ -8,7 +8,7 @@ try:
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
-        DAY, SOURCE, TRACK, confirmation_market_errors,
+        DAY, SOURCE, confirmation_market_errors, index_industries,
         industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
-        DAY, SOURCE, TRACK, confirmation_market_errors,
+        DAY, SOURCE, confirmation_market_errors, index_industries,
         industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
@@ -231,7 +231,7 @@ def _research_audit_errors(item, day):
     src = audit.get("catalyst_source")
     if not isinstance(src, str) or SOURCE.fullmatch(src) is None:
         errors.append(f"{episode}:catalyst_source_invalid")
-    # Exact publication / accessibility cutoff matters for Tesla and global oil.
+    # Use publication time in Beijing, including for overseas markets.
     published = audit.get("catalyst_available_at")
     try:
         moment = datetime.fromisoformat(published)
@@ -241,7 +241,7 @@ def _research_audit_errors(item, day):
     except (TypeError, ValueError, OverflowError):
         errors.append(f"{episode}:catalyst_not_available_at_close")
     if audit.get("catalyst_kind") == "UNVERIFIED" and any(
-            row.get("market_state") in ("候选趋势", "趋势确认")
+            row.get("benefit_level") in {"CORE", "DIRECT"} and row.get("market_state") in ("候选趋势", "趋势确认")
             for row in item.get("industry_assessments", [])):
         errors.append(f"{episode}:unverified_driver_cannot_progress")
     if re.sub(r"[^\w]", "", audit.get("strongest_counter") or "") == re.sub(
@@ -392,30 +392,6 @@ def _check_industry_change(prior, current, facts, day):
     return []
 
 
-def _industry_map(registry, errors):
-    """One market path per code. Benefit and industrial evidence belong to each link."""
-    result = {}
-    beneficiaries = set()
-    for theme in registry["trends"]:
-        rows = theme["industry_assessments"]
-        codes = [r["industry_code"] for r in rows]
-        if (not rows or codes != theme.get("industry_codes") or len(set(codes)) != len(rows)
-                or [r["industry_name"] for r in rows] != theme.get("industry_names")):
-            errors.append(f"{theme['episode_id']}:sw3_route_or_identity_mismatch")
-        for row in rows:
-            code = row["industry_code"]
-            if row["benefit_level"] in {"CORE", "DIRECT"}:
-                beneficiaries.add(code)
-            first = result.setdefault(code, row)
-            if not re.fullmatch(r"S[0-9]{6}", code) or any(
-                    row[k] != first[k] for k in ("industry_name", "market_state", "industry_lifecycle")):
-                errors.append(f"{code}:cross_theme_industry_lifecycle_mismatch")
-    for code, row in result.items():
-        if row["market_state"] == "趋势确认" and code not in beneficiaries:
-            errors.append(f"{code}:confirmed_without_direct_benefit")
-    return result
-
-
 def _review_map(batch, old, new, same_day, day, errors):
     ongoing = old.keys() & new.keys()
     if same_day:
@@ -487,31 +463,45 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         return ["duplicate_theme_identity"]
     if same and list(new) != [k for k in old if k in new]:
         errors.append("same_day_episode_set_or_order_changed")
-    prior = _industry_map(previous, errors)
-    current = _industry_map(proposed, errors)
+    prior = index_industries(previous, errors)
+    current = index_industries(proposed, errors)
     reviews = _review_map(batch, old, new, same, day, errors)
     if errors:
         return errors
 
+    # A group may lose one benefit link without ending the market episode.
+    evidence = {}
     for eid, previous_theme in old.items():
         remaining = new.get(eid, {}).get("industry_codes", [])
         facts = reviews.get(eid, {}).get("evidence", [])
         for row in previous_theme["industry_assessments"]:
             code = row["industry_code"]
-            if code not in remaining and code in current:
-                # Removing a theme link must never be a way to reset an industry.
-                if not any(e.get("industry_code") == code and e["trade_date"] == day
-                           and e["direction"] == "COUNTER" and e["dimension"] in
-                           {"INDUSTRY_FUNDAMENTALS", "MAJOR_CATALYST", "SUPPLY_DEMAND"} for e in facts):
-                    errors.append(f"{eid}:{code}:unexplained_benefit_removal")
-            elif same and current.get(code) and not industry_tracking_active(row) and row != current[code] and (
-                    industry_expiry_date(row) != day):
-                errors.append(f"{code}:industry_already_expired")
-            elif (not same or eid in reviews) and row != current.get(code):
-                if same and current.get(code) and row["market_state"] != current[code]["market_state"] and not any(
-                        e.get("industry_code") == code for e in facts):
-                    errors.append(f"{code}:same_day_industry_evidence_missing")
-                errors.extend(_check_industry_change(row, current.get(code), facts, day))
+            scoped = [e for e in facts if e.get("industry_code") == code]
+            evidence.setdefault(code, []).extend(scoped)
+            if code in remaining:
+                continue
+            if same and not industry_tracking_active(row):
+                errors.append(f"{code}:same_day_terminal_record_removed")
+            elif code in current and not any(
+                    e["trade_date"] == day and e["direction"] == "COUNTER" and e["dimension"] in
+                    {"INDUSTRY_FUNDAMENTALS", "MAJOR_CATALYST", "SUPPLY_DEMAND"} for e in scoped):
+                errors.append(f"{eid}:{code}:unexplained_benefit_removal")
+
+    for code, row in prior.items():
+        updated = current.get(code)
+        if updated == row:
+            continue
+        if same and not industry_tracking_active(row) and industry_expiry_date(row) != day:
+            errors.append(f"{code}:industry_already_expired")
+        if same and updated and row["market_state"] != updated["market_state"] and not evidence[code]:
+            errors.append(f"{code}:same_day_industry_evidence_missing")
+        errors.extend(_check_industry_change(row, updated, evidence[code], day))
+
+    for code, row in current.items():
+        earlier = prior.get(code)
+        if earlier and earlier["industry_name"] != row["industry_name"]:
+            errors.append(f"{code}:industry_identity_changed")
+        errors.extend(validate_industry_lifecycle(row, earlier, day, same_day=same))
 
     for eid, theme in new.items():
         earlier = old.get(eid)
@@ -530,8 +520,8 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
             if keep != theme["industry_codes"] or any(theme.get(k) != earlier.get(k)
                     for k in ("trend_basis", "trend_state", "lifecycle_status", "first_seen_trade_date", "trend_name")):
                 errors.append(f"{eid}:same_day_protected_fields_changed")
-            evidence = earlier.get("supporting_evidence", [])
-            if theme.get("supporting_evidence", [])[:len(evidence)] != evidence:
+            support = earlier.get("supporting_evidence", [])
+            if theme.get("supporting_evidence", [])[:len(support)] != support:
                 errors.append(f"{eid}:same_day_original_evidence_rewritten")
         if earlier and theme["trend_state"] != earlier["trend_state"] and not any(
                 e["trade_date"] == day for e in reviews[eid]["evidence"]):
@@ -550,15 +540,10 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
             errors.append(f"{eid}:priority_selection_unexplained")
         for row in theme["industry_assessments"]:
             code = row["industry_code"]
-            previous_row = prior.get(code)
-            if (row["market_state"] not in TRACK or row["benefit_level"] not in
-                    {"CORE", "DIRECT", "RELATED", "UNVERIFIED"} or row["evidence_trade_date"] != day
+            if (row["evidence_trade_date"] != day
                     or any(not isinstance(row.get(k), str) or len(row[k].strip()) < 12
                            for k in ("market_reason", "benefit_reason"))):
                 errors.append(f"{code}:sw3_independent_evidence_missing")
-            if previous_row and previous_row["industry_name"] != row["industry_name"]:
-                errors.append(f"{code}:industry_identity_changed")
-            errors.extend(validate_industry_lifecycle(row, previous_row, day, same_day=same))
     if not errors:
         errors.extend(_confirmation_errors(proposed, old, reviews, sector_audit))
         check_research_reasons(previous, proposed)
