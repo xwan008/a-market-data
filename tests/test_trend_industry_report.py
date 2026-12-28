@@ -79,6 +79,168 @@ def without_empty_audits(record):
     return result
 
 
+class MixedIndustryExitTests(unittest.TestCase):
+    """Regroup archived SW3 histories to exercise simultaneous decisions."""
+
+    @staticmethod
+    def assign(theme, rows):
+        theme["industry_assessments"] = rows
+        theme["industry_codes"] = [r["industry_code"] for r in rows]
+        theme["industry_names"] = [r["industry_name"] for r in rows]
+
+    def setUp(self):
+        self.old, _ = published("2026-12-25")
+        self.new, _ = published("2026-12-28")
+        self.gate = self.new["scan_audit"]["state_migration_gate"]
+        self.sha = self.gate["previous_registry_blob_sha"]
+        self.prior, self.theme = [
+            next(t for t in reg["trends"] if "S480401" in t["industry_codes"])
+            for reg in (self.old, self.new)]
+        self.review = next(r for r in self.gate["reviews"] if r["episode_id"] == self.theme["episode_id"])
+        self.rows = {r["industry_code"]: r for t in self.old["trends"] for r in t["industry_assessments"]}
+        self.today = {r["industry_code"]: r for t in self.new["trends"] for r in t["industry_assessments"]}
+        self.timeout = next(f for f in self.review["evidence"]
+                            if f["industry_code"] == "S480401" and f["dimension"] == "MARKET_STRUCTURE")
+        self.timeout.update(exit_reason_code="RECOVERY_TIMEOUT", industry_name="城商行Ⅲ")
+        self.old["trends"] = [self.prior]
+        self.new["trends"] = [self.theme]
+        self.new.pop("priority_scores")
+        self.gate.update(exits=[], new_confirmation_reviews=[], active_baseline_archive=active_baseline(self.old)[1])
+
+    def check(self):
+        return migration_gate(self.old, self.new, self.sha)
+
+    def test_mixed_close_only_routes_confirmed_and_tracks_survivors(self):
+        # Two still confirmed, one recovered, two pending, one D3, one timeout, one invalidated.
+        kept = ["S480201", "S480301", "S640101", "S490201", "S420901"]
+        self.assign(self.prior, [self.rows[c] for c in kept + ["S370603", "S480401", "S480501"]])
+        terminal = copy.deepcopy(self.rows["S370603"])
+        day = self.new["trade_date"]
+        terminal.update(evidence_trade_date=day, market_reason="首次验证到期，仍缺乏广度与相对强度共振。")
+        ep = terminal["industry_lifecycle"]["episodes"][0]
+        ep.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", d123_decision_trade_date=day)
+        ep["state_history"].append({"trade_date": day, "event": "daily_review", "from": "观察", "to": "观察"})
+        self.assign(self.theme, [self.today[c] for c in kept] + [terminal])
+        self.theme["in_new_position_priority"] = True
+        self.review["evidence"].extend(f for r in self.gate["reviews"] if r != self.review
+                                       for f in r["evidence"] if f.get("industry_code") in kept)
+        self.gate["reviews"] = [self.review]
+        self.assertEqual(self.check(), [])
+        health = pending_health(self.new)
+        handoff = build_handoff(self.new, health)
+        self.assertEqual(pair_gate(self.new, handoff, health), [])
+        self.assertEqual(handoff["signals"][0]["industry_codes"], kept[:3])
+        view = research_input(self.new, handoff)
+        self.assertEqual([x["assessment"]["industry_code"] for x in view["active_industries"]], kept)
+        report = render(self.new, handoff)
+        for text in ("－保险Ⅲ | 观察", "－高速公路 | 候选趋势", "－机床工具 | 趋势确认",
+                     "－城商行Ⅲ | 修复到期", "－医疗研发外包 | D3未确认"):
+            self.assertEqual(report.count(text), 1)
+        self.assertNotIn("－农商行Ⅲ |", report)
+        self.review["evidence"] = [f for f in self.review["evidence"]
+                                   if not (f["industry_code"] == "S480501" and f["dimension"] == "MARKET_BREADTH")]
+        self.assertIn("S480501:industry_exit_without_own_counter", str(self.check()))
+
+    def test_watch_survives_sibling_timeout_but_cannot_keep_theme_confirmed(self):
+        self.assign(self.prior, [self.rows["S480401"], self.rows["S490201"]])
+        self.assign(self.theme, [self.today["S490201"]])
+        for theme in (self.prior, self.theme):
+            theme["confirmation_audit"]["core_industry_codes"] = ["S490201"]
+        self.gate["reviews"] = [self.review]
+        self.review["evidence"] = [self.timeout]
+        self.assertIn("confirmed_without_confirmed_sw3", str(self.check()))
+        for theme in (self.prior, self.theme):
+            theme.update(market_state="观察", in_new_position_priority=False)
+            theme["confirmation_audit"].update(decision_state="观察", specific_blocker="剩余行业尚待确认，当前广度不足以支持上调。")
+            theme["state_history"][-1]["to"] = "观察"
+        self.theme["state_history"][:len(self.prior["state_history"])] = self.prior["state_history"]
+        self.review.update(previous_market_state="观察", proposed_market_state="观察")
+        self.assertEqual(self.check(), [])
+        handoff = build_handoff(self.new, pending_health(self.new))
+        self.assertEqual(handoff["signals"], [])
+        remaining, = research_input(self.new, handoff)["active_industries"]
+        self.assertEqual((remaining["assessment"]["industry_code"], remaining["d123_stage"]), ("S490201", "D2"))
+
+    def test_last_two_industries_expire_for_different_reasons(self):
+        self.assign(self.prior, [self.rows["S480401"], self.rows["S370603"]])
+        first_d3 = dict(self.timeout, industry_code="S370603", industry_name="医疗研发外包",
+                        exit_reason_code="D3_NOT_CONFIRMED", finding="尚有局部承接，广度和相对强度不足，首次验证未通过。")
+        self.new["trends"] = []
+        closing = dict(self.review, decision="EXIT", exit_reason_code="RECOVERY_TIMEOUT",
+                       proposed_market_state="失效", evidence=[self.timeout, first_d3])
+        self.gate.update(reviews=[], exits=[closing])
+        self.assertEqual(self.check(), [])
+        # Same industry decisions under an already closed D3 verdict.
+        self.prior.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", market_state="观察",
+                          d123_decision_trade_date="2026-12-25")
+        closing.update(exit_reason_code="D3_NOT_CONFIRMED", previous_market_state="观察",
+                       d123_final_audit=registry_engine.frozen_d3_verdict(self.prior))
+        self.assertEqual(self.check(), [])
+        handoff = build_handoff(self.new, pending_health(self.new))
+        self.assertEqual(research_input(self.new, handoff)["active_themes"], [])
+        report = render(self.new, handoff)
+        for text in ("－城商行Ⅲ | 修复到期", "－医疗研发外包 | D3未确认（2026-12-28）",
+                     "（整主题） | D3未确认（2026-12-25），本轮结束行业跟踪"):
+            self.assertEqual(report.count(text), 1)
+        for wrong in (dict(industry_name="其他"), dict(trade_date="2026-12-25"),
+                      dict(exit_reason_code="RECOVERY_TIMEOUT"), dict(industry_code="S480401")):
+            closing["evidence"] = [self.timeout, dict(first_d3, **wrong)]
+            self.assertTrue(self.check())
+        closing["evidence"] = [self.timeout]
+        self.assertIn("S370603:industry_exit_without_own_counter", str(self.check()))
+        closing["evidence"].append(first_d3)
+        self.rows["S370603"]["industry_lifecycle"]["episodes"][0]["d123_stage"] = "D1"
+        self.assertIn("invalid_industry_d3_exit", str(self.check()))
+
+    def test_same_industry_cannot_resume_under_another_theme_on_exit_day(self):
+        # A different theme's review cannot waive the third-close support requirement.
+        self.assign(self.theme, self.theme["industry_assessments"][:2])
+        self.gate["reviews"] = [self.review]
+        self.assertEqual(self.check(), [])
+        moved = self.today["S480401"]
+        moved["market_state"] = "趋势确认"
+        moved["industry_lifecycle"]["episodes"][0]["state_history"][-1]["to"] = "趋势确认"
+        for registry, original in ((self.old, self.prior), (self.new, self.theme)):
+            other = dict(original, episode_id="金融服务#2026-12-23", trend_name="金融服务")
+            self.assign(other, original["industry_assessments"][:2] + ([moved] if registry is self.new else []))
+            registry["trends"].append(other)
+        self.gate["reviews"].append(dict(self.review, episode_id=other["episode_id"], evidence=[]))
+        self.assertIn("S480401:cross_theme_industry_exit_conflict", str(self.check()))
+        self.assign(other, self.theme["industry_assessments"])
+        self.assertEqual(self.check(), [])
+
+    def test_single_receipt_same_day_only_for_pure_timeout(self):
+        self.assign(self.theme, self.theme["industry_assessments"][:3])
+        self.gate["reviews"] = [self.review]
+        original = copy.deepcopy(self.new)
+        facts = original["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"]
+        for f in facts:
+            f.pop("exit_reason_code", None)
+        revised = copy.deepcopy(original)
+        t = revised["trends"][0]
+        self.assign(t, t["industry_assessments"][:2])
+        stamp = datetime.fromisoformat(original["generated_at"]) + timedelta(minutes=5)
+        revised["generated_at"] = stamp.isoformat()
+        reason = "城商行修复期满仍未确认，只保留已确认的大行与股份行。"
+        event = {"trade_date": revised["trade_date"], "from": "趋势确认", "to": "趋势确认",
+                 "event": "same_day_revision", "reason": reason}
+        t["state_history"].append(event)
+        change = dict(event, episode_id=t["episode_id"], evidence=[self.timeout])
+        revised["scan_audit"]["same_day_revisions"] = [
+            dict(previous_registry_blob_sha=self.sha, previous_generated_at=original["generated_at"],
+                 revised_at=stamp.isoformat(), reason=reason, changes=[change])]
+        with patch.object(registry_engine, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = stamp + timedelta(seconds=1)
+            self.assertEqual(migration_gate(original, revised, self.sha), [])
+            handoff = build_handoff(revised, pending_health(revised))
+            self.assertEqual(render(revised, handoff).count("－城商行Ⅲ | 修复到期"), 1)
+            change["evidence"] = [dict(self.timeout, exit_reason_code="D3_NOT_CONFIRMED")]
+            self.assertIn("invalid_industry_d3_exit", str(migration_gate(original, revised, self.sha)))
+            change["evidence"] = [self.timeout]
+            t["industry_assessments"][0]["market_reason"] += "同时改判另一个行业。"
+            self.assertIn("same_day_revision_evidence_insufficient", str(migration_gate(original, revised, self.sha)))
+
+
 class PriorityReportTests(unittest.TestCase):
     def setUp(self):
         self.registry, _ = published()
@@ -155,11 +317,15 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
     def test_report_shows_whole_theme_exit_once_with_original_date(self):
         registry, handoff = published()
         gate = registry["scan_audit"]["state_migration_gate"]
+        gate["reviews"][0]["exit_reason_code"] = "D3_NOT_CONFIRMED"
+        registry["scan_audit"]["same_day_revisions"] = [{"changes": [
+            {"episode_id": "普通修订#2026-12-01", "exit_reason_code": "D3_NOT_CONFIRMED"}]}]
         gate["exits"] = [{"episode_id": "独立退出主题#2026-12-01", "exit_reason_code": "D3_NOT_CONFIRMED",
                          "d123_final_audit": {"d123_decision_trade_date": "2026-12-03"},
                          "reason": "最后一个行业的实际结构和广度均已失效"}]
         tables = render_report(registry, handoff)
-        self.assertEqual(tables.count("独立退出主题（整主题）"), 1)
+        self.assertEqual(tables.count("（整主题）"), 1)
+        self.assertIn("独立退出主题（整主题）", tables)
         self.assertIn("D3未确认（2026-12-03），本轮结束行业跟踪", tables)
 
     def test_only_assignment_phrases_are_removed_and_inapplicable_reasons_omitted(self):

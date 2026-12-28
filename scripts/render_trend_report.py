@@ -164,6 +164,26 @@ def render(registry, handoff, *, health_verified=False):
     return _render_tables(registry, handoff, health_verified)
 
 
+def _deadline_rows(review, trade_date, *, whole_theme):
+    """Only an exit record can carry the final verdict of a departing theme."""
+    name = review["episode_id"].rsplit("#", 1)[0]
+    for fact in review.get("evidence") or []:
+        reason = fact.get("exit_reason_code")
+        if reason == RECOVERY_TIMEOUT:
+            label = "修复到期"
+        elif whole_theme and reason == "D3_NOT_CONFIRMED":
+            label = f"D3未确认（{fact['trade_date']}）"
+        else:
+            continue
+        yield name + "－" + fact["industry_name"], label, fact["finding"]
+    if whole_theme and review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
+        day = review["d123_final_audit"]["d123_decision_trade_date"]
+        phase = f"D3未确认（{day}）"
+        if day != trade_date:
+            phase += "，本轮结束行业跟踪"
+        yield name + "（整主题）", phase, review["reason"]
+
+
 def _render_tables(registry, handoff, health_verified):
     active, expired = [], []
     for theme in registry["trends"]:
@@ -180,17 +200,10 @@ def _render_tables(registry, handoff, health_verified):
     scan = registry["scan_audit"]
     gate = scan["state_migration_gate"]
     for batch in [gate, *scan.get("same_day_revisions", [])]:
-        for review in [*batch.get("reviews", []), *batch.get("changes", []), *batch.get("exits", [])]:
-            name = review["episode_id"].rsplit("#", 1)[0]
-            for fact in review.get("evidence") or []:
-                if fact.get("exit_reason_code") == RECOVERY_TIMEOUT:
-                    expired.append((name + "－" + fact["industry_name"], "修复到期", fact["finding"]))
-            if review.get("exit_reason_code") == "D3_NOT_CONFIRMED":
-                day = review["d123_final_audit"]["d123_decision_trade_date"]
-                phase = f"D3未确认（{day}）"
-                if day != registry["trade_date"]:
-                    phase += "，本轮结束行业跟踪"
-                expired.append((name + "（整主题）", phase, review["reason"]))
+        for review in batch.get("reviews" if batch is gate else "changes", []):
+            expired.extend(_deadline_rows(review, registry["trade_date"], whole_theme=False))
+        for review in batch.get("exits", []):
+            expired.extend(_deadline_rows(review, registry["trade_date"], whole_theme=True))
     order = {"趋势确认": 0, "候选趋势": 1, "观察": 2}
     active.sort(key=lambda row: order[row[1]])
     parts = [f"### 完整趋势池｜{registry['trade_date']}",
