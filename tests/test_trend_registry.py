@@ -28,6 +28,27 @@ def bank_pair():
 
 
 class TrendRegistryTests(unittest.TestCase):
+    def test_local_strength_and_leader_divergence_do_not_promote_archived_industries(self):
+        def rows(day):
+            book = json.loads((ARCHIVE / day / "trend_registry.json").read_text())
+            return {a["industry_code"]: a for t in book["trends"] for a in t["industry_assessments"]}
+
+        day = "2026-12-29"
+        prior, current = rows("2026-12-28"), rows(day)
+        # Same-day main-board samples. Only the review notes are supplemented.
+        for code, note, counts, stage in (
+            ("S710402", "行业上涨6/8，天融信、启明星辰、三六零，核心上涨3/3。",
+             [(False, 6, 8), (True, 3, 3)], "D1"),
+            ("S730205", "行业上涨7/8，长飞未过昨高，通鼎和永鼎仍走强，核心2/3上涨。",
+             [(False, 7, 8), (True, 2, 3)], "D2"),
+        ):
+            with self.subTest(code=code):
+                row = dict(current[code], market_reason=note)
+                self.assertCountEqual(lifecycle._advancing_counts(row["market_reason"]), counts)
+                self.assertEqual(lifecycle.validate_industry_lifecycle(row, prior.get(code), day), [])
+                self.assertEqual(lifecycle.industry_review_phase(row)[:2], (stage, "PENDING"))
+                self.assertFalse(lifecycle.industry_route_confirmed(row))
+
     def test_missing_profit_proof_is_not_market_counter(self):
         missing = fact("INDUSTRY_FUNDAMENTALS", date="2026-11-10")
         missing["finding"] = "板块上涨但尚未形成覆盖全链的订单、利润兑现闭环"
@@ -466,6 +487,54 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.audit["strongest_counter"] = "前一日4/6上涨，当日5/6上涨，仍有1/6跌破前日低点。"
         self.assertEqual(self.check(), [])
 
+    def test_core_breadth_is_separate_from_required_industry_quotes(self):
+        for core in ("核心上涨3/3", "核心 3/3 上涨"):
+            with self.subTest(core=core):
+                self.quote(f"当日中位+3.663%、相对市场+4.242个百分点，{core}。")
+                self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+                self.facts[1]["finding"] += "行业上涨5/6。"
+                self.assertEqual(self.check(), [])
+                self.facts[1]["finding"] += "另称4/6上涨。"
+                self.assertIn(self.code + ":confirmation_quote_mismatch:advancing_count", self.check())
+
+    def test_core_subset_must_fit_both_advancing_and_remaining_stocks(self):
+        self.row["market_reason"] = "昨日核心上涨1/3，今日核心上涨2/3。"
+        self.assertEqual(self.check(), [])
+        for quote in ("核心上涨0/0", "核心4/3上涨", "核心上涨6/6", "核心上涨1/3"):
+            with self.subTest(quote=quote):
+                self.row["market_reason"] = quote
+                self.assertIn(self.code + ":confirmation_quote_mismatch:core_advancing_count", self.check())
+
+    def test_current_date_keeps_core_checks_and_excludes_comparisons(self):
+        self.row["market_reason"] = "9月19日核心上涨0/3，16日核心0/3上涨，近19日核心上涨0/3，10月19日核心上涨2/3。"
+        self.assertEqual(self.check(), [])
+        for quote in ("19日核心上涨0/3", "10月19日核心0/3上涨", "2026年10月19日核心上涨0/3"):
+            with self.subTest(quote=quote):
+                self.row["market_reason"] = quote
+                self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
+
+    def test_marked_core_quotes_do_not_conflict_with_or_replace_industry_quotes(self):
+        self.row["market_reason"] = ("核心当日中位+0.919%，核心相对市场+1.498个百分点，核心当日广度66.67%，"
+                                     "核心2/3突破前一日高点，核心跌破前日低点0/3。")
+        self.assertEqual(self.check(), [])
+        self.row["market_reason"] += "行业3/6突破前一日高点。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:close_above_prior_day_high_count"])
+        self.row["market_reason"] = ""
+        for quote in ("核心当日中位+3.663%、相对市场+4.242个百分点、上涨5/6",
+                      "当日中位+3.663%、核心相对市场+4.242个百分点、上涨5/6",
+                      "当日中位+3.663%、相对市场+4.242个百分点、核心当日广度83.33%"):
+            with self.subTest(quote=quote):
+                self.quote(quote)
+                self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+
+    def test_core_only_counter_cannot_explain_industry_narrowing(self):
+        self.prev.update(advancing_count=6, advance_ratio=1, relative_1d_vs_market_median_pct=4.579,
+                         median_1d_pct=4)
+        self.facts.append(dict(self.facts[1], direction="COUNTER", finding="核心上涨2/3，参与面收窄。"))
+        self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:MARKET_BREADTH"])
+        self.facts[-1]["finding"] += "行业5/6上涨。"
+        self.assertEqual(self.check(), [])
+
     def test_invalid_inputs_and_changed_numbers_fail_closed(self):
         for key, bad in (("previous_observed_session_date", DAY), ("advancing_count", True),
                          ("median_1d_pct", float("nan")), ("return_sample_size", 0),
@@ -512,6 +581,9 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.assertIn("S370403:continuity_review_required:RELATIVE_STRENGTH", self.check())
         self.facts[-1]["finding"] = "三日累计仍跑赢市场，今日回落未抹去前两日的相对优势。"
         self.assertEqual(self.check(), [])
+        self.facts[-2]["finding"] = "核心相对市场-0.385个百分点，核心跑输市场。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:RELATIVE_STRENGTH"])
+        self.facts[-2]["finding"] = "相对市场-0.385个百分点，当日行业跑输市场。"
         self.facts[-1]["trade_date"] = OLD
         self.assertTrue(self.check())
 
@@ -531,6 +603,17 @@ class ConfirmationEvidenceTests(unittest.TestCase):
 
 class BusinessModelEvidenceProtocolTests(unittest.TestCase):
     """The single canonical trend protocol must keep leading-evidence research non-gating."""
+
+    def test_divergence_review_preserves_industry_confirmation_and_deadlines(self):
+        from pathlib import Path
+
+        protocol = (Path(__file__).resolve().parents[1] / "skill/TREND_REGISTRY_PROTOCOL.md").read_text()
+        review = protocol.split("### 0.1 ")[1].split("### 0.2 ")[0]
+        for rule in ("产业核心", "本轮领涨股", "保留走弱的受益股", "局部强势", "龙头分化",
+                     "不把指定个股突破设为必要条件", "暂不看本轮最强股", "跟随股冲高回落",
+                     "首次发现须回查", "不改变确认标准和第2节期限", "未入池按第1.3节记录"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, review)
 
     def test_leading_evidence_discovery_and_audit_scope(self):
         from pathlib import Path

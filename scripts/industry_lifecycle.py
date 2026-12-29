@@ -87,21 +87,39 @@ def _usable_session(row):
     return abs(median - market - relative) <= .002 and abs(up / n - ratio) <= .0001
 
 
-MEDIAN = r"当日(?:涨幅)?(?:中位数?)?([+-]?\d+(?:\.\d+)?)%"
-RELATIVE = r"相对(?:主板映射样本中位|市场)([+-]?\d+(?:\.\d+)?)(?:%|个百分点|pct)"
-BREADTH = r"当日广度(\d+(?:\.\d+)?)%"
-ADVANCING = (r"上涨(\d+)/(\d+)", r"(\d+)/(\d+)上涨")
+# Core figures cannot supply or contradict the required industry quotes.
+MEDIAN = r"(?<!核心)当日(?:涨幅)?(?:中位数?)?([+-]?\d+(?:\.\d+)?)%"
+RELATIVE = r"(?<!核心)相对(?:主板映射样本中位|市场)([+-]?\d+(?:\.\d+)?)(?:%|个百分点|pct)"
+BREADTH = r"(?<!核心)当日广度(\d+(?:\.\d+)?)%"
+ADVANCING = (r"(核心)?上涨(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
 
 
-def _daily_text(text):
-    # Prior-session and multi-session comparisons are not today's observations.
+def _daily_text(text, day):
     text = re.sub(r"\s+", "", text) if isinstance(text, str) else ""
-    return re.sub(r"(?:昨日|前一日|前日|此前|\d+日)(?:为|仅)?(?:上涨\d+/\d+|\d+/\d+上涨|相对市场[+-]?[\d.]+)", "", text)
+    year, month, dom = map(int, day.split("-"))
+
+    def keep_today(match):
+        y, m, d = match.groups()
+        if d and int(d) == dom and int(m or month) == month and int(y or year) == year:
+            return match[0]
+        return "；"
+
+    # Distinguish a dated quote (12月29日 or 29日) from a window (近29日).
+    return re.sub(r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日|"
+                  r"(?:(\d{4})年)?(?:(\d{1,2})月)?(\d{1,2})日)(?:为|仅)?"
+                  r"(?:(?:核心)?(?:上涨\d+/\d+|\d+/\d+上涨)|相对市场[+-]?[\d.]+)", keep_today, text)
+
+
+def _advancing_counts(text):
+    """Only explicitly labelled core counts describe a subset of the SW3 sample."""
+    for pattern in ADVANCING:
+        for core, up, size in re.findall(pattern, text):
+            yield bool(core), int(up), int(size)
 
 
 def _quote_errors(text, today):
     """Check explicit daily quotes only. Multi-day breadth has a different denominator."""
-    text = _daily_text(text)
+    text = _daily_text(text, today["trade_date"])
     n, up = today["return_sample_size"], today["advancing_count"]
     errors = set()
     for label, pattern, expected, tolerance in (
@@ -112,13 +130,18 @@ def _quote_errors(text, today):
     ):
         if any(abs(float(x) - expected) > tolerance for x in re.findall(pattern, text)):
             errors.add(label)
-    for pattern in ADVANCING:
-        if any((int(u), int(total)) != (up, n) for u, total in re.findall(pattern, text)):
+    for core, u, total in _advancing_counts(text):
+        if core:
+            if not (0 < total <= n and 0 <= u <= up and 0 <= total - u <= n - up):
+                errors.add("core_advancing_count")
+        elif (u, total) != (up, n):
             errors.add("advancing_count")
     for key, pattern in (("close_below_prior_day_low_count", r"(?:跌破|低于)前(?:一)?日低点"),
                          ("close_above_prior_day_high_count", r"(?:突破|高于)前(?:一)?日高点")):
-        for count, total in re.findall(pattern + r"(\d+)(?:/(\d+)|只)", text) + re.findall(
-                r"(\d+)/(\d+)" + pattern, text):
+        for core, count, total in re.findall(r"(核心)?" + pattern + r"(\d+)(?:/(\d+)|只)", text) + re.findall(
+                r"(核心)?(\d+)/(\d+)" + pattern, text):
+            if core:
+                continue
             if int(count) != today[key] or (total and int(total) != today["prior_range_sample_size"]):
                 errors.add(key)
     return errors
@@ -145,10 +168,10 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
     errors = [f"{code}:confirmation_quote_mismatch:{key}" for key in sorted(mismatches)]
 
     def has_breadth(text):
-        return any(re.search(pattern, text) for pattern in (*ADVANCING, BREADTH))
+        return bool(re.search(BREADTH, text)) or any(not core for core, _, _ in _advancing_counts(text))
 
     supports = [e for e in evidence if e["direction"] == "SUPPORT"]
-    quotes = _daily_text("；".join(e["finding"] for e in supports))
+    quotes = _daily_text("；".join(e["finding"] for e in supports), day)
     if not (re.search(MEDIAN, quotes) and re.search(RELATIVE, quotes) and has_breadth(quotes)):
         errors.append(f"{code}:confirmation_daily_quotes_required")
     relative = today["relative_1d_vs_market_median_pct"]
@@ -163,8 +186,8 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
     dimension = "RELATIVE_STRENGTH" if relative < 0 else "MARKET_BREADTH"
     counters = {e["finding"].strip() for e in evidence
                 if e["direction"] == "COUNTER" and e["dimension"] == dimension
-                and (re.search(RELATIVE, _daily_text(e["finding"])) if relative < 0
-                     else has_breadth(_daily_text(e["finding"])))}
+                and (re.search(RELATIVE, _daily_text(e["finding"], day)) if relative < 0
+                     else has_breadth(_daily_text(e["finding"], day)))}
     if not counters.difference(e["finding"].strip() for e in supports):
         errors.append(f"{code}:confirmation_counter_required:{dimension}")
     if relative < 0 or today["median_1d_pct"] < 0:
