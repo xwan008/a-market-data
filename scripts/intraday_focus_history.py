@@ -7,6 +7,8 @@ import datetime as dt
 import hashlib
 import json
 import math
+import re
+import subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -111,50 +113,153 @@ def frozen_histories(root, expected, symbols, dates, formal_run_id):
     return {k: v for k, v in matches.items() if k not in ambiguous}
 
 
-def fetch_completed_history(sym, dates):
-    """Reuse upstream exact unadjusted quote and amount checks, without its close-only Tencent gate."""
+def _source_error(exc):
+    """Only known diagnostics may leave the collector. Never serialize responses or subprocess output."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "QUOTE_TIMEOUT"
+    if isinstance(exc, subprocess.CalledProcessError):
+        return "QUOTE_FETCH_FAILED"
+    if isinstance(exc, json.JSONDecodeError):
+        return "INVALID_JSON"
+    if isinstance(exc, ValueError):
+        if re.fullmatch(r"HISTORY_[A-Z_]+|NONFINITE_NUMERIC|INVALID_NUMERIC|QUOTE_DUPLICATE_SESSIONS", str(exc)):
+            return str(exc)
+        return "INVALID_VALUE"
+    if isinstance(exc, RuntimeError) and str(exc).startswith("HTTP_FAILED:"):
+        attempt = r"(?:HTTPError:[0-9]{3}|URLError|TimeoutError|RemoteDisconnected|ConnectionResetError)"
+        return str(exc) if re.fullmatch(rf"HTTP_FAILED:{attempt}(,{attempt})?", str(exc)) else "HTTP_FAILED"
+    return type(exc).__name__
+
+
+def _history_response(url, referer, status_key):
+    text, received = probe.get(url, referer=referer)
+    body = json.loads(text)
+    if not isinstance(body, dict) or body.get(status_key) != 0 or not isinstance(body.get("data"), dict):
+        raise ValueError("HISTORY_RESPONSE_INVALID")
+    return body["data"], received
+
+
+def _tencent_history(sym):
+    # historyFundFlow alone only returns an industry insCode. Bind the history to
+    # the stock in this same response. Never use today's flow as a completed day.
+    url = frozen.QQ + "?" + urlencode({"code": sym, "type": "todayFundFlow,historyFundFlow",
+                                       "klineNeedDay": 21}, safe=",")
+    data, received = _history_response(url, "https://gu.qq.com/", "code")
+    identity = data.get("todayFundFlow")
+    history = data.get("historyFundFlow")
+    if not isinstance(identity, dict) or identity.get("stockCode") != sym:
+        raise ValueError("HISTORY_SECURITY_MISMATCH")
+    desc = identity.get("desc") or ""
+    if not isinstance(desc, str) or not all(term in desc for term in ("主力=超大单+大单", "20万元", "6万股")):
+        raise ValueError("HISTORY_DEFINITION_CHANGED")
+    if not isinstance(history, dict) or not isinstance(history.get("oneDayKlineList"), list):
+        raise ValueError("HISTORY_ROWS_INVALID")
+    if history.get("stockCode", sym) != sym:
+        raise ValueError("HISTORY_SECURITY_MISMATCH")
+    rows = history["oneDayKlineList"]
+    if any(not isinstance(r, dict) or "date" not in r for r in rows):
+        raise ValueError("HISTORY_ROWS_INVALID")
+    return [(r["date"], r) for r in rows], received, url
+
+
+def _eastmoney_history(sym, dates, quotes):
     code = sym[2:]
-    quotes = frozen.actual_quotes(code, dates)
-    if dates[-1] not in quotes:
-        raise ValueError("HISTORY_LAST_CLOSE_MISSING")
     params = {"secid": ("1." if sym.startswith("sh") else "0.") + code,
               "fields1": "f1,f2,f3,f7", "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63",
               "klt": 101, "lmt": 21, "end": dates[-1].replace("-", ""),
               "ut": "b2884a393a59ad64002292a3e90d46a5"}
     url = frozen.EM + "?" + urlencode(params)
-    txt, received = probe.get(url, referer="https://data.eastmoney.com/")
-    body = json.loads(txt)
-    data = body.get("data") or {}
-    if body.get("rc") != 0 or str(data.get("code")) != code or data.get("market") != int(params["secid"][0]):
+    data, received = _history_response(url, "https://data.eastmoney.com/", "rc")
+    if str(data.get("code")) != code or data.get("market") != int(params["secid"][0]):
         raise ValueError("HISTORY_SECURITY_MISMATCH")
-    raw = [s.split(",") for s in data.get("klines", [])]
-    all_dates = [r[0] for r in raw]
-    if all_dates != sorted(set(all_dates)) or any(d > received.date().isoformat() for d in all_dates):
-        raise ValueError("HISTORY_DATE_ORDER")
-    # A provider may include today's incomplete bar. Never use it in completed history.
-    mapping = {}
-    for r in raw:
-        day = r[0]
-        if day not in dates or day not in quotes:
-            continue
-        if len(r) != 13:
-            raise ValueError("HISTORY_COLUMNS")
-        net, small, mid, big, xl, pct, sp, mp, bp, xp, close, change = map(frozen.numeric, r[1:])
-        amount = quotes[day]["amount"]
-        if not (amount > 0 and abs(net-big-xl) <= 1 and
-                abs(net+small+mid) <= max(64, amount*1e-7) and
-                abs(pct-net/amount*100) <= .0051 and abs(close-quotes[day]["close"]) < .005):
-            continue
-        mapping[day] = {"date": day, "main_net_cny": net, "amount_cny": amount,
-                        "big_net_cny": big, "super_net_cny": xl}
+    if not isinstance(data.get("klines"), list) or any(not isinstance(s, str) for s in data["klines"]):
+        raise ValueError("HISTORY_ROWS_INVALID")
+    # Keep the original full-window format check even if a later gap limits coverage.
     rows = []
-    for day in reversed(dates):
-        if day not in mapping:
-            break
-        rows.insert(0, mapping[day])
-    return checked_history({"code": code, "provider": "eastmoney", "trade_date": dates[-1],
-                            "queried_at": received.isoformat(), "daily": rows,
-                            "sources": [url]}, sym, dates, "COMPLETED_SESSION_FETCH")
+    for line in data["klines"]:
+        day, *values = line.split(",")
+        if day in dates and day in quotes:
+            if len(values) != 12:
+                raise ValueError("HISTORY_COLUMNS")
+            values = list(map(frozen.numeric, values))
+        rows.append((day, values))
+    return rows, received, url
+
+
+def _completed_row(provider, raw, day, quote):
+    amount = quote["amount"]
+    if provider == "tencent":
+        if "price" not in raw or "mainNetIn" not in raw:
+            raise ValueError("HISTORY_COLUMNS")
+        close, net = frozen.numeric(raw["price"]), frozen.numeric(raw["mainNetIn"])
+        detail = {}
+    else:
+        net, small, mid, big, xl, pct, sp, mp, bp, xp, close, change = raw
+        if abs(net-big-xl) > 1 or abs(net+small+mid) > max(64, amount*1e-7):
+            raise ValueError("HISTORY_CLASSIFICATION")
+        if abs(pct-net/amount*100) > .0051:
+            raise ValueError("HISTORY_NET_RATIO")
+        detail = {"big_net_cny": big, "super_net_cny": xl}
+    if close <= 0 or abs(close-quote["close"]) >= .005:
+        raise ValueError("HISTORY_CLOSE_MISMATCH")
+    return {"date": day, "main_net_cny": net, "amount_cny": amount, **detail}
+
+
+def fetch_completed_history(sym, dates, source_errors=None):
+    """Use one quote baseline and choose one continuous, completed provider series."""
+    errors = source_errors if source_errors is not None else {}
+    try:
+        quotes = frozen.actual_quotes(sym[2:], dates)
+        if dates[-1] not in quotes:
+            raise ValueError("HISTORY_LAST_CLOSE_MISSING")
+        # Both providers need the same continuous unadjusted quote baseline.
+        usable = []
+        for day in reversed(dates):
+            if day not in quotes or quotes[day]["amount"] <= 0:
+                errors["sina"] = "HISTORY_QUOTE_COVERAGE"
+                break
+            usable.append(day)
+        if len(usable) < 5:
+            raise ValueError("HISTORY_QUOTE_COVERAGE")
+    except Exception as exc:
+        errors["sina"] = _source_error(exc)
+        raise ValueError("HISTORY_SOURCE_UNAVAILABLE") from None
+
+    candidates = []
+    for provider in ("tencent", "eastmoney"):
+        try:
+            if provider == "tencent":
+                raw, received, url = _tencent_history(sym)
+            else:
+                raw, received, url = _eastmoney_history(sym, dates, quotes)
+            days = [day for day, _ in raw]
+            if days != sorted(set(days)) or any(day > received.date().isoformat() for day in days):
+                raise ValueError("HISTORY_DATE_ORDER")
+            mapping = dict(raw)
+            rows = []
+            # Work back from the last completed session, ignoring an unfinished bar.
+            for day in usable:
+                if day not in mapping:
+                    errors[provider] = "HISTORY_DATE_GAP"
+                    break
+                try:
+                    rows.append(_completed_row(provider, mapping[day], day, quotes[day]))
+                except ValueError as exc:
+                    errors[provider] = _source_error(exc)
+                    break
+            if len(rows) < 5:
+                continue
+            result = checked_history({"code": sym[2:], "provider": provider, "trade_date": dates[-1],
+                                      "queried_at": received.isoformat(), "daily": rows[::-1],
+                                      "sources": [url]}, sym, dates, "COMPLETED_SESSION_FETCH")
+            candidates.append(result)
+            if len(rows) == len(usable):
+                break
+        except Exception as exc:
+            errors[provider] = _source_error(exc)
+    if not candidates:
+        raise ValueError("HISTORY_SOURCE_UNAVAILABLE")
+    return max(candidates, key=lambda row: len(row["daily"]))
 
 
 def previous_snapshot(root, today=None):
@@ -195,7 +300,7 @@ def cached_history(previous, sym, dates, today):
         return None
 
 
-def resolve_history(sym, dates, today, frozen_rows, previous):
+def resolve_history(sym, dates, today, frozen_rows, previous, source_errors=None):
     existing = frozen_rows.get(sym)
     cached = cached_history(previous, sym, dates, today)
     candidates = [r for r in (existing, cached) if r]
@@ -203,10 +308,12 @@ def resolve_history(sym, dates, today, frozen_rows, previous):
         if row["coverage"] == "COMPLETE":
             return row
     try:
-        fetched = fetch_completed_history(sym, dates)
+        fetched = fetch_completed_history(sym, dates, source_errors)
         candidates.append(fetched)
-    except Exception:
+    except Exception as exc:
         # Preserve only previously validated data; never synthesize missing days or mix sources.
+        if source_errors is not None and not source_errors:
+            source_errors["history"] = _source_error(exc)
         if not candidates:
             raise ValueError("HISTORY_SOURCE_UNAVAILABLE") from None
     return max(candidates, key=lambda row: len(row["daily"]))

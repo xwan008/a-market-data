@@ -104,7 +104,7 @@ class FocusHistoryTests(unittest.TestCase):
         lines = [d+",100,-40,-60,40,60,10,-4,-6,4,6,10,0" for d in dates]
         response = {"rc":0,"data":{"code":code,"market":0,"klines":lines}}
         with patch.object(h.frozen,"actual_quotes",return_value=quotes), patch.object(h.probe,"get",
-            return_value=(json.dumps(response),dt.datetime(2026,11,9,10,37,tzinfo=h.probe.TZ))):
+            side_effect=[TimeoutError(), (json.dumps(response),dt.datetime(2026,11,9,10,37,tzinfo=h.probe.TZ))]):
             x=h.fetch_completed_history("sz"+code,DATES)
         self.assertEqual(len(x["daily"]),5)
         self.assertEqual(x["daily"][-1]["date"],DATES[-1])
@@ -243,6 +243,146 @@ class FocusHistoryTests(unittest.TestCase):
         self.assertIn("close_change_5d_pct", data)  # Other formal research remains untouched.
         self.assertEqual(build_stock_summary({"history": rows[:-1]},
                          expected_trade_date="2026-09-21")["close_change_7d_pct"], None)
+
+
+class HistoryProviderTests(unittest.TestCase):
+    sym = "sz002815"
+    today = "2026-11-09"
+    at = dt.datetime(2026, 11, 9, 10, 37, tzinfo=h.probe.TZ)
+    dates = [(dt.date(2026, 11, 6) - dt.timedelta(days=i)).isoformat()
+             for i in range(27, -1, -1) if (dt.date(2026, 11, 6) - dt.timedelta(days=i)).weekday() < 5]
+
+    def setUp(self):
+        self.quotes = {d: {"close": 10, "amount": 1000} for d in self.dates}
+        self.identity = {"stockCode": self.sym, "desc": "主力=超大单+大单，20万元或6万股",
+                         "mainNetIn": "999999"}
+        self.rows = [{"date": d, "price": "10.00", "mainNetIn": "-50"} for d in self.dates]
+        self.tencent = {"code": 0, "data": {"todayFundFlow": self.identity, "insCode": "pt01801055",
+                                         "historyFundFlow": {"oneDayKlineList": self.rows}}}
+        self.lines = [d+",100,-40,-60,40,60,10,-4,-6,4,6,10,0" for d in self.dates]
+        self.east = {"rc": 0, "data": {"code": "002815", "market": 0, "klines": self.lines}}
+        self.quote = self.enterContext(patch.object(h.frozen, "actual_quotes", return_value=self.quotes))
+        self.get = self.enterContext(patch.object(h.probe, "get"))
+
+    def run_history(self, first=None, second=None, frozen=None, previous=None):
+        import intraday_focus_collector as collector
+        def response(value):
+            return value if isinstance(value, Exception) else (json.dumps(value), self.at)
+        self.get.side_effect = [response(self.tencent if first is None else first),
+                                response(self.east if second is None else second)]
+        return collector.history_result(self.sym, self.dates, self.today, frozen or {}, previous or {})
+
+    def test_one_bound_request_only_and_complete_cache_priority(self):
+        self.rows.append({"date": self.today, "price": "11", "mainNetIn": "990"})
+        result = self.run_history()
+        self.quote.assert_called_once_with("002815", self.dates)
+        self.get.assert_called_once()
+        self.assertIn("code=sz002815&type=todayFundFlow,historyFundFlow&klineNeedDay=21",
+                      self.get.call_args.args[0])
+        self.assertNotIn("source_errors", result)
+        data = result["data"]
+        self.assertEqual((data["provider"], data["coverage"]), ("tencent", "COMPLETE"))
+        self.assertEqual([r["date"] for r in data["daily"]], self.dates)
+        for n in (1, 5, 10, 20):
+            self.assertEqual(data["windows"][str(n)]["net_cny"], -50*n)
+        prev = {"trade_date": self.today, "expected_baseline_date": self.dates[-1],
+                "stocks": {self.sym: {"historical_fund_flow": result}}}
+        self.assertEqual(self.run_history(previous=prev), result)
+        locked = h.checked_history(row(dates=self.dates, provider="eastmoney"), self.sym,
+                                   self.dates, "FORMAL_FROZEN_ADMISSION")
+        self.assertEqual(self.run_history(frozen={self.sym: locked}, previous=prev)["data"], locked)
+        self.quote.assert_called_once()
+        self.get.assert_called_once()
+
+    def test_wrong_or_missing_security_cannot_be_proved_by_industry_or_matching_prices(self):
+        for symbol in (None, "sh002815", "sz000001"):
+            with self.subTest(symbol=symbol):
+                self.identity["stockCode"] = symbol
+                result = self.run_history()
+                self.assertEqual(result["source_errors"], {"tencent": "HISTORY_SECURITY_MISMATCH"})
+                self.assertEqual(result["data"]["provider"], "eastmoney")
+                self.assertEqual(result["data"]["windows"]["20"]["net_cny"], 2000)
+        self.identity["stockCode"] = self.sym
+        self.tencent["data"]["historyFundFlow"]["stockCode"] = "sz000001"
+        self.assertEqual(self.run_history()["source_errors"]["tencent"], "HISTORY_SECURITY_MISMATCH")
+
+    def test_invalid_tencent_data_falls_back_without_reusing_its_rows(self):
+        for reason, change in [
+                ("HISTORY_DEFINITION_CHANGED", lambda: self.identity.update(desc="changed")),
+                ("HISTORY_DATE_ORDER", lambda: self.rows.append(self.rows[-1])),
+                ("HISTORY_DATE_ORDER", lambda: self.rows[-1].update(date="2026-11-10")),
+                ("HISTORY_DATE_GAP", lambda: self.rows.pop(-2)),
+                ("HISTORY_CLOSE_MISMATCH", lambda: self.rows[-1].update(price="10.01")),
+                ("NONFINITE_NUMERIC", lambda: self.rows[-1].update(mainNetIn="nan")),
+                ("HISTORY_AMOUNT", lambda: self.rows[-1].update(mainNetIn="1001"))]:
+            with self.subTest(reason=reason):
+                original = json.dumps(self.tencent)
+                change()
+                result = self.run_history()
+                self.assertEqual(result["data"]["provider"], "eastmoney")
+                self.assertEqual(result["source_errors"], {"tencent": reason})
+                self.tencent = json.loads(original)
+                self.rows = self.tencent["data"]["historyFundFlow"]["oneDayKlineList"]
+                self.identity = self.tencent["data"]["todayFundFlow"]
+
+    def test_coverage_is_contiguous_and_never_stitched(self):
+        self.rows.pop(-6)
+        self.assertEqual(self.run_history()["data"]["provider"], "eastmoney")
+        self.lines.pop(-6)
+        result = self.run_history()
+        self.assertEqual(result["data"]["provider"], "tencent")
+        self.assertEqual(len(result["data"]["daily"]), 5)
+        self.assertEqual(result["data"]["windows"]["10"]["status"], "UNKNOWN")
+        self.assertEqual(result["source_errors"], {"tencent": "HISTORY_DATE_GAP", "eastmoney": "HISTORY_DATE_GAP"})
+        self.rows.pop()
+        self.lines.pop()
+        self.assertEqual(self.run_history()["status"], "failed")
+
+    def test_shared_quote_gap_limits_both_sources(self):
+        self.quotes.pop(self.dates[-8])
+        result = self.run_history()
+        self.assertEqual(len(result["data"]["daily"]), 7)
+        self.assertEqual(result["source_errors"], {"sina": "HISTORY_QUOTE_COVERAGE"})
+        self.get.assert_called_once()
+
+    def test_shared_quote_failure_does_not_request_either_provider(self):
+        import subprocess
+        self.quotes.pop(self.dates[-1])
+        self.assertEqual(self.run_history()["source_errors"], {"sina": "HISTORY_LAST_CLOSE_MISSING"})
+        self.quote.side_effect = subprocess.TimeoutExpired("private command", 40)
+        self.assertEqual(self.run_history()["source_errors"], {"sina": "QUOTE_TIMEOUT"})
+        self.get.assert_not_called()
+
+    def test_both_fail_specific_reasons_and_no_private_text(self):
+        import intraday_focus_collector as collector
+        error = "HTTP_FAILED:HTTPError:503,HTTPError:503"
+        result = self.run_history(ValueError("private payload"), RuntimeError(error))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"], "ValueError:HISTORY_SOURCE_UNAVAILABLE")
+        self.assertEqual(result["source_errors"], {"tencent": "INVALID_VALUE", "eastmoney": error})
+        self.assertNotIn("private", json.dumps(result))
+        self.quote.assert_called_once()
+        summary = collector.summary({"components": {}, "metrics": {}, "historical_fund_flow": result})
+        self.assertEqual(summary["historical_fund_flow_errors"], result["source_errors"])
+        old = h.checked_history(row(dates=self.dates[-5:]), self.sym, self.dates, "FORMAL_FROZEN_ADMISSION")
+        kept = self.run_history(OSError("secret"), RuntimeError(error), frozen={self.sym: old})
+        self.assertEqual(kept["data"], old)
+        self.assertEqual(kept["source_errors"], {"tencent": "OSError", "eastmoney": error})
+        self.assertNotIn("secret", json.dumps(kept))
+
+    def test_eastmoney_still_requires_market_code_and_amount_checks(self):
+        for changes, reason in [({"market": 1}, "HISTORY_SECURITY_MISMATCH"),
+                                ({"code": "002816"}, "HISTORY_SECURITY_MISMATCH"),
+                                ({"klines": [self.dates[0]+",100"]+self.lines[2:]}, "HISTORY_COLUMNS"),
+                                ({"klines": [self.lines[0].replace(",100,", ",nan,")]+self.lines[2:]},
+                                 "NONFINITE_NUMERIC"),
+                                ({"klines": self.lines[:-1]+[self.lines[-1].replace(",10,-4", ",12,-4")]},
+                                 "HISTORY_NET_RATIO")]:
+            with self.subTest(reason=reason):
+                bad = {"rc": 0, "data": {**self.east["data"], **changes}}
+                result = self.run_history(TimeoutError(), bad)
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["source_errors"]["eastmoney"], reason)
 
 
 if __name__ == "__main__":
