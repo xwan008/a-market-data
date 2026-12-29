@@ -1,5 +1,7 @@
 import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,11 +9,32 @@ from pathlib import Path
 from scripts.build_trend_model_input import (
     canonical, compact, expected_objective, pack, restore_objective, unpack, write_model_input,
 )
+from scripts.validate_trend_publication_pair import verify_close_input
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrendModelInputTests(unittest.TestCase):
+    def test_fallback_rebuilds_only_objective_rows_and_binds_the_source_audit(self):
+        audit = {"trade_date": "2026-12-29", "industry_count": 1,
+                 "discovery_coverage_audit": {"priorities": ["hidden"]},
+                 "sectors": [{"id": "industry:S730205", "score": 99, "channels": ["STRONG"],
+                              "reason": "hidden", "overlaps_with": ["hidden"],
+                              "daily_structure": {"series": [{"trade_date": "2026-12-29", "advancing_count": 7}]}}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "data/research/sector_discovery_audit.json"
+            source.parent.mkdir(parents=True)
+            source.write_text(json.dumps(audit))
+            target = root / "run/sector_discovery_model_input.jsonl"
+            output = subprocess.check_output([sys.executable, str(ROOT / "scripts/build_trend_model_input.py"),
+                                              "--audit", str(source), "--output", str(target)])
+            header, part = map(json.loads, target.read_text().splitlines())
+            self.assertEqual(restore_objective(dict(part, metadata=header["metadata"])), expected_objective(audit))
+            self.assertNotIn("hidden", target.read_text() + output.decode())
+            book = dict(trade_date=audit["trade_date"], scan_audit={"source_latest_blob_sha": header["source_blob"]})
+            self.assertEqual(verify_close_input(book, root), audit)
+
     def test_null_zero_bool_and_heterogeneous_fields(self):
         fixtures = [[], [{"a": None, "b": 0}, {"a": None, "b": False}],
                     [{"a": None}, {"b": 0}]]

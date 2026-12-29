@@ -25,6 +25,23 @@ def theme(basis="A_SHARE"):
 
 
 class HealthTest(unittest.TestCase):
+    def test_small_sample_explains_pending_without_assigning_a_rating(self):
+        dates = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"]
+        previous = {"schema_version": mod.SCHEMA, "sector_history": [metric(d, 1, 1) for d in dates[:-1]]}
+        registry = {"trade_date": dates[-1], "status": "COMPLETE", "trends": [theme()]}
+        other = dict(kind="industry", id="industry:S000001", sample_quality="OK", usable_count=10,
+                     relative_1d_vs_market_median_pct=1, median_1d_pct=1, median_3d_pct=2,
+                     median_5d_pct=3, breadth_3d=.5, breadth_5d=.6, advance_ratio=.6)
+        for quality, n, used in (("SMALL_SAMPLE", 3, 3), ("LOW_SAMPLE", 2, 2), ("INSUFFICIENT", 8, 2)):
+            row = dict(other, id="industry:S720401", member_count=n, usable_count=used, sample_quality=quality)
+            sector = dict(trade_date=dates[-1], market_median_return_1d_pct=0, sectors=[row, other])
+            result = mod.build(registry, sector, previous)
+            item = mod.handoff_observation(industry(), result)
+            self.assertEqual((item["health"], item["protection_status"]), ("未评估", "待评估"))
+            self.assertEqual("样本较小" in item["reason"], n == used)
+            self.assertEqual("缺少有效客观数据" in item["reason"], n != used)
+            self.assertNotIn("health_rank", result["latest"][0])
+
     def test_game_day_5_decay_even_before_loss_of_breadth(self):
         days = [metric("2026-11-02", 7.458, .81), metric("2026-11-03", 2.939, 5.185),
                 metric("2026-11-04", .213, 12.77), metric("2026-11-05", .165, 5.945)]

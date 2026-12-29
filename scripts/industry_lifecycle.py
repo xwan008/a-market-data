@@ -94,20 +94,36 @@ BREADTH = r"(?<!核心)当日广度(\d+(?:\.\d+)?)%"
 ADVANCING = (r"(核心)?上涨(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
 
 
+# A date scopes a whole quote group. A reference to a prior high/low is not a new group.
+QUOTE_PERIOD = re.compile(
+    r"(?P<reset>[。；;\n]|今日|今天|(?<=[，,])当日)|"
+    r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日|"
+    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})月)?(?P<dom>\d{1,2})日)"
+    r"(?=[：:]?(?:为|仅)?(?:行业|核心|[一-龥Ⅲ]*当日|相对|上涨|\d+/\d+|突破|高于|跌破|低于))"
+)
+
+
 def _daily_text(text, day):
-    text = re.sub(r"\s+", "", text) if isinstance(text, str) else ""
+    """Use the same current-session text for mismatches, required quotes and counters."""
+    if not isinstance(text, str):
+        return ""
+    text = re.sub(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)", r"\1年\2月\3日", text)
+    text = re.sub(r"[^\S\n]+", "", text)
     year, month, dom = map(int, day.split("-"))
-
-    def keep_today(match):
-        y, m, d = match.groups()
-        if d and int(d) == dom and int(m or month) == month and int(y or year) == year:
-            return match[0]
-        return "；"
-
-    # Distinguish a dated quote (12月29日 or 29日) from a window (近29日).
-    return re.sub(r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日|"
-                  r"(?:(\d{4})年)?(?:(\d{1,2})月)?(\d{1,2})日)(?:为|仅)?"
-                  r"(?:(?:核心)?(?:上涨\d+/\d+|\d+/\d+上涨)|相对市场[+-]?[\d.]+)", keep_today, text)
+    parts, start, dated = [], 0, False
+    for mark in QUOTE_PERIOD.finditer(text):
+        # In a dated block, “当日广度” refers to the date of that block.
+        if dated and mark["reset"] == "当日":
+            continue
+        if start is not None:
+            parts.append(text[start:mark.start()])
+        dated = mark["dom"] is not None
+        current = dated and (int(mark["year"] or year), int(mark["month"] or month),
+                             int(mark["dom"])) == (year, month, dom)
+        start = mark.start() if mark["reset"] or current else None
+    if start is not None:
+        parts.append(text[start:])
+    return "；".join(parts)
 
 
 def _advancing_counts(text):

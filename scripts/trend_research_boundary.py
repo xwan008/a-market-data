@@ -236,6 +236,23 @@ def research_view(registry):
             "active_industries": active_industries}
 
 
+def _compact_dispositions(scan):
+    """Keep sourced facts intact. Omit only verbatim repeats within a single new decision."""
+    for item in scan.get("candidate_disposition_audit") or []:
+        if not isinstance(item, dict):
+            continue
+        seen = {e["finding"] for e in item.get("supporting_evidence") or []
+                if isinstance(e, dict) and isinstance(e.get("finding"), str)}
+        for key in ("decisive_reason", "recheck_trigger", "missing_evidence",
+                    "market_assessment", "industry_assessment"):
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                if value in seen:
+                    del item[key]
+                else:
+                    seen.add(value)
+
+
 def assemble(previous, draft, source_sha):
     """Assemble a cross-day proposal without asking the model to copy old records."""
     _, receipt = active_baseline(previous)
@@ -245,6 +262,7 @@ def assemble(previous, draft, source_sha):
     if day <= previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
     scan = proposed["scan_audit"]
+    _compact_dispositions(scan)
     if ((previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1"
             or (previous.get("scan_audit") or {}).get(CONTRACT_FIELD) != CONTRACT):
         raise ValueError("previous registry lacks the active industry contract")

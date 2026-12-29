@@ -2,10 +2,11 @@
 import copy
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
-from scripts.render_trend_report import render, render_report, research_input
+from scripts.render_trend_report import RUNTIME_SCRIPTS, export_research_bundle, render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
                                              active_baseline, canonical_registry, check_research_reasons,
                                              publication_handoff_bytes)
@@ -137,6 +138,26 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_main_workflow_covers_runtime_and_stale_bundle_is_rejected(self):
+        workflow = (ROOT / ".github/workflows/trend-health.yml").read_text()
+        push = workflow.split("  push:", 1)[1].split("  workflow_dispatch:", 1)[0]
+        for script in RUNTIME_SCRIPTS:
+            self.assertIn("scripts/" + script, push)
+        registry = ARCHIVE / "2026-12-29/trend_registry.json"
+        handoff = registry.with_name("trend_handoff.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bundle"
+            export_research_bundle(registry, handoff, path)
+            export_research_bundle(registry, handoff, path, verify=True)
+            for name in ("runtime/scripts/industry_lifecycle.py", "active_industry_input.json",
+                         "runtime/trend_handoff.json", "source.json"):
+                original = (path / name).read_bytes()
+                (path / name).write_bytes(original + b" ")
+                with self.assertRaisesRegex(ValueError, "RESEARCH_BUNDLE_MISMATCH"):
+                    export_research_bundle(registry, handoff, path, verify=True)
+                self.assertEqual((path / name).read_bytes(), original + b" ")
+                (path / name).write_bytes(original)
+
     def test_repair_expiry_reuses_the_daily_archive(self):
         for day, name in (("2026-12-22", "综合乘用车"), ("2026-12-25", "机器人")):
             with self.subTest(day=day):

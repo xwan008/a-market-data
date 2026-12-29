@@ -28,6 +28,27 @@ def bank_pair():
 
 
 class TrendRegistryTests(unittest.TestCase):
+    def test_compact_only_identical_disposition_text_on_new_close(self):
+        before, draft = bank_pair()
+        raw = json.loads((ARCHIVE / "2026-12-29/trend_registry.json").read_text())
+        rows = raw["scan_audit"]["candidate_disposition_audit"]
+        extra = dict(rows[0], industry_assessment="独立的产业传导判断", missing_evidence="尚缺具体产能数据")
+        draft["scan_audit"]["candidate_disposition_audit"] = rows + [extra]
+        original = copy.deepcopy(draft)
+        compact = assemble(before, draft, SHA)["scan_audit"]["candidate_disposition_audit"]
+        self.assertEqual(draft, original)
+        self.assertEqual(len(compact), len(rows) + 1)
+        for old, new in zip(rows + [extra], compact):
+            self.assertEqual(old["supporting_evidence"], new["supporting_evidence"])
+            kept = [e["finding"] for e in new["supporting_evidence"]] + list(new.values())
+            for key in old.keys() - new.keys():
+                self.assertIn(old[key], kept)
+        self.assertNotIn("market_assessment", compact[0])
+        self.assertNotIn("industry_assessment", compact[0])
+        self.assertNotIn("missing_evidence", compact[0])
+        self.assertEqual(compact[-1]["industry_assessment"], extra["industry_assessment"])
+        self.assertEqual(compact[-1]["missing_evidence"], extra["missing_evidence"])
+
     def test_local_strength_and_leader_divergence_do_not_promote_archived_industries(self):
         def rows(day):
             book = json.loads((ARCHIVE / day / "trend_registry.json").read_text())
@@ -512,6 +533,34 @@ class ConfirmationEvidenceTests(unittest.TestCase):
             with self.subTest(quote=quote):
                 self.row["market_reason"] = quote
                 self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
+
+    def test_archived_fiber_quotes_use_the_current_session_only(self):
+        book = json.loads((ARCHIVE / "2026-12-29/trend_registry.json").read_text())
+        reviews = book["scan_audit"]["state_migration_gate"]["reviews"]
+        quote = next(e["finding"] for r in reviews for e in r["evidence"]
+                     if e.get("industry_code") == "S730205" and e["dimension"] == "MARKET_BREADTH")
+        today = dict(self.today, trade_date=book["trade_date"], return_sample_size=8, advancing_count=7,
+                     median_1d_pct=1.347, relative_1d_vs_market_median_pct=1.024)
+        self.assertEqual(lifecycle._quote_errors(quote, today), set())
+        self.assertEqual(lifecycle._quote_errors(quote.replace("+1.347%", "+9.347%"), today), {"median"})
+
+    def test_dated_groups_cannot_hide_current_conflicts_or_supply_required_evidence(self):
+        old = "2026-10-16 通信线缆及配套当日中位+1%，当日广度16.67%，相对市场-2个百分点、上涨1/6，核心0/3上涨，4/6跌破前日低点"
+        current = "10月19日当日中位+3.663%、相对市场+4.242个百分点、上涨5/6"
+        for text in (old + "。" + current, current + "；" + old, old + "，" + current, old + "\n" + current):
+            with self.subTest(text=text):
+                self.quote(text)
+                self.assertEqual(self.check(), [])
+                self.row["market_reason"] = text.replace("上涨5/6", "上涨4/6")
+                self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:advancing_count"])
+                self.row.pop("market_reason")
+        self.quote(old)
+        self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+        self.quote(current)
+        self.prev.update(advancing_count=6, advance_ratio=1, median_1d_pct=4,
+                         relative_1d_vs_market_median_pct=4.579)
+        self.facts.append(dict(self.facts[1], direction="COUNTER", finding=old))
+        self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:MARKET_BREADTH"])
 
     def test_marked_core_quotes_do_not_conflict_with_or_replace_industry_quotes(self):
         self.row["market_reason"] = ("核心当日中位+0.919%，核心相对市场+1.498个百分点，核心当日广度66.67%，"
