@@ -179,7 +179,7 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 - **商品跨时区审计**：`trend_basis=COMMODITY`时，`confirmation_audit.commodity_price_review`记录`reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成时段的`instrument/trade_date/price_basis/source/available_at`，缺失为null并说明）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及`completed_sessions`）、`independent_supply_driver`（`status/finding/source`）及传导缺口 `transmission_gap`。无基准价时解释 `reference_gap`。缺证如实记录，不另设商品裁决。
 - `strongest_counter` 说明最强反证或真实缺口，`decision_reason` 解释当日判断。首次确认及当日改证按第3.4节独立核验。
 
-跨日草案的 `scan_audit.state_migration_gate` 按上轮有效分组逐一记录。仍有行业行（含当天期限终局）的写入 `reviews[]`，提前移除全部关联的写入 `exits[]`。新增分组无需上一轮记录。每项仅含 `episode_id`、`reason`（至少12字）及 `evidence[]`。程序绑定原账本日期、SHA 和自动归档清单。
+跨日草案的 `scan_audit.state_migration_gate` 按上轮有效分组逐一记录。仍有行业行（含当天期限终局）的写入 `reviews[]`，提前移除全部关联的写入 `exits[]`。新增分组无需上一轮记录。每项仅含 `episode_id`、`reason`及 `evidence[]`。程序绑定原账本日期、SHA 和自动归档清单。
 
 证据含 `trade_date`、`source`、`finding`、`dimension`、`direction=SUPPORT/COUNTER`、`impact=NORMAL/STRUCTURAL/CRITICAL`。行业事实带 `industry_code`，多日证据注明实际 `window_trading_days`。下调产业等级需要当日重大产业、供需、催化或商品反证。
 
@@ -205,17 +205,19 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 
 **交接资格与入选范围**：合格行业须当轮 `market_state=趋势确认`、`benefit_level=CORE/DIRECT` 且具备独立确认审计。降级后暂停交接，重新确认后按当轮条件参与取舍。未入选新仓榜、产业失效或映射不足均不直接判为市场失效。模型在至少有一个合格行业的主题中选出0—3个方向，按研究原序列入草案，填写 `in_new_position_priority`。
 
-**取舍依据**：沿用第0节同一时点的核心结构与承接、相对强弱、广度和成交参与、产业传导及最强反证。先判断是否有充分的新仓优势，再比较边界方向。入选在 `change_reason` 说明关键优势及何种变化会推翻判断。合格未选在 `priority_exclusion_reason` 说明具体不足。有取舍时点明入选与落选方向之间决定性的差异，优势不足可少选或空榜。只记录当轮依据，不预写名次，不根据第3.6节得分倒推名单。
+**取舍依据**：沿用第0节同一时点的核心结构与承接、相对强弱、广度和成交参与、产业传导及最强反证。先判断是否有充分的新仓优势，再比较边界方向。入选在 `change_reason` 说明关键优势及何种变化会推翻判断。合格未选在 `priority_exclusion_reason` 说明具体不足。有取舍时点明入选与落选方向之间决定性的差异，优势不足可少选或空榜。研究理由可说明比较结果，不预定名次，也不根据得分倒推名单。正式名次由第3.6节的程序计算。
 
 **交接内容**　程序按第3.6节名次生成 `research/trend_handoff.json`（`schema_version=2`）。每个入选方向只含合格行业。按原序输出 `industry_codes`、`industry_names`、`industry_display_names` 及 `industry_lifecycles`，按代码绑定 `industry_health`。信号的 `market_state=趋势确认` 仅说明交接行业均已确认。空榜输出 `signals=[]`。
 
 ### 3.4 数据校验与事实判断的责任边界
 
-**责任边界**：`scripts/trend_registry.py` 与 `scripts/industry_lifecycle.py` 共用证据字段校验，来源限 HTTP(S) 网址或 `data/`、`research/` 下的仓库路径。同仓库行情优先使用仓库相对路径。GitHub 文件链接的 `/blob/` 后填来源提交 SHA，文件 blob SHA 只用于内容核验。程序核对时间、行业身份与状态及结构反证，`scripts/validate_trend_publication_pair.py` 核对交接一致性。模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
+**责任边界**：`scripts/trend_registry.py` 与 `scripts/industry_lifecycle.py` 共用证据字段校验，来源限 HTTP(S) 网址或 `data/`、`research/` 下的仓库路径。同仓库行情优先使用仓库相对路径。GitHub 文件链接的 `/blob/` 后填来源提交 SHA，文件 blob SHA 只用于内容核验。必填说明须有实质内容，不限字数。程序核对时间、行业身份与状态及结构反证，`scripts/validate_trend_publication_pair.py` 核对交接一致性。模型核实订单、催化、产业增长和盈利事实。缺证不确认，不为通过Gate伪造。
 
 **首次确认的三项校验**适用于行业首次确认当日及当日改证。
 
-下述行业行情按三级行业完整有效样本核验。多日比较逐日分句，以交易日期开头（如「2026-12-28 当日中位…；2026-12-29 当日中位…」），累计比较标明窗口。只把当日报价用于当日一致性、必填项及反证校验，历史报价不抵充当日证据。另列核心受益股数据时注明样本及来源，每项前紧接「核心」。家数写作「核心上涨u/n」或「核心u/n上涨」，其他指标如「核心当日中位」「核心相对市场」「核心u/n突破前一日高点」。程序只检查核心组的上涨和未上涨家数是否与行业数据相容，具体成员及表现由研究核实。核心数据不能替代行业报价或反证。
+行业报价使用三级行业完整有效样本。跨日比较逐日分句，句首写交易日期，如「2026-12-28 当日中位…；2026-12-29 当日中位…」。句中提及历史价位不改变报价日期。累计数据标明窗口。只用当日报价核对下列三项。
+
+核心股另列样本和来源。多项数据可合写一句，如「核心股：上涨2/3，相对市场+1个百分点。」整组只需标明一次，单项也可写「核心上涨2/3」。程序核对核心组上涨、未上涨家数与行业样本是否相容，研究者核实成员及表现。核心数据不能替代行业报价或反证。
 
 1. **数据矛盾须纠正。** 迁移程序按行业代码读取同日 `data/research/sector_discovery_audit.json` 的 `daily_structure.series` 末两笔，核对交易日衔接、样本、涨幅中位数、相对市场强度、上涨比例和前高前低家数。三级行业 `confirmation_evidence` 的当日 SUPPORT 合计列明「当日中位±x.xxx%、相对市场±x.xxx个百分点、上涨u/n」（也可写「当日广度xx.xx%」），分维度解释支持依据。程序比对这些明确报价、`market_reason`、同代码迁移证据及单行业主题的反证和理由。历史比较标清窗口，多行业分别引用。缺数、错日或数字矛盾先退回核实，不以解释覆盖错误。
 2. **反证缺失须补充。** 主题 `strongest_counter` 独立陈述不利事实或真实不确定性，不得复写 `decision_reason`。行业上涨占比与相对强度较前一交易日同步下降时，在原 `confirmation_evidence` 补同日、同代码、有来源的 `MARKET_BREADTH / COUNTER`，列出当日上涨家数及分母或当日广度，解释收窄及承接。若当日跑输市场，改用 `RELATIVE_STRENGTH / COUNTER` 列明当日相对值，并一并交代广度变化。
@@ -322,7 +324,7 @@ python scripts/render_trend_report.py --registry "$RUN_DIR/proposed_registry.jso
 
 **同一交易日允许正式修订覆盖**：当日18:30首次收盘发布成功后，只要实际执行时仍为**同一北京时间交易日**，允许以同一收盘数据和新增核验资料修订并覆盖正式`research/trend_registry.json`；同样只提供按本节修订契约生成的完整Registry草案，按第3.5、3.6节重算当日观察和榜内名次，按第4节重新生成、校验和原子发布三份文件。
 
-保留初次收盘审计和已发布修订，向 `scan_audit.same_day_revisions[]` 追加 `previous_registry_blob_sha`、`previous_generated_at`、`revised_at`（等于新生成时刻）、`reason`（至少15字）、`changes[]`、`exits[]`。变更及移除分组的记录格式同第3.2节。每个变更至少两条当日事实。行业改判须有本行业当日证据。仅程序重排名次不计作研究变更。
+保留初次收盘审计和已发布修订，向 `scan_audit.same_day_revisions[]` 追加 `previous_registry_blob_sha`、`previous_generated_at`、`revised_at`（等于新生成时刻）、`reason`、`changes[]`、`exits[]`。变更及移除分组的记录格式同第3.2节。每个变更至少两条当日事实。行业改判须有本行业当日证据。仅程序重排名次不计作研究变更。
 
 保留原分组和行业顺序、产业阶段及原有支持证据。行业改判追加 `same_day_revision` 事件，按当日最终状态计一次。允许纠正当日修复到期，不能重开此前已结束的周期。提前失效逐行业按第3.3节留证，移除最后一个行业时用 `exits` 记录。
 

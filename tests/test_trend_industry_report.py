@@ -8,7 +8,7 @@ import unittest
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import RUNTIME_SCRIPTS, export_research_bundle, render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
-                                             active_baseline, canonical_registry, check_research_reasons,
+                                             active_baseline, canonical_registry, assemble,
                                              publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts.trend_registry import validate as migration_gate
@@ -251,38 +251,28 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(view["confirmation_audit"]["decision_reason"], "第一季度交付增长，新仓优先榜。")
         self.assertEqual(registry, original)
 
-    def test_new_reasons_cannot_assign_positions_or_rewrite_history(self):
-        previous, _ = published()
-        theme = previous["trends"][0]
-        theme["change_reason"] = "列新仓第一。"
-        proposal = copy.deepcopy(previous)
-        check_research_reasons(previous, proposal)
-        proposal["trade_date"] = "2026-12-09"
-        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_change_reason"):
-            check_research_reasons(previous, proposal)
-        current = proposal["trends"][0]
-        current["change_reason"] = "D2确认，第一季度订单增长，进入新仓优先榜。"
-        check_research_reasons(previous, proposal)
-        current["confirmation_audit"]["decision_reason"] = "新仓第一。"
-        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_decision_reason"):
-            check_research_reasons(previous, proposal)
-
-    def test_position_in_industry_reasons_is_checked_by_industry_on_revision(self):
-        previous, _ = published()
-        row = previous["trends"][0]["industry_assessments"][0]
-        row["market_reason"] = "新仓第2名（重点）。"
-        proposal = copy.deepcopy(previous)
-        current = proposal["trends"][0]["industry_assessments"][0]
-        current["benefit_reason"] = "第一季度收入增长，订单行业排名第一。"
-        check_research_reasons(previous, proposal)
-        for phrase in ("**新仓第一**", "新仓排名第 1 名。", "新仓第2名（重点）。", "新仓排在首位。"):
-            current["benefit_reason"] = phrase
-            with self.subTest(phrase=phrase), self.assertRaisesRegex(ValueError, "manual_priority_rank_in_benefit_reason"):
-                check_research_reasons(previous, proposal)
-        current["benefit_reason"] = "行业排名第一。"
-        current["industry_code"] = "S999999"
-        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_market_reason"):
-            check_research_reasons(previous, proposal)
+    def test_december_10_restaurant_comparison_does_not_assign_a_rank(self):
+        before, draft = [industry_snapshot(json.loads((ARCHIVE / day / "trend_registry.json").read_text()))
+                         for day in ("2026-12-09", "2026-12-10")]
+        for book in (before, draft):
+            book["trends"] = [t for t in book["trends"] if "S460902" in t["industry_codes"]]
+        restaurant, = draft["trends"]
+        self.assertIn("新仓第三的比较中落后于白酒", restaurant["change_reason"])
+        self.assertFalse(restaurant["in_new_position_priority"])
+        gate = draft["scan_audit"]["state_migration_gate"]
+        gate.update(exits=[], reviews=[r for r in gate["reviews"] if r["episode_id"] == restaurant["episode_id"]])
+        sha = gate["previous_registry_blob_sha"]
+        # S460902 in the 2026-12-10 sector audit at db805ec9.
+        series = [dict(trade_date=day, previous_observed_session_date=prev, return_sample_size=4,
+                       advancing_count=up, advance_ratio=up / 4, median_1d_pct=median,
+                       market_median_1d_pct=market, relative_1d_vs_market_median_pct=relative,
+                       prior_range_sample_size=4, close_above_prior_day_high_count=high, close_below_prior_day_low_count=0)
+                  for day, prev, up, median, market, relative, high in (
+                      ("2026-12-09", "2026-12-08", 2, -.502, -1.323, .821, 1),
+                      ("2026-12-10", "2026-12-09", 3, 4.911, 1.198, 3.712, 2))]
+        sector = dict(id="industry:S460902", daily_structure=dict(series=series))
+        audit = dict(trade_date=draft["trade_date"], industry_count=1, sectors=[sector])
+        self.assertEqual(migration_gate(before, assemble(before, draft, sha), sha, sector_audit=audit), [])
 
     def test_additional_theme_fields_survive_research_projection(self):
         previous, handoff = published()

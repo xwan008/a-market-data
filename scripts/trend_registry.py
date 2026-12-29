@@ -9,22 +9,22 @@ try:
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
         DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
-        industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
+        industry_expiry_date, industry_tracking_active, has_text, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
         CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
-        active_baseline, canonical_registry, check_research_reasons, THEME_MARKET_FIELDS, DECISION_FIELDS,
+        active_baseline, canonical_registry, THEME_MARKET_FIELDS, DECISION_FIELDS,
     )
 except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
         DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
-        industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
+        industry_expiry_date, industry_tracking_active, has_text, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
         CONTRACT as ACTIVE_RESEARCH_CONTRACT, CONTRACT_FIELD, ARCHIVE_FIELD,
-        active_baseline, canonical_registry, check_research_reasons, THEME_MARKET_FIELDS, DECISION_FIELDS,
+        active_baseline, canonical_registry, THEME_MARKET_FIELDS, DECISION_FIELDS,
     )
 
 T_STATES = {"T0", "T1", "T2", "待核验"}
@@ -120,16 +120,13 @@ def _commodity_price_review_errors(item, day):
     def sourced(value):
         return isinstance(value, str) and SOURCE.fullmatch(value) is not None
 
-    def explanation(value):
-        return isinstance(value, str) and len(value.strip()) >= 12
-
     reference_status = review.get("reference_status")
     reference = review.get("completed_reference")
     if reference_status not in {"AVAILABLE", "UNAVAILABLE"}:
         errors.append(f"{episode}:commodity_reference_status_invalid")
     if reference_status == "AVAILABLE":
         if (not isinstance(reference, dict)
-                or not explanation(reference.get("instrument"))
+                or not has_text(reference.get("instrument"))
                 or not isinstance(reference.get("trade_date"), str)
                 or DAY.fullmatch(reference.get("trade_date", "")) is None
                 or reference["trade_date"] > day
@@ -139,7 +136,7 @@ def _commodity_price_review_errors(item, day):
             errors.append(f"{episode}:commodity_completed_reference_invalid")
     elif reference is not None:
         errors.append(f"{episode}:commodity_unavailable_reference_must_be_null")
-    elif not explanation(review.get("reference_gap")):
+    elif not has_text(review.get("reference_gap")):
         errors.append(f"{episode}:commodity_reference_gap_missing")
     if review.get("current_session_status") not in {
             "OPEN", "SETTLED", "CLOSED", "HOLIDAY", "UNAVAILABLE"}:
@@ -150,7 +147,7 @@ def _commodity_price_review_errors(item, day):
             or quote.get("price_basis") != "INTRADAY"
             or not available(quote.get("observed_at"))
             or not sourced(quote.get("source"))
-            or not explanation(quote.get("finding"))):
+            or not has_text(quote.get("finding"))):
         errors.append(f"{episode}:commodity_intraday_quote_invalid")
 
     structure = review.get("completed_price_structure")
@@ -158,7 +155,7 @@ def _commodity_price_review_errors(item, day):
         errors.append(f"{episode}:commodity_completed_structure_missing")
         structure = {}
     if (structure.get("status") not in {"SUPPORTED", "INSUFFICIENT", "COUNTER", "UNVERIFIED"}
-            or not explanation(structure.get("finding"))
+            or not has_text(structure.get("finding"))
             or not sourced(structure.get("source"))):
         errors.append(f"{episode}:commodity_completed_structure_invalid")
     sessions = structure.get("completed_sessions")
@@ -186,10 +183,10 @@ def _commodity_price_review_errors(item, day):
     driver = review.get("independent_supply_driver")
     if not isinstance(driver, dict) or (
             driver.get("status") not in {"SUPPORTED", "INSUFFICIENT", "COUNTER", "UNVERIFIED"}
-            or not explanation(driver.get("finding"))
+            or not has_text(driver.get("finding"))
             or not sourced(driver.get("source"))):
         errors.append(f"{episode}:commodity_supply_driver_invalid")
-    if not explanation(review.get("transmission_gap")):
+    if not has_text(review.get("transmission_gap")):
         errors.append(f"{episode}:commodity_transmission_gap_missing")
 
     if "market_blockers" in review:
@@ -208,7 +205,7 @@ def _research_audit_errors(item, day):
         errors.append(f"{episode}:environment_unclassified")
     environment_reason = audit.get("market_environment_reason")
     environment_source = audit.get("market_environment_source")
-    if not isinstance(environment_reason, str) or len(environment_reason.strip()) < 12:
+    if not has_text(environment_reason):
         errors.append(f"{episode}:environment_reason_missing")
     if not isinstance(environment_source, str) or SOURCE.fullmatch(environment_source) is None:
         errors.append(f"{episode}:environment_source_invalid")
@@ -222,11 +219,11 @@ def _research_audit_errors(item, day):
     if audit.get("catalyst_kind") not in {"EVENT", "SUSTAINED_DRIVER", "COMMODITY_SUPPLY",
                                          "UNVERIFIED"}:
         errors.append(f"{episode}:catalyst_kind_invalid")
-    if not isinstance(audit.get("catalyst_fact"), str) or len(audit["catalyst_fact"].strip()) < 12:
+    if not has_text(audit.get("catalyst_fact")):
         errors.append(f"{episode}:catalyst_fact_missing")
-    if not isinstance(audit.get("strongest_counter"), str) or len(audit["strongest_counter"].strip()) < 12:
+    if not has_text(audit.get("strongest_counter")):
         errors.append(f"{episode}:counter_review_missing")
-    if not isinstance(audit.get("decision_reason"), str) or len(audit["decision_reason"].strip()) < 12:
+    if not has_text(audit.get("decision_reason")):
         errors.append(f"{episode}:confirmation_decision_reason_missing")
     src = audit.get("catalyst_source")
     if not isinstance(src, str) or SOURCE.fullmatch(src) is None:
@@ -359,7 +356,7 @@ def _revision(previous, proposed, source_sha, errors):
         errors.append("same_day_revision_baseline_sha_mismatch")
     if revision.get("previous_generated_at") != previous.get("generated_at"):
         errors.append("same_day_revision_parent_time_mismatch")
-    if not isinstance(revision.get("reason"), str) or len(revision["reason"].strip()) < 15:
+    if not has_text(revision.get("reason")):
         errors.append("same_day_revision_reason_missing")
     try:
         previous_time = datetime.fromisoformat(previous["generated_at"])
@@ -418,7 +415,7 @@ def _review_map(batch, old, new, same_day, day, errors):
         for r in entries:
             eid = r["episode_id"]
             facts = r["evidence"]
-            if (not isinstance(r.get("reason"), str) or len(r["reason"].strip()) < 12
+            if (not has_text(r.get("reason"))
                     or set(r) != {"episode_id", "reason", "evidence"}
                     or not isinstance(facts, list) or any(not _valid_evidence(f, day) or
                        (same_day and f["trade_date"] != day) for f in facts)
@@ -550,12 +547,10 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         for row in theme["industry_assessments"]:
             code = row["industry_code"]
             if (row["evidence_trade_date"] != day
-                    or any(not isinstance(row.get(k), str) or len(row[k].strip()) < 12
-                           for k in ("market_reason", "benefit_reason"))):
+                    or any(not has_text(row.get(k)) for k in ("market_reason", "benefit_reason"))):
                 errors.append(f"{code}:sw3_independent_evidence_missing")
     if not errors:
         errors.extend(_confirmation_errors(proposed, old, reviews, sector_audit))
-        check_research_reasons(previous, proposed)
     return errors
 
 

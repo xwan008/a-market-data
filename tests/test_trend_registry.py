@@ -233,7 +233,7 @@ class TrendRegistryTests(unittest.TestCase):
         ep = row["industry_lifecycle"]["episodes"][0]
         ep["state_history"].append({"trade_date": day, "event": "same_day_revision",
                                     "from": "候选趋势", "to": "趋势确认"})
-        reason = "核对行业成分股收盘后更正误判，原始审计保留。"
+        reason = "复核收盘后更正误判"
         facts = [dict(fact(k, "SUPPORT", "STRUCTURAL", day), industry_code=row["industry_code"])
                  for k in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")]
         change = dict(episode_id=group["episode_id"], reason=reason, evidence=facts)
@@ -474,9 +474,11 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         earlier = dict(self.facts[0], trade_date=OLD)
         self.assertTrue(engine._valid_evidence(earlier, DAY))
         self.assertFalse(lifecycle._valid_evidence(earlier, DAY))
-        short = dict(self.facts[0], finding="资料来自当日实地调研")
+        short = dict(self.facts[0], finding="收复前高")
         self.assertTrue(engine._valid_evidence(short, DAY))
-        self.assertFalse(lifecycle._valid_evidence(short, DAY))
+        self.assertTrue(lifecycle._valid_evidence(short, DAY))
+        for empty in ("", "  ", None):
+            self.assertFalse(lifecycle.valid_evidence_fields(dict(short, finding=empty)))
         counter = dict(self.facts[0], direction="COUNTER", finding="当日上涨5/6，仍有个股低于前一日低点。")
         self.assertTrue(engine._valid_evidence(counter, DAY))
         self.assertFalse(lifecycle._valid_evidence(counter, DAY))
@@ -518,6 +520,16 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                 self.facts[1]["finding"] += "另称4/6上涨。"
                 self.assertIn(self.code + ":confirmation_quote_mismatch:advancing_count", self.check())
 
+    def test_core_group_label_applies_to_the_whole_statement(self):
+        core = "核心股：上涨2/3，当日中位+1%，相对市场+2个百分点。"
+        self.row["market_reason"] = core
+        self.assertEqual(self.check(), [])
+        self.row["market_reason"] = core.replace("2/3", "0/3")
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
+        self.row["market_reason"] = core
+        self.quote(core)
+        self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+
     def test_core_subset_must_fit_both_advancing_and_remaining_stocks(self):
         self.row["market_reason"] = "昨日核心上涨1/3，今日核心上涨2/3。"
         self.assertEqual(self.check(), [])
@@ -549,7 +561,7 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         reason = next(a["market_reason"] for t in book["trends"] for a in t["industry_assessments"]
                       if a["industry_code"] == "S280601")
         self.assertIn("守住23日突破区", reason)
-        self.assertIn("2/7上涨", lifecycle._daily_text(reason, book["trade_date"]))
+        self.assertIn("2/7上涨", lifecycle._daily_quotes(reason, book["trade_date"])[0])
         for level in ("16日突破区", "2026-10-16 突破区"):
             with self.subTest(level=level):
                 prefix = f"2026-10-19 两只核心股守住{level}，"
@@ -568,8 +580,9 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
                 self.quote(previous.replace("5/6", "4/6") + "；" + today + "、上涨5/6。")
                 self.assertEqual(self.check(), [])
-        self.quote(today + "，3日中位+2%，5日广度50%，行业上涨5/6。")
-        self.assertEqual(self.check(), [])
+        for metric in ("3日中位+2%", "3日中位数+2%"):
+            self.quote(today + f"，{metric}，5日广度50%，行业上涨5/6。")
+            self.assertEqual(self.check(), [])
 
     def test_dated_groups_cannot_hide_current_conflicts_or_supply_required_evidence(self):
         old = "2026-10-16 通信线缆及配套当日中位+1%，当日广度16.67%，相对市场-2个百分点、上涨1/6，核心0/3上涨，4/6跌破前日低点"

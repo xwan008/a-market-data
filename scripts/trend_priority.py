@@ -4,10 +4,10 @@ from statistics import mean, median
 
 if __package__:
     from . import trend_health
-    from .industry_lifecycle import industry_route_confirmed
+    from .industry_lifecycle import has_text, industry_route_confirmed
 else:
     import trend_health
-    from industry_lifecycle import industry_route_confirmed
+    from industry_lifecycle import has_text, industry_route_confirmed
 
 
 WEIGHTS = {"structure": .30, "relative": .25, "breadth": .20, "price_volume": .15, "industry": .10}
@@ -24,8 +24,7 @@ def selection_error(theme):
     eligible = theme.get("lifecycle_status") != "已失效" and eligible_industries(theme)
     if theme.get("in_new_position_priority") is True:
         return None if eligible else "industry_priority_ineligible"
-    reason = theme.get("priority_exclusion_reason")
-    if eligible and (not isinstance(reason, str) or len(reason.strip()) < 12):
+    if eligible and not has_text(theme.get("priority_exclusion_reason")):
         return "industry_priority_exclusion_unexplained"
 
 

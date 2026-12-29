@@ -29,6 +29,10 @@ def _valid_day(value):
     return isinstance(value, str) and DAY.fullmatch(value) is not None
 
 
+def has_text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
 def valid_evidence_fields(value):
     """Shared production evidence shape. Each caller applies its own date scope."""
     return (
@@ -39,18 +43,13 @@ def valid_evidence_fields(value):
         and value.get("impact") in ("NORMAL", "STRUCTURAL", "CRITICAL")
         and isinstance(value.get("source"), str)
         and SOURCE.fullmatch(value["source"]) is not None
-        and isinstance(value.get("finding"), str)
-        and len(value["finding"].strip()) >= 10
+        and has_text(value.get("finding"))
     )
-
-
-def _industry_support(value):
-    return value["direction"] == "SUPPORT" and len(value["finding"].strip()) >= 12
 
 
 def _valid_evidence(value, trade_date):
     return (valid_evidence_fields(value) and value["trade_date"] == trade_date
-            and _industry_support(value))
+            and value["direction"] == "SUPPORT")
 
 
 def confirmation_evidence_errors(episode, code, day):
@@ -65,7 +64,7 @@ def confirmation_evidence_errors(episode, code, day):
             if decision_date == day and not errors:
                 errors.append(f"{code}:confirmation_evidence_invalid")
             continue
-        if _industry_support(fact) and (
+        if fact["direction"] == "SUPPORT" and (
                 fact["dimension"] != "MARKET_STRUCTURE" or fact["impact"] in {"STRUCTURAL", "CRITICAL"}):
             supported.add(fact["dimension"])
     if not CONFIRMATION_DIMENSIONS <= supported:
@@ -94,59 +93,51 @@ BREADTH = r"(?<!核心)当日广度(\d+(?:\.\d+)?)%"
 ADVANCING = (r"(核心)?上涨(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
 
 
-QUOTE_PERIOD = re.compile(
-    r"(?P<reset>[。；;\n]|今日|今天|(?<=[，,])当日)|"
-    r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日)"
-    r"(?=[：:]?(?:为|仅)?(?:行业|核心|[一-龥Ⅲ]*当日|相对|上涨|\d+/\d+|突破|高于|跌破|低于))|"
-    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})月)?(?P<dom>\d{1,2})日"
-)
-INLINE_QUOTE = re.compile(
-    r"[：:]?(?:为|仅)?(?:行业|核心|当日|中位|相对|上涨|\d+/\d+|(?:突破|高于|跌破|低于)前(?:一)?日)"
-)
+# Use a leading date, never a price reference within prose. Bare DD日 is a
+# calendar shorthand, unlike the 3日 and 5日 rolling measures.
+QUOTE_DATE = re.compile(r"(?:(?:(\d{4})年)?(\d{1,2})月(\d{1,2})|(\d{2}))日")
 
 
-def _daily_text(text, day):
-    """Use the same current-session text for mismatches, required quotes and counters."""
+def _daily_quotes(text, day):
+    """Return today's industry and separately labelled core quotes."""
     if not isinstance(text, str):
-        return ""
-    text = re.sub(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)", r"\1年\2月\3日", text)
-    text = re.sub(r"[^\S\n]+", "", text)
-    year, month, dom = map(int, day.split("-"))
-    parts, start, dated = [], 0, False
-    for mark in QUOTE_PERIOD.finditer(text):
-        # A leading calendar date scopes the group even before a name or volume.
-        # Inline references like “守住23日突破区” do not introduce dated quotes.
-        if mark["dom"]:
-            header = mark.start() == 0 or text[mark.start() - 1] in "。；;\n，,、：:"
-            if not header and not INLINE_QUOTE.match(text, mark.end()):
+        return "", ""
+    text = re.sub(r"[^\S\n]+", "", text).replace("核心股", "核心")
+    text = re.sub(r"(\d{4})-(\d{2})-(\d{2})", r"\1年\2月\3日", text)
+    today = tuple(map(int, day.split("-")))
+    industry, core = [], []
+    for sentence in re.split(r"[。；;\n]", text):
+        session, target = today, industry
+        for part in re.split("[，,]", sentence):
+            stamp = QUOTE_DATE.match(part)
+            if stamp:
+                y, m, d, short = stamp.groups()
+                session = (int(y or today[0]), int(m or today[1]), int(d or short))
+                part, target = part[stamp.end():], industry
+            elif re.match(r"昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日", part):
+                session = None
+            elif part.startswith(("今日", "今天")) or (session is None and part.startswith("当日")):
+                session = today
+            if session != today:
                 continue
-            # Bare window metrics such as “3日中位+2%” keep the enclosing date.
-            if not mark["month"] and text.startswith(("中位+", "中位-", "广度", "累计", "+", "-"), mark.end()):
-                continue
-        # In a dated block, “当日广度” refers to the date of that block.
-        if dated and mark["reset"] == "当日":
-            continue
-        if start is not None:
-            parts.append(text[start:mark.start()])
-        dated = mark["dom"] is not None
-        current = dated and (int(mark["year"] or year), int(mark["month"] or month),
-                             int(mark["dom"])) == (year, month, dom)
-        start = mark.start() if mark["reset"] or current else None
-    if start is not None:
-        parts.append(text[start:])
-    return "；".join(parts)
+            if part.startswith(("核心：", "核心:")):
+                target = core
+            elif part.startswith("行业"):
+                target = industry
+            target.append(part)
+    return "；".join(industry), "；".join(core)
 
 
-def _advancing_counts(text):
-    """Only explicitly labelled core counts describe a subset of the SW3 sample."""
-    for pattern in ADVANCING:
-        for core, up, size in re.findall(pattern, text):
-            yield bool(core), int(up), int(size)
+def _advancing_counts(text, core_text=""):
+    for source, subset in ((text, False), (core_text, True)):
+        for pattern in ADVANCING:
+            for label, up, size in re.findall(pattern, source):
+                yield subset or bool(label), int(up), int(size)
 
 
 def _quote_errors(text, today):
     """Check explicit daily quotes only. Multi-day breadth has a different denominator."""
-    text = _daily_text(text, today["trade_date"])
+    text, core_text = _daily_quotes(text, today["trade_date"])
     n, up = today["return_sample_size"], today["advancing_count"]
     errors = set()
     for label, pattern, expected, tolerance in (
@@ -157,7 +148,7 @@ def _quote_errors(text, today):
     ):
         if any(abs(float(x) - expected) > tolerance for x in re.findall(pattern, text)):
             errors.add(label)
-    for core, u, total in _advancing_counts(text):
+    for core, u, total in _advancing_counts(text, core_text):
         if core:
             if not (0 < total <= n and 0 <= u <= up and 0 <= total - u <= n - up):
                 errors.add("core_advancing_count")
@@ -198,7 +189,7 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
         return bool(re.search(BREADTH, text)) or any(not core for core, _, _ in _advancing_counts(text))
 
     supports = [e for e in evidence if e["direction"] == "SUPPORT"]
-    quotes = _daily_text("；".join(e["finding"] for e in supports), day)
+    quotes, _ = _daily_quotes("；".join(e["finding"] for e in supports), day)
     if not (re.search(MEDIAN, quotes) and re.search(RELATIVE, quotes) and has_breadth(quotes)):
         errors.append(f"{code}:confirmation_daily_quotes_required")
     relative = today["relative_1d_vs_market_median_pct"]
@@ -211,10 +202,14 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
     # Reuse dated, sourced evidence. A different industry or a repeated decision
     # cannot resolve an adverse observation for this industry.
     dimension = "RELATIVE_STRENGTH" if relative < 0 else "MARKET_BREADTH"
+
+    def has_counter_quote(finding):
+        text, _ = _daily_quotes(finding, day)
+        return re.search(RELATIVE, text) if relative < 0 else has_breadth(text)
+
     counters = {e["finding"].strip() for e in evidence
                 if e["direction"] == "COUNTER" and e["dimension"] == dimension
-                and (re.search(RELATIVE, _daily_text(e["finding"], day)) if relative < 0
-                     else has_breadth(_daily_text(e["finding"], day)))}
+                and has_counter_quote(e["finding"])}
     if not counters.difference(e["finding"].strip() for e in supports):
         errors.append(f"{code}:confirmation_counter_required:{dimension}")
     if relative < 0 or today["median_1d_pct"] < 0:
