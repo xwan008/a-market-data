@@ -370,6 +370,14 @@ def collect(symbols, *, opening_primaries=None):
         for job in jobs: job.result()
     return rows
 
+def history_result(sym, dates, today, frozen_rows, previous):
+    errors = {}
+    result = wrapped(lambda: history.resolve_history(sym, dates, today, frozen_rows, previous, errors))
+    if errors:
+        result["source_errors"] = errors
+    return result
+
+
 def summary(row):
     cs=row["components"]
     return {"components":{k:v["status"] for k,v in cs.items()},
@@ -382,6 +390,7 @@ def summary(row):
             "daily_bars":len(data(cs,"daily").get("bars",[])),
             "metrics":row["metrics"],"historical_fund_flow_status":row.get("historical_fund_flow",{}).get("status"),
             "historical_fund_flow_days":len(row.get("historical_fund_flow",{}).get("data",{}).get("daily",[])),
+            "historical_fund_flow_errors":row.get("historical_fund_flow",{}).get("source_errors",{}),
             "crossday_records":len(row.get("crossday_context",[]))}
 
 
@@ -1017,7 +1026,7 @@ def main():
             frozen_rows=history.frozen_histories(ROOT,expected,targets,dates,b.get("data",{}).get("run_id"))
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
-        histories={sym:hist_pool.submit(wrapped,lambda sym=sym:history.resolve_history(sym,dates,today,frozen_rows,previous)) for sym in targets} if dates else {}
+        histories={sym:hist_pool.submit(history_result,sym,dates,today,frozen_rows,previous) for sym in targets} if dates else {}
         opening_primaries={} if context_quality.opening_slot(slot) else None
         rows=collect(targets,opening_primaries=opening_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
