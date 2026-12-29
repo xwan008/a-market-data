@@ -13,17 +13,12 @@ from pathlib import Path
 
 def routes_by_industry(signals):
     """Keep every source. A single stable attribution is used for company facts."""
-    def key(code, signal):
-        health = signal.get("theme_health") or {}
-        return (code not in (health.get("confirmed_core_industry_codes") or []),
-                health.get("episode_id", ""), signal.get("trend_name", ""))
-
     routes = {}
     for signal in signals:
         for code in signal["industry_codes"]:
             routes.setdefault(code, []).append(signal)
-    for code, sources in routes.items():
-        sources.sort(key=lambda signal: key(code, signal))
+    for sources in routes.values():
+        sources.sort(key=lambda signal: signal["trend_name"])
     return routes
 
 

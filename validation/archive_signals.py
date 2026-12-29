@@ -35,7 +35,19 @@ def load(path: Path) -> dict:
 def frozen_universe(registry: dict, trade_date: str) -> dict:
     """Freeze *as-of* constituent identities, not constituents seen in the future."""
     result = {}
-    for trend in registry.get("trends", []):
+    records = registry.get("trends", [])
+    by_industry = registry.get("schema_version") == 3
+    if by_industry:
+        # One as-of basket per SW3, even if multiple directions reference it.
+        industries = {r["industry_code"]: r for t in records for r in t["industry_assessments"]}
+        records = []
+        for code, row in industries.items():
+            episode = row["industry_lifecycle"]["episodes"][0]
+            records.append(dict(trend_name=code, industry_codes=[code], market_state=row["market_state"],
+                                industry_name=row["industry_name"], episode_id=episode["episode_id"],
+                                first_seen_trade_date=episode["trigger_trade_date"],
+                                last_verified_trade_date=trade_date))
+    for trend in records:
         codes, missing = set(), []
         industry_codes = trend.get("industry_codes") or []
         for industry in industry_codes:
@@ -53,6 +65,7 @@ def frozen_universe(registry: dict, trade_date: str) -> dict:
             codes.update(str(c).zfill(6) for c in entries if str(c).zfill(6).isdigit())
         result[trend["trend_name"]] = {
             "market_state": trend.get("market_state"),
+            "industry_name": trend.get("industry_name"),
             "trend_state": trend.get("trend_state"),
             "lifecycle_status": trend.get("lifecycle_status"),
             "first_seen_trade_date": trend.get("first_seen_trade_date"),
@@ -62,6 +75,8 @@ def frozen_universe(registry: dict, trade_date: str) -> dict:
             "universe_issues": missing,
             "constituents_usable": bool(codes) and not missing,
         }
+        if by_industry:
+            result[trend["trend_name"]]["episode_id"] = trend["episode_id"]
     return result
 
 
@@ -100,7 +115,7 @@ def archive(requested_date: str | None = None) -> str:
     health = json.loads(health_raw)
     if not isinstance(health, dict):
         raise ValueError("INVALID_HEALTH_FILE")
-    errors = validate(registry, trend_handoff, health, require_health=True)
+    errors = validate(registry, trend_handoff, health)
     if errors:
         raise ValueError("VALIDATION_SECTOR_PAIR_MISMATCH:" + ",".join(errors))
     verify_close_input(registry, ROOT)

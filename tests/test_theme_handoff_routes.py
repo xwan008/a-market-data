@@ -16,10 +16,11 @@ def independent_route(registry, handoff):
     from scripts.industry_lifecycle import industry_route_lifecycle
     from scripts.trend_health import health_one, observation_file, handoff_observation
     day = registry["trade_date"]
-    registry["schema_version"] = 2
+    registry["schema_version"] = 3
+    handoff["schema_version"] = 2
     registry["scan_audit"].update(sw3_lifecycle_contract="SW3_V1", active_research_contract="ACTIVE_ONLY_V1")
     for t in registry["trends"]:
-        t["market_state"] = "趋势确认"
+        t.pop("market_state", None)
         t.setdefault("episode_id", t["trend_name"] + "#" + day)
         t.setdefault("industry_assessments", [])
         if t["industry_assessments"] and "industry_codes" not in t:
@@ -36,9 +37,12 @@ def independent_route(registry, handoff):
                 "d123_decision_trade_date": day if row["market_state"] == "趋势确认" else None}]}
     for signal in handoff["signals"]:
         t = next(t for t in registry["trends"] if t["trend_name"] == signal["trend_name"])
-        health = observation_file(registry, {}, [], [health_one(t, [])])
-        signal.update(theme_health=handoff_observation(t, health),
-                      market_state="趋势确认", theme_market_state=t["market_state"],
+        rows = {r["industry_code"]: r for r in t["industry_assessments"]
+                if r["market_state"] == "趋势确认"}.values()
+        health = observation_file(registry, {}, [], [health_one(r, []) for r in rows])
+        signal.update(industry_health={r["industry_code"]: handoff_observation(r, health)
+                                       for r in rows if r["industry_code"] in signal["industry_codes"]},
+                      market_state="趋势确认",
                       industry_display_names=[t["trend_name"] + " - " + n for n in signal["industry_names"]],
                       industry_lifecycles=[industry_route_lifecycle(a) for a in t["industry_assessments"] if a["industry_code"] in signal["industry_codes"]])
     return handoff, registry
@@ -84,6 +88,28 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertEqual(result["status"], "ROUTING_IDENTITY_VALIDATED")
         self.assertTrue(result["identity_only"])
 
+    def test_archived_pair_remains_readable_but_cannot_start_new_research(self):
+        from prepare_trend_buy_candidates import prepare
+        from scripts.research_model_top1 import industry_health
+        from scripts.validate_trend_publication_pair import build_handoff, validate
+        archive = Path(__file__).resolve().parents[1] / "validation/archive/2026-12-28"
+        r, h = [json.loads((archive / name).read_bytes())
+                for name in ("trend_registry.json", "trend_handoff.json")]
+        self.assertEqual(validate(r, h), [])
+        with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+            build_handoff(r, dict(trade_date=r["trade_date"], scope="SW3"))
+        with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+            industry_health(h)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "research").mkdir()
+            (root / "data/low_risk").mkdir(parents=True)
+            (root / "research/trend_registry.json").write_text(json.dumps(r))
+            (root / "research/trend_handoff.json").write_text(json.dumps(h))
+            (root / "data/low_risk/index.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+                prepare(root)
+
     def test_prescreen_rejects_missing_observation_but_accepts_pending(self):
         from prepare_trend_buy_candidates import validate_live_input
         h, index, registry = fixtures()
@@ -96,7 +122,7 @@ class UpstreamRouteCheckTests(unittest.TestCase):
             path = root / "research/trend_handoff.json"
             path.write_text(json.dumps(h))
             self.assertEqual(validate_live_input(root)["unique_industry_count"], 2)
-            del h["signals"][0]["theme_health"]
+            del h["signals"][0]["industry_health"]
             path.write_text(json.dumps(h))
             with self.assertRaisesRegex(ValueError, "incomplete_health_handoff"):
                 validate_live_input(root)

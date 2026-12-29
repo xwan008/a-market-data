@@ -19,13 +19,13 @@ trend_handoff
 
 ## 2. Routing 规则
 
-1. `scripts/validate_theme_handoff_routes.py#check_theme_routes` 调用 `scripts/validate_trend_publication_pair.py`，对照同一交易日的 `research/trend_registry.json` 核验 `research/trend_handoff.json` 的主题、名次、行业范围、周期和健康度。空交接按主协议第2节处理。
+1. `scripts/validate_theme_handoff_routes.py#check_theme_routes` 调用 `scripts/validate_trend_publication_pair.py`，对照同一交易日的 `research/trend_registry.json` 核验 `research/trend_handoff.json` 的主题、名次、行业范围、周期和健康度。新预筛、资金复用和正式研究只接受账本 v3 和交接 v2。旧版限历史回读，不再合并主题评级。空交接按主协议第2节处理。
 2. 按信号原序接收全部已解析的三级行业代码和名称，逐一核对同日行业索引。交接范围由[趋势榜主协议](TREND_REGISTRY_PROTOCOL.md)第3.3节确定。行业身份或状态不符时阻断，不在下游重新判定。
 3. 若存在人工行业名称别名，它只允许帮助展示或辅助查找，不具有新增行业代码、修改已确认受益范围或放宽正式交接资格的权力。
 4. 数据生产层的Universe以 `data/research/company_industry_index.json` 生成；研究阶段以完成日期及覆盖校验的 `data/low_risk/index.json`、各行业manifest与声明的全部parts为公司事实权威。
 5. Manifest的 `universe_company_codes` 必须与所有parts的公司身份、顺序、总数严格一致。
 6. index存在性、公司数量及异常状态按第3节处理；日期/manifest/parts校验失败属于数据错误，停止该行业研究，按主协议阻断正式发布。
-7. 同一三级行业命中多个主题时，按行业代码合并为一个研究组，每家公司只研究一次，保留全部来源。公司事实的归属主题优先选取已确认核心范围包含该行业的主题，同等条件按 `episode_id` 升序确定。预筛、个股研究和报告共用 `routes_by_industry`，主题顺序和保护等级不决定归属。保护状态的引用按[买点榜主协议](TREND_BUY_CANONICAL.md)第3.2节“主题健康度与保护状态”执行。
+7. 同一行业命中多个主题时，按行业代码合并，保留全部来源，按主题名升序确定公司事实归属。预筛、个股研究和报告共用 `routes_by_industry`，每家公司只研究一次。保护状态见[买点榜主协议](TREND_BUY_CANONICAL.md)第3.2节。
 
 ---
 

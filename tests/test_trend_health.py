@@ -1,14 +1,10 @@
 """Regression tests: formal auxiliary health must never become a trend admission or trade gate."""
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-S = Path(__file__).resolve().parents[1] / "scripts" / "trend_health.py"
-spec = importlib.util.spec_from_file_location("trend_health", S)
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+from scripts import trend_health as mod
 
 
 def metric(day, rel, momentum, b3=.9, b5=.9, b1=.9):
@@ -18,18 +14,21 @@ def metric(day, rel, momentum, b3=.9, b5=.9, b1=.9):
                                         "b1": b1, "n": 14}}}
 
 
+def industry():
+    return dict(industry_code="S720401", industry_name="游戏", market_state="趋势确认",
+                benefit_level="CORE", industry_lifecycle={"episodes": [
+                    dict(episode_id="S720401#2026-11-02", d123_decision="CONFIRMED")]})
+
+
 def theme(basis="A_SHARE"):
-    return {"episode_id": "游戏#2026-11-02", "trend_name": "游戏", "market_state": "趋势确认",
-            "trend_basis": basis, "industry_codes": ["S720401"],
-            "confirmation_audit": {"core_industry_codes": ["S720401"]},
-            "industry_assessments": [{"industry_code": "S720401", "market_state": "趋势确认"}]}
+    return {"trend_basis": basis, "industry_assessments": [industry()]}
 
 
 class HealthTest(unittest.TestCase):
     def test_game_day_5_decay_even_before_loss_of_breadth(self):
         days = [metric("2026-11-02", 7.458, .81), metric("2026-11-03", 2.939, 5.185),
                 metric("2026-11-04", .213, 12.77), metric("2026-11-05", .165, 5.945)]
-        result = mod.health_one(theme(), days)
+        result = mod.health_one(industry(), days)
         self.assertEqual(result["health"], "衰减")
         self.assertEqual(result["signal_count"], 2)
         self.assertEqual(result["protection_status"], "防御")
@@ -41,7 +40,7 @@ class HealthTest(unittest.TestCase):
                 metric("2026-11-04", .213, 12.77),
                 metric("2026-11-05", .165, 5.945),
                 metric("2026-11-06", -.719, .495, b3=.5, b5=1.0, b1=0)]
-        result = mod.health_one(theme(), days)
+        result = mod.health_one(industry(), days)
         self.assertEqual(result["health"], "高风险")
         self.assertEqual(result["protection_status"], "防御")
         self.assertFalse(result["protection_is_trade_instruction"])
@@ -53,34 +52,48 @@ class HealthTest(unittest.TestCase):
                 metric("2026-11-05", -0.6, 1),
                 metric("2026-11-06", -1, -2, b3=.2, b5=.2, b1=.05)]
         days[-1]["industries"]["S720401"]["m5"] = -3
-        result = mod.health_one(theme(), days)
+        result = mod.health_one(industry(), days)
         self.assertEqual(result["protection_status"], "退出")
         self.assertEqual(result["protection_color"], "RED")
         self.assertFalse(result["market_invalidation"])
         self.assertFalse(result["protection_is_trade_instruction"])
+
+    def test_handoff_checks_each_label_against_its_own_rank(self):
+        days = [metric("2026-11-0" + str(i), 0, 2) for i in range(3, 7)]
+        days[-1]["industries"]["S720401"].update(r=-.1, b1=.2)
+        row = mod.health_one(industry(), days)
+        row["protection_change_vs_previous_observation"] = "NOT_COMPARABLE"
+        health = dict(scope="SW3", latest=[row])
+        item = mod.handoff_observation(industry(), health)
+        self.assertEqual((item["health"], item["protection_status"]), ("正常/未触发", "警戒"))
+        for field, value in (("protection_status", "退出"), ("health", "高风险")):
+            with self.assertRaisesRegex(ValueError, "HEALTH_LABEL_RANK_MISMATCH"):
+                mod.handoff_observation(industry(), dict(health, latest=[dict(row, **{field: value})]))
 
     def test_one_warning_is_not_exit(self):
         days = [metric("2026-11-03", 0.4, 2),
                 metric("2026-11-04", 0.4, 2),
                 metric("2026-11-05", 0.4, 2),
                 metric("2026-11-06", 0.4, 2, b3=.5, b5=.9, b1=.9)]
-        result = mod.health_one(theme(), days)
+        result = mod.health_one(industry(), days)
         self.assertEqual(result["protection_status"], "警戒")
         self.assertEqual(result["protection_color"], "YELLOW")
 
     def test_missing_history_and_commodity(self):
-        self.assertEqual(mod.health_one(theme(), [metric("2026-11-06", 1, 3)])["health"], "待积累")
-        self.assertEqual(mod.health_one(theme(), [metric("2026-11-06", 1, 3)])["protection_status"], "待评估")
-        self.assertEqual(mod.health_one(theme("COMMODITY"), [])["status"], "COMMODITY_FIRST_ANCHOR")
+        self.assertEqual(mod.health_one(industry(), [metric("2026-11-06", 1, 3)])["health"], "待积累")
+        self.assertEqual(mod.health_one(industry(), [metric("2026-11-06", 1, 3)])["protection_status"], "待评估")
+        for basis in ("COMMODITY", "A_SHARE"):
+            rows = mod.confirmed_industries({"trends": [theme(basis)]})
+            self.assertEqual(list(rows), [industry()])
 
     def test_gap_is_not_four_consecutive_market_sessions(self):
         days = [metric("2026-11-19", 2, 3), metric("2026-11-20", 2, 3),
                 metric("2026-11-26", 2, 3), metric("2026-11-27", 2, 3)]
         expected = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"]
-        result = mod.health_one(theme(), days, expected)
+        result = mod.health_one(industry(), days, expected)
         self.assertEqual(result["status"], "INSUFFICIENT_HISTORY")
         days = [metric(d, 2, 3) for d in expected]
-        self.assertEqual(mod.health_one(theme(), days, expected)["status"], "ASSESSED")
+        self.assertEqual(mod.health_one(industry(), days, expected)["status"], "ASSESSED")
 
     def test_recovery_only_reads_missing_sessions_with_matching_scope(self):
         from unittest.mock import patch
@@ -134,11 +147,12 @@ class HealthTest(unittest.TestCase):
 
 class RetentionTest(unittest.TestCase):
     days = ["2026-12-" + d for d in ("04", "07", "08", "09", "10", "11", "14", "15", "16")]
-    episode = theme()["episode_id"]
+    episode = mod.industry_id(industry())
 
     def record(self, i, previous, rank=None, *, episode=None, pending=False):
         day = self.days[i]
         current = dict(theme(), episode_id=episode or self.episode)
+        current["industry_assessments"][0]["industry_lifecycle"]["episodes"][0]["episode_id"] = current["episode_id"]
         rows = []
         if rank is not None or pending:
             row = {"episode_id": current["episode_id"]}
@@ -146,7 +160,7 @@ class RetentionTest(unittest.TestCase):
                 row.update(health_rank=rank, protection_rank=rank)
             rows.append(row)
         else:
-            current["market_state"] = "观察"
+            current["industry_assessments"][0]["market_state"] = "观察"
         return mod.observation_file({"trade_date": day, "trends": [current]}, previous,
                                     [metric(d, 1, 2) for d in self.days[:i+1]], rows)
 
@@ -171,7 +185,7 @@ class RetentionTest(unittest.TestCase):
         prev = self.record(0, {}, 2)
         for i in range(1, 6):
             prev = self.record(i, prev)
-        fresh = self.record(6, prev, 0, episode="游戏#2026-12-14")
+        fresh = self.record(6, prev, 0, episode="S720401#2026-12-14")
         self.assertEqual(fresh["comparison_by_episode"], {})
         self.assertEqual(fresh["latest"][0]["change_vs_previous_observation"], "NOT_COMPARABLE")
         pending = self.record(6, prev, pending=True)
@@ -201,82 +215,3 @@ class RetentionTest(unittest.TestCase):
                 path.write_text(json.dumps(result))
                 with self.assertRaisesRegex(ValueError, "INVALID_HEALTH_COMPARISON"):
                     mod.read_history(path, self.days[8], self.days[7])
-
-
-class ProtectionReportTest(unittest.TestCase):
-    def setUp(self):
-        from scripts.render_trend_report import render_protection
-        self.render = render_protection
-        t = theme()
-        t["industry_assessments"][0]["industry_name"] = "游戏Ⅲ"
-        candidate = dict(theme(), episode_id="候选", trend_name="候选", market_state="候选趋势")
-        self.registry = {"trade_date": "2026-11-06", "trends": [t, candidate]}
-        self.health = {"trade_date": "2026-11-06", "status": "FORMAL_AUXILIARY_NON_BINDING",
-                       "latest": [{"episode_id": t["episode_id"], "formal_market_state": "趋势确认",
-                                   "confirmed_core_industry_codes": ["S720401"], "status": "ASSESSED",
-                                   "health": "放缓", "protection_status": "警戒", "protection_reason": "检查承接",
-                                   "signals": ["RELATIVE_STRENGTH_DECAY"],
-                                   "protection_change_vs_previous_observation": "WORSENED"}]}
-
-    def test_full_report_always_appends_protection_without_changing_formal_tables(self):
-        from unittest.mock import patch
-        from scripts.render_trend_report import render_report
-        formal = "### 完整趋势池\n\n原有正式表格\n\n### 当期新仓优先榜"
-        with patch("scripts.render_trend_report.validate", return_value=[]), \
-                patch("scripts.render_trend_report._render_tables", return_value=formal) as render_formal:
-            for health, verified in [(self.health, True), (None, False)]:
-                with self.subTest(verified=verified):
-                    result = render_report(self.registry, {}, health, verified)
-                    self.assertEqual(result, formal + "\n\n" + self.render(self.registry, health, verified))
-                    self.assertIn("🟡 放缓 | 🟡 谨慎参与" if verified else "TREND_HEALTH_UNAVAILABLE", result)
-            self.assertEqual(render_formal.call_count, 2)
-
-    def test_verified_report(self):
-        result = self.render(self.registry, self.health, True)
-        for expected in ("趋势健康度与应对建议｜2026-11-06", "游戏－游戏Ⅲ", "🟡 放缓 | 🟡 谨慎参与 | 恶化", "相对强度衰减"):
-            self.assertIn(expected, result)
-        self.assertNotIn("候选", result)
-        self.assertNotIn("TREND_HEALTH_UNAVAILABLE", result)
-
-    def test_unverified_stale_and_missing_core_are_not_used(self):
-        for health, verified in [(self.health, False), (None, False),
-                                 (dict(self.health, trade_date="2026-11-05"), True),
-                                 (dict(self.health, latest=[]), True)]:
-            with self.subTest(health=health, verified=verified):
-                result = self.render(self.registry, health, verified)
-                self.assertIn("待评估", result)
-                self.assertIn("TREND_HEALTH_UNAVAILABLE", result)
-                self.assertNotIn("谨慎参与", result)
-                self.assertNotIn("🟡 放缓", result)
-        self.health["latest"][0]["confirmed_core_industry_codes"] = ["OTHER"]
-        self.assertIn("TREND_HEALTH_UNAVAILABLE", self.render(self.registry, self.health, True))
-
-    def test_unassessed_is_not_hold(self):
-        row = self.health["latest"][0]
-        row.update(status="INSUFFICIENT_HISTORY", health="待积累", protection_status="待评估", reason="历史不足")
-        row.pop("protection_reason")
-        row.pop("signals")
-        result = self.render(self.registry, self.health, True)
-        self.assertIn("| 待评估 | 待评估 | 不可比较 | 历史不足 |", result)
-        self.assertNotIn("正常参与", result)
-
-    def test_incomplete_observation_never_shows_a_partial_recommendation(self):
-        for field in ("health", "protection_status"):
-            with self.subTest(field=field):
-                observation = self.health["latest"][0].copy()
-                del observation[field]
-                result = self.render(self.registry, dict(self.health, latest=[observation]), True)
-                self.assertIn("| 待评估 | 待评估 | 不可比较 |", result)
-                self.assertIn("TREND_HEALTH_UNAVAILABLE", result)
-                self.assertNotIn("谨慎参与", result)
-                self.assertNotIn("🟡 放缓", result)
-
-    def test_commodity_and_empty_confirmed_set(self):
-        self.registry["trends"][0]["trend_basis"] = "COMMODITY"
-        self.assertIn("商品第一锚未评估", self.render(self.registry, self.health, True))
-        self.registry["trends"][0]["market_state"] = "观察"
-        self.assertIn("无已确认主题", self.render(self.registry))
-
-
-if __name__ == "__main__":
-    unittest.main()

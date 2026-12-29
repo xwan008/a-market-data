@@ -43,8 +43,8 @@ class PriorityTests(unittest.TestCase):
         ids = [t["episode_id"] for t in self.registry["trends"]]
         for label, deduction in (("正常/未触发", 0), ("放缓", 5), ("衰减", 10), ("高风险", 15)):
             with self.subTest(health=label):
-                self.health["latest"][0].update(status="ASSESSED", health=label,
-                                                protection_status="防御", protection_reason="同轮核对")
+                self.health["latest"][0].update(status="ASSESSED", health=label, health_rank=deduction // 5,
+                                                protection_status="防御", protection_rank=2, protection_reason="同轮核对")
                 frozen = copy.deepcopy(self.health)
                 h = self.rank()
                 self.assertEqual(self.health, frozen)
@@ -55,7 +55,7 @@ class PriorityTests(unittest.TestCase):
                 for prior in original["signals"]:
                     current = next(s for s in h["signals"] if s["trend_name"] == prior["trend_name"])
                     self.assertEqual(set(prior), set(current))
-                    for key in set(prior) - {"rank", "theme_health"}:
+                    for key in set(prior) - {"rank", "industry_health"}:
                         self.assertEqual(prior[key], current[key])
                 self.assertEqual(h, self.rank())
         report = render_report(self.registry, h, self.health, True)
@@ -65,6 +65,18 @@ class PriorityTests(unittest.TestCase):
             c: dict(industry_name=n, company_count=5, manifest_file="manifest.json", part_count=1)
             for s in h["signals"] for c, n in zip(s["industry_codes"], s["industry_names"])})
         self.assertEqual(check_theme_routes(h, index, self.registry)["unique_industry_count"], 2)
+
+    def test_median_penalty_uses_each_routed_industry_once(self):
+        a, b = self.registry["trends"][:2]
+        for k in ("industry_assessments", "industry_codes", "industry_names"):
+            a[k].extend(b[k])
+        self.registry["trends"].remove(b)
+        self.health["latest"][0].update(status="ASSESSED", health="高风险", health_rank=3,
+                                        protection_status="防御", protection_rank=2, protection_reason="趋势衰减")
+        h = self.rank()
+        score = self.registry["priority_scores"][a["episode_id"]]
+        self.assertEqual(score["health_penalty"], 7.5)
+        self.assertEqual(len(h["signals"][0]["industry_health"]), 2)
 
     def test_buy_gate_rejects_inconsistent_rank_and_resequenced_signals(self):
         h = self.rank()

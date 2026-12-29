@@ -16,8 +16,8 @@ DISCOVERY_BASES = {
     "ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
     "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE",
 }
-DIMENSIONS = {
-    "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH",
+CONFIRMATION_DIMENSIONS = {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}
+DIMENSIONS = CONFIRMATION_DIMENSIONS | {
     "INDUSTRY_FUNDAMENTALS", "SUPPLY_DEMAND", "MAJOR_CATALYST",
     "COMMODITY_ANCHOR",
 }
@@ -68,7 +68,7 @@ def confirmation_evidence_errors(episode, code, day):
         if _industry_support(fact) and (
                 fact["dimension"] != "MARKET_STRUCTURE" or fact["impact"] in {"STRUCTURAL", "CRITICAL"}):
             supported.add(fact["dimension"])
-    if not {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}.issubset(supported):
+    if not CONFIRMATION_DIMENSIONS <= supported:
         errors.append(f"{code}:{episode.get('episode_id') or 'unknown'}:industry_confirmation_evidence_incomplete")
     return errors
 
@@ -365,6 +365,35 @@ def industry_route_confirmed(row):
     )
 
 
+def index_industries(registry, errors):
+    """One market path per code. Benefit and industrial evidence belong to each link."""
+    result = {}
+    beneficiaries = set()
+    for theme in registry["trends"]:
+        rows = theme["industry_assessments"]
+        codes = [r["industry_code"] for r in rows]
+        if len(set(codes)) != len(rows):
+            errors.append("duplicate_industry")
+        if (not rows or codes != theme.get("industry_codes")
+                or [r["industry_name"] for r in rows] != theme.get("industry_names")):
+            errors.append(f"{theme['episode_id']}:sw3_route_or_identity_mismatch")
+        for row in rows:
+            code = row["industry_code"]
+            if row["benefit_level"] not in {"CORE", "DIRECT", "RELATED", "UNVERIFIED"}:
+                errors.append(f"{code}:invalid_benefit_level")
+            if row["benefit_level"] in {"CORE", "DIRECT"}:
+                beneficiaries.add(code)
+            first = result.setdefault(code, row)
+            if not re.fullmatch(r"S[0-9]{6}", code) or row["market_state"] not in TRACK:
+                errors.append(f"{code}:invalid_industry")
+            if any(row[k] != first[k] for k in ("industry_name", "market_state", "industry_lifecycle")):
+                errors.append("cross_theme_industry_lifecycle_mismatch")
+    for code, row in result.items():
+        if row["market_state"] == "趋势确认" and code not in beneficiaries:
+            errors.append(f"{code}:confirmed_without_direct_benefit")
+    return result
+
+
 def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     """Validate an assessment's independent lifecycle against its prior record."""
     code = current.get("industry_code", "unknown")
@@ -384,8 +413,6 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
         errors.append(f"{code}:industry_current_state_history_mismatch")
     if current.get("market_state") == "趋势确认" and latest.get("d123_decision") != "CONFIRMED":
         errors.append(f"{code}:industry_confirmed_state_without_confirmed_lifecycle")
-    if current.get("benefit_level") not in {"CORE", "DIRECT"} and current.get("market_state") == "趋势确认":
-        errors.append(f"{code}:industry_confirmed_without_direct_benefit")
 
     old_life = (previous or {}).get("industry_lifecycle") or {}
     old_episodes = old_life.get("episodes")

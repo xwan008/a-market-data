@@ -71,6 +71,7 @@ def validate_live_input(root):
 
 def prepare(root=ROOT, *, objective_groups=None):
     """One frozen deterministic prescreen before model research."""
+    validate_live_input(root)
     return prepare_with_scan(root, objective_groups=objective_groups)[0]
 
 
@@ -245,7 +246,6 @@ def main():
     if output.name != "latest.json" or output.parent.name != "trend_buy_candidates":
         raise ValueError("ADMISSION_ADMISSION_WRITES_TO_ITS_OWN_RESEARCH_PATH_ONLY")
     objective=[] if args.objective_output is not None else None
-    validate_live_input(ROOT)
     result=prepare(objective_groups=objective)
     validate_admission(ROOT,result)
     output.parent.mkdir(parents=True,exist_ok=True)

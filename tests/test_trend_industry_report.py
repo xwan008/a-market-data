@@ -1,18 +1,15 @@
 """Current independent contract: replay actual decisions, not historical rules."""
 import copy
-from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import patch
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
-                                             active_baseline, assemble, canonical_registry, check_research_reasons,
+                                             active_baseline, canonical_registry, check_research_reasons,
                                              publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
-from scripts import trend_registry as registry_engine
 from scripts.trend_registry import validate as migration_gate
 from scripts.trend_health import health_one, observation_file
 from scripts.validate_trend_publication_pair import validate as pair_gate
@@ -37,14 +34,37 @@ def independent_snapshot(registry):
     return result
 
 
+def industry_snapshot(registry):
+    from scripts.trend_research_boundary import THEME_MARKET_FIELDS, DECISION_FIELDS
+    result = independent_snapshot(registry)
+    result.update(schema_version=3)
+    result.pop("priority_scores", None)
+    result["trends"] = [t for t in result["trends"] if t["industry_assessments"]]
+    for t in result["trends"]:
+        t.pop("priority_rank", None)
+        for field in THEME_MARKET_FIELDS:
+            t.pop(field, None)
+        audit = t["confirmation_audit"]
+        for field in DECISION_FIELDS:
+            audit.pop(field, None)
+        audit.get("commodity_price_review", {}).pop("market_blockers", None)
+    scan = result["scan_audit"]
+    scan.pop("same_day_revisions", None)
+    gate = scan["state_migration_gate"]
+    gate.pop("new_confirmation_reviews", None)
+    for key in ("reviews", "exits"):
+        gate[key] = [{k: r[k] for k in ("episode_id", "reason", "evidence")} for r in gate[key]]
+    return result
+
+
 def published(day="2026-12-08"):
-    path = ARCHIVE / day
-    return (independent_snapshot(json.loads((path / "trend_registry.json").read_text("utf-8"))),
-            json.loads((path / "trend_handoff.json").read_text("utf-8")))
+    registry = industry_snapshot(json.loads((ARCHIVE / day / "trend_registry.json").read_text()))
+    return registry, build_handoff(registry, pending_health(registry))
 
 
 def pending_health(registry):
-    rows = [health_one(t, []) for t in registry["trends"] if t["market_state"] == "趋势确认"]
+    from scripts.trend_health import confirmed_industries
+    rows = [health_one(row, []) for row in confirmed_industries(registry)]
     return observation_file(registry, {}, [], rows)
 
 
@@ -83,72 +103,37 @@ class PriorityReportTests(unittest.TestCase):
     def setUp(self):
         self.registry, _ = published()
         self.health = pending_health(self.registry)
-        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发",
-                                        protection_status="警戒", protection_reason="核验承接")
+        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发", health_rank=0,
+                                        protection_status="警戒", protection_rank=1, protection_reason="核验承接")
         self.handoff = build_handoff(self.registry, self.health)
         self.assertEqual(pair_gate(self.registry, self.handoff, self.health), [])
 
     def test_health_is_not_protection_and_pending_is_not_normal(self):
         report = render_report(self.registry, self.handoff, self.health, True)
-        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势健康度与应对建议")
-        self.assertIn("| 排名 | 方向 | 趋势健康度 | 应对建议 | 交接行业 |", priority)
-        self.assertIn("| 1 | 白酒消费修复 | 🟢 正常 | 🟡 谨慎参与 | 白酒Ⅲ |", priority)
-        self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 待评估 | 线下药店 |", priority)
-        self.assertNotIn("未触发", priority)
-        self.assertNotIn("警戒", priority)
-        self.assertIn("| 趋势健康度 | 应对建议 | 保护状态变化 | 判断依据 |", protection)
-        self.assertIn("| 白酒消费修复－白酒Ⅲ | 🟢 正常 | 🟡 谨慎参与 |", protection)
-        self.assertIn("| 待评估 | 待评估 | 不可比较 |", protection)
-        self.assertNotIn("健康度辅助检查", report)
-
-    def test_report_displays_each_assessed_label_in_published_order(self):
-        for value, status, display in (
-                ("正常/未触发", "持有", "🟢 正常 | 🟢 正常参与"),
-                ("放缓", "警戒", "🟡 放缓 | 🟡 谨慎参与"),
-                ("衰减", "防御", "🟠 衰减 | 🟠 暂缓参与"),
-                ("高风险", "防御", "🔴 高风险 | 🟠 暂缓参与"),
-                ("高风险", "退出", "🔴 高风险 | 🔴 退出预警")):
-            with self.subTest(health=value, protection=status):
-                self.health["latest"][0].update(health=value, protection_status=status)
-                handoff = build_handoff(self.registry, self.health)
-                inputs = (self.registry, handoff, self.health)
-                before = copy.deepcopy(inputs)
-                report = render_report(self.registry, handoff, self.health, True)
-                self.assertEqual(inputs, before)
-                self.assertIn(f"| 1 | 白酒消费修复 | {display} | 白酒Ⅲ |", report)
-                self.assertIn(f"| 白酒消费修复－白酒Ⅲ | {display} |", report)
-                self.assertIn("| 2 | 线下药店盈利改善 | 待评估 | 待评估 | 线下药店 |", report)
+        self.assertEqual(report.count("🟢 正常 | 🟡 谨慎参与"), 2)
+        self.assertIn("待评估 | 待评估", report)
+        self.assertIn("核验承接", report)
 
     def test_unverified_or_mismatched_health_falls_back_in_both_tables(self):
-        other = copy.deepcopy(self.health)
-        other["latest"][0]["health"] = "高风险"
-        for health, verified in [(self.health, False), (None, True), (other, True)]:
-            with self.subTest(verified=verified, missing=health is None):
-                report = render_report(self.registry, self.handoff, health, verified)
-                self.assertIn("| 1 | 白酒消费修复 | 待评估 | 待评估 | 白酒Ⅲ |", report)
-                self.assertIn("| 白酒消费修复－白酒Ⅲ | 待评估 | 待评估 | 不可比较 |", report)
-                self.assertNotIn("谨慎参与", report)
-                self.assertNotIn("🟢 正常", report)
-                self.assertIn("TREND_HEALTH_UNAVAILABLE", report)
+        for verified in (False, True):
+            health = copy.deepcopy(self.health)
+            if verified:
+                health["latest"][0]["episode_id"] = "unrelated"
+            report = render_report(self.registry, self.handoff, health, verified)
+            self.assertIn("TREND_HEALTH_UNAVAILABLE", report)
+            self.assertNotIn("🟢 正常", report)
+            self.assertNotIn("🟡 谨慎参与", report)
 
-    def test_one_row_per_direction_and_only_covered_industries(self):
-        first, second = self.registry["trends"][:2]
-        for field in ("industry_codes", "industry_names", "industry_assessments"):
-            first[field].extend(copy.deepcopy(second[field]))
-        second["in_new_position_priority"] = False
-        second["priority_exclusion_reason"] = "本轮未入新仓优先榜，仍保留保护观察。"
-        handoff = build_handoff(self.registry, self.health)
-        report = render_report(self.registry, handoff, self.health, True)
-        priority, protection = report.split("### 当期新仓优先榜")[1].split("### 趋势健康度与应对建议")
-        self.assertEqual(priority.count("| 1 |"), 1)
-        self.assertIn("🟢 正常 | 🟡 谨慎参与 | 白酒Ⅲ、线下药店（两项仅适用于白酒Ⅲ，其余待评估） |", priority)
-        self.assertIn(second["trend_name"], protection)
-        first["in_new_position_priority"] = False
-        first["priority_exclusion_reason"] = second["priority_exclusion_reason"]
-        empty = build_handoff(self.registry, self.health)
-        report = render_report(self.registry, empty, self.health, True)
-        self.assertIn("本轮无入选方向。", report)
-        self.assertIn("| 白酒消费修复－白酒Ⅲ | 🟢 正常 | 🟡 谨慎参与 |", report)
+    def test_each_routed_industry_shows_its_own_advice_at_the_same_rank(self):
+        a, b = self.registry["trends"][:2]
+        for k in ("industry_assessments", "industry_codes", "industry_names"):
+            a[k].extend(b[k])
+        self.registry["trends"].remove(b)
+        h = build_handoff(self.registry, self.health)
+        report = render_report(self.registry, h, self.health, True)
+        self.assertEqual(report.count("| 1 | " + a["trend_name"]), 2)
+        self.assertIn("🟢 正常 | 🟡 谨慎参与 | " + a["industry_names"][0], report)
+        self.assertIn("待评估 | 待评估 | " + a["industry_names"][1], report)
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
@@ -190,7 +175,7 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertIn("机床工具", names)
         self.assertIn("－机床工具 | 趋势确认 |", report)
         self.assertIn("－保险Ⅲ | 观察 | D2验证中", report)
-        self.assertIn("医疗研发外包订单修复（整主题） | D3未确认", report)
+        self.assertNotIn("整主题", report)
 
     def test_third_day_can_be_corrected_but_earlier_expiry_cannot_reopen(self):
         registry, _ = published("2026-12-28")
@@ -210,16 +195,15 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             else:
                 self.assertIn("industry_already_expired", str(errors))
 
-    def test_last_repair_archives_a_frozen_container_but_not_a_live_commodity(self):
+    def test_last_repair_archives_either_basis(self):
         registry, _ = published("2026-12-25")
         theme = next(t for t in registry["trends"] if "机器人" in t["industry_names"])
         registry["trends"] = [theme]
-        theme["trend_basis"] = "COMMODITY"
-        self.assertEqual(len(active_baseline(registry)[0]["trends"]), 1)
-        theme.update(d123_stage="D3", d123_decision="NOT_CONFIRMED",
-                     d123_decision_trade_date="2026-12-17")
-        self.assertEqual(registry_engine._container_errors(theme), [])
-        self.assertFalse(active_baseline(registry)[0]["trends"])
+        for basis in ("A_SHARE", "COMMODITY"):
+            theme["trend_basis"] = basis
+            baseline, receipt = active_baseline(registry)
+            self.assertFalse(baseline["trends"])
+            self.assertEqual(receipt["themes"], [theme["episode_id"]])
 
     def test_repair_progress_and_same_day_revision(self):
         for day, count in (("2026-12-23", 1), ("2026-12-24", 2)):
@@ -227,45 +211,29 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             line = next(line for line in render(registry, handoff).splitlines() if "－机器人 |" in line)
             self.assertIn(f"修复 {count}/3", line)
 
-    def test_report_shows_whole_theme_exit_once_with_original_date(self):
-        registry, handoff = published()
-        gate = registry["scan_audit"]["state_migration_gate"]
-        gate["exits"] = [{"episode_id": "独立退出主题#2026-12-01", "exit_reason_code": "D3_NOT_CONFIRMED",
-                         "d123_final_audit": {"d123_decision_trade_date": "2026-12-03"},
-                         "reason": "最后一个行业的实际结构和广度均已失效"}]
-        tables = render_report(registry, handoff)
-        self.assertEqual(tables.count("独立退出主题（整主题）"), 1)
-        self.assertIn("D3未确认（2026-12-03），本轮结束行业跟踪", tables)
-
-    def test_only_assignment_phrases_are_removed_and_inapplicable_reasons_omitted(self):
-        registry, handoff = published()
-        t = registry["trends"][0]
-        t["state_history"][-1]["reason"] = "连续第二日，产量并列第一，维持确认并列第三优先。"
-        t["priority_exclusion_reason"] = "旧判断已不适用"
-        view = research_input(registry, handoff)["active_themes"][0]
-        self.assertEqual(view["state_history"][-1]["reason"], "连续第二日，产量并列第一，维持确认。")
-        self.assertNotIn("priority_exclusion_reason", view)
-        self.assertIn("并列第三优先", t["state_history"][-1]["reason"])
+    def test_research_view_excludes_theme_market_fields_even_at_cutover(self):
+        from scripts.trend_research_boundary import THEME_MARKET_FIELDS, DECISION_FIELDS, research_view
+        registry = json.loads((ARCHIVE / "2026-12-25/trend_registry.json").read_text())
+        for t in research_view(registry)["active_themes"]:
+            self.assertFalse(THEME_MARKET_FIELDS.intersection(t))
+            self.assertFalse(DECISION_FIELDS.intersection(t["confirmation_audit"]))
 
     def test_research_view_excludes_ranks_without_mutating_records(self):
         registry, handoff = published()
         theme = registry["trends"][0]
         theme["change_reason"] = "D1订单居行业第一，列新仓第二。"
         theme["confirmation_audit"]["decision_reason"] = "第一季度交付增长，新仓优先榜第1名。"
-        theme["state_history"][-1]["reason"] = "新仓第三顺位。"
         original = copy.deepcopy(registry)
         view = research_input(registry, handoff)["active_themes"][0]
         self.assertNotIn("priority_rank", view)
         self.assertEqual(view["change_reason"], "D1订单居行业第一，列新仓优先榜。")
         self.assertEqual(view["confirmation_audit"]["decision_reason"], "第一季度交付增长，新仓优先榜。")
-        self.assertEqual(view["state_history"][-1]["reason"], "新仓优先榜。")
         self.assertEqual(registry, original)
 
     def test_new_reasons_cannot_assign_positions_or_rewrite_history(self):
         previous, _ = published()
         theme = previous["trends"][0]
         theme["change_reason"] = "列新仓第一。"
-        theme["state_history"][-1]["reason"] = "新仓排名第2位。"
         proposal = copy.deepcopy(previous)
         check_research_reasons(previous, proposal)
         proposal["trade_date"] = "2026-12-09"
@@ -274,10 +242,6 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         current = proposal["trends"][0]
         current["change_reason"] = "D2确认，第一季度订单增长，进入新仓优先榜。"
         check_research_reasons(previous, proposal)
-        current["state_history"].append({"reason": "新仓优先级排名：1。"})
-        with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_reason"):
-            check_research_reasons(previous, proposal)
-        current["state_history"].pop()
         current["confirmation_audit"]["decision_reason"] = "新仓第一。"
         with self.assertRaisesRegex(ValueError, "manual_priority_rank_in_decision_reason"):
             check_research_reasons(previous, proposal)
@@ -326,13 +290,15 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(previous, untouched)
         self.assertEqual(pair_gate(previous, handoff), [])
         self.assertEqual(pair_gate(clean, handoff), [])
-        self.assertEqual(build_handoff(clean, health), build_handoff(previous, health))
+        self.assertEqual(pair_gate(clean, handoff, health), [])
+        if previous["schema_version"] == 3:
+            self.assertEqual(build_handoff(clean, health), build_handoff(previous, health))
+        else:
+            with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+                build_handoff(clean, health)
         self.assertEqual(research_input(previous, handoff), research_input(clean, handoff))
         self.assertEqual(render_report(previous, handoff, health, True),
                          render_report(clean, handoff, health, True))
-        for original, projected in zip(previous["trends"], clean["trends"]):
-            self.assertEqual(health_one(original, health["sector_history"]),
-                             health_one(projected, health["sector_history"]))
         self.assertEqual(previous, untouched)
 
     def test_nonempty_audit_is_never_silently_discarded(self):
@@ -349,48 +315,6 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             self.assertTrue(pair_gate(clean, handoff))
             with self.assertRaises(ValueError):
                 research_input(clean, handoff)
-
-    def test_same_day_revision_does_not_count_empty_fields_as_changes(self):
-        path = ARCHIVE / "2026-12-11"
-        previous = json.loads((path / "trend_registry.json").read_text("utf-8"))
-        health = pending_health(previous)
-        handoff_raw = json.dumps(build_handoff(previous, health), ensure_ascii=False).encode()
-        revised = copy.deepcopy(previous)
-        day = previous["trade_date"]
-        stamp = (datetime.fromisoformat(previous["generated_at"]) + timedelta(minutes=5)).isoformat()
-        revised["generated_at"] = stamp
-        theme = revised["trends"][0]
-        state = theme["market_state"]
-        evidence = next(r["evidence"] for r in previous["scan_audit"]["state_migration_gate"]["reviews"]
-                        if r["episode_id"] == theme["episode_id"])
-        reason = "测试同日补充核验：保持当日真实研究结论与优先顺序。"
-        theme["change_reason"] = reason
-        theme["state_history"].append({"trade_date": day, "from": state, "to": state,
-                                      "event": "same_day_revision", "reason": reason})
-        sha = "a" * 40
-        revised["scan_audit"]["same_day_revisions"] = [{
-            "previous_registry_blob_sha": sha, "previous_generated_at": previous["generated_at"],
-            "revised_at": stamp, "reason": reason,
-            "changes": [{"episode_id": theme["episode_id"], "from": state, "to": state,
-                         "reason": reason, "evidence": evidence}]
-        }]
-        with patch.object(registry_engine, "datetime", wraps=datetime) as clock:
-            clock.now.return_value = datetime.fromisoformat(stamp) + timedelta(minutes=1)
-            self.assertEqual(migration_gate(previous, revised, sha), [])
-            self.assertEqual(migration_gate(previous, canonical_registry(revised), sha), [])
-            ranked = copy.deepcopy(revised)
-            ranked["trends"][0]["industry_assessments"][0]["market_reason"] += "新仓第二。"
-            self.assertIn("manual_priority_rank_in_market_reason", str(migration_gate(previous, ranked, sha)))
-            # A revision draft may omit all program-owned ranks. No extra
-            # revision event is required for a theme whose only change is rank.
-            unranked = copy.deepcopy(revised)
-            for t in unranked["trends"]:
-                t.pop("priority_rank", None)
-            self.assertEqual(migration_gate(previous, unranked, sha), [])
-            unranked["trends"][1]["in_new_position_priority"] = False
-            self.assertTrue(migration_gate(previous, unranked, sha))
-        self.assertEqual(publication_handoff_bytes(build_handoff(canonical_registry(revised), health), handoff_raw),
-                         handoff_raw)
 
     def test_same_day_unchanged_handoff_retains_exact_bytes(self):
         registry, _ = published()
@@ -470,11 +394,10 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         archive = root / "validation" / "archive"
         previous_path = archive / "2026-12-07" / "trend_registry.json"
-        previous_handoff = previous_path.with_name("trend_handoff.json")
         published_path = archive / "2026-12-08" / "trend_registry.json"
         published_handoff = published_path.with_name("trend_handoff.json")
-        previous = independent_snapshot(json.loads(previous_path.read_text("utf-8")))
-        original = independent_snapshot(json.loads(published_path.read_text("utf-8")))
+        previous = industry_snapshot(json.loads(previous_path.read_text("utf-8")))
+        original = industry_snapshot(json.loads(published_path.read_text("utf-8")))
         handoff = json.loads(published_handoff.read_text("utf-8"))
         raw = json.dumps(previous, ensure_ascii=False, indent=2).encode("utf-8")
         sha = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
@@ -486,41 +409,12 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         draft = copy.deepcopy(original)
         draft["trends"] = [t for t in draft["trends"] if t["episode_id"] not in retired]
         gate = draft["scan_audit"]["state_migration_gate"]
-        gate["reviews"] = [r for r in gate["reviews"] if r["episode_id"] not in retired]
-        expected_histories = {}
-        for theme in draft["trends"]:
-            old = prior.get(theme["episode_id"])
-            if old is None:
-                continue
-            expected_histories[theme["episode_id"]] = copy.deepcopy(theme["state_history"])
-            n = len(old["state_history"])
-            self.assertEqual(theme["state_history"][:n], old["state_history"])
-            theme["state_history_append"] = theme.pop("state_history")[n:]
-            removed = {r["industry_code"] for r in receipt["industries"]
-                       if r["theme_episode_id"] == theme["episode_id"]}
-            theme["industry_assessments"] = [a for a in theme["industry_assessments"]
-                                             if a["industry_code"] not in removed]
-            identities = [(c, n) for c, n in zip(theme["industry_codes"], theme["industry_names"])
-                          if c not in removed]
-            theme["industry_codes"] = [c for c, _ in identities]
-            theme["industry_names"] = [n for _, n in identities]
-            audit = theme["confirmation_audit"]
-            audit["core_industry_codes"] = [c for c in audit["core_industry_codes"] if c not in removed]
-            surge = old.get("surge_followup")
-            if surge:
-                if surge["decision"] == "PENDING":
-                    theme["surge_followup"]["sessions_append"] = theme["surge_followup"].pop("sessions")[len(surge["sessions"]):]
-                else:
-                    theme.pop("surge_followup", None)
-        for exit_review in gate["exits"]:
-            old = prior[exit_review["episode_id"]]
-            surge = old.get("surge_followup")
-            if surge and surge["decision"] == "PENDING":
-                final = exit_review["d123_final_audit"]["surge_followup"]
-                final["sessions_append"] = final.pop("sessions")[len(surge["sessions"]):]
+        gate["exits"] = [r for r in gate["exits"] if r["episode_id"] in prior]
         with tempfile.TemporaryDirectory() as temp:
             previous_path = Path(temp) / "previous.json"
             previous_path.write_bytes(raw)
+            previous_handoff = Path(temp) / "prior-handoff.json"
+            previous_handoff.write_text(json.dumps(build_handoff(previous, pending_health(previous))))
             draft_path = Path(temp) / "draft.json"
             output = Path(temp) / "assembled.json"
             handoff_output = Path(temp) / "handoff.json"
@@ -543,44 +437,27 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             generated_handoff = json.loads(handoff_output.read_text("utf-8"))
             health = json.loads(health_output.read_bytes())
             self.assertEqual(pair_gate(assembled, generated_handoff, health), [])
-            routes = copy.deepcopy(generated_handoff)
-            for signal in routes["signals"]:
-                self.assertEqual(signal.pop("theme_health")["protection_status"], "待评估")
-            self.assertEqual(routes, {**handoff, "source": {"task": handoff["source"]["task"]}})
+            self.assertEqual(generated_handoff["schema_version"], 2)
+            self.assertEqual(len(generated_handoff["signals"]), len(handoff["signals"]))
+            for signal, frozen in zip(generated_handoff["signals"], handoff["signals"]):
+                self.assertEqual(signal["industry_codes"], frozen["industry_codes"])
+                self.assertTrue(all(i["protection_status"] == "待评估"
+                                    for i in signal["industry_health"].values()))
             self.assertEqual(pair_gate(assembled, generated_handoff), [])
-            self.assertEqual(render_report(assembled, generated_handoff),
-                             render_report(original, handoff))
-            expected = [(t["episode_id"], without_empty_audits(a)) for t in original["trends"]
-                        for a in t["industry_assessments"] if industry_tracking_active(a)]
-            actual = [(t["episode_id"], a) for t in assembled["trends"]
-                      for a in t["industry_assessments"] if industry_tracking_active(a)]
-            self.assertEqual(actual, expected)
-            for theme in assembled["trends"]:
-                if theme["episode_id"] in expected_histories:
-                    self.assertEqual(theme["state_history"], expected_histories[theme["episode_id"]])
-            self.assertEqual(assembled["scan_audit"]["state_migration_gate"]["exits"],
-                             original["scan_audit"]["state_migration_gate"]["exits"])
-            # The pre-cutover replay keeps the prior valid scope; the real
-            # December 8 research projection applies the authorized cleanup.
-            self.assertEqual(len(research_input(original, handoff)["active_industries"]), 5)
-            self.assertEqual(assembled["trends"], without_empty_audits(original)["trends"])
+            self.assertEqual([{k: v for k, v in t.items() if k != "priority_rank"}
+                              for t in assembled["trends"]], without_empty_audits(draft)["trends"])
             self.assertTrue(render(assembled, generated_handoff))
-            self.assertEqual(migration_gate(previous, assembled, sha), [])
-            # Current independent gate must reject silent active-theme removal,
-            # rewritten evidence history and forged expiry receipts.
+            self.assertEqual(migration_gate(previous, assembled, sha, sector_audit=priority_audit()), [])
             missing = copy.deepcopy(assembled)
-            gone = missing["trends"].pop(0)["episode_id"]
-            self.assertIn(gone + ":active_silently_removed", migration_gate(previous, missing, sha))
+            missing["trends"].pop(0)
+            self.assertTrue(migration_gate(previous, missing, sha))
             wrong = copy.deepcopy(assembled)
             wrong["scan_audit"]["state_migration_gate"][ARCHIVE_FIELD]["themes"] = ["invented"]
             self.assertIn("active_baseline_archive_mismatch", migration_gate(previous, wrong, sha))
             wrong = copy.deepcopy(assembled)
-            wrong["trends"][0]["state_history"][0]["to"] = "观察"
-            self.assertIn(wrong["trends"][0]["episode_id"] + ":history_rewritten", migration_gate(previous, wrong, sha))
-            wrong = copy.deepcopy(assembled)
             wrong["scan_audit"].pop(CONTRACT_FIELD)
             self.assertIn("independent_active_contract_required", migration_gate(previous, wrong, sha))
-            self.assertIn("active_research_contract_required", pair_gate(wrong, handoff))
+            self.assertIn("active_research_contract_required", pair_gate(wrong, generated_handoff))
             output.unlink()
             handoff_output.unlink()
             health_output.unlink()

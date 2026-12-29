@@ -83,12 +83,13 @@ def _market(sector, day):
     return factors
 
 
-def _score(factors, observation):
+def _score(factors, observations):
     if set(factors) != set(WEIGHTS) or not all(
             trend_health.finite(v) and 0 <= v <= 100 for v in factors.values()):
         raise ValueError("invalid_priority_factors")
     base = fsum(factors[k] * w for k, w in WEIGHTS.items())
-    penalty = PENALTY[observation["health"]] if observation["status"] == "ASSESSED" else 0
+    penalty = median(PENALTY[o["health"]] if o["status"] == "ASSESSED" else 0
+                     for o in observations)
     return dict(factors=factors, base=base, health_penalty=penalty, total=base - penalty)
 
 
@@ -102,13 +103,15 @@ def calculate_scores(registry, health, sector):
     scores = {}
     for theme in selected:
         driver = DRIVER[theme["confirmation_audit"]["catalyst_kind"]]
+        industries = eligible_industries(theme)
         rows = [dict(factors(row["industry_code"]),
                      industry=driver + (50 if row["benefit_level"] == "CORE" else 25))
-                for row in eligible_industries(theme)]
+                for row in industries]
         if not rows:
             raise ValueError("priority_without_confirmed_industry")
         components = {key: median(row[key] for row in rows) for key in WEIGHTS}
-        scores[theme["episode_id"]] = _score(components, trend_health.handoff_observation(theme, health))
+        observations = [trend_health.handoff_observation(row, health) for row in industries]
+        scores[theme["episode_id"]] = _score(components, observations)
     return scores
 
 

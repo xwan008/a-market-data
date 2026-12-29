@@ -181,7 +181,7 @@ jobs:
           apply_continuous_order(expected_admission["industries"], "selected_codes")
           apply_continuous_order(funds["groups"])
           objective = []
-          current = intake.prepare(root, objective_groups=objective)
+          current, _ = intake.prepare_with_scan(root, objective_groups=objective)
           assert current == expected_admission, "CURRENT_ADMISSION_FACTS_OR_ROSTER_CHANGED"
           assert len(objective) == len(current["industries"])
           for group, admitted in zip(objective, current["industries"]):
@@ -295,11 +295,22 @@ jobs:
           health=json.loads(Path('research/trend_health.json').read_bytes())
           path=Path('research/trend_handoff.json')
           frozen=json.loads(path.read_bytes())
+          assert not validate(registry,frozen,health)
+          if registry["schema_version"] == 2:
+              # Exercise the live CLI on a disposable industry-only projection, never the archive.
+              import os, sys
+              sys.path.append(str(Path(os.environ["GITHUB_WORKSPACE"]) / "tests"))
+              from test_trend_industry_report import industry_snapshot
+              from scripts import trend_health, trend_priority
+              registry=industry_snapshot(registry)
+              sector=json.loads(Path(trend_health.AUDIT_PATH).read_bytes())
+              health=trend_health.build(registry,sector,health,require_sessions=True)
+              trend_priority.rank_selected(registry,health,sector)
+              Path('research/trend_registry.json').write_text(json.dumps(registry,ensure_ascii=False))
+              Path('research/trend_health.json').write_text(json.dumps(health,ensure_ascii=False))
           handoff=build_handoff(registry,health)
-          assert not validate(registry,handoff,health)
+          assert not validate(registry,handoff,health,require_health=True)
           assert [s['industry_codes'] for s in frozen['signals']]==[s['industry_codes'] for s in handoff['signals']]
-          if any('theme_health' in s for s in frozen['signals']):
-              assert not validate(registry,frozen,health)
           path.write_text(json.dumps(handoff,ensure_ascii=False))
           handoff=json.loads(path.read_bytes())
           index=json.loads(Path('data/low_risk/index.json').read_text(encoding='utf-8'))
@@ -470,8 +481,8 @@ jobs:
           python - <<'PY'
           import json,sys
           sys.path.insert(0,'scripts')
-          from prepare_trend_buy_candidates import prepare
-          x=prepare()
+          from prepare_trend_buy_candidates import prepare_with_scan, ROOT
+          x,_=prepare_with_scan(ROOT)
           assert x['trade_date']=='2026-11-05'
           assert x['selection_policy']=='ENTRY_FIRST_NO_QUOTAS'
           by={g['industry_code']:g for g in x['industries']}

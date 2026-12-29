@@ -58,8 +58,11 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(self.run_formal(), expected)
         self.assertEqual(self.evidence, compact_input)
 
-        upstream = json.dumps({"trade_date": f.day, "signals": [
-            {"trend_name": "银行", "industry_codes": [f.pick["industry_code"]]}]}).encode()
+        code = f.pick["industry_code"]
+        route = {"industry_code": code, "episode_id": code + "#" + f.day}
+        upstream = json.dumps({"schema_version": 2, "trade_date": f.day, "signals": [
+            {"trend_name": "银行", "industry_codes": [code], "industry_lifecycles": [route],
+             "industry_health": {code: dict(route, protection_status="待评估")}}]}).encode()
         index = json.dumps({"trade_date": f.day}).encode()
         def report(evidence):
             raw = json.dumps(evidence).encode()

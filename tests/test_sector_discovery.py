@@ -182,7 +182,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("### 2.2 本轮机会的D1/D2/D3验证", protocol)
         self.assertIn("D1/D2未确认则必须选择", protocol)
         self.assertIn("不再推进D3", protocol)
-        self.assertIn("D3_NOT_CONFIRMED", protocol)
+        self.assertIn("NOT_CONFIRMED", protocol)
         eligibility = protocol.split("### 3.3 ", 1)[1].split("### 3.4 ", 1)[0]
         self.assertIn("每个入选方向只含合格行业", eligibility)
         self.assertIn("signals=[]", protocol)
@@ -207,9 +207,10 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIn("active_industries", protocol)
         self.assertIn("industry_review_phase", protocol)
         self.assertIn("priority_exclusion_reason", protocol)
-        self.assertIn("theme_market_state", protocol)
+        self.assertNotIn("theme_market_state", protocol)
         self.assertIn("industry_display_names", protocol)
-        self.assertIn("父主题处于观察或候选时，其合格子行业仍可参与", eligibility)
+        self.assertIn("industry_health", eligibility)
+        self.assertNotIn("theme_health", protocol)
         self.assertIn("冻结历史阶段、结论与日期", protocol)
         for obsolete in ("SW3_V1", "SW3_NOT_ACTIVATED",
                          "11月23日同日完全交接", "正式报告必须无缝展示",

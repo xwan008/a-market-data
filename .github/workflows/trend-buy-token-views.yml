@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/trend_buy_token_views.py'
+      - 'scripts/research_model_top1.py'
+      - 'scripts/validate_trend_publication_pair.py'
+      - 'scripts/trend_health.py'
       - 'scripts/prepare_trend_buy_candidates.py'
       - '.github/workflows/prepare-trend-buy-candidates.yml'
       - '.github/workflows/run-trend-buy-formal.yml'
@@ -54,20 +57,23 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          from scripts.trend_health import health_one, observation_file
+          import os, sys
+          sys.path.append(str(Path(os.environ["GITHUB_WORKSPACE"]) / "tests"))
+          from test_trend_industry_report import industry_snapshot, pending_health
           from scripts.validate_trend_publication_pair import build_handoff, validate
-          registry=json.loads(Path('research/trend_registry.json').read_bytes())
+          book=Path('research/trend_registry.json')
+          registry=industry_snapshot(json.loads(book.read_bytes()))
           path=Path('research/trend_handoff.json')
           original=json.loads(path.read_bytes())
-          rows=[health_one(t,[]) for t in registry['trends'] if t['market_state']=='趋势确认']
-          health=observation_file(registry,{},[],rows)
+          health=pending_health(registry)
           proposed=build_handoff(registry,health)
           assert not validate(registry,proposed,health)
           assert [(s['trend_name'],s['industry_codes']) for s in original['signals']]==[
               (s['trend_name'],s['industry_codes']) for s in proposed['signals']]
+          book.write_text(json.dumps(registry,ensure_ascii=False))
           path.write_text(json.dumps(proposed,ensure_ascii=False))
           PY
-          git add research/trend_handoff.json
+          git add research/trend_registry.json research/trend_handoff.json
           git -c user.name=fixture -c user.email=fixture@example.invalid commit -m 'Isolated pending health input'
           git update-ref refs/remotes/origin/main HEAD
           python scripts/prepare_trend_buy_candidates.py --output "$work/trend_buy_candidates/latest.json" --objective-output "$work/objective.json"

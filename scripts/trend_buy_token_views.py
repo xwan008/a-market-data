@@ -102,7 +102,9 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     Production would call it only after existing successful byte-wise readback.
     """
     f, h, a, e = map(json.loads, (formal_raw, handoff_raw, admission_raw, evidence_raw))
-    e = normalize_evidence(admission_raw, e, handoff=json.loads(upstream_raw))
+    upstream = json.loads(upstream_raw)
+    archived = upstream.get("schema_version") == 1
+    e = normalize_evidence(admission_raw, e, handoff=None if archived else upstream)
     sha = blob(formal_raw)
     expected = handoff.project(f, sha)
     # Compare the full archived rows, including metadata omitted from new reports.
@@ -117,7 +119,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     require(all(provenance.get(k) == v for k, v in sources.items()), "PUBLICATION_SOURCE_BLOB_MISMATCH")
     day = f["trade_date"]
     require(day == a["trade_date"] == e["as_of_date"] == f["structure_trade_date"]
-            == provenance["source_trade_date"] == json.loads(upstream_raw)["trade_date"]
+            == provenance["source_trade_date"] == upstream["trade_date"]
             == json.loads(index_raw)["trade_date"], "PUBLICATION_DATE_MISMATCH")
     s = f["model_top1_selection"]
     require(s["source_blob"] == sources["company_research_admission_sha"]
@@ -144,7 +146,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
     require(len(reviews) == len(f["company_reviews"]) == len(selected)
             and set(reviews) == set(selected), "REVIEW_SCOPE_MISMATCH")
     reports = []
-    routes = routes_by_industry(json.loads(upstream_raw)["signals"])
+    routes = routes_by_industry(upstream["signals"])
     for group in groups:
         industry, codes = group["industry_code"], group["selected_codes"]
         selection = selections_by_industry[industry]
@@ -170,7 +172,8 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
                 reason = "研究证据与硬资格有效"
             candidate = handoff.research_fields(candidate)
         reports.append({
-            "industry_code": industry, "trend_name": routes[industry][0]["trend_name"],
+            "industry_code": industry,
+            "trend_name": group["trend_name"] if archived and "trend_name" in group else routes[industry][0]["trend_name"],
             **({"source_themes": [s["trend_name"] for s in routes[industry]]}
                if len(routes[industry]) > 1 else {}),
             "python_top5": group, "selection_status": selection["status"],
@@ -196,7 +199,18 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
             "PUBLICATION_AUDIT_NOT_PASSED")
     # Historical pairs without a comparison are read as published, never backfilled.
     if "priority_assessment" in e or "cross_industry_priority" in f:
-        validate_published_priority(f, e)
+        snapshot = f
+        if archived:
+            # Compare frozen labels only. Never reconstruct a theme rating or rerank its sources.
+            labels = {row["code"]: row.pop("protection_status", None)
+                      for row in e.get("priority_assessment", {}).get("items", [])}
+            if "cross_industry_priority" in f:
+                priority = deepcopy(f["cross_industry_priority"])
+                for row in priority["items"]:
+                    label = row.pop("theme_health", {}).get("protection_status")
+                    require(label == labels.get(row["code"]), "PRIORITY_HEALTH_MISMATCH")
+                snapshot = dict(f, cross_industry_priority=priority)
+        validate_published_priority(snapshot, e)
     view = {"format": "trend_buy_report_view_v1",
             "trade_date": day, "run_id": f["run_id"], "selection_policy": f["selection_policy"],
             "actions_run_id": provenance["github_actions_run_id"],
