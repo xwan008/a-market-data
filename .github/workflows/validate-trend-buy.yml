@@ -300,10 +300,14 @@ jobs:
               # Exercise the live CLI on a disposable industry-only projection, never the archive.
               import os, sys
               sys.path.append(str(Path(os.environ["GITHUB_WORKSPACE"]) / "tests"))
-              from test_trend_industry_report import industry_snapshot, pending_health
+              from test_trend_industry_report import industry_snapshot
+              from scripts import trend_health, trend_priority
               registry=industry_snapshot(registry)
-              health=pending_health(registry)
+              sector=json.loads(Path(trend_health.AUDIT_PATH).read_bytes())
+              health=trend_health.build(registry,sector,health,require_sessions=True)
+              trend_priority.rank_selected(registry,health,sector)
               Path('research/trend_registry.json').write_text(json.dumps(registry,ensure_ascii=False))
+              Path('research/trend_health.json').write_text(json.dumps(health,ensure_ascii=False))
           handoff=build_handoff(registry,health)
           assert not validate(registry,handoff,health,require_health=True)
           assert [s['industry_codes'] for s in frozen['signals']]==[s['industry_codes'] for s in handoff['signals']]
