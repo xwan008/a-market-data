@@ -219,3 +219,66 @@ test('empty lists over the entire window still yield a market reading without in
   assert.match(report, /右侧交易环境待观察/);
   assert.doesNotMatch(report, /持续确认率|开盘至收盘平均|NaN|null%|undefined/);
 });
+
+test('Dec 29 divergence fits two sentences without extra figures or a rating change', () => {
+  const out = sample({early:40.3, recent:34.1, today:56.55, follow:26.5, open:[-0.29,1.62,-2.52]});
+  Object.assign(out.market.at(-2), {advance:38.76, median:-0.38, follow:51.52});
+  Object.assign(out.market.at(-1), {median:0.33, follow:33.33});
+  const baseline = render(out);
+  out.forward[1].samples = [{trendEx:0.92}, {trendEx:-0.10}];
+  out.forward[1].open = [{one:0.50}, {one:6.97}];
+  const report = render(out);
+  const daily = report.split('\n').filter(line => /^\*\*(今日变化|研判)\*\*/.test(line));
+  assert.deepEqual(daily, [
+    '**今日变化**　相比上一批，趋势榜次日表现转为跑输其余行业，TOP1 次日盘中涨幅扩大。',
+    '**研判**　主板上涨面扩大、涨跌幅中位数转正，但领先行业续涨率下降。'
+  ]);
+  assert.doesNotMatch(daily.join('').replace('TOP1',''), /\d|%/);
+  assert.match(report, /右侧交易环境偏弱[\s\S]*今日变化[\s\S]*研判[\s\S]*滚动表现/);
+  assert.equal(report.slice(report.indexOf('**滚动表现')), baseline.slice(baseline.indexOf('**滚动表现')));
+});
+
+test('daily boards use consecutive next-day closes and opens, ignoring the new evening list', async () => {
+  const out = await review({...opts, read:(path, ref) => {
+    if (path.includes('handoff') && ref === head) return {...hand(9), signals:[]};
+    const data = read(path, ref);
+    if (data.stocks) {
+      // TOP1 rises from the prior close on both days, but only today from the open.
+      data.stocks['000001'].history.at(-1).open = 99;
+      data.stocks['000003'].history.at(-1).close = 99;
+    }
+    return data;
+  }});
+  assert.match(render(out), /相比上一批，趋势榜次日表现转为跑赢其余行业，TOP1 次日盘中转涨/);
+  assert.match(render(out), /主板上涨面收窄、涨跌幅中位数转负，领先行业续涨率下降/);
+});
+
+test('empty batches on either side never fall back to earlier signals or change the other metric', async () => {
+  for (const missing of ['7','8']) {
+    const out = await review({...opts, read:(path, ref) => {
+      if (path.includes('handoff') && ref === missing) return {...hand(Number(ref)), signals:[]};
+      return read(path, ref);
+    }});
+    assert.match(render(out), /相比上一批，趋势榜次日表现落后幅度不变，TOP1 次日盘中暂不可比/);
+    out.forward[1].samples.at(-1).trendEx = null;
+    out.market.at(-2).follow = null;
+    assert.match(render(out), /相比上一批，趋势榜次日表现暂不可比/);
+    assert.match(render(out), /领先行业续涨率暂不可比/);
+  }
+});
+
+test('narrower losses stay losses, tiny differences stay flat and sign flips are explicit', () => {
+  const out = sample();
+  const day = out.forward[1];
+  day.samples = [{trendEx:-2}, {trendEx:-1}];
+  day.open = [{one:-3}, {one:-0.5}];
+  Object.assign(out.market.at(-2), {advance:38.81, median:0.004, follow:26.49});
+  out.market.at(-1).median = -0.004;
+  assert.match(render(out), /落后幅度收窄，TOP1 次日盘中跌幅收窄/);
+  assert.match(render(out), /主板上涨面不变、涨跌幅中位数不变，领先行业续涨率不变/);
+  day.samples[1].trendEx = -0.004;
+  day.open[1].one = 0.004;
+  assert.match(render(out), /与其余行业持平，TOP1 次日盘中持平/);
+  day.open = [{one:1}, {one:-1}];
+  assert.match(render(out), /TOP1 次日盘中转跌/);
+});
