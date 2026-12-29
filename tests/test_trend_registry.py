@@ -505,6 +505,28 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                 self.row["market_reason"] = quote
                 self.assertIn(self.code + ":confirmation_quote_mismatch:core_advancing_count", self.check())
 
+    def test_current_date_keeps_core_checks_and_excludes_comparisons(self):
+        self.row["market_reason"] = "9月19日核心上涨0/3，16日核心0/3上涨，近19日核心上涨0/3，10月19日核心上涨2/3。"
+        self.assertEqual(self.check(), [])
+        for quote in ("19日核心上涨0/3", "10月19日核心0/3上涨", "2026年10月19日核心上涨0/3"):
+            with self.subTest(quote=quote):
+                self.row["market_reason"] = quote
+                self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
+
+    def test_marked_core_quotes_do_not_conflict_with_or_replace_industry_quotes(self):
+        self.row["market_reason"] = ("核心当日中位+0.919%，核心相对市场+1.498个百分点，核心当日广度66.67%，"
+                                     "核心2/3突破前一日高点，核心跌破前日低点0/3。")
+        self.assertEqual(self.check(), [])
+        self.row["market_reason"] += "行业3/6突破前一日高点。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:close_above_prior_day_high_count"])
+        self.row["market_reason"] = ""
+        for quote in ("核心当日中位+3.663%、相对市场+4.242个百分点、上涨5/6",
+                      "当日中位+3.663%、核心相对市场+4.242个百分点、上涨5/6",
+                      "当日中位+3.663%、相对市场+4.242个百分点、核心当日广度83.33%"):
+            with self.subTest(quote=quote):
+                self.quote(quote)
+                self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+
     def test_core_only_counter_cannot_explain_industry_narrowing(self):
         self.prev.update(advancing_count=6, advance_ratio=1, relative_1d_vs_market_median_pct=4.579,
                          median_1d_pct=4)
@@ -559,6 +581,9 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.assertIn("S370403:continuity_review_required:RELATIVE_STRENGTH", self.check())
         self.facts[-1]["finding"] = "三日累计仍跑赢市场，今日回落未抹去前两日的相对优势。"
         self.assertEqual(self.check(), [])
+        self.facts[-2]["finding"] = "核心相对市场-0.385个百分点，核心跑输市场。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:RELATIVE_STRENGTH"])
+        self.facts[-2]["finding"] = "相对市场-0.385个百分点，当日行业跑输市场。"
         self.facts[-1]["trade_date"] = OLD
         self.assertTrue(self.check())
 
