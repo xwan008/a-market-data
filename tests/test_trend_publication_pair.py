@@ -213,10 +213,15 @@ class HealthPublicationTests(unittest.TestCase):
         for k in ("industry_assessments", "industry_codes", "industry_names"):
             a[k].extend(b[k])
         self.registry["trends"].remove(b)
-        self.health["latest"][1].update(status="ASSESSED", health="高风险",
-            protection_status="退出", protection_reason="行业多日结构失效")
+        self.health["latest"][1].update(status="ASSESSED", health="高风险", health_rank=3,
+            protection_status="退出", protection_rank=3, protection_reason="行业多日结构失效")
         h = build_handoff(self.registry, self.health)
         self.assertEqual(validate(self.registry, h, self.health), [])
+        bad = copy.deepcopy(self.health)
+        bad["latest"][1]["protection_rank"] = 0
+        self.assertIn("health_publication_invalid", validate(self.registry, h, bad))
+        with self.assertRaisesRegex(ValueError, "HEALTH_LABEL_RANK_MISMATCH"):
+            build_handoff(self.registry, bad)
         ev = dict(as_of_date=h["trade_date"], top1_selection={"items": [
             dict(top1_code=str(i), industry_code=c) for i, c in enumerate(a["industry_codes"])]},
             priority_assessment={"items": [dict(code="0", protection_status="待评估"),

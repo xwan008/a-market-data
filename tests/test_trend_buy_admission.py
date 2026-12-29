@@ -73,11 +73,11 @@ class CanonicalAdmissionTests(unittest.TestCase):
                 if handoff.get("trade_date")==idx.get("trade_date")
                 else "ADMISSION_ASOF_INPUT_MISMATCH")
         with self.assertRaisesRegex(ValueError,reason):
-            intake.prepare(ROOT)
+            intake.prepare_with_scan(ROOT)
 
     def test_python_admission_is_current_replayable_and_five_max(self):
         self.require_current_paired_working_set()
-        a=intake.prepare(ROOT)
+        a,_=intake.prepare_with_scan(ROOT)
         mapping=intake.validate_admission(ROOT,a)
         self.assertEqual(a["trade_date"],self.require_current_paired_working_set())
         self.assertGreaterEqual(len(mapping),1)
@@ -289,7 +289,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
 
     def test_admission_mutation_fails_closed(self):
         self.require_current_paired_working_set()
-        a=intake.prepare(ROOT)
+        a,_=intake.prepare_with_scan(ROOT)
         tampered=deepcopy(a)
         tampered["checks"].pop("financial_hard_filter_policy")
         with self.assertRaisesRegex(ValueError,"ADMISSION"):
@@ -319,7 +319,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
         from unittest.mock import patch
         day=self.require_current_paired_working_set()
         objective=[]
-        admission=intake.prepare(ROOT,objective_groups=objective)
+        admission,_=intake.prepare_with_scan(ROOT,objective_groups=objective)
         groups=admission["industries"]
         self.assertEqual([[c["code"] for c in g["companies"]] for g in objective],
                          [g["selected_codes"] for g in groups])
@@ -341,7 +341,7 @@ class CanonicalAdmissionTests(unittest.TestCase):
 
     def test_unrelated_review_cannot_complete_selected_companies(self):
         day=self.require_current_paired_working_set()
-        a=intake.prepare(ROOT)
+        a,_=intake.prepare_with_scan(ROOT)
         if not a["selected_company_count"]:
             self.skipTest("no_current_selected_company")
         with tempfile.TemporaryDirectory() as d:

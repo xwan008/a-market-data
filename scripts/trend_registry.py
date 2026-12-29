@@ -8,7 +8,7 @@ try:
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, index_industries,
+        DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
         industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
-        DAY, SOURCE, confirmation_market_errors, index_industries,
+        DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
         industry_expiry_date, industry_tracking_active, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
@@ -381,10 +381,16 @@ def _revision(previous, proposed, source_sha, errors):
 def _check_industry_change(prior, current, facts, day):
     """A natural deadline keeps its final row. An early removal needs its own evidence."""
     code = prior["industry_code"]
+    scoped = [e for e in facts if e.get("industry_code") == code and e["trade_date"] == day]
+    # A correction on the third repair day can still restore confirmation.
+    if (current and current["market_state"] == "趋势确认" and prior["market_state"] != "趋势确认"
+            and industry_review_phase(prior)[1] == "CONFIRMED"):
+        supported = {e["dimension"] for e in scoped if e["direction"] == "SUPPORT"}
+        if not CONFIRMATION_DIMENSIONS <= supported:
+            return [f"{code}:industry_reconfirmation_support_missing"]
     if not industry_tracking_active(prior):
         return []
-    counters = {e["dimension"] for e in facts if e.get("industry_code") == code
-                and e["direction"] == "COUNTER" and e["trade_date"] == day
+    counters = {e["dimension"] for e in scoped if e["direction"] == "COUNTER"
                 and (e["dimension"] != "MARKET_STRUCTURE" or e["impact"] in {"STRUCTURAL", "CRITICAL"})}
     if current is None:
         if "MARKET_STRUCTURE" not in counters or not counters.intersection({"MARKET_BREADTH", "RELATIVE_STRENGTH"}):

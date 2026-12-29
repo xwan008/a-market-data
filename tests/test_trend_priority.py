@@ -43,8 +43,8 @@ class PriorityTests(unittest.TestCase):
         ids = [t["episode_id"] for t in self.registry["trends"]]
         for label, deduction in (("正常/未触发", 0), ("放缓", 5), ("衰减", 10), ("高风险", 15)):
             with self.subTest(health=label):
-                self.health["latest"][0].update(status="ASSESSED", health=label,
-                                                protection_status="防御", protection_reason="同轮核对")
+                self.health["latest"][0].update(status="ASSESSED", health=label, health_rank=deduction // 5,
+                                                protection_status="防御", protection_rank=2, protection_reason="同轮核对")
                 frozen = copy.deepcopy(self.health)
                 h = self.rank()
                 self.assertEqual(self.health, frozen)
@@ -71,8 +71,8 @@ class PriorityTests(unittest.TestCase):
         for k in ("industry_assessments", "industry_codes", "industry_names"):
             a[k].extend(b[k])
         self.registry["trends"].remove(b)
-        self.health["latest"][0].update(status="ASSESSED", health="高风险",
-                                        protection_status="防御", protection_reason="趋势衰减")
+        self.health["latest"][0].update(status="ASSESSED", health="高风险", health_rank=3,
+                                        protection_status="防御", protection_rank=2, protection_reason="趋势衰减")
         h = self.rank()
         score = self.registry["priority_scores"][a["episode_id"]]
         self.assertEqual(score["health_penalty"], 7.5)

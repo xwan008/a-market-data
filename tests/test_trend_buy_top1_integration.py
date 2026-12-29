@@ -27,7 +27,8 @@ class CurrentTop1IntegrationTests(unittest.TestCase):
         self.require_current_paired_working_set()
         # Tests contract wiring only, NOT real issuer evidence or an executable
         # financial recommendation. All synthetic inputs live in /tmp.
-        self.check_current_top1_path(intake.prepare(ROOT))
+        admission, _ = intake.prepare_with_scan(ROOT)
+        self.check_current_top1_path(admission)
 
     def check_current_top1_path(self, a):
         # Current official adapter, not the retired all-candidate risk engine.

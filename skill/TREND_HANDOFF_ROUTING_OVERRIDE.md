@@ -19,7 +19,7 @@ trend_handoff
 
 ## 2. Routing 规则
 
-1. `scripts/validate_theme_handoff_routes.py#check_theme_routes` 调用 `scripts/validate_trend_publication_pair.py`，对照同一交易日的 `research/trend_registry.json` 核验 `research/trend_handoff.json` 的主题、名次、行业范围、周期和健康度。空交接按主协议第2节处理。
+1. `scripts/validate_theme_handoff_routes.py#check_theme_routes` 调用 `scripts/validate_trend_publication_pair.py`，对照同一交易日的 `research/trend_registry.json` 核验 `research/trend_handoff.json` 的主题、名次、行业范围、周期和健康度。新预筛、资金复用和正式研究只接受账本 v3 和交接 v2。旧版限历史回读，不再合并主题评级。空交接按主协议第2节处理。
 2. 按信号原序接收全部已解析的三级行业代码和名称，逐一核对同日行业索引。交接范围由[趋势榜主协议](TREND_REGISTRY_PROTOCOL.md)第3.3节确定。行业身份或状态不符时阻断，不在下游重新判定。
 3. 若存在人工行业名称别名，它只允许帮助展示或辅助查找，不具有新增行业代码、修改已确认受益范围或放宽正式交接资格的权力。
 4. 数据生产层的Universe以 `data/research/company_industry_index.json` 生成；研究阶段以完成日期及覆盖校验的 `data/low_risk/index.json`、各行业manifest与声明的全部parts为公司事实权威。

@@ -103,8 +103,8 @@ class PriorityReportTests(unittest.TestCase):
     def setUp(self):
         self.registry, _ = published()
         self.health = pending_health(self.registry)
-        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发",
-                                        protection_status="警戒", protection_reason="核验承接")
+        self.health["latest"][0].update(status="ASSESSED", health="正常/未触发", health_rank=0,
+                                        protection_status="警戒", protection_rank=1, protection_reason="核验承接")
         self.handoff = build_handoff(self.registry, self.health)
         self.assertEqual(pair_gate(self.registry, self.handoff, self.health), [])
 
@@ -290,7 +290,12 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
         self.assertEqual(previous, untouched)
         self.assertEqual(pair_gate(previous, handoff), [])
         self.assertEqual(pair_gate(clean, handoff), [])
-        self.assertEqual(build_handoff(clean, health), build_handoff(previous, health))
+        self.assertEqual(pair_gate(clean, handoff, health), [])
+        if previous["schema_version"] == 3:
+            self.assertEqual(build_handoff(clean, health), build_handoff(previous, health))
+        else:
+            with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+                build_handoff(clean, health)
         self.assertEqual(research_input(previous, handoff), research_input(clean, handoff))
         self.assertEqual(render_report(previous, handoff, health, True),
                          render_report(clean, handoff, health, True))

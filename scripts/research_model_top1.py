@@ -115,8 +115,7 @@ def validate_pick(pick, roster):
 
 def industry_health(handoff):
     """Use the exact observation supplied for each routed industry."""
-    if handoff.get("schema_version") != 2:
-        return _archived_health(handoff)
+    require(handoff.get("schema_version") == 2, "SW3_HANDOFF_REQUIRED")
     result = {}
     for signal in handoff["signals"]:
         items = signal["industry_health"]
@@ -129,62 +128,24 @@ def industry_health(handoff):
     return result
 
 
-def _archived_health(handoff):
-    """Read previously locked v1 results only."""
-    if __package__:
-        from .validate_theme_handoff_routes import routes_by_industry
-        from .trend_health import PROTECTION_RANK
-    else:
-        from validate_theme_handoff_routes import routes_by_industry
-        from trend_health import PROTECTION_RANK
-    result = {}
-    for industry, signals in routes_by_industry(handoff["signals"]).items():
-        observations = []
-        for signal in signals:
-            observation = signal.get("theme_health")
-            if observation is None:
-                continue
-            item = {k: v for k, v in observation.items() if k != "confirmed_core_industry_codes"}
-            if observation["status"] == "ASSESSED" and industry not in observation["confirmed_core_industry_codes"]:
-                item.update(status="OUTSIDE_CONFIRMED_CORE", health="未评估", protection_status="待评估",
-                            protection_change_vs_previous_observation="NOT_COMPARABLE",
-                            reason="该三级行业不在本轮健康度的核心样本内。")
-            observations.append(item)
-        if not observations:
-            continue
-        require(len(observations) == len(signals), "INCOMPLETE_HEALTH_HANDOFF")
-        if len(signals) == 1:
-            result[industry] = observations[0]
-            continue
-        sources = [dict(row, trend_name=signal["trend_name"])
-                   for signal, row in zip(signals, observations)]
-        # Never combine one theme's label with a different theme's change or rationale.
-        selected = max(sources, key=lambda row: PROTECTION_RANK.get(row["protection_status"], -1))
-        result[industry] = dict(selected, primary_trend_name=signals[0]["trend_name"], sources=sources)
-    return result
-
-
 def bind_priority_health(evidence, handoff):
     """The model acknowledges one label. Resolve all facts from the frozen handoff."""
+    observations = industry_health(handoff)
     assessment = evidence.get("priority_assessment")
     if not assessment:
         return
     require(handoff["trade_date"] == evidence["as_of_date"], "PRIORITY_HEALTH_DATE")
-    observations = industry_health(handoff)
     by_code = {p["top1_code"]: p["industry_code"] for p in evidence["top1_selection"]["items"]
                if p["top1_code"] is not None}
     for row in assessment["items"]:
         require("theme_health" not in row and "industry_health" not in row, "PRIORITY_HEALTH_UNBOUND")
         item = observations.get(by_code.get(row["code"]))
-        if item is None:
-            require(handoff.get("schema_version") != 2 and not observations and "protection_status" not in row,
-                    "PRIORITY_HEALTH_UNBOUND")
-            continue
+        require(item is not None, "PRIORITY_HEALTH_UNBOUND")
         require(row.pop("protection_status", None) == item["protection_status"],
                 "PRIORITY_HEALTH_MISMATCH:" + row["code"])
         require(item["protection_status"] != "退出" or row.get("watch_only") is True,
                 "PRIORITY_EXIT_OBSERVE_ONLY")
-        row["industry_health" if handoff.get("schema_version") == 2 else "theme_health"] = item
+        row["industry_health"] = item
 
 
 def normalize_evidence(admission_raw, evidence, *, handoff=None):
@@ -261,7 +222,7 @@ def validate_priority_assessment(evidence):
             and isinstance(assessment["items"], list), "PRIORITY_BINDING_MISMATCH")
     rows, active, watch = {}, set(), set()
     for row in assessment["items"]:
-        require(isinstance(row, dict) and set(row) - {"theme_health", "industry_health"} == PRIORITY_TEXT | {"code", "tier", "watch_only"}
+        require(isinstance(row, dict) and set(row) - {"industry_health"} == PRIORITY_TEXT | {"code", "tier", "watch_only"}
                 and all(nonempty(row[k]) for k in PRIORITY_TEXT)
                 and type(row["watch_only"]) is bool, "PRIORITY_INVALID_EVIDENCE")
         code, tier = row["code"], row["tier"]

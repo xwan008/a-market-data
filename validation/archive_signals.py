@@ -110,7 +110,7 @@ def archive(requested_date: str | None = None) -> str:
     health = json.loads(health_raw)
     if not isinstance(health, dict):
         raise ValueError("INVALID_HEALTH_FILE")
-    errors = validate(registry, trend_handoff, health, require_health=True)
+    errors = validate(registry, trend_handoff, health)
     if errors:
         raise ValueError("VALIDATION_SECTOR_PAIR_MISMATCH:" + ",".join(errors))
     verify_close_input(registry, ROOT)

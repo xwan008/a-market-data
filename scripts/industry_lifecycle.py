@@ -16,8 +16,8 @@ DISCOVERY_BASES = {
     "ONE_DAY_SURGE", "CONTINUING_STRUCTURE",
     "SUSTAINED_FUNDAMENTAL", "COMMODITY_STRUCTURE",
 }
-DIMENSIONS = {
-    "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH",
+CONFIRMATION_DIMENSIONS = {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}
+DIMENSIONS = CONFIRMATION_DIMENSIONS | {
     "INDUSTRY_FUNDAMENTALS", "SUPPLY_DEMAND", "MAJOR_CATALYST",
     "COMMODITY_ANCHOR",
 }
@@ -68,7 +68,7 @@ def confirmation_evidence_errors(episode, code, day):
         if _industry_support(fact) and (
                 fact["dimension"] != "MARKET_STRUCTURE" or fact["impact"] in {"STRUCTURAL", "CRITICAL"}):
             supported.add(fact["dimension"])
-    if not {"MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}.issubset(supported):
+    if not CONFIRMATION_DIMENSIONS <= supported:
         errors.append(f"{code}:{episode.get('episode_id') or 'unknown'}:industry_confirmation_evidence_incomplete")
     return errors
 

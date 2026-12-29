@@ -58,6 +58,18 @@ class HealthTest(unittest.TestCase):
         self.assertFalse(result["market_invalidation"])
         self.assertFalse(result["protection_is_trade_instruction"])
 
+    def test_handoff_checks_each_label_against_its_own_rank(self):
+        days = [metric("2026-11-0" + str(i), 0, 2) for i in range(3, 7)]
+        days[-1]["industries"]["S720401"].update(r=-.1, b1=.2)
+        row = mod.health_one(industry(), days)
+        row["protection_change_vs_previous_observation"] = "NOT_COMPARABLE"
+        health = dict(scope="SW3", latest=[row])
+        item = mod.handoff_observation(industry(), health)
+        self.assertEqual((item["health"], item["protection_status"]), ("正常/未触发", "警戒"))
+        for field, value in (("protection_status", "退出"), ("health", "高风险")):
+            with self.assertRaisesRegex(ValueError, "HEALTH_LABEL_RANK_MISMATCH"):
+                mod.handoff_observation(industry(), dict(health, latest=[dict(row, **{field: value})]))
+
     def test_one_warning_is_not_exit(self):
         days = [metric("2026-11-03", 0.4, 2),
                 metric("2026-11-04", 0.4, 2),

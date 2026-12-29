@@ -161,6 +161,25 @@ class TrendRegistryTests(unittest.TestCase):
                                            industry_code=code) for k in ("MARKET_STRUCTURE", "MARKET_BREADTH"))
         self.assertEqual(engine.validate(before, after, SHA), [])
 
+    def test_reconfirmation_needs_own_same_day_support_without_rewriting_first_verdict(self):
+        before, after = bank_pair()
+        row = after["trends"][0]["industry_assessments"][2]
+        ep, = row["industry_lifecycle"]["episodes"]
+        row["market_state"] = ep["state_history"][-1]["to"] = "趋势确认"
+        review, = after["scan_audit"]["state_migration_gate"]["reviews"]
+        code = row["industry_code"]
+        # The sibling has full support. The restored bank has a breadth counter.
+        error = code + ":industry_reconfirmation_support_missing"
+        self.assertIn(error, engine.validate(before, after, SHA))
+        support = dict(fact("MARKET_BREADTH", "SUPPORT", date=before["trade_date"]), industry_code=code)
+        review["evidence"].append(support)
+        self.assertIn(error, engine.validate(before, after, SHA))
+        support["trade_date"] = after["trade_date"]
+        self.assertEqual(engine.validate(before, after, SHA), [])
+        self.assertEqual(lifecycle.industry_repair_dates(row), [])
+        self.assertEqual(lifecycle.industry_review_phase(row),
+                         lifecycle.industry_review_phase(before["trends"][0]["industry_assessments"][2]))
+
     def test_same_day_repair_revision_is_scoped_and_does_not_consume_another_day(self):
         _, before = bank_pair()
         after = copy.deepcopy(before)
@@ -174,7 +193,7 @@ class TrendRegistryTests(unittest.TestCase):
                                     "from": "候选趋势", "to": "趋势确认"})
         reason = "核对行业成分股收盘后更正误判，原始审计保留。"
         facts = [dict(fact(k, "SUPPORT", "STRUCTURAL", day), industry_code=row["industry_code"])
-                 for k in ("MARKET_STRUCTURE", "MARKET_BREADTH")]
+                 for k in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")]
         change = dict(episode_id=group["episode_id"], reason=reason, evidence=facts)
         after["scan_audit"]["same_day_revisions"] = [dict(previous_registry_blob_sha=SHA,
             previous_generated_at=before["generated_at"], revised_at=after["generated_at"],
@@ -185,6 +204,10 @@ class TrendRegistryTests(unittest.TestCase):
             self.assertEqual(active_baseline(after)[0]["trends"][0]["industry_codes"],
                              ["S480201", "S480301", "S480401"])
             for e in facts:
+                e["direction"] = "COUNTER"
+            self.assertIn("S480401:industry_reconfirmation_support_missing", engine.validate(before, after, SHA))
+            for e in facts:
+                e["direction"] = "SUPPORT"
                 e["industry_code"] = "S480501"
             self.assertIn("S480401:same_day_industry_evidence_missing", engine.validate(before, after, SHA))
             for e in facts:
@@ -291,7 +314,7 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         self.assertEqual(self.review([lower], self.counter), [])
         self.prior["industry_assessments"] = [lower]
         self.assertEqual(self.review([lower], []), [])
-        self.assertEqual(self.review([self.row], [self.support]), [])
+        self.assertIn(self.code + ":industry_reconfirmation_support_missing", self.review([self.row], [self.support]))
 
     def test_review_notes_are_scoped_and_read_only(self):
         from scripts.render_trend_report import _render_tables

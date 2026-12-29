@@ -88,6 +88,28 @@ class UpstreamRouteCheckTests(unittest.TestCase):
         self.assertEqual(result["status"], "ROUTING_IDENTITY_VALIDATED")
         self.assertTrue(result["identity_only"])
 
+    def test_archived_pair_remains_readable_but_cannot_start_new_research(self):
+        from prepare_trend_buy_candidates import prepare
+        from scripts.research_model_top1 import industry_health
+        from scripts.validate_trend_publication_pair import build_handoff, validate
+        archive = Path(__file__).resolve().parents[1] / "validation/archive/2026-12-28"
+        r, h = [json.loads((archive / name).read_bytes())
+                for name in ("trend_registry.json", "trend_handoff.json")]
+        self.assertEqual(validate(r, h), [])
+        with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+            build_handoff(r, dict(trade_date=r["trade_date"], scope="SW3"))
+        with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+            industry_health(h)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "research").mkdir()
+            (root / "data/low_risk").mkdir(parents=True)
+            (root / "research/trend_registry.json").write_text(json.dumps(r))
+            (root / "research/trend_handoff.json").write_text(json.dumps(h))
+            (root / "data/low_risk/index.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "SW3_HANDOFF_REQUIRED"):
+                prepare(root)
+
     def test_prescreen_rejects_missing_observation_but_accepts_pending(self):
         from prepare_trend_buy_candidates import validate_live_input
         h, index, registry = fixtures()

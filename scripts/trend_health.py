@@ -402,6 +402,10 @@ def handoff_observation(industry, health):
                 "new_position_eligibility_changed", "protection_is_trade_instruction"))):
         raise ValueError("HEALTH_INDUSTRY_MISMATCH")
     row = rows[0]
+    if row["status"] == "ASSESSED" and (
+            LABELS.get(row.get("health_rank")) != row["health"]
+            or PROTECTION_RANK.get(row["protection_status"]) != row.get("protection_rank")):
+        raise ValueError("HEALTH_LABEL_RANK_MISMATCH")
     item = {key: row[key] for key in ("episode_id", "industry_code", "status", "health",
             "protection_status", "protection_change_vs_previous_observation")}
     item["reason"] = row["protection_reason"] if row["status"] == "ASSESSED" else row["reason"]
