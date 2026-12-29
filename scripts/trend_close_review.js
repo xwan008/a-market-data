@@ -276,6 +276,45 @@ function relative(d, base) {
   return '🟡 持平或分化 | 相对' + base + '无一致方向';
 }
 
+// Compare adjacent sessions at report precision. Never skip an empty batch.
+function dailyPair(before, after, digits = 2) {
+  if (![before, after].every(Number.isFinite)) return null;
+  const a = Number(before.toFixed(digits)), b = Number(after.toFixed(digits));
+  return {before:a, after:b, direction:Math.sign(b - a)};
+}
+
+function boardMove(pair, isTrend) {
+  if (!pair) return '暂不可比';
+  const {before, after} = pair;
+  if (after === 0) return isTrend ? '与其余行业持平' : '持平';
+  if (before * after <= 0) {
+    if (isTrend) return after > 0 ? '转为跑赢其余行业' : '转为跑输其余行业';
+    return after > 0 ? '转涨' : '转跌';
+  }
+  const gap = isTrend ? (after > 0 ? '领先幅度' : '落后幅度') : (after > 0 ? '涨幅' : '跌幅');
+  return gap + (after === before ? '不变' : Math.abs(after) > Math.abs(before) ? '扩大' : '收窄');
+}
+
+function dailyReview(market, {samples, open}) {
+  const prev = market.at(-2), today = market.at(-1);
+  const breadth = dailyPair(prev.advance, today.advance, 1);
+  const median = dailyPair(prev.median, today.median);
+  const follow = dailyPair(prev.follow, today.follow, 1);
+  const trend = dailyPair(samples?.at(-2)?.trendEx, samples?.at(-1)?.trendEx);
+  const top = dailyPair(open?.at(-2)?.one, open?.at(-1)?.one);
+  const boards = '昨日确认行业' + boardMove(trend, true) + '，昨日 TOP1 日内' + boardMove(top, false);
+
+  const movement = (pair, up, down) => !pair ? '暂不可比'
+    : pair.direction > 0 ? up : pair.direction < 0 ? down : '不变';
+  const price = median?.direction && median.before * median.after <= 0
+    ? (median.after > 0 ? '转正' : median.after < 0 ? '转负' : '回到零')
+    : movement(median, '上升', '下降');
+  const split = breadth && follow && breadth.direction * follow.direction < 0;
+  const view = '主板上涨面' + movement(breadth, '扩大', '收窄') + '、涨跌幅中位数' + price +
+    (split ? '，但' : '，') + '领先行业续涨率' + movement(follow, '上升', '下降');
+  return ['**今日变化**　' + boards + '。', '', '**研判**　' + view + '。'];
+}
+
 function render({market, forward, halves}) {
   const [early, recent] = halves, today = market.at(-1);
   const heat = band(diff(recent.advance, 50));
@@ -297,7 +336,8 @@ function render({market, forward, halves}) {
   const row = (name, text) => '| ' + name + ' | ' + (text || '⚪ 待观察 | 有效样本不足') + ' |';
   const lines = [
     '**A股趋势交易监测｜' + today.date + ' · 近 ' + WINDOW + ' 个交易日**',
-    '', '**' + verdict + '**', '', summary + '。', '',
+    '', '**' + verdict + '**', '', ...dailyReview(market, forward[1]), '',
+    '**滚动表现**　' + summary + '。', '',
     '| 监测维度 | 状态 | 核心判断 |', '|---|---|---|',
     row('市场温度', heat === null ? null : heat < 0 ? '🔴 偏冷 | 近期主板上涨面较窄'
       : heat > 0 ? '🟢 偏热 | 近期主板上涨面较广' : '🟡 中性 | 近期约半数主板个股上涨'),
