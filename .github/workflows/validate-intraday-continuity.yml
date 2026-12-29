@@ -39,6 +39,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Inspect public Sina index breadth response for this PR
+        env:
+          PYTHONPATH: scripts
+        run: |
+          python - <<'PY'
+          import re
+          import intraday_focus_collector as f
+          symbols = list(f.BREADTH_MARKETS)
+          query = ",".join(symbols + [s + "_zdp" for s in symbols])
+          raw, at = f.p.get("https://hq.sinajs.cn/list=" + query, "gb18030", "https://finance.sina.com.cn/")
+          print("BREADTH_SAMPLE", at.isoformat())
+          for sym in symbols:
+              matches = re.findall('hq_str_' + sym + '_zdp="([^"]*)"', raw)
+              print("BREADTH_SAMPLE", sym, ascii([m[:150] for m in matches]))
+          print("BREADTH_FIELDS", ascii(re.findall(r'hq_str_(\w+)=', raw)))
+          PY
       - name: Verify single formal entry and absence of retired path references
         run: |
           python - <<'PY'
