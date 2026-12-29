@@ -94,12 +94,14 @@ BREADTH = r"(?<!核心)当日广度(\d+(?:\.\d+)?)%"
 ADVANCING = (r"(核心)?上涨(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
 
 
-# A date scopes a whole quote group. A reference to a prior high/low is not a new group.
 QUOTE_PERIOD = re.compile(
     r"(?P<reset>[。；;\n]|今日|今天|(?<=[，,])当日)|"
-    r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日|"
-    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})月)?(?P<dom>\d{1,2})日)"
-    r"(?=[：:]?(?:为|仅)?(?:行业|核心|[一-龥Ⅲ]*当日|相对|上涨|\d+/\d+|突破|高于|跌破|低于))"
+    r"(?:昨日|前一日|前日|此前|(?:近|过去|连续|前)\d+日)"
+    r"(?=[：:]?(?:为|仅)?(?:行业|核心|[一-龥Ⅲ]*当日|相对|上涨|\d+/\d+|突破|高于|跌破|低于))|"
+    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})月)?(?P<dom>\d{1,2})日"
+)
+INLINE_QUOTE = re.compile(
+    r"[：:]?(?:为|仅)?(?:行业|核心|当日|中位|相对|上涨|\d+/\d+|(?:突破|高于|跌破|低于)前(?:一)?日)"
 )
 
 
@@ -112,6 +114,15 @@ def _daily_text(text, day):
     year, month, dom = map(int, day.split("-"))
     parts, start, dated = [], 0, False
     for mark in QUOTE_PERIOD.finditer(text):
+        # A leading calendar date scopes the group even before a name or volume.
+        # Inline references like “守住23日突破区” do not introduce dated quotes.
+        if mark["dom"]:
+            header = mark.start() == 0 or text[mark.start() - 1] in "。；;\n，,、：:"
+            if not header and not INLINE_QUOTE.match(text, mark.end()):
+                continue
+            # Bare window metrics such as “3日中位+2%” keep the enclosing date.
+            if not mark["month"] and text.startswith(("中位+", "中位-", "广度", "累计", "+", "-"), mark.end()):
+                continue
         # In a dated block, “当日广度” refers to the date of that block.
         if dated and mark["reset"] == "当日":
             continue

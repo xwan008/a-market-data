@@ -544,6 +544,33 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.assertEqual(lifecycle._quote_errors(quote, today), set())
         self.assertEqual(lifecycle._quote_errors(quote.replace("+1.347%", "+9.347%"), today), {"median"})
 
+    def test_prior_breakout_reference_keeps_current_counts_in_scope(self):
+        book = json.loads((ARCHIVE / "2026-12-24/trend_registry.json").read_text())
+        reason = next(a["market_reason"] for t in book["trends"] for a in t["industry_assessments"]
+                      if a["industry_code"] == "S280601")
+        self.assertIn("守住23日突破区", reason)
+        self.assertIn("2/7上涨", lifecycle._daily_text(reason, book["trade_date"]))
+        for level in ("16日突破区", "2026-10-16 突破区"):
+            with self.subTest(level=level):
+                prefix = f"2026-10-19 两只核心股守住{level}，"
+                self.row["market_reason"] = prefix + "核心上涨2/3，行业上涨5/6。"
+                self.assertEqual(self.check(), [])
+                self.row["market_reason"] = prefix + "核心上涨0/3，行业上涨4/6。"
+                self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:" + key
+                                               for key in ("advancing_count", "core_advancing_count")])
+
+    def test_history_with_industry_name_or_volume_cannot_supply_today_breadth(self):
+        today = "2026-10-19 当日中位+3.663%、相对市场+4.242个百分点"
+        for previous in ("2026-10-16 通信线缆及配套上涨5/6", "10月16日量比0.858，行业上涨5/6",
+                         "16日通信线缆及配套上涨5/6"):
+            with self.subTest(previous=previous):
+                self.quote(previous + "。" + today)
+                self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+                self.quote(previous.replace("5/6", "4/6") + "；" + today + "、上涨5/6。")
+                self.assertEqual(self.check(), [])
+        self.quote(today + "，3日中位+2%，5日广度50%，行业上涨5/6。")
+        self.assertEqual(self.check(), [])
+
     def test_dated_groups_cannot_hide_current_conflicts_or_supply_required_evidence(self):
         old = "2026-10-16 通信线缆及配套当日中位+1%，当日广度16.67%，相对市场-2个百分点、上涨1/6，核心0/3上涨，4/6跌破前日低点"
         current = "10月19日当日中位+3.663%、相对市场+4.242个百分点、上涨5/6"
