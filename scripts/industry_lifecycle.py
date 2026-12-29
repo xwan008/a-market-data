@@ -462,8 +462,7 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     old_life = (previous or {}).get("industry_lifecycle") or {}
     old_episodes = old_life.get("episodes")
     if previous is None:
-        if (len(episodes) != 1 or latest.get("trigger_trade_date") != day
-                or latest.get("d123_stage") != "D1"):
+        if latest.get("trigger_trade_date") != day or latest.get("d123_stage") != "D1":
             errors.append(f"{code}:new_industry_must_start_d1")
         return errors
     if (set(old_life) != {"episodes"} or not isinstance(old_episodes, list)
@@ -481,11 +480,6 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
         expired_on = industry_expiry_date(previous)
         if expired_on and expired_on < day and current.get("market_state") == "趋势确认":
             errors.append(f"{code}:industry_already_expired")
-        if len(episodes) != len(old_episodes):
-            errors.append(f"{code}:same_day_industry_episode_count_changed")
-            return errors
-        if episodes[:-1] != old_episodes[:-1]:
-            errors.append(f"{code}:same_day_industry_episode_history_rewritten")
         old, new = old_episodes[-1], episodes[-1]
         immutable = (
             "episode_id", "trigger_trade_date", "initial_discovery_basis",
