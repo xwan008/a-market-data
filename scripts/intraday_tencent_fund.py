@@ -151,6 +151,7 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
     def amount(a,b): return mp[b]["cumulative_amount_raw"]-mp[a]["cumulative_amount_raw"]
     def diff(a,b): return {k:fp[b][k]-fp[a][k] for k in MINUTE_FIELDS}
     bad=set()
+    clean_proofs=0
     for a,b in zip(labels,labels[1:]):
         if not same(a,b) or (clock(b)-clock(a)).total_seconds()!=60:
             continue
@@ -159,15 +160,21 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
             bad.add((a,b))
             continue
         out["comparable_intervals"]+=1
-        out["raw_bound_failures"]+=abs(fp[b]["main_net"])>av*1.05
+        raw_exceeds=abs(fp[b]["main_net"])>av*1.05
+        out["raw_bound_failures"]+=raw_exceeds
         if any(abs(v)>av*1.05 for v in diff(a,b).values()):
             bad.add((a,b))
             out["delta_bound_failures"]+=1
+        elif raw_exceeds:
+            clean_proofs+=1
     out["excluded_intervals"]=[list(x) for x in sorted(bad)]
     n=out["comparable_intervals"]
     out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
-    insufficient=out["raw_bound_failures"]<max(3,n*.1)
-    if n==0 or len(bad)>max(1,n*.02) or (insufficient and (bad or not context_quality.opening_slot(slot))):
+    isolated=len(bad)>max(1,n*.02)
+    # Excluded intervals cannot supply the cumulative proof for a recovered window.
+    proofs=clean_proofs if isolated else out["raw_bound_failures"]
+    insufficient=proofs<max(3,n*.1)
+    if n==0 or (insufficient and (bad or not context_quality.opening_slot(slot))):
         return out
     out["reason"]="FLOW_MINUTE_ENDPOINT_MISMATCH"
     end=labels[-1]
@@ -176,6 +183,9 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
     stamp=dt.datetime.fromisoformat(fp[end]["time"])
     try:
         anchor=flow["summary_anchor"]
+        if isolated and (flow.get("source")!="tencent" or anchor.get("source")!="tencent"):
+            out["reason"]="ANCHOR_SOURCE_MISMATCH"
+            return out
         rx=dt.datetime.fromisoformat(anchor["received_at"])
         received=dt.datetime.fromisoformat(flow["received_at"])
         # Only reception time is known. Never synthesize quote_at.
@@ -225,10 +235,11 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
             if candidate:
                 out["research_5m_candidate"]=candidate
         return out
-    out["reason"]=None
+    out["reason"]="EXCESS_ABNORMAL_INTERVALS" if isolated else None
     # This is lower than LIVE_CROSSCHECKED_CANDIDATE: the anchor has no
     # provider timestamp, and the most recent completed minute can be revised.
-    out["status"]="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
+    if not isolated:
+        out["status"]="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
     out["anchor_endpoint_asof"]=fp[end]["time"]
     if stable not in fp or stable not in mp or not same(stable,end):
         return out
@@ -238,4 +249,4 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
         candidate=window(length)
         if candidate:
             out["windows"][str(length)]=candidate
-    return out
+    return context_quality.isolate_windows(out,"tencent") if isolated else out

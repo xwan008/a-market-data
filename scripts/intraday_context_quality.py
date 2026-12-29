@@ -5,6 +5,15 @@ import intraday_market_sources as p
 
 FLOW_KEYS=("main_net","small_net","mid_net","large_net","super_net")
 CUMULATIVE_ONLY="CUMULATIVE_ONLY_CANDIDATE"
+ISOLATED_WINDOWS="ISOLATED_WINDOW_CANDIDATE"
+
+def isolate_windows(out, source):
+    """Keep locally verified windows separate from normal, full-grade evidence."""
+    windows=out["windows"]
+    out.update(status="UNVERIFIED",windows={},reason="EXCESS_ABNORMAL_INTERVALS")
+    if windows:
+        out.update(status=ISOLATED_WINDOWS,source=source,auxiliary_windows=windows)
+    return out
 
 def opening_slot(slot):
     return (slot is not None and slot.tzinfo is not None and
@@ -81,6 +90,8 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
         return (clock(b)-clock(a)).total_seconds()/60
     def amount(a,b):
         return mp[b]["cumulative_amount_raw"]-mp[a]["cumulative_amount_raw"]
+    bad=[]
+    clean_proofs=0
     for a,b in zip(labels,labels[1:]):
         if interval(a,b)!=1:
             continue
@@ -89,18 +100,30 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
             continue
         out["comparable_intervals"]+=1
         bound=value*1.05
-        out["raw_bound_failures"]+=abs(fp[b]["main_net"])>bound
-        out["delta_bound_failures"]+=any(abs(fp[b][k]-fp[a][k])>bound for k in FLOW_KEYS)
+        raw_exceeds=abs(fp[b]["main_net"])>bound
+        out["raw_bound_failures"]+=raw_exceeds
+        if any(abs(fp[b][k]-fp[a][k])>bound for k in FLOW_KEYS):
+            bad.append([a,b])
+        elif raw_exceeds:
+            clean_proofs+=1
+    out["delta_bound_failures"]=len(bad)
     end=labels[-1]
     out["asof"]=fp[end]["time"]
     n=out["comparable_intervals"]
-    insufficient=out["raw_bound_failures"]<max(3,n*.1)
-    if n==0 or out["delta_bound_failures"]>max(1,n*.02):
+    isolated=len(bad)>max(1,n*.02)
+    proofs=clean_proofs if isolated else out["raw_bound_failures"]
+    insufficient=proofs<max(3,n*.1)
+    if isolated:
+        out["excluded_intervals"]=bad
+        if (flow.get("source")!="eastmoney"
+                or anchor.get("source") not in ("eastmoney_ulist","eastmoney_stock_get")):
+            return out
+    if n==0:
         return out
     if insufficient:
         if not opening_slot(slot) or out["delta_bound_failures"]:
             return out
-    else:
+    elif not isolated:
         out["status"]="CUMULATIVE_SUPPORTED"
     try:
         stamp=dt.datetime.fromisoformat(anchor["quote_at"])
@@ -120,7 +143,8 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
         return out
     if insufficient:
         return opening_cumulative(slot,minute,flow,anchor,bound,out,provider="eastmoney")
-    out["status"]="LIVE_CROSSCHECKED_CANDIDATE"
+    if not isolated:
+        out["status"]="LIVE_CROSSCHECKED_CANDIDATE"
     # A live candidate does not establish completed-session reconciliation.
     for n in (5,15):
         start=(clock(end)-dt.timedelta(minutes=n)).strftime("%H%M")
@@ -141,4 +165,4 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
         out["windows"][str(n)]={"net_cny_candidate":delta,"turnover_cny":total,
                                 "main_net_pct_candidate":100*delta["main_net"]/total,
                                 "start":fp[start]["time"],"end":fp[end]["time"]}
-    return out
+    return isolate_windows(out,"eastmoney") if isolated else out

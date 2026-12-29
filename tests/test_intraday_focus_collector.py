@@ -919,6 +919,38 @@ class MarketSourceTests(unittest.TestCase):
             return {"status":"ok","elapsed_ms":13,"data":(rows,self.at+dt.timedelta(seconds=second))}
         return board,sample(volume),sample
 
+    def test_rank_auxiliary_requires_both_inclusive_limits_and_preserves_exact_flag(self):
+        board,_,sample=self.board_case()
+        board["related"]["801992"]["data"]["volume"]=100000
+        for price,volume,expected in (
+                (22,100000,"EXACT"),(22.022,100100,"ASYNC_AUXILIARY"),
+                (21.978,99900,"ASYNC_AUXILIARY"),(22.01,99999,"ASYNC_AUXILIARY"),
+                (22.023,100000,"EXCLUDED"),(22,99899,"EXCLUDED"),(22,100101,"EXCLUDED")):
+            with self.subTest(price=price,volume=volume):
+                response=sample(volume)
+                response["data"][0][1]["zxj"]=price
+                result=f.board_breadth(response,board)
+                f.grade_board_breadth(result,board["related"],self.at)
+                row=result["boards"]["801992"]
+                self.assertEqual(row["evidence_status"],expected)
+                self.assertEqual(row["index_match"],expected=="EXACT")
+                self.assertEqual(row["volume_delta"],volume-100000)
+                self.assertIsNone(result["quote_at"])
+
+    def test_rank_grades_use_finish_time_and_independent_per_board_timestamps(self):
+        board,_,sample=self.board_case()
+        for index_age,rank_age,expected in ((60,60,"ASYNC_AUXILIARY"),(61,1,"EXCLUDED"),
+                (1,61,"EXCLUDED"),(1,-1,"EXCLUDED"),(-1,1,"EXCLUDED")):
+            with self.subTest(index_age=index_age,rank_age=rank_age):
+                end=self.at+dt.timedelta(seconds=index_age)
+                response=sample(100,index_age-rank_age)
+                response["data"][0][1]["zxj"]=22.01
+                result=f.board_breadth(response,board)
+                f.grade_board_breadth(result,board["related"],end)
+                self.assertEqual(result["boards"]["801992"]["evidence_status"],expected)
+                exact="EXACT" if expected=="ASYNC_AUXILIARY" else "EXCLUDED"
+                self.assertEqual(result["boards"]["801055"]["evidence_status"],exact)
+
     def test_rank_recovers_only_lagging_rows_and_preserves_unknown_timestamp(self):
         board,first,sample=self.board_case()
         second=sample(100,1)
@@ -931,6 +963,21 @@ class MarketSourceTests(unittest.TestCase):
         self.assertEqual(result["boards"]["801055"]["up"],2)
         self.assertEqual(result["boards"]["801992"]["up"],3)
         self.assertEqual(result["boards"]["801992"]["rank_received_at"],second["data"][1].isoformat())
+        f.grade_board_breadth(result,board["related"],self.at+dt.timedelta(seconds=1))
+        self.assertEqual(result["boards"]["801992"]["evidence_status"],"EXACT")
+
+    def test_failed_recheck_keeps_only_eligible_first_read_as_auxiliary(self):
+        board,_,sample=self.board_case()
+        board["related"]["801992"]["data"]["volume"]=100000
+        failure={"elapsed_ms":2000,"status":"failed","error":"timeout"}
+        with patch.object(f.p,"now",return_value=self.at),patch.object(f,"fetch_board_rank",return_value=failure) as get:
+            result=f.aligned_board_breadth(sample(99980),board)
+        get.assert_called_once_with(recheck=True)
+        f.grade_board_breadth(result,board["related"],self.at+dt.timedelta(seconds=2))
+        self.assertEqual(result["recheck"]["recovered"],[])
+        self.assertFalse(result["boards"]["801992"]["index_match"])
+        self.assertEqual(result["boards"]["801992"]["evidence_status"],"ASYNC_AUXILIARY")
+        self.assertEqual(result["boards"]["801055"]["evidence_status"],"EXACT")
 
     def test_no_relaxed_match_or_extra_retry_for_newer_unmatched_or_expired_quotes(self):
         board,first,sample=self.board_case()
