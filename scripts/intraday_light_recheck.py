@@ -1,9 +1,85 @@
-"""Private pre-publication check of an admitted formal snapshot. No writes or orders."""
+"""Private entry pricing and pre-publication check. No writes or orders."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import re
 
 import intraday_market_sources as market
+
+
+def price_entry(row, *, lower, upper, cap, invalid, pressure=None):
+    """Price one AI-selected setup from a CORE_VALID snapshot row before freezing.
+
+    Example: lower=[(">", "D-1.high")], upper=("<=", "max@0936-0938"),
+    cap=("<", "m0932"), invalid="m0935", pressure="D-2.high".
+    D-1 is the last completed bar. m/v select minute price/cumulative VWAP.
+    min/max use inclusive minute spans. Also open/high/low/prev_close or
+    (basis, price) for a verified constraint. None means no executable interval.
+    """
+    cent = Decimal("0.01")
+
+    def value(ref):
+        if isinstance(ref, (tuple, list)):
+            basis, price = ref
+            if not isinstance(basis, str) or not basis.strip():
+                raise ValueError("Missing constraint basis")
+        elif ref in ("open", "high", "low", "prev_close"):
+            source = row["metrics"]["turnover_alignment"]["quote_source"]
+            price = components[source + "_quote"]["data"][ref]
+        elif match := re.fullmatch(r"D-([1-9]\d*)\.(open|high|low|close)", ref):
+            price = components["daily"]["data"]["bars"][-int(match[1])][match[2]]
+        elif match := re.fullmatch(r"([mv])(\d{4})", ref):
+            point = points[match[2]]
+            price = point["price"]
+            if match[1] == "v":
+                if not row["metrics"]["volume_units_crosschecked"]:
+                    raise ValueError("Unverified VWAP")
+                price = Decimal(str(point["cumulative_amount_raw"])) / (
+                    Decimal(str(point["cumulative_volume_raw"])) * 100)
+        elif match := re.fullmatch(r"(min|max)@(\d{4})-(\d{4})", ref):
+            method, start, end = match.groups()
+            if start not in points or end not in points or start < "1300" <= end:
+                raise ValueError("Incomplete price segment")
+            prices = (p["price"] for t, p in points.items() if start <= t <= end)
+            price = (min if method == "min" else max)(prices)
+        else:
+            raise ValueError("Unknown price source")
+        result = Decimal(str(price))
+        if not result.is_finite() or result <= 0:
+            raise ValueError("Invalid price")
+        return result
+
+    def boundary(condition, direction):
+        op, ref = condition
+        if op not in (direction, direction + "="):
+            raise ValueError("Wrong bound direction")
+        raw = value(ref)
+        aligned = raw.quantize(cent, rounding=ROUND_CEILING if direction == ">" else ROUND_FLOOR)
+        if op == direction and raw == aligned:
+            aligned += cent if direction == ">" else -cent
+        return aligned
+
+    try:
+        components = row["components"]
+        points = {p["time"]: p for p in components["minute"]["data"]["points"]}
+        bottom = max(boundary(item, ">") for item in lower)
+        top = boundary(upper, "<")
+        ceiling = boundary(cap, "<")
+        high = min(top, ceiling)
+        stop = value(invalid)
+        if high < bottom or stop >= bottom:
+            return None
+    except (LookupError, TypeError, ValueError, ArithmeticError):
+        return None
+
+    # Pressure is descriptive unless explicitly selected as a price bound.
+    try:
+        space = float(value(pressure) - high) if pressure is not None else None
+    except (LookupError, TypeError, ValueError, ArithmeticError):
+        space = None
+    return dict(entry=[float(bottom), float(top), float(ceiling)],
+                range=[float(bottom), float(high)], invalid=float(stop),
+                risk=float(high - stop), space=space)
 
 
 def _session(t):
