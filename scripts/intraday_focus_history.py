@@ -257,27 +257,52 @@ def checked_research(record, day):
     return {k: record[k] for k in sorted(keys)}
 
 
+def _archive_days(archive, today):
+    if (not isinstance(archive, dict) or archive.get("schema_version") != 1
+            or archive.get("result_kind") != "a_share_intraday_crossday_archive"
+            or not isinstance(archive.get("days"), list)):
+        raise ValueError("ARCHIVE_SCHEMA")
+    for d in archive["days"]:
+        if not isinstance(d, dict) or not isinstance(d.get("trade_date"), str):
+            raise ValueError("ARCHIVE_ROWS")
+        if dt.date.fromisoformat(d["trade_date"]).isoformat() != d["trade_date"] or d["trade_date"] > today:
+            raise ValueError("ARCHIVE_DATE")
+        if set(d)-{"trade_date","focus_stocks","focus_research"}:
+            raise ValueError("ARCHIVE_ROW_SCHEMA")
+        if any(not isinstance(d.get(k, {}), dict) for k in ("focus_stocks", "focus_research")):
+            raise ValueError("ARCHIVE_ROW_SCHEMA")
+    days = {d["trade_date"]: d for d in archive["days"]}
+    if len(days) != len(archive["days"]):
+        raise ValueError("ARCHIVE_DUPLICATE_DATE")
+    return days
+
+
+def merge_focus_research(archive, day, updates):
+    """Merge the consumer's verified records without writing files or synthesizing observations."""
+    days = _archive_days(archive, day)
+    if not updates:
+        return archive
+    entry = days.get(day, {"trade_date": day, "focus_stocks": {}})
+    research = dict(entry.get("focus_research", {}))
+    for code, record in updates.items():
+        clean = checked_research(record, day)
+        if clean is None or not (isinstance(code, str) and len(code) == 6 and code.isascii() and code.isdigit()):
+            raise ValueError("ARCHIVE_RESEARCH_INVALID")
+        prior = checked_research(research.get(code), day)
+        if prior and dt.datetime.fromisoformat(prior["scan_at"]) > dt.datetime.fromisoformat(clean["scan_at"]):
+            continue
+        research[code] = clean
+    days[day] = {**entry, "focus_research": research}
+    return {**archive, "days": list(days.values())}
+
+
 def archive_context(root, previous, today, symbols):
     """Reuse the existing archive; never expose role, size, cost or private actions."""
     path = root / "research/intraday_crossday_archive.json"
     empty = {sym: [] for sym in symbols}
     try:
         archive = load(path)
-        if (archive.get("schema_version") != 1 or archive.get("result_kind") != "a_share_intraday_crossday_archive"
-                or not isinstance(archive.get("days"), list)):
-            raise ValueError("ARCHIVE_SCHEMA")
-        for d in archive["days"]:
-            if not isinstance(d, dict) or not isinstance(d.get("trade_date"), str):
-                raise ValueError("ARCHIVE_ROWS")
-            if dt.date.fromisoformat(d["trade_date"]).isoformat() != d["trade_date"] or d["trade_date"] > today:
-                raise ValueError("ARCHIVE_DATE")
-            if set(d)-{"trade_date","focus_stocks","focus_research"}:
-                raise ValueError("ARCHIVE_ROW_SCHEMA")
-            if any(not isinstance(d.get(k, {}), dict) for k in ("focus_stocks", "focus_research")):
-                raise ValueError("ARCHIVE_ROW_SCHEMA")
-        days = {d["trade_date"]: d for d in archive["days"]}
-        if len(days) != len(archive["days"]):
-            raise ValueError("ARCHIVE_DUPLICATE_DATE")
+        days = _archive_days(archive, today)
     except (OSError, ValueError, TypeError, KeyError):
         return None, empty, "ARCHIVE_UNAVAILABLE"
     old_day = previous.get("trade_date", "")

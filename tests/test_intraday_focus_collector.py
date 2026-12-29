@@ -470,34 +470,62 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         req.assert_not_called()
         self.assertEqual(result["status"],"not_needed")
 
-    def test_sina_breadth_uses_index_time_only_and_does_not_need_beijing(self):
-        at=dt.datetime(2026,12,21,9,38,10,tzinfo=f.p.TZ)
+    @staticmethod
+    def sina_batch(counts):
+        at=dt.datetime(2026,12,29,9,47,29,tzinfo=f.p.TZ)
         parts=[]
-        for symbol in ("sh000001","sz399001"):
+        for symbol,value in counts.items():
             fields=["0"]*33
             fields[0]=f.BREADTH_MARKETS[symbol]
             fields[2:4]=["100","101"]
-            fields[30:32]=["2026-12-21","09:38:00"]
-            parts.append('hq_str_'+symbol+'="'+','.join(fields)+'";')
-            parts.append('hq_str_'+symbol+'_zdp="700,250,50";')
-        with patch.object(f.p,"get",return_value=("".join(parts),at)) as req, patch.object(f,"east_request") as east:
+            fields[30:32]=["2026-12-29","09:47:27"]
+            parts.append('var hq_str_'+symbol+'="'+','.join(fields)+'";')
+            parts.append('var hq_str_'+symbol+'_zdp="'+value+'";')
+        return "\n".join(parts),at
+
+    def test_sina_breadth_uses_index_time_only_and_does_not_need_beijing(self):
+        batch=self.sina_batch({"sh000001":"700,250,50","sz399001":"700,250,50"})
+        with patch.object(f.p,"get",return_value=batch) as req, patch.object(f,"east_request") as east:
             result=f.market_breadth()
         east.assert_not_called()
         self.assertEqual(req.call_count,1)
         self.assertEqual(result["sh_sz"],{"up":1400,"down":500,"flat":100,"up_ratio":.7})
         self.assertTrue(all(r["quality"]=="INDEX_TIME_ONLY" and r["quote_at"] is None for r in result["rows"]))
 
-    def test_breadth_whole_source_fallback_and_independent_failure(self):
-        at=dt.datetime(2026,12,21,9,38,10,tzinfo=f.p.TZ)
-        rows=[dict(f12=sym[2:],f14=name,f104=40,f105=55,f106=5,f124=int(at.timestamp()))
-              for sym,name in f.BREADTH_MARKETS.items()]
-        with patch.object(f,"sina_breadth",side_effect=ValueError("BREADTH_SH_SZ_INCOMPLETE")), \
-             patch.object(f,"east_request",return_value=({"diff":rows},at)):
+    def test_sina_six_fields_keep_original_triplet_and_separate_beijing(self):
+        # Public _zdp rows captured in one batch on 2026-12-29 at 09:47:29.
+        batch=self.sina_batch({"sh000001":"762,1405,82,805,1464,91",
+                               "sz399001":"1112,1684,145,1112,1685,145",
+                               "bj899050":"85,255,20,85,255,20"})
+        with patch.object(f.p,"get",return_value=batch) as req, patch.object(f,"east_request") as east:
             result=f.market_breadth()
-            self.assertEqual(result["source"],"eastmoney")
-            self.assertEqual(result["sh_sz"]["up"],80)
-            rows[1]["f124"]-=180
-            self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
+        req.assert_called_once()
+        east.assert_not_called()
+        self.assertEqual(result["source"],"sina")
+        self.assertEqual(result["sh_sz"],{"up":1874,"down":3089,"flat":227,"up_ratio":1874/5190})
+        self.assertEqual(result["rows"][-1]["code"],"899050")
+        self.assertTrue(all(r["quality"]=="INDEX_TIME_ONLY" and r["quote_at"] is None for r in result["rows"]))
+
+    def test_sina_breadth_rejects_ambiguous_or_invalid_batch(self):
+        for invalid in ("","1,2,3,4","1,2,3,4,5","1,2,3,4,5,6,7","1,2,3,4,x,6",
+                        "1,-2,3,4,5,6","0,0,0,4,5,6"):
+            batch=self.sina_batch({"sh000001":"700,250,50","sz399001":invalid})
+            with self.subTest(invalid=invalid), patch.object(f.p,"get",return_value=batch):
+                with self.assertRaisesRegex(ValueError,"BREADTH_COUNTS_INVALID|BREADTH_EMPTY"):
+                    f.sina_breadth()
+
+    def test_breadth_whole_source_fallback_and_independent_failure(self):
+        raw,at=self.sina_batch({"sh000001":"762,1405,82,805,1464,91","sz399001":"1,2,3,4,5,6"})
+        for bad in (raw+'\nvar hq_str_sz399001_zdp="1,2,3";',raw.replace("09:47:27","09:45:27",1)):
+            rows=[dict(f12=sym[2:],f14=name,f104=40,f105=55,f106=5,f124=int(at.timestamp()))
+                  for sym,name in f.BREADTH_MARKETS.items()]
+            with patch.object(f.p,"get",return_value=(bad,at)), \
+                 patch.object(f,"east_request",return_value=({"diff":rows},at)):
+                result=f.market_breadth()
+                self.assertEqual(result["source"],"eastmoney")
+                self.assertEqual(result["sh_sz"]["up"],80)
+                rows[1]["f124"]-=180
+                self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
 
     def test_opening_supplement_diagnostic_does_not_replace_primary_or_final_result(self):
         slot,mn,flow,anchor=self.opening_case()

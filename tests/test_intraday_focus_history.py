@@ -180,6 +180,42 @@ class FocusHistoryTests(unittest.TestCase):
             self.assertIsNone(h.checked_research({**old,"holding_action":"sell"},"2026-11-06"))
             self.assertIsNone(h.checked_research(today,"2026-11-06"))
 
+    def test_first_research_creates_day_then_merges_without_overwriting_facts(self):
+        day = "2026-12-29"
+        prior = {"trade_date": "2026-12-28", "focus_stocks": {"600105": {"price": 10}}}
+        archive = {"schema_version": 1, "result_kind": "a_share_intraday_crossday_archive", "days": [prior]}
+        first = {"basis": "AI_MARKET_HYPOTHESIS_NOT_FACT", "source_run_id": "first",
+                 "slot": day+"T09:37:00+08:00", "scan_at": day+"T09:39:31+08:00",
+                 "trend_stage": "DIVERGING", "hypothesis_update": "REVISED", "flags": ["DATA_LIMITED"]}
+        updates = {"002815": first, "600105": first}
+        self.assertEqual(h.merge_focus_research(archive, day, {}), archive)
+        created = h.merge_focus_research(archive, day, updates)
+        self.assertEqual(archive["days"], [prior])
+        self.assertEqual(created["days"], [prior, {"trade_date": day, "focus_stocks": {},
+                                                  "focus_research": updates}])
+        self.assertEqual(h.merge_focus_research(created, day, updates), created)
+
+        # A later collection has filled in the morning observation.
+        created["days"][1]["focus_stocks"]["600105"] = {"price": 11}
+        later = {**first, "source_run_id": "second", "slot": day+"T10:37:00+08:00",
+                 "scan_at": day+"T10:39:10+08:00", "trend_stage": "REPAIRING"}
+        merged = h.merge_focus_research(created, day, {"600105": later})
+        self.assertEqual(merged["days"], [prior, {"trade_date": day, "focus_stocks": {"600105": {"price": 11}},
+                                                 "focus_research": {"002815": first, "600105": later}}])
+        self.assertEqual(h.merge_focus_research(merged, day, updates), merged)
+        self.assertEqual(created["days"][1]["focus_research"], updates)
+
+    def test_research_does_not_rebuild_invalid_archive_or_create_invalid_day(self):
+        day = "2026-12-29"
+        archive = {"schema_version": 1, "result_kind": "a_share_intraday_crossday_archive", "days": []}
+        with self.assertRaisesRegex(ValueError, "ARCHIVE_RESEARCH_INVALID"):
+            h.merge_focus_research(archive, day, {"600105": {"holding_action": "sell"}})
+        self.assertEqual(archive["days"], [])
+        with self.assertRaisesRegex(ValueError, "ARCHIVE_SCHEMA"):
+            h.merge_focus_research({}, day, {})
+        with self.assertRaisesRegex(ValueError, "ARCHIVE_DUPLICATE_DATE"):
+            h.merge_focus_research({**archive, "days": [{"trade_date": day}]*2}, day, {})
+
     def test_archive_research_time_is_not_quote_age(self):
         day="2026-12-01"
         record={"basis":"AI_MARKET_HYPOTHESIS_NOT_FACT","source_run_id":"run",
