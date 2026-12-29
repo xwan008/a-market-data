@@ -36,14 +36,17 @@ def frozen_universe(registry: dict, trade_date: str) -> dict:
     """Freeze *as-of* constituent identities, not constituents seen in the future."""
     result = {}
     records = registry.get("trends", [])
-    if registry.get("schema_version") == 3:
+    by_industry = registry.get("schema_version") == 3
+    if by_industry:
         # One as-of basket per SW3, even if multiple directions reference it.
         industries = {r["industry_code"]: r for t in records for r in t["industry_assessments"]}
-        records = [dict(trend_name=code, industry_codes=[code], market_state=row["market_state"],
-                        industry_name=row["industry_name"],
-                        first_seen_trade_date=row["industry_lifecycle"]["episodes"][0]["trigger_trade_date"],
-                        last_verified_trade_date=trade_date)
-                   for code, row in industries.items()]
+        records = []
+        for code, row in industries.items():
+            episode = row["industry_lifecycle"]["episodes"][0]
+            records.append(dict(trend_name=code, industry_codes=[code], market_state=row["market_state"],
+                                industry_name=row["industry_name"], episode_id=episode["episode_id"],
+                                first_seen_trade_date=episode["trigger_trade_date"],
+                                last_verified_trade_date=trade_date))
     for trend in records:
         codes, missing = set(), []
         industry_codes = trend.get("industry_codes") or []
@@ -72,6 +75,8 @@ def frozen_universe(registry: dict, trade_date: str) -> dict:
             "universe_issues": missing,
             "constituents_usable": bool(codes) and not missing,
         }
+        if by_industry:
+            result[trend["trend_name"]]["episode_id"] = trend["episode_id"]
     return result
 
 

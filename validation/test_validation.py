@@ -112,30 +112,73 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(events[0]["first_downgrade_date"], next_day)
             self.assertEqual(events[0]["ending"], "lost_confirmation")
 
-    def test_industry_archives_deduplicate_routes_and_track_the_same_code(self):
+    def industry_events(self, sessions):
         with tempfile.TemporaryDirectory() as d, patch.object(signals, "ROOT", Path(d)):
             base = Path(d)
-            dates = ["2026-12-24", "2026-12-25"]
+            dates = [day for day, _, _ in sessions]
             code = "S480201"
-            for day, state in zip(dates, ("趋势确认", "观察")):
+            for day, trigger, state in sessions:
                 folder = base / "archive" / day
+                episode = dict(episode_id=f"{code}#{trigger}", trigger_trade_date=trigger)
                 row = dict(industry_code=code, industry_name="国有大型银行Ⅲ", market_state=state,
-                           industry_lifecycle={"episodes": [{"trigger_trade_date": dates[0]}]})
+                           industry_lifecycle={"episodes": [episode]})
                 book = dict(schema_version=3, trade_date=day,
                             trends=[dict(trend_name=n, industry_assessments=[row]) for n in ("A", "B")])
                 save(folder / "manifest.json", {"trade_date": day})
                 save(folder / "trend_registry.json", book)
                 routes = [dict(trend_name=n, industry_codes=[code]) for n in ("A", "B")]
                 save(folder / "trend_handoff.json", dict(trade_date=day, schema_version=2,
-                                                        signals=routes if day == dates[0] else []))
+                                                        signals=routes if state == "趋势确认" else []))
                 universe = signals.frozen_universe(book, day)
                 self.assertEqual(list(universe), [code])
                 save(folder / "universe.json", universe)
                 save(base / "prices" / (day + ".json"), dict(trade_date=day, expected_market_calendar=dates,
                                                            market_daily_return_pct=0, stocks={}))
             result = compile_results(base)
-            self.assertEqual(result["one_day_confirmations"], 1)
-            self.assertEqual(result["one_day_recommendations"], 1)
+            return result, json.loads((base / "results" / "trends.json").read_text())
+
+    def test_industry_archives_deduplicate_routes_and_track_the_same_code(self):
+        first = "2026-12-23"
+        result, events = self.industry_events([
+            (first, first, "趋势确认"),
+            ("2026-12-24", first, "观察"),
+            ("2026-12-25", first, "趋势确认"),
+        ])
+        self.assertEqual(result["one_day_confirmations"], 1)
+        self.assertEqual(result["one_day_recommendations"], 1)
+        for key in ("items", "recommendations"):
+            original, restored = events[key]
+            self.assertEqual([x["market_state"] for x in original["state_timeline"]],
+                             ["趋势确认", "观察", "趋势确认"])
+            self.assertEqual(original["episode_id"], restored["episode_id"])
+
+    def test_reentry_after_repair_expiry_has_a_separate_industry_timeline(self):
+        first, second = "2026-12-21", "2026-12-25"
+        _, events = self.industry_events([
+            (first, first, "趋势确认"),
+            ("2026-12-22", first, "候选趋势"),
+            ("2026-12-23", first, "观察"),
+            ("2026-12-24", first, "候选趋势"),
+            (second, second, "观察"),
+            ("2026-12-28", second, "趋势确认"),
+        ])
+        for key in ("items", "recommendations"):
+            old, new = events[key]
+            self.assertEqual([x["date"] for x in old["state_timeline"]],
+                             [first, "2026-12-22", "2026-12-23", "2026-12-24"])
+            self.assertEqual([x["date"] for x in new["state_timeline"]], ["2026-12-28"])
+            self.assertEqual(old["episode_id"], "S480201#" + first)
+            self.assertEqual(new["episode_id"], "S480201#" + second)
+
+    def test_adjacent_archives_cannot_extend_counts_across_episode_ids(self):
+        first, second = "2026-12-21", "2026-12-23"
+        _, events = self.industry_events([
+            (first, first, "趋势确认"),
+            ("2026-12-22", first, "趋势确认"),
+            (second, second, "趋势确认"),
+        ])
+        self.assertEqual([e["confirmed_sessions"] for e in events["items"]], [2, 1])
+        self.assertEqual([e["recommended_sessions"] for e in events["recommendations"]], [2, 1])
 
     def test_missing_archive_day_right_censors_episode(self):
         with tempfile.TemporaryDirectory() as d:

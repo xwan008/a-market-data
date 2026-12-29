@@ -182,6 +182,16 @@ def compile_results(base=BASE) -> dict:
     registry_by_day = {day: load(folder / "universe.json") for day, folder in days}
     dates = [d for d, _ in days]
 
+    def event_start(name, day, record):
+        entry = {"trend_name": name, "start_date": day, "last_date": day}
+        if "episode_id" in record:
+            entry["episode_id"] = record["episode_id"]
+        return entry
+
+    def same_episode(record, event):
+        # Names already match. Only legacy theme archives lack an industry episode.
+        return record is not None and record.get("episode_id") == event.get("episode_id")
+
     # Only adjacent verified market sessions can establish a transition;
     # if a day was not archived, its unknown state is NEVER called failure.
     episodes, active = [], {}
@@ -194,7 +204,7 @@ def compile_results(base=BASE) -> dict:
             if prior:
                 consecutive = (prior["last_date"] in calendar and day in calendar and
                                calendar.index(day) == calendar.index(prior["last_date"]) + 1)
-                if not consecutive or record is None:
+                if not consecutive or not same_episode(record, prior):
                     prior["end_date"] = prior["last_date"]
                     prior["ending"] = "censored_data_gap"
                     active.pop(name)
@@ -205,7 +215,7 @@ def compile_results(base=BASE) -> dict:
                     active.pop(name)
             if is_confirmed:
                 if name not in active:
-                    entry = {"trend_name": name, "start_date": day, "last_date": day,
+                    entry = {**event_start(name, day, record),
                              "confirmed_sessions": 1, "end_date": None,
                              "first_downgrade_date": None, "ending": "right_censored",
                              "constituents": record["constituents"] if record.get("constituents_usable") else [],
@@ -248,7 +258,7 @@ def compile_results(base=BASE) -> dict:
             if prior:
                 consecutive = (prior["last_date"] in calendar and day in calendar and
                                calendar.index(day) == calendar.index(prior["last_date"]) + 1)
-                if not consecutive or record is None or not handoff_file.exists():
+                if not consecutive or not same_episode(record, prior) or not handoff_file.exists():
                     prior["end_date"] = prior["last_date"]
                     prior["ending"] = "censored_data_gap"
                     active_recommendations.pop(name)
@@ -260,7 +270,7 @@ def compile_results(base=BASE) -> dict:
             if name in recommended and record is not None:
                 if name not in active_recommendations:
                     entry = {
-                        "trend_name": name, "start_date": day, "last_date": day,
+                        **event_start(name, day, record),
                         "recommended_sessions": 1, "end_date": None,
                         "first_removed_date": None, "ending": "right_censored",
                         "initial_market_state": record.get("market_state"),
@@ -278,7 +288,7 @@ def compile_results(base=BASE) -> dict:
         trail = [{"date": d, "market_state": rows[name].get("market_state"),
                   "lifecycle_status": rows[name].get("lifecycle_status")}
                  for d, rows in registry_by_day.items()
-                 if d >= ep["start_date"] and name in rows]
+                 if d >= ep["start_date"] and same_episode(rows.get(name), ep)]
         first_invalid = next((item["date"] for item in trail
                               if item["market_state"] == "失效" or
                               item["lifecycle_status"] == "已失效"), None)
