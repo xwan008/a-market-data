@@ -75,15 +75,18 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
     out={"status":"UNVERIFIED","comparable_intervals":0,"raw_bound_failures":0,
          "delta_bound_failures":0,"anchor_checked":False,"anchor_matches":False,
          "windows":{},"asof":None}
-    if not units or minute.get("quality")!="LIVE" or flow.get("quality")!="LIVE":
-        return out
-    if minute.get("missing_minutes") or flow.get("missing_minutes"):
-        return out
+    if not flow:
+        return {**out,"reason":"FLOW_UNAVAILABLE"}
+    if not units:
+        return {**out,"reason":"TURNOVER_ALIGNMENT_UNVERIFIED"}
+    if (minute.get("quality")!="LIVE" or flow.get("quality")!="LIVE"
+            or minute.get("missing_minutes") or flow.get("missing_minutes")):
+        return {**out,"reason":"MINUTE_OR_FLOW_COVERAGE_UNVERIFIED"}
     mp={x["time"]:x for x in minute.get("points",[])}
     fp={x["time"][11:16].replace(":",""):x for x in flow.get("points",[])}
     labels=sorted(set(mp)&set(fp))
     if len(labels)<2:
-        return out
+        return {**out,"reason":"COMPARABLE_INTERVALS_INSUFFICIENT"}
     def clock(label):
         return dt.datetime.strptime(label,"%H%M")
     def interval(a,b):
@@ -115,16 +118,18 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
     insufficient=proofs<max(3,n*.1)
     if isolated:
         out["excluded_intervals"]=bad
-        if (flow.get("source")!="eastmoney"
-                or anchor.get("source") not in ("eastmoney_ulist","eastmoney_stock_get")):
-            return out
     if n==0:
-        return out
+        return {**out,"reason":"COMPARABLE_INTERVALS_INSUFFICIENT"}
     if insufficient:
         if not opening_slot(slot) or out["delta_bound_failures"]:
-            return out
+            return {**out,"reason":"CUMULATIVE_SEMANTICS_UNVERIFIED"}
     elif not isolated:
         out["status"]="CUMULATIVE_SUPPORTED"
+    if not anchor:
+        return {**out,"reason":"ANCHOR_UNAVAILABLE"}
+    if isolated and (flow.get("source")!="eastmoney"
+                     or anchor.get("source") not in ("eastmoney_ulist","eastmoney_stock_get")):
+        return {**out,"reason":"ANCHOR_SOURCE_MISMATCH"}
     try:
         stamp=dt.datetime.fromisoformat(anchor["quote_at"])
         fstamp=dt.datetime.fromisoformat(fp[end]["time"])
@@ -133,15 +138,17 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
         mv=mp[end]["cumulative_amount_raw"]
         change=av-mv
         # The anchor can be slightly later; use the additional turnover as a physical bound.
-        if anchor.get("quality")=="LIVE" and 0<=age<=60 and av>0 and change>=0:
-            out["anchor_checked"]=True
-            bound=change+max(100,0.002*av)
-            out["anchor_matches"]=all(abs(anchor[k]-fp[end][k])<=bound for k in FLOW_KEYS)
+        if not (anchor.get("quality")=="LIVE" and 0<=age<=60 and av>0 and change>=0):
+            return {**out,"reason":"ANCHOR_PRECONDITIONS_UNMET"}
+        bound=change+max(100,0.002*av)
+        out["anchor_matches"]=all(abs(anchor[k]-fp[end][k])<=bound for k in FLOW_KEYS)
+        out["anchor_checked"]=True
     except (ValueError,TypeError,KeyError):
-        pass
+        return {**out,"reason":"ANCHOR_PRECONDITIONS_UNMET"}
     if not out["anchor_matches"]:
-        return out
+        return {**out,"reason":"ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER"}
     if insufficient:
+        out["reason"]="CUMULATIVE_SEMANTICS_UNVERIFIED"
         return opening_cumulative(slot,minute,flow,anchor,bound,out,provider="eastmoney")
     if not isolated:
         out["status"]="LIVE_CROSSCHECKED_CANDIDATE"
@@ -165,4 +172,8 @@ def flow_evidence(minute, flow, anchor, units, *, slot=None):
         out["windows"][str(n)]={"net_cny_candidate":delta,"turnover_cny":total,
                                 "main_net_pct_candidate":100*delta["main_net"]/total,
                                 "start":fp[start]["time"],"end":fp[end]["time"]}
-    return isolate_windows(out,"eastmoney") if isolated else out
+    if isolated:
+        return isolate_windows(out,"eastmoney")
+    if not out["windows"]:
+        out["reason"]="NO_VALID_WINDOW"
+    return out

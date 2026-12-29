@@ -200,10 +200,12 @@ def evidence(minute,flow,units,tencent_quote,*,slot=None):
         if quote_amount<=0 or abs(anchor["amount_cny"]-quote_amount)>max(10000,quote_amount*.01) or any(abs(anchor[k])>anchor["amount_cny"] for k in MINUTE_FIELDS):
             return out
         extra=anchor["amount_cny"]-mp[end]["cumulative_amount_raw"]
-        out["anchor_checked"]=True
         out["additional_turnover_cny"]=extra
+        if extra<0:
+            return out
         out["max_anchor_difference_cny"]=max(abs(anchor[k]-fp[end][k]) for k in MINUTE_FIELDS)
-        out["anchor_matches"]=extra>=0 and out["max_anchor_difference_cny"]<=extra+2
+        out["anchor_matches"]=out["max_anchor_difference_cny"]<=extra+2
+        out["anchor_checked"]=True
     except (ValueError,TypeError,KeyError):
         return out
     if not out["anchor_matches"]:

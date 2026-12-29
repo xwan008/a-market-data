@@ -353,9 +353,13 @@ def collect(symbols, *, opening_primaries=None, isolated_primaries=None):
         result=wrapped(lambda:tencent_fund.evidence(data(cs,"minute"),primary,
             row["metrics"]["volume_units_crosschecked"],data(cs,"tencent_quote")))
         evidence=result.get("data",{})
-        ok=evidence.get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
+        regular=evidence.get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
+        ok=regular and bool(evidence.get("windows"))
         isolated=evidence.get("status")==context_quality.ISOLATED_WINDOWS
-        primary_status="accepted_candidate" if ok else ("isolated_candidate" if isolated else "rejected")
+        if regular:
+            primary_status="accepted_candidate" if ok else "no_valid_window"
+        else:
+            primary_status="isolated_candidate" if isolated else "rejected"
         row["fund_provider_selection"]={"primary":"tencent","primary_status":primary_status,
             "primary_error":cs.get("fund_flow",{}).get("error") or result.get("error"),
             "primary_diagnostics":{k:v for k,v in evidence.items() if k not in ("windows","auxiliary_windows")},
@@ -1116,8 +1120,10 @@ def supplement_opening_flow(row,slot,primary):
     if live.get("source")=="eastmoney" and row["fund_flow_live_anchor"]:
         result=wrapped(lambda:context_quality.flow_evidence(
             minute,live,row["fund_flow_live_anchor"],units,slot=slot))
-        if result.get("data",{}).get("status")==context_quality.CUMULATIVE_ONLY:
+        # Keep the actual anchor check even when opening evidence stays unverified.
+        if "data" in result:
             row["fund_flow_evidence"]=result["data"]
+        if result.get("data",{}).get("status")==context_quality.CUMULATIVE_ONLY:
             row["fund_provider_selection"]["cumulative_only_source"]="eastmoney"
             return
     if not primary:
@@ -1130,6 +1136,7 @@ def supplement_opening_flow(row,slot,primary):
     row["fund_provider_selection"]["tencent_opening_check"]={
         "status":check.get("status","UNVERIFIED"),
         "reason":check.get("reason") if check else "CHECK_FAILED",
+        "anchor_checked":check.get("anchor_checked",False),
         "anchor_matches":check.get("anchor_matches",False)}
     if check.get("status")!=context_quality.CUMULATIVE_ONLY:
         return
@@ -1139,6 +1146,14 @@ def supplement_opening_flow(row,slot,primary):
 
 def restore_tencent_flow(row,primary,evidence):
     # Restore the whole source together, never pair Tencent points with an Eastmoney anchor.
+    selection=row["fund_provider_selection"]
+    fallback=row["fund_flow_evidence"]
+    selection["fallback_evidence_status"]=fallback["status"]
+    if fallback.get("reason"):
+        selection["fallback_reason"]=fallback["reason"]
+    error=row["components"]["fund_flow"].get("error") or fallback.get("error")
+    if error:
+        selection["fallback_error"]=error
     row["components"]["fund_flow"]=primary
     row["fund_flow_evidence"]=evidence
     row["fund_flow_live_anchor"]=primary["data"]["summary_anchor"]
@@ -1152,11 +1167,6 @@ def supplement_isolated_flow(row,primary):
     if (row["core_gate"]!="CORE_VALID" or usable_fund_context(row)
             or fallback.get("status")==context_quality.ISOLATED_WINDOWS):
         return
-    selection=row["fund_provider_selection"]
-    selection["fallback_evidence_status"]=fallback["status"]
-    error=row["components"]["fund_flow"].get("error") or fallback.get("error")
-    if error:
-        selection["fallback_error"]=error
     restore_tencent_flow(row,*primary)
 
 

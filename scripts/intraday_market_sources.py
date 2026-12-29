@@ -351,7 +351,9 @@ print(x[['date','open','close','high','low','volume']].to_json(orient='values'))
 
 def fetch_eastmoney_flow(symbol):
     params={"secid":("1." if symbol.startswith("sh") else "0.")+symbol[2:],"klt":"1","lmt":"300","fields1":"f1,f2,f3,f7","fields2":"f51,f52,f53,f54,f55,f56,f57"}
-    return get("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),referer="https://quote.eastmoney.com/")
+    # eastmoney_flow owns the single retry across transport and data errors.
+    return get("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+urllib.parse.urlencode(params),
+               referer="https://quote.eastmoney.com/",attempts=1)
 
 
 def eastmoney_flow(symbol):
