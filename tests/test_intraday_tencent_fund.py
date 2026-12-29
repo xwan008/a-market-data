@@ -3,7 +3,7 @@ import datetime as dt
 import pathlib
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"scripts"))
 import intraday_tencent_fund as m
@@ -274,7 +274,19 @@ class TencentEvidenceTests(unittest.TestCase):
     def test_excess_anchor_difference_rejected(self):
         mn,flow,q=fixture()
         flow["summary_anchor"].update(net(13400))
-        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
+        ev=m.evidence(mn,flow,True,q)
+        self.assertEqual(ev["status"],"UNVERIFIED")
+        self.assertTrue(ev["anchor_checked"])
+        self.assertFalse(ev["anchor_matches"])
+        self.assertEqual(ev["reason"],"ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER")
+
+    def test_anchor_turnover_behind_minute_is_not_a_net_mismatch(self):
+        mn,flow,q=fixture()
+        flow["summary_anchor"]["amount_cny"]=129999
+        ev=m.evidence(mn,flow,True,q)
+        self.assertEqual(ev["status"],"UNVERIFIED")
+        self.assertFalse(ev["anchor_checked"])
+        self.assertEqual(ev["reason"],"ANCHOR_TURNOVER_MISMATCH")
 
     def test_stale_anchor_rejected(self):
         mn,flow,q=fixture()
@@ -286,16 +298,64 @@ class TencentEvidenceTests(unittest.TestCase):
         q["amount_raw"]=15
         self.assertEqual(m.evidence(mn,flow,True,q)["status"],"UNVERIFIED")
 
-    def test_single_bad_interval_isolated(self):
+    @staticmethod
+    def single_bad_interval(index=26):
         mn,flow,q=fixture()
         # One persistent net level jump: exactly one excessive interval.
-        for row in flow["points"][26:]:
+        for row in flow["points"][index:]:
             row.update(net(row["main_net"]+2000))
         flow["summary_anchor"].update(net(15080))
+        return mn,flow,q
+
+    def test_single_bad_interval_isolated(self):
+        mn,flow,q=self.single_bad_interval()
         out=m.evidence(mn,flow,True,q)
         self.assertEqual(out["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
         self.assertEqual(out["excluded_intervals"],[["1326","1327"]])
         self.assertEqual(out["windows"],{})
+
+    def collect_with_interval(self,east,index=26):
+        mn,flow,q=self.single_bad_interval(index)
+        calls={"fund_flow":lambda:flow,"minute":lambda:mn,"tencent_quote":lambda:q}
+        with (patch.object(collector,"component_calls",return_value=calls),
+              patch.object(collector,"metrics",return_value={"volume_units_crosschecked":True}),
+              patch.object(collector,"locked_flow",east)):
+            return collector.collect(["sz000088"])["sz000088"]
+
+    def test_regular_without_windows_uses_only_independently_checked_fallback(self):
+        mn,backup,q=fixture()
+        backup["source"]="eastmoney"
+        anchor={**backup.pop("summary_anchor"),"source":"eastmoney_ulist",
+                "quality":"LIVE","quote_at":q["quote_at"]}
+        east=Mock(return_value=backup)
+        row=self.collect_with_interval(east)
+        east.assert_called_once_with("sz000088")
+        choice=row["fund_provider_selection"]
+        self.assertEqual(choice["primary_status"],"no_valid_window")
+        self.assertTrue(choice["primary_diagnostics"]["anchor_matches"])
+        self.assertTrue(choice["fallback_requested"])
+        selected=collector.data(row["components"],"fund_flow")
+        self.assertIs(selected,backup)
+        for live,usable in (({},False),(anchor,True)):
+            ev=collector.context_quality.flow_evidence(mn,selected,live,True)
+            row["fund_flow_evidence"]=ev
+            self.assertEqual(collector.usable_fund_context(row),usable)
+            self.assertEqual(set(ev["windows"]),{"5","15"} if usable else set())
+
+    def test_regular_empty_window_and_failed_fallback_stay_limited(self):
+        east=Mock(side_effect=ValueError("NO_FLOW"))
+        row=self.collect_with_interval(east)
+        east.assert_called_once_with("sz000088")
+        self.assertEqual(row["fund_provider_selection"]["fallback_status"],"failed")
+        self.assertEqual(row["components"]["fund_flow"]["status"],"failed")
+        self.assertFalse(collector.usable_fund_context(row))
+
+    def test_one_regular_window_is_enough_to_skip_fallback(self):
+        east=Mock()
+        row=self.collect_with_interval(east,index=18)
+        east.assert_not_called()
+        self.assertEqual(set(row["fund_flow_evidence"]["windows"]),{"5"})
+        self.assertTrue(collector.usable_fund_context(row))
 
     def test_old_bad_interval_does_not_poison_recent_windows(self):
         mn,flow,q=fixture()

@@ -1,12 +1,24 @@
 import unittest
 import datetime as dt
 from copy import deepcopy
-from unittest.mock import patch
+from urllib.error import HTTPError
+from unittest.mock import MagicMock, patch
 import sys
 sys.path.insert(0,"scripts")
 import intraday_focus_collector as f
 
 class FocusTests(unittest.TestCase):
+    def test_report_status_precedence_and_snapshot_exceptions(self):
+        # Final report status belongs to the consumer protocol, not the collector.
+        protocol=f.ROOT/"skill/INTRADAY_FOCUS_PROTOCOL.md"
+        section=protocol.read_text(encoding="utf-8").split("### 6.3 ",1)[1].split("\n## ",1)[0]
+        rows=[line.strip().strip("|").split("|") for line in section.splitlines() if line.strip().startswith("|")]
+        rules=rows[2:]  # Skip the header and separator.
+        self.assertEqual([r[0].strip(" `") for r in rules],["FAIL","PARTIAL","PASS"])
+        self.assertIn("NO_TARGETS",rules[0][1])
+        self.assertIn("CORE_AND_CONTEXT_AVAILABLE",rules[1][1])
+        self.assertIn("NO_TARGETS",rules[2][1])
+
     def test_isolate_bad_holding(self):
         def row(code,q,status="持仓中"):
             return {"fields":{"股票代码":code,"持仓股数":q,"数据状态":"用户已确认","持仓状态":status}}
@@ -140,7 +152,6 @@ class FocusTests(unittest.TestCase):
         self.assertEqual(f.stock_gate({"components":{}},"2026-11-27"),"QUOTE_UNAVAILABLE")
     def test_airtable_is_read_only(self):
         import json
-        from unittest.mock import MagicMock
         response=MagicMock()
         response.__enter__.return_value=response
         response.read.return_value=json.dumps({"records":[]})
@@ -311,6 +322,36 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         anchor={**flow["points"][-1],"source":"eastmoney_ulist","quality":"LIVE",
                 "quote_at":ts[-1].isoformat(),"amount_cny":8200}
         return slot,minute,flow,anchor
+
+    def test_flow_diagnosis_distinguishes_missing_and_unchecked_from_mismatch(self):
+        slot,mn,flow,anchor=self.opening_case()
+        for source,live,planned,reason,checked in (
+            ({},{},None,"FLOW_UNAVAILABLE",False),
+            (flow,anchor,None,"CUMULATIVE_SEMANTICS_UNVERIFIED",False),
+            (flow,{},slot,"ANCHOR_UNAVAILABLE",False),
+            (flow,dict(anchor,quality="STALE"),slot,"ANCHOR_PRECONDITIONS_UNMET",False),
+            (flow,dict(anchor,main_net=2000),slot,"ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER",True),
+        ):
+            with self.subTest(reason=reason):
+                ev=f.context_quality.flow_evidence(mn,source,live,True,slot=planned)
+                self.assertEqual((ev["reason"],ev["anchor_checked"]),(reason,checked))
+                self.assertFalse(ev["anchor_matches"])
+                self.assertEqual((ev["status"],ev["windows"]),("UNVERIFIED",{}))
+
+    def test_opening_failed_anchor_preserves_actual_check_without_promotion(self):
+        slot,mn,flow,anchor=self.opening_case()
+        anchor["main_net"]=2000
+        initial=f.context_quality.flow_evidence(mn,flow,anchor,True)
+        row={"components":{"minute":{"data":mn},"fund_flow":{"data":flow}},
+             "fund_flow_live_anchor":anchor,"fund_flow_evidence":initial,"fund_provider_selection":{},
+             "metrics":{"volume_units_crosschecked":True},"core_gate":"CORE_VALID"}
+        self.assertFalse(initial["anchor_checked"])
+        f.supplement_opening_flow(row,slot,None)
+        ev=row["fund_flow_evidence"]
+        self.assertTrue(ev["anchor_checked"])
+        self.assertFalse(ev["anchor_matches"])
+        self.assertEqual(ev["reason"],"ANCHOR_NET_DIFFERENCE_EXCEEDS_TURNOVER")
+        self.assertFalse(f.usable_fund_context(row))
 
     def test_opening_only_rejects_ambiguous_and_invalid_data(self):
         for case in ("ambiguous","equality","missing","stale","wrong_day","mixed","delta","units","invalid","nonfinite"):
@@ -568,6 +609,30 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
 
 
 class FundRecoveryTests(unittest.TestCase):
+    def test_flow_counts_actual_http_attempts_across_both_layers(self):
+        for code,expected in ((502,2),(None,2),(401,1),(403,1),(429,1)):
+            error=TimeoutError() if code is None else HTTPError("mock",code,"error",{},None)
+            with (self.subTest(code=code),
+                  patch.object(f.p.urllib.request,"urlopen",side_effect=error) as request,
+                  patch.object(f.p.time,"sleep") as sleep):
+                with self.assertRaisesRegex(ValueError,"FLOW_ENDPOINTS_UNAVAILABLE"):
+                    f.p.eastmoney_flow("sh600105")
+                self.assertEqual(request.call_count,expected)
+                self.assertEqual(sleep.call_count,expected-1)
+
+    def test_flow_data_and_network_failures_share_one_retry(self):
+        from unittest.mock import MagicMock
+        response=MagicMock()
+        response.__enter__.return_value.read.return_value=b'{"rc":0,"data":{"code":"600105","klines":[]}}'
+        for errors in ([response,TimeoutError()],[TimeoutError(),response]):
+            with (patch.object(f.p.urllib.request,"urlopen",side_effect=errors) as request,
+                  patch.object(f.p.time,"sleep")):
+                with self.assertRaisesRegex(ValueError,"FLOW_ENDPOINTS_UNAVAILABLE") as failure:
+                    f.p.eastmoney_flow("sh600105")
+                self.assertIn("FLOW_EMPTY",str(failure.exception))
+                self.assertIn("TimeoutError",str(failure.exception))
+                self.assertEqual(request.call_count,2)
+
     def test_only_admitted_eastmoney_endpoint_retries(self):
         received=dt.datetime(2026,11,30,14,46,15,tzinfo=f.p.TZ)
         good={"quality":"LIVE","missing_minutes":[],"points":[1]}
