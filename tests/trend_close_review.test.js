@@ -55,10 +55,15 @@ test('one pinned session per date, separate horizons, overlapping signals with a
   approx(out.forward[1].total.rankEx,2);
   approx(out.forward[1].fromOpen.one,100*(101/102-1));
   approx(out.forward[3].total.one,100*(1.01**3-1));
-  const report = render(out,'测试');
-  assert.ok(!/NaN|undefined|Infinity/.test(report));
-  assert.ok(report.split('\n').length <= 26);
-  assert.throws(() => render(out,'多段\n说明'));
+  const report = render(out);
+  assert.doesNotMatch(report,/NaN|undefined|Infinity|盘后复盘|成交额|有效批次|收益 %/);
+  assert.equal(report.split('\n').filter(line => line.startsWith('|')).length, 8);
+  assert.equal(report.split('\n').filter(line => line.startsWith('- ')).length, 3);
+  assert.match(report, /新仓筛选 \| ⚪ 待观察/);
+  assert.match(report, /买点榜 \| 🟢 有优势/);
+  assert.match(report, /第 3、5 日收盘的平均收益均为正/);
+  assert.match(report, /开盘至收盘平均下跌/);
+  assert.equal(render(out), report);
 });
 test('advancing one session drops the oldest signal across all horizons', async () => {
   const next = '2026-12-28';
@@ -97,6 +102,9 @@ test('empty handoff ignores stale lists, missing TOP1 keeps genuine candidates',
   assert.equal(out.forward[1].total.oneDays,0);
   assert.equal(out.forward[1].total.rankEx,null);
   assert.deepEqual(out.days.at(-1).choices,{});
+  assert.match(render(out), /右侧交易环境待观察/);
+  assert.match(render(out), /买点榜 \| ⚪ 待观察/);
+  assert.doesNotMatch(render(out), /开盘至收盘平均|转正|NaN|null%/);
 });
 test('never substitute a stale board, foreign stock, unclosed session or missing snapshot', async () => {
   assert.throws(() => snapshot(dates[1],reg(1),hand(1),buy(0),index), /买点榜/);
@@ -115,4 +123,99 @@ test('compounding uses daily adjusted reference, missing days and invalid exits 
   assert.equal(quote(series([src[0],src[2]],ds),0,2),null);
   src[2].volume = 0;
   assert.equal(quote(series(src,ds),0,2),null);
+});
+
+// Build only the aggregates consumed by render. The review fixtures above exercise real batches.
+function sample({early=42.3, recent=27.6, today=38.8, follow=26.5, open=[-0.61,-0.41,-0.83]} = {}) {
+  const market = dates.map(date => ({date, follow, advance:today}));
+  const forward = {};
+  for (const [i,n] of [1,3,5].entries()) {
+    const count = WINDOW - n;
+    forward[n] = {
+      total:{keep:76, gain:28, trendDays:count, trendExDays:count, trendEx:[-0.004,-0.57,-0.26][i],
+        priorityExDays:count, priorityEx:1, oneExDays:count, oneEx:1, one:0.55},
+      fromOpen:{oneDays:count, one:open[i]}
+    };
+  }
+  return {market, halves:[{advance:early}, {advance:recent, follow}], forward};
+}
+
+test('a daily rebound and relative wins do not mask weak prices after the open', () => {
+  const out = sample();
+  out.market.at(-1).follow = 51.5;
+  const report = render(out);
+  assert.match(report, /^\*\*A股趋势交易监测/);
+  assert.match(report, /🔴 右侧交易环境偏弱/);
+  assert.match(report, /市场温度 \| 🔴 偏冷/);
+  assert.match(report, /市场变化 \| 🟡 局部修复/);
+  assert.match(report, /板块持续性 \| 🔴 较弱/);
+  assert.match(report, /趋势榜 \| 🔴 偏弱/);
+  assert.match(report, /新仓筛选 \| 🟢 有优势/);
+  assert.match(report, /买点榜 \| 🟡 相对有效/);
+  assert.match(report, /76.0%.*28.0%/);
+  assert.match(report, /开盘至收盘平均下跌 0.61%/);
+  assert.match(report, /后续观察.*51.5%/);
+  assert.doesNotMatch(report, /0.55%|-0.00/);
+});
+
+test('inclusive breadth and continuation thresholds, direction disagreements and flat returns', () => {
+  for (const [recent,follow,open,expected] of [
+    [45,45,[-1,-1,80],'偏弱'], [55,55,[1,1,-80],'偏强'],
+    [50,50,[0,-0.004,0.004],'中性'], [55,45,[1,1,1],'分化'],
+    [45,45,[1,1,1],'分化'], [55,55,[-1,-1,-1],'分化'], [45.1,45,[-1,-1,-1],'分化'],
+    [55,54.9,[1,1,1],'分化'], [45,null,[1,1,1],'待观察']
+  ]) assert.ok(render(sample({recent,follow,open})).includes('右侧交易环境' + expected));
+  const strong = sample({recent:55,follow:55,open:[1,1,1]});
+  assert.match(render(strong), /买点榜 \| 🟢 有优势/);
+  for (const w of Object.values(strong.forward)) w.total.oneEx = -1;
+  assert.match(render(strong), /右侧交易环境偏强/);
+  assert.match(render(strong), /买点榜 \| 🔴 偏弱/);
+});
+
+test('market changes compare half windows and only flag a material daily reversal', () => {
+  for (const [recent,today,label] of [[45,50,'局部修复'],[45,49.9,'降温'],[55,50,'单日回落'],
+    [55,50.1,'回暖'],[54.9,20,'平稳'],[45.1,80,'平稳']]) {
+    const report = render(sample({early:50,recent,today}));
+    assert.ok(report.split('\n').find(line => line.startsWith('| 市场变化')).includes(label));
+  }
+});
+
+test('require enough matched dates per metric and two horizons, never substitute another sample', () => {
+  const out = sample({open:[-0.001,1,-1]});
+  const {1:a,3:b,5:c} = out.forward;
+  a.total.trendEx = 0.004;
+  b.total.trendEx = 1;
+  c.total.trendEx = -1;
+  b.total.priorityExDays = 2;
+  c.total.priorityExDays = 0;
+  b.fromOpen.oneDays = 2;
+  c.fromOpen.oneDays = 2;
+  assert.match(render(out), /趋势榜 \| 🟡 持平或分化/);
+  assert.match(render(out), /新仓筛选 \| ⚪ 待观察/);
+  assert.match(render(out), /右侧交易环境待观察/);
+  assert.match(render(out), /平均持平/);
+  b.total.priorityExDays = 3;
+  b.fromOpen.oneDays = 3;
+  assert.match(render(out), /新仓筛选 \| 🟢 有优势/);
+  assert.match(render(out), /右侧交易环境分化/);
+  out.market.at(-1).follow = null;
+  assert.match(render(out), /板块持续性 \| 🔴 较弱/);
+  out.market.at(-2).follow = null;
+  assert.match(render(out), /板块持续性 \| ⚪ 待观察/);
+  assert.match(render(out), /右侧交易环境待观察/);
+});
+
+test('empty lists over the entire window still yield a market reading without inventing trades', async () => {
+  const out = await review({...opts, read:(path, ref) => {
+    if (path.includes('formal')) assert.fail('read stale buy file');
+    const data = read(path,ref);
+    if (path.includes('registry')) data.trends = [];
+    if (path.includes('handoff')) data.signals = [];
+    return data;
+  }});
+  const report = render(out);
+  assert.match(report, /市场温度 \| 🟢 偏热/);
+  for (const name of ['趋势榜','新仓筛选','买点榜']) assert.ok(report.includes(name + ' | ⚪ 待观察'));
+  assert.match(report, /右侧交易环境待观察/);
+  assert.doesNotMatch(report, /持续确认率|开盘至收盘平均|NaN|null%|undefined/);
 });

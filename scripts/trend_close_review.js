@@ -230,49 +230,103 @@ async function review({dates, head, refreshes, read, turnover = {}, revisions = 
   return {head, days, market, forward, floating, halves};
 }
 
-const num = v => Number.isFinite(v) ? (v >= 0.005 ? '+' : '') + v.toFixed(2) : '—';
-const percent = v => Number.isFinite(v) ? v.toFixed(1) + '%' : '—';
-const pair = (a,b) => num(a) + ' / ' + num(b);
-const md = row => '| ' + row.join(' | ') + ' |';
+// Judgments use only the published aggregates. null means insufficient observations.
+const MIN_DAYS = 3;
+const band = x => !Number.isFinite(x) ? null : x >= 5 ? 1 : x <= -5 ? -1 : 0;
+const pct = x => x.toFixed(1) + '%';
 
-// The only editorial text is a short interpretation supplied by the caller.
-function render({days, market, forward, floating, halves}, conclusion) {
-  check(conclusion && conclusion.length <= 60 && !/[\r\n]/.test(conclusion), '结论限一行 60 字');
-  const today = market[WINDOW - 1], day = days[WINDOW - 1];
-  const series = [...halves, today], windows = HORIZONS.map(n => forward[n]);
-  const row = (name, f) => md([name, ...series.map(f)]);
-  const signal = (name, f) => md([name, ...windows.map(w => f(w.total, w))]);
+function direction(values) {
+  const valid = values.filter(Number.isFinite);
+  if (valid.length < 2) return null;
+  if (valid.filter(x => x > 0).length >= 2) return 1;
+  if (valid.filter(x => x < 0).length >= 2) return -1;
+  return 0;
+}
+
+function openSummary(moves, open) {
+  if (open === null) return 'TOP1 开盘后样本不足';
+  if (open === 0) return '从次日开盘算，TOP1 各期限涨跌无一致方向';
+  const periods = HORIZONS.filter((_, i) => Math.sign(moves[i]) === open);
+  return '从次日开盘算，TOP1 至第 ' + periods.join('、') + ' 日收盘的平均收益均为' + (open > 0 ? '正' : '负');
+}
+
+function marketChange(previous, recent, today) {
+  const change = band(diff(recent, previous)), daily = band(diff(today, recent));
+  if (change === null) return null;
+  if (change < 0 && daily > 0) return '🟡 局部修复 | 近五日降温，今日上涨占比高于均值';
+  if (change > 0 && daily < 0) return '🟡 单日回落 | 近五日回暖，今日上涨占比低于均值';
+  if (change < 0) return '🔴 降温 | 近五日上涨占比下降';
+  if (change > 0) return '🟢 回暖 | 近五日上涨占比提高';
+  return '🟡 平稳 | 前后五日上涨占比接近';
+}
+
+// Relative outperformance can still mean a loss. It never upgrades the environment.
+function environment(heat, follow, open) {
+  if ([heat, follow, open].includes(null)) return '⚪ 右侧交易环境待观察';
+  if (heat !== follow || follow !== open) return '🟡 右侧交易环境分化';
+  if (open > 0) return '🟢 右侧交易环境偏强';
+  if (open < 0) return '🔴 右侧交易环境偏弱';
+  return '🟡 右侧交易环境中性';
+}
+
+function relative(d, base) {
+  if (d === null) return null;
+  if (d > 0) return '🟢 有优势 | 多数期限跑赢' + base;
+  if (d < 0) return '🔴 偏弱 | 多数期限跑输' + base;
+  return '🟡 持平或分化 | 相对' + base + '无一致方向';
+}
+
+function render({market, forward, halves}) {
+  const [early, recent] = halves, today = market.at(-1);
+  const heat = band(diff(recent.advance, 50));
+  const pairs = market.slice(WINDOW / 2 + 1).filter(d => Number.isFinite(d.follow));
+  const follow = pairs.length >= MIN_DAYS ? band(diff(recent.follow, 50)) : null;
+  const values = (key, basis = 'total') => HORIZONS.map(n => {
+    const t = forward[n][basis];
+    return t[key + 'Days'] >= MIN_DAYS && Number.isFinite(t[key]) ? Number(t[key].toFixed(2)) : null;
+  });
+  const trend = direction(values('trendEx')), priority = direction(values('priorityEx'));
+  const moves = values('one', 'fromOpen'), open = direction(moves), pick = direction(values('oneEx'));
+
+  const verdict = environment(heat, follow, open);
+  const absolute = openSummary(moves, open);
+  const summary = follow === null ? '领先行业续涨样本不足。' + absolute
+    : heat * follow < 0 ? '市场温度与板块持续性背离。' + absolute
+    : pick > 0 && open < 0 ? '按信号日收盘算，TOP1 多数期限跑赢行业。' + absolute : absolute;
+
+  const row = (name, text) => '| ' + name + ' | ' + (text || '⚪ 待观察 | 有效样本不足') + ' |';
   const lines = [
-    '**A股盘后复盘｜' + today.date + ' · 近 ' + WINDOW + ' 个交易日**',
-    '', '**' + conclusion + '**', '',
-    md(['市场','前 ' + WINDOW/2 + ' 日','后 ' + WINDOW/2 + ' 日','今日']), '|---|---:|---:|---:|',
-    row('主板上涨 / 日中位', x => percent(x.advance) + ' / ' + num(x.median) + '%'),
-    row('站上 5 / 20 日线', x => percent(x.ma5) + ' / ' + percent(x.ma20)),
-    row('行业上涨 / 领先组续涨', x => percent(x.sectorUp) + ' / ' + percent(x.follow)),
-    row('沪深成交（亿）', x => x.amount == null ? '—' : Math.round(x.amount)),
-    '', md(['收益 % / 超额百分点', ...HORIZONS.map(n => n + ' 日')]), '|---|---:|---:|---:|',
-    signal('趋势榜 / 对其余行业', t => pair(t.trend,t.trendEx)),
-    signal('持续确认 / 上涨', t => percent(t.keep) + ' / ' + percent(t.gain)),
-    signal('新仓 / 对其余确认', t => pair(t.priority,t.priorityEx)),
-    signal('TOP5 / 对行业', t => pair(t.all5,t.all5Ex)),
-    signal('TOP1 / 对行业', t => pair(t.one,t.oneEx)),
-    signal('TOP1 对其余候选', t => num(t.rankEx)),
-    signal('TOP1 次日开盘起', (_,w) => num(w.fromOpen.one)),
-    signal('有效批次（趋势 / TOP1）', t => t.trendDays + ' / ' + t.oneDays)
+    '**A股趋势交易监测｜' + today.date + ' · 近 ' + WINDOW + ' 个交易日**',
+    '', '**' + verdict + '**', '', summary + '。', '',
+    '| 监测维度 | 状态 | 核心判断 |', '|---|---|---|',
+    row('市场温度', heat === null ? null : heat < 0 ? '🔴 偏冷 | 近期主板上涨面较窄'
+      : heat > 0 ? '🟢 偏热 | 近期主板上涨面较广' : '🟡 中性 | 近期约半数主板个股上涨'),
+    row('市场变化', marketChange(early.advance, recent.advance, today.advance)),
+    row('板块持续性', follow === null ? null : follow < 0 ? '🔴 较弱 | 领先行业次日续涨较少'
+      : follow > 0 ? '🟢 较强 | 领先行业次日续涨较多' : '🟡 中性 | 约半数领先行业次日续涨'),
+    row('趋势榜', relative(trend, '其余行业')),
+    row('新仓筛选', relative(priority, '其余确认行业')),
+    row('买点榜', open === null ? null : pick > 0 && open <= 0 ? '🟡 相对有效 | TOP1 多数期限跑赢同行业'
+      : relative(pick, '同行业')),
+    '', '**核心依据**', ''
   ];
-  const latest = floating.slice(0,-1).reverse().find(r => r.age < HORIZONS[HORIZONS.length - 1] && r.one != null);
-  const open = latest && forward[1].open.find(r => r.date === latest.date);
-  lines.push('', '今日确认 ' + day.confirmed.size + '、新仓 ' + day.priority.size +
-    '、TOP1 ' + Object.keys(day.choices).length + '。' +
-    (latest ? latest.date.slice(5) + ' 批 TOP1 截至今日 ' + num(latest.one) + '%（' + latest.age + ' 日）' +
-      (latest.age === 1 && open.one != null ? '，开盘后 ' + num(open.one) + '%' : '') + '。' : ''));
-  const notes = [];
-  if (series.some(x => x.amount == null)) notes.push('成交额有缺口');
-  if (windows.some(w => w.total.missing || w.fromOpen.missing)) notes.push('部分报价不可用，已按项剔除');
-  if (windows.some(w => w.total.trendExDays < w.total.trendDays ||
-      w.total.priorityExDays < w.total.priorityDays || w.total.rankExDays < w.total.oneDays))
-    notes.push('缺对照的批次只计绝对表现');
-  lines.push('信号收盘起算，开盘另列，未扣费。' + (notes.length ? notes.join('。') + '。' : ''));
+  const {total, fromOpen} = forward[1];
+  if ([early.advance, recent.advance].every(Number.isFinite)) {
+    const before = pct(early.advance), after = pct(recent.advance);
+    const change = recent.advance > early.advance ? '升至' : '降至';
+    lines.push('- 主板日均上涨占比' + (before === after ? '前后五日均为 ' + before
+      : '从前五日的 ' + before + ' ' + change + '近五日的 ' + after) + '。');
+  }
+  if (total.trendDays >= MIN_DAYS && [total.keep, total.gain].every(Number.isFinite))
+    lines.push('- 趋势榜次日持续确认率为 ' + pct(total.keep) + '，行业上涨率为 ' + pct(total.gain) + '。');
+  const move = moves[0];
+  if (move !== null) {
+    const change = move === 0 ? '持平' : (move > 0 ? '上涨 ' : '下跌 ') + Math.abs(move).toFixed(2) + '%';
+    lines.push('- TOP1 次日开盘至收盘平均' + change + '（' + fromOpen.oneDays + ' 批，未扣费）。');
+  }
+  const watch = Number.isFinite(today.follow) ? '今日领先行业续涨率为 ' + pct(today.follow) +
+    (today.follow >= 50 ? '，关注能否保持在半数以上。' : '，关注能否回到半数以上。') : '关注领先行业续涨数据能否补齐。';
+  lines.push('', '**后续观察**　' + watch + (open < 0 ? '同时关注 TOP1 开盘后平均收益能否转正。' : ''));
   return lines.join('\n');
 }
 
