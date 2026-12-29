@@ -230,7 +230,7 @@ test('Dec 29 divergence fits two sentences without extra figures or a rating cha
   const report = render(out);
   const daily = report.split('\n').filter(line => /^\*\*(今日变化|研判)\*\*/.test(line));
   assert.deepEqual(daily, [
-    '**今日变化**　昨日确认行业转为跑输其余行业，昨日 TOP1 日内涨幅扩大。',
+    '**今日变化**　相比上一批，趋势榜次日表现转为跑输其余行业，TOP1 次日盘中涨幅扩大。',
     '**研判**　主板上涨面扩大、涨跌幅中位数转正，但领先行业续涨率下降。'
   ]);
   assert.doesNotMatch(daily.join('').replace('TOP1',''), /\d|%/);
@@ -249,7 +249,7 @@ test('daily boards use consecutive next-day closes and opens, ignoring the new e
     }
     return data;
   }});
-  assert.match(render(out), /昨日确认行业转为跑赢其余行业，昨日 TOP1 日内转涨/);
+  assert.match(render(out), /相比上一批，趋势榜次日表现转为跑赢其余行业，TOP1 次日盘中转涨/);
   assert.match(render(out), /主板上涨面收窄、涨跌幅中位数转负，领先行业续涨率下降/);
 });
 
@@ -259,10 +259,10 @@ test('empty batches on either side never fall back to earlier signals or change 
       if (path.includes('handoff') && ref === missing) return {...hand(Number(ref)), signals:[]};
       return read(path, ref);
     }});
-    assert.match(render(out), /昨日确认行业落后幅度不变，昨日 TOP1 日内暂不可比/);
+    assert.match(render(out), /相比上一批，趋势榜次日表现落后幅度不变，TOP1 次日盘中暂不可比/);
     out.forward[1].samples.at(-1).trendEx = null;
     out.market.at(-2).follow = null;
-    assert.match(render(out), /昨日确认行业暂不可比/);
+    assert.match(render(out), /相比上一批，趋势榜次日表现暂不可比/);
     assert.match(render(out), /领先行业续涨率暂不可比/);
   }
 });
@@ -274,11 +274,11 @@ test('narrower losses stay losses, tiny differences stay flat and sign flips are
   day.open = [{one:-3}, {one:-0.5}];
   Object.assign(out.market.at(-2), {advance:38.81, median:0.004, follow:26.49});
   out.market.at(-1).median = -0.004;
-  assert.match(render(out), /落后幅度收窄，昨日 TOP1 日内跌幅收窄/);
+  assert.match(render(out), /落后幅度收窄，TOP1 次日盘中跌幅收窄/);
   assert.match(render(out), /主板上涨面不变、涨跌幅中位数不变，领先行业续涨率不变/);
   day.samples[1].trendEx = -0.004;
   day.open[1].one = 0.004;
-  assert.match(render(out), /与其余行业持平，昨日 TOP1 日内持平/);
+  assert.match(render(out), /与其余行业持平，TOP1 次日盘中持平/);
   day.open = [{one:1}, {one:-1}];
-  assert.match(render(out), /昨日 TOP1 日内转跌/);
+  assert.match(render(out), /TOP1 次日盘中转跌/);
 });

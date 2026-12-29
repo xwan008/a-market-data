@@ -302,7 +302,7 @@ function dailyReview(market, {samples, open}) {
   const follow = dailyPair(prev.follow, today.follow, 1);
   const trend = dailyPair(samples?.at(-2)?.trendEx, samples?.at(-1)?.trendEx);
   const top = dailyPair(open?.at(-2)?.one, open?.at(-1)?.one);
-  const boards = '昨日确认行业' + boardMove(trend, true) + '，昨日 TOP1 日内' + boardMove(top, false);
+  const boards = '相比上一批，趋势榜次日表现' + boardMove(trend, true) + '，TOP1 次日盘中' + boardMove(top, false);
 
   const movement = (pair, up, down) => !pair ? '暂不可比'
     : pair.direction > 0 ? up : pair.direction < 0 ? down : '不变';
