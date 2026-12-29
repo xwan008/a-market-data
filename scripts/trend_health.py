@@ -157,7 +157,7 @@ def confirmed_industries(registry):
     return list(seen.values())
 
 
-def health_one(row, snapshots, required_dates=None):
+def health_one(row, snapshots, required_dates=None, *, small_sample=None):
     code = row["industry_code"]
     base = {"episode_id": industry_id(row), "industry_code": code,
             "industry_name": row["industry_name"],
@@ -165,6 +165,9 @@ def health_one(row, snapshots, required_dates=None):
             "new_position_eligibility_changed": False,
             "protection_status": "待评估", "protection_color": "GRAY",
             "protection_is_trade_instruction": False}
+    if small_sample is not None:
+        return {**base, "health": "未评估", "status": "INCOMPLETE_INDUSTRY_COVERAGE",
+                "reason": f"当日行业样本较小（{small_sample}家），暂不评估健康度和保护状态。"}
     if len(snapshots) < 4:
         return {**base, "health": "待积累", "status": "INSUFFICIENT_HISTORY",
                 "reason": "需要最近4个有效交易日的同口径数据；不得用最新一天重复填充历史。"}
@@ -254,7 +257,11 @@ def build(registry, sector, previous=None, recovered=None, require_sessions=Fals
     history = history[-HISTORY_DAYS:]
     if not isinstance(registry.get("trends"), list):
         raise ValueError("REGISTRY_TRENDS_UNAVAILABLE")
-    observations = [health_one(row, history, required_dates) for row in confirmed_industries(registry)]
+    small = {s["id"].removeprefix("industry:"): s["member_count"] for s in sector["sectors"]
+             if s.get("kind") == "industry" and s.get("sample_quality") in {"SMALL_SAMPLE", "LOW_SAMPLE"}
+             and s.get("member_count") == s.get("usable_count") and s.get("member_count")}
+    observations = [health_one(row, history, required_dates, small_sample=small.get(row["industry_code"]))
+                    for row in confirmed_industries(registry)]
     return observation_file(registry, previous, history, observations)
 
 

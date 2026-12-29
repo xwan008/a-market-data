@@ -5,8 +5,6 @@ This is a read-only projection. It cannot discover, confirm, rank or route
 industries. The research model may append context outside these tables.
 """
 import argparse
-import hashlib
-import shutil
 import json
 from pathlib import Path
 
@@ -15,14 +13,14 @@ try:
     from scripts.industry_lifecycle import (
         REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
-    from scripts.validate_trend_publication_pair import validate
+    from scripts.validate_trend_publication_pair import blob, validate
     from scripts.trend_research_boundary import research_view
 except ModuleNotFoundError:
     import trend_health
     from industry_lifecycle import (
         REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
-    from validate_trend_publication_pair import validate
+    from validate_trend_publication_pair import blob, validate
     from trend_research_boundary import research_view
 
 
@@ -190,45 +188,56 @@ def research_input(registry, handoff):
     return research_view(registry)
 
 
-def export_research_bundle(registry_path, handoff_path, destination):
-    """Transport the validated view and exact machine-only runtime together."""
+RUNTIME_SCRIPTS = ("render_trend_report.py", "industry_lifecycle.py", "trend_research_boundary.py",
+                   "trend_registry.py", "trend_health.py", "trend_priority.py",
+                   "validate_trend_publication_pair.py", "validate_trend_state_migrations.py")
+
+
+def export_research_bundle(registry_path, handoff_path, destination, *, verify=False):
+    """Export or verify the same files against this checkout, never against the bundled code."""
     registry_raw = registry_path.read_bytes()
     handoff_raw = handoff_path.read_bytes()
     view = research_input(json.loads(registry_raw), json.loads(handoff_raw))
-
-    def blob_sha(raw):
-        return hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
-
-    destination.mkdir(parents=True, exist_ok=False)
-    runtime = destination / "runtime"
-    scripts = runtime / "scripts"
-    scripts.mkdir(parents=True)
-    (runtime / "trend_registry.json").write_bytes(registry_raw)
-    (runtime / "trend_handoff.json").write_bytes(handoff_raw)
-    for name in ("render_trend_report.py", "industry_lifecycle.py",
-                 "trend_research_boundary.py", "trend_registry.py", "trend_health.py", "trend_priority.py",
-                 "validate_trend_publication_pair.py", "validate_trend_state_migrations.py"):
-        shutil.copyfile(Path(__file__).resolve().with_name(name), scripts / name)
-    (destination / "active_industry_input.json").write_text(
-        json.dumps(view, ensure_ascii=False, indent=2), encoding="utf-8")
-    (destination / "source.json").write_text(json.dumps({
+    scripts = {name: Path(__file__).resolve().with_name(name).read_bytes() for name in RUNTIME_SCRIPTS}
+    source = {
         "trade_date": view["trade_date"],
-        "registry_blob_sha": blob_sha(registry_raw),
-        "handoff_blob_sha": blob_sha(handoff_raw),
+        "registry_blob_sha": blob(registry_raw),
+        "handoff_blob_sha": blob(handoff_raw),
+        "script_blob_shas": {name: blob(raw) for name, raw in scripts.items()},
         "active_industry_count": len(view["active_industries"]),
-    }, ensure_ascii=False), encoding="utf-8")
+    }
+    files = {"runtime/trend_registry.json": registry_raw, "runtime/trend_handoff.json": handoff_raw,
+             **{"runtime/scripts/" + name: raw for name, raw in scripts.items()},
+             "active_industry_input.json": json.dumps(view, ensure_ascii=False, indent=2).encode(),
+             "source.json": json.dumps(source, ensure_ascii=False).encode()}
+    if not verify:
+        destination.mkdir(parents=True, exist_ok=False)
+        (destination / "runtime/scripts").mkdir(parents=True)
+    for name, expected in files.items():
+        path = destination / name
+        if verify:
+            if not path.is_file() or path.read_bytes() != expected:
+                raise ValueError("RESEARCH_BUNDLE_MISMATCH:" + name)
+        else:
+            path.write_bytes(expected)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--handoff", required=True, type=Path)
-    parser.add_argument("--research-input", action="store_true")
-    parser.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--research-input", action="store_true")
+    mode.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
+    mode.add_argument("--verify-research-bundle", type=Path, help="Compare a bundle with the trusted checkout")
     parser.add_argument("--health", type=Path, help="Health from the same verified publication")
     parser.add_argument("--health-verified", action="store_true", help="Caller verified the published files and exact input revision")
     parser.add_argument("--health-unavailable-reason", help="Actual auxiliary verification failure, if any")
     args = parser.parse_args()
+    if args.verify_research_bundle:
+        export_research_bundle(args.registry, args.handoff, args.verify_research_bundle, verify=True)
+        print("RESEARCH_BUNDLE_VERIFIED")
+        return
     if args.research_bundle:
         export_research_bundle(args.registry, args.handoff, args.research_bundle)
         return
