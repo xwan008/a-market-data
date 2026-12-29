@@ -70,7 +70,9 @@ def checked_history(row, sym, dates, kind):
             "trade_date": dates[-1], "source_kind": kind, "queried_at": row.get("queried_at"),
             "coverage": "COMPLETE" if len(rows) == 20 else "PARTIAL",
             "daily": rows, "windows": frozen.metrics(rows),
-            "sources": row.get("sources", []), "unit": "CNY"}
+            "sources": row.get("sources", []), "unit": "CNY",
+            **({"quote_source": "tencent_newkline", "amount_resolution_cny": 100}
+               if row.get("quote_source") == "tencent_newkline" else {})}
 
 
 def frozen_histories(root, expected, symbols, dates, formal_run_id):
@@ -205,25 +207,60 @@ def _completed_row(provider, raw, day, quote):
     return {"date": day, "main_net_cny": net, "amount_cny": amount, **detail}
 
 
+def _tencent_quotes(sym, dates):
+    """Unadjusted day (not qfqday). Completed amounts are in 0.01 万元."""
+    url = "https://web.ifzq.gtimg.cn/appstock/app/newkline/newkline?param="+sym+",day,,,40,"
+    data, received = _history_response(url, "https://gu.qq.com/", "code")
+    block = data.get(sym) or {}
+    ident = (block.get("qt") or {}).get(sym) or []
+    if len(ident) < 3 or ident[2] != sym[2:] or not isinstance(block.get("day"), list):
+        raise ValueError("HISTORY_SECURITY_MISMATCH")
+    days = [r[0] for r in block["day"]]
+    if days != sorted(set(days)) or dates[-1] >= received.date().isoformat():
+        raise ValueError("HISTORY_DATE_ORDER")
+    quotes = {}
+    for r in block["day"]:
+        day = r[0]
+        if day not in dates:
+            continue
+        if len(r) < 9 or not re.fullmatch(r"[0-9]+\.[0-9]{2}", str(r[8])):
+            raise ValueError("HISTORY_COLUMNS")
+        close, high, low, lots = map(frozen.numeric, r[2:6])
+        amount = int(r[8].replace(".", ""))*100
+        if (not 0 < low <= close <= high or lots <= 0 or amount <= 0 or
+                not (lots-1)*100*low-50 <= amount <= (lots+1)*100*high+50):
+            raise ValueError("HISTORY_AMOUNT")
+        quotes[day] = {"close": close, "amount": amount}
+    return quotes, url
+
+
+def _quote_baseline(sym, dates, errors):
+    for source in ("sina", "tencent_newkline"):
+        try:
+            if source == "sina":
+                quotes, url = frozen.actual_quotes(sym[2:], dates), None
+            else:
+                quotes, url = _tencent_quotes(sym, dates)
+            if dates[-1] not in quotes:
+                raise ValueError("HISTORY_LAST_CLOSE_MISSING")
+            usable = []
+            for day in reversed(dates):
+                if day not in quotes or min(quotes[day]["close"], quotes[day]["amount"]) <= 0:
+                    errors[source] = "HISTORY_QUOTE_COVERAGE"
+                    break
+                usable.append(day)
+            if len(usable) >= 5:
+                return quotes, usable, url
+            raise ValueError("HISTORY_QUOTE_COVERAGE")
+        except Exception as exc:
+            errors[source] = _source_error(exc)
+    raise ValueError("HISTORY_SOURCE_UNAVAILABLE")
+
+
 def fetch_completed_history(sym, dates, source_errors=None):
     """Use one quote baseline and choose one continuous, completed provider series."""
     errors = source_errors if source_errors is not None else {}
-    try:
-        quotes = frozen.actual_quotes(sym[2:], dates)
-        if dates[-1] not in quotes:
-            raise ValueError("HISTORY_LAST_CLOSE_MISSING")
-        # Both providers need the same continuous unadjusted quote baseline.
-        usable = []
-        for day in reversed(dates):
-            if day not in quotes or quotes[day]["amount"] <= 0:
-                errors["sina"] = "HISTORY_QUOTE_COVERAGE"
-                break
-            usable.append(day)
-        if len(usable) < 5:
-            raise ValueError("HISTORY_QUOTE_COVERAGE")
-    except Exception as exc:
-        errors["sina"] = _source_error(exc)
-        raise ValueError("HISTORY_SOURCE_UNAVAILABLE") from None
+    quotes, usable, quote_url = _quote_baseline(sym, dates, errors)
 
     candidates = []
     for provider in ("tencent", "eastmoney"):
@@ -251,7 +288,9 @@ def fetch_completed_history(sym, dates, source_errors=None):
                 continue
             result = checked_history({"code": sym[2:], "provider": provider, "trade_date": dates[-1],
                                       "queried_at": received.isoformat(), "daily": rows[::-1],
-                                      "sources": [url]}, sym, dates, "COMPLETED_SESSION_FETCH")
+                                      "quote_source": "tencent_newkline" if quote_url else "sina",
+                                      "sources": [url, quote_url] if quote_url else [url]},
+                                     sym, dates, "COMPLETED_SESSION_FETCH")
             candidates.append(result)
             if len(rows) == len(usable):
                 break

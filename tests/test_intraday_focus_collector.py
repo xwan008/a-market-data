@@ -1,5 +1,6 @@
 import unittest
 import datetime as dt
+from copy import deepcopy
 from unittest.mock import patch
 import sys
 sys.path.insert(0,"scripts")
@@ -33,7 +34,7 @@ class FocusTests(unittest.TestCase):
         # Synthetic calendar fixtures: these are not assertions about future holidays.
         sessions=tuple(dt.date.fromisoformat(x) for x in
                        ("2026-11-27","2026-11-30","2026-12-31","2027-01-04","2027-01-05"))
-        with patch.object(f,"exchange_sessions",return_value=sessions):
+        with patch.object(f,"exchange_sessions",return_value=sessions), patch.object(f.p,"szse_sessions",side_effect=OSError):
             self.assertEqual(f.planned_slot(dt.datetime(2026,11,30,9,37,30,tzinfo=f.p.TZ)).strftime("%H:%M"),"09:37")
             self.assertIsNone(f.planned_slot(dt.datetime(2026,11,30,9,40,tzinfo=f.p.TZ)))
             self.assertIsNone(f.planned_slot(dt.datetime(2026,12,5,9,37,tzinfo=f.p.TZ)))
@@ -49,7 +50,7 @@ class FocusTests(unittest.TestCase):
     def test_calendar_failure_blocks_collection(self):
         with patch.object(f.p,"now",return_value=dt.datetime(2027,1,4,9,37,tzinfo=f.p.TZ)), \
              patch.object(f,"exchange_sessions",side_effect=ValueError("EXCHANGE_CALENDAR_UNAVAILABLE")), \
-             patch.object(f,"collect") as collect:
+             patch.object(f.p,"szse_sessions",side_effect=OSError), patch.object(f,"collect") as collect:
             with self.assertRaisesRegex(SystemExit,"FOCUS_CALENDAR_BLOCKED:EXCHANGE_CALENDAR_UNAVAILABLE"):
                 f.main()
             collect.assert_not_called()
@@ -62,18 +63,12 @@ class FocusTests(unittest.TestCase):
             collect.assert_not_called()
 
     def test_calendar_fetch_uses_published_sessions(self):
-        from types import SimpleNamespace
-        fake=SimpleNamespace(tool_trade_date_hist_sina=lambda:{"trade_date":["2027-01-05","2026-12-31","2027-01-04","2027-01-04"]})
-        f.exchange_sessions.cache_clear()
-        try:
-            with patch.dict(sys.modules,{"akshare":fake}):
-                self.assertEqual(f.exchange_sessions(),(dt.date(2026,12,31),dt.date(2027,1,4),dt.date(2027,1,5)))
-            f.exchange_sessions.cache_clear()
-            with patch.dict(sys.modules,{"akshare":SimpleNamespace(tool_trade_date_hist_sina=lambda:{"trade_date":[]})}):
-                with self.assertRaisesRegex(ValueError,"EXCHANGE_CALENDAR_UNAVAILABLE"):
-                    f.exchange_sessions()
-        finally:
-            f.exchange_sessions.cache_clear()
+        with patch.object(f.p,"sina_sessions",return_value=["2027-01-05","2026-12-31","2027-01-04","2027-01-04"]):
+            self.assertEqual(f.exchange_sessions(),(dt.date(2026,12,31),dt.date(2027,1,4),dt.date(2027,1,5)))
+        with patch.object(f.p,"sina_sessions",return_value=[]):
+            with self.assertRaisesRegex(ValueError,"EXCHANGE_CALENDAR_UNAVAILABLE"):
+                f.exchange_sessions()
+
     def test_baseline_verified_empty_never_reads_old_buy_files(self):
         import json
         import tempfile
@@ -476,7 +471,8 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
         parts=[]
         for symbol,value in counts.items():
             fields=["0"]*33
-            fields[0]=f.BREADTH_MARKETS[symbol]
+            fields[0]={**f.BREADTH_MARKETS,**f.INDEXES}[symbol]
+            fields[8:10]=["100","10000"]
             fields[2:4]=["100","101"]
             fields[30:32]=["2026-12-29","09:47:27"]
             parts.append('var hq_str_'+symbol+'="'+','.join(fields)+'";')
@@ -486,7 +482,7 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
     def test_sina_breadth_uses_index_time_only_and_does_not_need_beijing(self):
         batch=self.sina_batch({"sh000001":"700,250,50","sz399001":"700,250,50"})
         with patch.object(f.p,"get",return_value=batch) as req, patch.object(f,"east_request") as east:
-            result=f.market_breadth()
+            result=f.market_breadth(f.wrapped(f.sina_market_batch))
         east.assert_not_called()
         self.assertEqual(req.call_count,1)
         self.assertEqual(result["sh_sz"],{"up":1400,"down":500,"flat":100,"up_ratio":.7})
@@ -498,7 +494,7 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
                                "sz399001":"1112,1684,145,1112,1685,145",
                                "bj899050":"85,255,20,85,255,20"})
         with patch.object(f.p,"get",return_value=batch) as req, patch.object(f,"east_request") as east:
-            result=f.market_breadth()
+            result=f.market_breadth(f.wrapped(f.sina_market_batch))
         req.assert_called_once()
         east.assert_not_called()
         self.assertEqual(result["source"],"sina")
@@ -512,7 +508,7 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
             batch=self.sina_batch({"sh000001":"700,250,50","sz399001":invalid})
             with self.subTest(invalid=invalid), patch.object(f.p,"get",return_value=batch):
                 with self.assertRaisesRegex(ValueError,"BREADTH_COUNTS_INVALID|BREADTH_EMPTY"):
-                    f.sina_breadth()
+                    f.sina_breadth(*f.sina_market_batch())
 
     def test_breadth_whole_source_fallback_and_independent_failure(self):
         raw,at=self.sina_batch({"sh000001":"762,1405,82,805,1464,91","sz399001":"1,2,3,4,5,6"})
@@ -521,11 +517,11 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
                   for sym,name in f.BREADTH_MARKETS.items()]
             with patch.object(f.p,"get",return_value=(bad,at)), \
                  patch.object(f,"east_request",return_value=({"diff":rows},at)):
-                result=f.market_breadth()
+                result=f.market_breadth(f.wrapped(f.sina_market_batch))
                 self.assertEqual(result["source"],"eastmoney")
                 self.assertEqual(result["sh_sz"]["up"],80)
                 rows[1]["f124"]-=180
-                self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
+                self.assertEqual(f.wrapped(lambda:f.market_breadth(f.wrapped(f.sina_market_batch)))["status"],"failed")
 
     def test_opening_supplement_diagnostic_does_not_replace_primary_or_final_result(self):
         slot,mn,flow,anchor=self.opening_case()
@@ -614,7 +610,6 @@ class FundRecoveryTests(unittest.TestCase):
             self.assertEqual(f.resolve_flow_anchors(rows),{"sh600105":anchor})
             fallback.assert_called_once_with("sh600105")
 
-if __name__=="__main__": unittest.main()
 
 class CompletedDailySuspensionTests(unittest.TestCase):
     def setUp(self):
@@ -823,3 +818,243 @@ class MinuteFallbackTests(unittest.TestCase):
         self.assertEqual(self.gate(row),"MINUTE_UNAVAILABLE")
         self.assertIs(f.data(row["components"],"minute"),partial)
         self.assertEqual(partial["missing_minutes"],["0932"])
+
+
+class MarketSourceTests(unittest.TestCase):
+    at=dt.datetime(2026,12,29,9,47,29,tzinfo=f.p.TZ)
+
+    def setUp(self):
+        self.addCleanup(f.session_calendar.cache_clear)
+        f.session_calendar.cache_clear()
+
+    def market(self):
+        batch=f.wrapped(f.sina_market_batch)
+        return f.market_indexes(batch), f.wrapped(lambda:f.market_breadth(batch))
+
+    def tencent(self,symbol):
+        fields=["0"]*40
+        fields[1:5]=[f.INDEXES[symbol],symbol[2:],"101","100"]
+        fields[30]="20261229094727"
+        fields[36:38]=["100","10000"]
+        return 'v_'+symbol+'="'+'~'.join(fields)+'";'
+
+    def test_one_sina_batch_includes_indices_and_counts(self):
+        raw,at=AuxiliaryEvidenceTests.sina_batch({sym:"3,2,1" for sym in f.INDEXES})
+        with patch.object(f.p,"get",return_value=(raw,at)) as get, patch.object(f,"east_request") as east:
+            indexes,breadth=self.market()
+        get.assert_called_once()
+        names=get.call_args.args[0].split("=")[1].split(",")
+        self.assertCountEqual(names,[*f.INDEXES,"bj899050",*(s+"_zdp" for s in f.BREADTH_MARKETS)])
+        self.assertEqual([x["data"]["source"] for x in indexes.values()],["sina"]*3)
+        self.assertEqual(breadth["data"]["source"],"sina")
+        east.assert_not_called()
+
+    def test_only_failed_indices_use_tencent_and_never_date_sina_counts(self):
+        raw,at=AuxiliaryEvidenceTests.sina_batch({"sh000001":"3,2,1","sz399001":"3,2,1"})
+        bad=raw.replace("09:47:27","09:40:27",1)
+        backup=self.tencent("sh000001")+self.tencent("sz399006").replace("创业板指","错名")
+        with patch.object(f.p,"get",side_effect=[(bad,at),(backup,at)]) as get, \
+             patch.object(f,"east_request",side_effect=TimeoutError()):
+            indexes,breadth=self.market()
+        self.assertEqual(get.call_args.args[0],"https://qt.gtimg.cn/q=sh000001,sz399006")
+        self.assertEqual(indexes["sh000001"]["data"]["source"],"tencent")
+        self.assertEqual(indexes["sz399001"]["data"]["source"],"sina")
+        self.assertEqual(indexes["sz399006"]["status"],"failed")
+        self.assertEqual(breadth["status"],"failed")
+
+    def test_bad_counts_do_not_repeat_indices_and_batch_failure_is_isolated(self):
+        raw,at=AuxiliaryEvidenceTests.sina_batch({sym:"bad" for sym in f.INDEXES})
+        with patch.object(f.p,"get",return_value=(raw,at)) as get,patch.object(f,"east_breadth",return_value={"source":"eastmoney"}):
+            indexes,breadth=self.market()
+            get.assert_called_once()
+            self.assertTrue(all(r["status"]=="ok" for r in indexes.values()))
+            self.assertEqual(breadth["data"]["source"],"eastmoney")
+        raw="".join(self.tencent(k) for k in f.INDEXES)
+        for bad in (raw+raw,raw.replace("094727","094327")):
+            with patch.object(f.p,"get",side_effect=[TimeoutError(),(bad,at)]) as get, \
+                 patch.object(f,"east_breadth",return_value={"source":"eastmoney"}):
+                indexes,breadth=self.market()
+                self.assertEqual(get.call_count,2)
+                self.assertTrue(all(r["status"]=="failed" for r in indexes.values()))
+                self.assertEqual(breadth["data"]["source"],"eastmoney")
+
+    def month(self,url,**kwargs):
+        import calendar
+        year,month=map(int,url.split("=")[-1].split("-"))
+        days=[dt.date(year,month,n+1) for n in range(calendar.monthrange(year,month)[1])]
+        rows=[dict(jyrq=str(d),jybz=str(int(d.weekday()<5 and str(d)!="2027-01-01"))) for d in days]
+        return f.json.dumps({"data":rows}),self.at
+
+    def test_szse_cross_year_calendar_reused_and_holiday_not_counted(self):
+        day=dt.datetime(2027,1,4,9,37,2,tzinfo=f.p.TZ)
+        with patch.object(f.p,"sina_sessions",side_effect=TimeoutError()) as primary, \
+             patch.object(f.p,"get",side_effect=self.month) as get:
+            self.assertIsNotNone(f.planned_slot(day))
+            self.assertEqual(f.previous_session(day.date()),"2026-12-31")
+            self.assertEqual(f.session_calendar(day.date())[1],"szse")
+            primary.assert_called_once()
+            self.assertEqual(get.call_count,3)
+            self.assertIsNone(f.planned_slot(day.replace(day=1)))
+
+    def test_szse_missing_duplicate_and_weekend_rejected(self):
+        for mode in ("missing","duplicate","weekend","bad_flag"):
+            raw=f.json.loads(self.month("month=2027-01")[0])
+            rows=raw["data"]
+            if mode=="missing": rows.pop()
+            if mode=="duplicate": rows[4]=rows[3]
+            if mode=="weekend": rows[1]["jybz"]="1"
+            if mode=="bad_flag": rows[3]["jybz"]=""
+            with self.subTest(mode=mode),patch.object(f.p,"get",return_value=(f.json.dumps(raw),self.at)):
+                with self.assertRaises(ValueError):
+                    f.p._szse_month(dt.date(2027,1,1))
+
+    def board_case(self,volume=90):
+        names={"801055":"工业金属","801992":"航运港口"}
+        board={"coverage":{"sw2_requested":2},"related":{
+            k:{"status":"ok","data":dict(board_code=k,sw_level=2,name=v,volume=100,price=22,
+                quality="LIVE",quote_at=self.at.isoformat())} for k,v in names.items()}}
+        def sample(n,second=0):
+            rows=[dict(code="pt01"+k,stock_type="BK-HY-2",name=v,zgb="2/4",volume=100 if k=="801055" else n,zxj=22)
+                  for k,v in names.items()]
+            return {"status":"ok","elapsed_ms":13,"data":(rows,self.at+dt.timedelta(seconds=second))}
+        return board,sample(volume),sample
+
+    def test_rank_recovers_only_lagging_rows_and_preserves_unknown_timestamp(self):
+        board,first,sample=self.board_case()
+        second=sample(100,1)
+        for r in second["data"][0]: r["zgb"]="3/4"
+        with patch.object(f.p,"now",return_value=self.at),patch.object(f,"fetch_board_rank",return_value=second) as get:
+            result=f.aligned_board_breadth(first,board)
+            get.assert_called_once_with(recheck=True)
+        self.assertEqual(result["recheck"]["recovered"],["801992"])
+        self.assertIsNone(result["quote_at"])
+        self.assertEqual(result["boards"]["801055"]["up"],2)
+        self.assertEqual(result["boards"]["801992"]["up"],3)
+        self.assertEqual(result["boards"]["801992"]["rank_received_at"],second["data"][1].isoformat())
+
+    def test_no_relaxed_match_or_extra_retry_for_newer_unmatched_or_expired_quotes(self):
+        board,first,sample=self.board_case()
+        price=sample(100,1)
+        price["data"][0][1]["zxj"]=22.01
+        for second in (sample(99,1),sample(100,61),price,{"elapsed_ms":2,"status":"failed","error":"timeout"}):
+            with patch.object(f.p,"now",return_value=self.at),patch.object(f,"fetch_board_rank",return_value=second) as get:
+                result=f.aligned_board_breadth(first,board)
+                get.assert_called_once()
+                self.assertFalse(result["boards"]["801992"]["index_match"])
+                self.assertTrue(result["boards"]["801055"]["index_match"])
+        with patch.object(f.p,"now",return_value=self.at),patch.object(f,"fetch_board_rank") as get:
+            for volume in (100,101):
+                f.aligned_board_breadth(sample(volume),board)
+            with patch.object(f.p,"now",return_value=self.at+dt.timedelta(seconds=61)):
+                f.aligned_board_breadth(first,board)
+            get.assert_not_called()
+
+
+class DailyAndSameTimeTests(unittest.TestCase):
+    def setUp(self):
+        self.sym="sh601899"
+        self.at=dt.datetime(2026,12,29,10,37,30,tzinfo=f.p.TZ)
+        self.slot=self.at.replace(second=0)
+        self.enterContext(patch.object(f.p,"now",return_value=self.at))
+        self.days=[self.at.date()-dt.timedelta(days=n) for n in range(60,0,-1)
+                   if (self.at.date()-dt.timedelta(days=n)).weekday()<5]
+        self.expected=str(self.days[-1])
+        self.raw=[[str(d),10,10,10.1,9.9,100000] for d in self.days]
+        quote={"source":"tencent","quality":"LIVE","symbol":self.sym,"prev_close":10,
+               "quote_at":self.at.isoformat(),"volume_raw":"850","amount_raw":"85","low":9.9,"high":10.1}
+        minute={"quality":"LIVE","last_minute_at":self.slot.isoformat(),"points":[
+            {"time":"1037","price":10,"cumulative_volume_raw":800,"cumulative_amount_raw":800000}]}
+        self.cs={"tencent_quote":{"data":quote},"minute":{"data":minute},"daily":{"status":"failed","error":"bad"},
+                 "same_time_history":{"status":"failed","error":"HISTORY_INSUFFICIENT"}}
+        self.row={"components":self.cs,"core_gate":"DAILY_UNAVAILABLE"}
+        self.ak=self.enterContext(patch.object(f.p,"_akshare",return_value=self.raw))
+
+    def restore(self):
+        f.restore_daily(self.sym,self.row,self.expected,self.days)
+
+    def gate_with_trailing_gap(self,events):
+        bars=[{"date":str(d),"close":10,"volume_raw":1000} for d in self.days[-31:-1]]
+        self.cs["daily"]={"status":"ok","data":{"bars":bars}}
+        self.row["core_gate"]=f.stock_gate(self.row,self.expected,self.sym,self.days+[self.at.date()],events)
+        self.assertEqual(self.row["core_gate"],"DAILY_UNAVAILABLE")
+
+    def test_conflicting_suspension_blocks_daily_fallback(self):
+        event={"code":self.sym[2:],"scope":"FULL_SESSION","source":"official_announcement",
+               "start_date":self.expected,"end_date":self.expected,"resume_date":"2026-12-30",
+               "published_date":self.expected,"source_url":"https://www.sse.com.cn/example.pdf"}
+        self.gate_with_trailing_gap([event])
+        self.assertEqual(self.row["daily_gap_validation"]["status"],"CONFLICTING_SUSPENSION_EVIDENCE")
+        self.assertEqual(self.row["daily_gap_validation"]["conflicting_evidence"],[event])
+        before=deepcopy(self.row)
+        self.restore()
+        self.ak.assert_not_called()
+        self.assertEqual(self.row,before)
+
+    def test_unverified_gap_can_still_use_complete_daily_fallback(self):
+        self.gate_with_trailing_gap([])
+        self.assertEqual(self.row["daily_gap_validation"]["status"],"UNVERIFIED_SUSPENSION")
+        self.restore()
+        self.ak.assert_called_once()
+        self.assertEqual(self.row["core_gate"],"CORE_VALID")
+        self.assertEqual(f.data(self.cs,"daily")["source"],"sina")
+
+    def test_sina_qfq_converts_shares_to_lots_and_leaves_valid_primary_alone(self):
+        self.restore()
+        self.assertEqual(self.row["core_gate"],"CORE_VALID")
+        daily=f.data(self.cs,"daily")
+        self.assertEqual((daily["adjustment"],daily["source"],len(daily["bars"])),("qfq","sina",30))
+        self.assertEqual(daily["bars"][-1]["volume_raw"],1000)
+        self.restore()
+        self.ak.assert_called_once()
+        self.assertIn("adjust='qfq'",self.ak.call_args.args[0])
+
+    def test_invalid_daily_backup_never_upgrades_core(self):
+        for rows in (self.raw[:-1],self.raw[-29:],self.raw+[self.raw[-1]],
+                     self.raw[:-1]+[[self.expected,10,10.05,10.1,9.9,100000]],
+                     self.raw[:-1]+[[self.expected,10,10,9,11,100000]]):
+            self.ak.return_value=rows
+            self.restore()
+            self.assertEqual(self.row["core_gate"],"DAILY_UNAVAILABLE")
+            self.assertEqual(self.cs["daily"]["error"],"bad")
+        self.ak.side_effect=TimeoutError("private")
+        self.restore()
+        self.assertEqual(self.row["daily_fallback"]["error"],"TimeoutError")
+
+    def prior(self):
+        self.restore()
+        earlier=self.slot-dt.timedelta(minutes=59)
+        labels=f.p.completed_minute_labels(self.slot.replace(hour=15,minute=1))
+        points=[{"time":t,"volume_raw":(i+1)*1000/240,"price":10} for i,t in enumerate(labels)]
+        history={"source":"tencent","received_at":earlier.isoformat(),
+                 "sessions":[{"date":str(d),"points":points} for d in self.days[-4:]]}
+        old={"core_gate":"CORE_VALID","components":{"tencent_quote":self.cs["tencent_quote"],
+             "same_time_history":{"status":"ok","data":history}}}
+        return {"trade_date":str(self.at.date()),"expected_baseline_date":self.expected,"run_id":"prior",
+                "finished_at":earlier.isoformat(),"stocks":{self.sym:old}}
+
+    def test_prior_completed_samples_are_rechecked_at_current_minute(self):
+        prior=self.prior()
+        f.restore_same_time(self.sym,self.row,prior,self.slot,self.expected)
+        self.assertEqual(self.row["metrics"]["same_time_sample_count"],4)
+        self.assertAlmostEqual(self.row["metrics"]["same_time_volume_ratio"],800/(67*1000/240))
+        self.assertEqual(f.data(self.cs,"same_time_history")["cached_from_run"],"prior")
+        self.assertEqual(f.data(self.cs,"minute")["points"][0]["time"],"1037")
+
+    def test_no_stale_mixed_or_unchecked_samples(self):
+        prior=self.prior()
+        for change in ({"trade_date":"2026-12-28"},{"expected_baseline_date":"2026-12-25"},
+                       {"finished_at":self.slot.isoformat()},{"stocks":{}}):
+            f.restore_same_time(self.sym,self.row,{**prior,**change},self.slot,self.expected)
+            self.assertEqual(self.cs["same_time_history"]["status"],"failed")
+        samples=prior["stocks"][self.sym]["components"]["same_time_history"]["data"]["sessions"]
+        samples[-1]["date"]="2026-12-29"
+        f.restore_same_time(self.sym,self.row,prior,self.slot,self.expected)
+        self.assertEqual(self.cs["same_time_history"]["status"],"failed")
+        samples[-1]["date"]=self.expected
+        for bar in self.cs["daily"]["data"]["bars"][-2:]:
+            bar["volume_raw"]=2000
+        f.restore_same_time(self.sym,self.row,prior,self.slot,self.expected)
+        self.assertEqual(self.cs["same_time_history"]["status"],"failed")
+
+
+if __name__=="__main__": unittest.main()

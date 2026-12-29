@@ -394,25 +394,29 @@ def summary(row):
             "crossday_records":len(row.get("crossday_context",[]))}
 
 
-@lru_cache(maxsize=1)
 def exchange_sessions():
     """Fetch the current published exchange-session calendar via existing Sina/AKShare source."""
     try:
-        import akshare as ak
-        frame=ak.tool_trade_date_hist_sina()
-        sessions=tuple(sorted({dt.date.fromisoformat(str(value)[:10])
-                               for value in frame["trade_date"]}))
+        sessions=tuple(sorted({dt.date.fromisoformat(str(value)[:10]) for value in p.sina_sessions()}))
         if len(sessions)<2 or any(day.weekday()>=5 for day in sessions):
             raise ValueError("INVALID_SESSION_CALENDAR")
         return sessions
     except Exception as exc:
         raise ValueError("EXCHANGE_CALENDAR_UNAVAILABLE") from exc
 
-def covered_sessions(day):
-    sessions=exchange_sessions()
-    if not sessions[0]<=day<=sessions[-1]:
-        raise ValueError("EXCHANGE_CALENDAR_DATE_UNVERIFIED")
-    return sessions
+@lru_cache(maxsize=1)
+def session_calendar(day):
+    """Select one calendar for the entire run, including holidays and prior closes."""
+    try:
+        sessions=exchange_sessions()
+        if not sessions[0]<=day<=sessions[-1]:
+            raise ValueError("EXCHANGE_CALENDAR_DATE_UNVERIFIED")
+        return sessions,"sina"
+    except ValueError as primary:
+        try:
+            return p.szse_sessions(day),"szse"
+        except Exception as exc:
+            raise ValueError(f"{primary};SZSE_CALENDAR_FAILED:{type(exc).__name__}") from None
 
 def planned_slot(start):
     if start.weekday()>=5:
@@ -420,11 +424,11 @@ def planned_slot(start):
     for slot in p.SLOTS:
         scheduled=dt.datetime.combine(start.date(),dt.time.fromisoformat(slot),p.TZ)
         if 0<=(start-scheduled).total_seconds()<=150:
-            return scheduled if start.date() in covered_sessions(start.date()) else None
+            return scheduled if start.date() in session_calendar(start.date())[0] else None
     return None
 
 def previous_session(day):
-    sessions=covered_sessions(day)
+    sessions,_=session_calendar(day)
     if day not in sessions:
         raise ValueError("REFERENCE_SESSION_NOT_IN_CALENDAR")
     index=sessions.index(day)
@@ -457,6 +461,67 @@ def stock_gate(row,expected,sym=None,sessions=(),events=()):
             return "DAILY_UNAVAILABLE"
     return "CORE_VALID"
 
+
+def restore_daily(sym,row,expected,sessions):
+    if row["core_gate"]!="DAILY_UNAVAILABLE":
+        return
+    if row.get("daily_gap_validation",{}).get("status")=="CONFLICTING_SUSPENSION_EVIDENCE":
+        return
+    cs=row["components"]
+    quote=next(data(cs,k) for k in ("tencent_quote","sina_quote") if data(cs,k).get("quality")=="LIVE")
+    backup=wrapped(lambda:p.sina_daily(sym,expected,sessions,quote))
+    reason=cs.get("daily",{}).get("error") or "DAILY_UNAVAILABLE"
+    row["daily_fallback"]={"source":"sina","reason":reason,"status":backup["status"]}
+    if backup["status"]!="ok":
+        row["daily_fallback"]["error"]=backup["error"]
+        return
+    cs["daily"]=backup
+    row["core_gate"]=stock_gate(row,expected,sym,sessions)
+    row["metrics"]=metrics(cs)
+
+
+def restore_same_time(sym,row,previous,slot,expected):
+    """Only prior complete days from an earlier formal slot of this same day."""
+    if (row["core_gate"]!="CORE_VALID" or row["metrics"]["same_time_sample_count"]>=3
+            or not row["metrics"]["volume_units_crosschecked"]
+            or previous.get("trade_date")!=slot.date().isoformat()
+            or previous.get("expected_baseline_date")!=expected):
+        return
+    try:
+        old=previous["stocks"][sym]
+        old_cs=old["components"]
+        history_data=data(old_cs,"same_time_history")
+        received=dt.datetime.fromisoformat(history_data["received_at"])
+        if (old["core_gate"]!="CORE_VALID" or old_cs["same_time_history"]["status"]!="ok"
+                or history_data["source"]!="tencent" or received.date()!=slot.date()
+                or not received<=dt.datetime.fromisoformat(previous["finished_at"])<slot
+                or not any(data(old_cs,k).get("symbol")==sym for k in ("tencent_quote","sina_quote"))):
+            return
+        cs=row["components"]
+        recent={b["date"] for b in data(cs,"daily")["bars"][-5:]}
+        sessions=history_data["sessions"]
+        dates=[s["date"] for s in sessions]
+        if dates!=sorted(set(dates)) or not set(dates)<=recent or dates[-1]!=expected:
+            return
+        required=set(p.completed_minute_labels(slot.replace(hour=15,minute=1)))
+        for session in sessions:
+            points=session["points"]
+            times=[pt["time"] for pt in points]
+            volumes=[p.number(pt["volume_raw"]) for pt in points]
+            if (times!=sorted(set(times)) or set(times)-{"0930","1300"}!=required
+                    or volumes!=sorted(volumes) or min(volumes)<0):
+                return
+        # Recompute at the NEW minute and against this round's verified daily bars.
+        backup={"status":"ok","data":{**history_data,"cached_from_run":previous["run_id"]}}
+        updated=metrics({**cs,"same_time_history":backup})
+        if updated["same_time_sample_count"]>=3:
+            backup["fallback_reason"]=cs.get("same_time_history",{}).get("error") or "INSUFFICIENT_SAMPLES"
+            cs["same_time_history"]=backup
+            row["metrics"]=updated
+    except (ValueError,TypeError,KeyError,IndexError,OverflowError,AttributeError):
+        return
+
+
 BREADTH_MARKETS={"sh000001":"上证指数","sz399001":"深证成指","bj899050":"北证50"}
 
 def breadth_result(source,received,rows):
@@ -469,16 +534,44 @@ def breadth_result(source,received,rows):
     return {"source":source,"scope":"provider_index_market_counts_not_all_A_verified",
             "received_at":received.isoformat(),"rows":rows,"sh_sz":totals}
 
-def sina_breadth():
-    symbols=list(BREADTH_MARKETS)
-    query=",".join(symbols+[sym+"_zdp" for sym in symbols])
-    text,received=p.get("https://hq.sinajs.cn/list="+query,"gb18030","https://finance.sina.com.cn/")
+def sina_market_batch():
+    symbols=list(dict.fromkeys([*INDEXES,*BREADTH_MARKETS]))
+    query=",".join(symbols+[sym+"_zdp" for sym in BREADTH_MARKETS])
+    return p.get("https://hq.sinajs.cn/list="+query,"gb18030","https://finance.sina.com.cn/")
+
+
+def index_quote(batch,provider,sym):
+    if batch["status"]!="ok":
+        return dict(batch)
+    def read():
+        text,received=batch["data"]
+        prefix="hq_str_" if provider=="sina" else "v_"
+        if text.count(prefix+sym+"=")!=1:
+            raise ValueError("INDEX_MISSING_OR_DUPLICATE")
+        q=p.quote_from_response(provider,sym,text,received)
+        if q["name"]!=INDEXES[sym] or q["quality"]!="LIVE":
+            raise ValueError("INDEX_IDENTITY_OR_TIME")
+        return q
+    return wrapped(read)
+
+
+def market_indexes(batch):
+    result={sym:index_quote(batch,"sina",sym) for sym in INDEXES}
+    missing=[sym for sym,r in result.items() if r["status"]!="ok"]
+    if missing:
+        backup=wrapped(lambda:p.get("https://qt.gtimg.cn/q="+",".join(missing),"gb18030"))
+        for sym in missing:
+            result[sym]={**index_quote(backup,"tencent",sym),"fallback_reason":result[sym]["error"]}
+    return result
+
+
+def sina_breadth(text,received):
     rows=[]
     for sym,name in BREADTH_MARKETS.items():
         try:
             index=p.parse_sina(text,sym)
             stamp=dt.datetime.fromisoformat(index["quote_at"])
-            if index["name"]!=name or p.classify(stamp,received)!="LIVE":
+            if text.count("hq_str_"+sym+"=")!=1 or index["name"]!=name or p.classify(stamp,received)!="LIVE":
                 raise ValueError("BREADTH_INDEX_INVALID")
             counts=re.findall(r'hq_str_'+sym+r'_zdp="([^"]*)"',text)
             fields=counts[0].split(",") if len(counts)==1 else []
@@ -522,8 +615,8 @@ def east_breadth():
                         "quote_at":ts.isoformat(),"quality":"LIVE"})
     return breadth_result("eastmoney",received,out)
 
-def market_breadth():
-    primary=wrapped(sina_breadth)
+def market_breadth(batch):
+    primary=wrapped(lambda:sina_breadth(*batch["data"])) if batch["status"]=="ok" else batch
     if primary["status"]=="ok":
         return primary["data"]
     fallback=wrapped(east_breadth)
@@ -794,12 +887,12 @@ def resolve_board_context(rows,formal,today):
                         "sw2_resolved":resolved[2],"sw1_requested":requested[1],"sw1_resolved":resolved[1]}}
 
 
-def fetch_board_rank():
-    """One public industry list per capture. No roster or constituent requests."""
+def fetch_board_rank(*, recheck=False):
+    """One shared industry list. A lagging list gets at most one short recheck."""
     url=("https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank"
          "?board_type=hy2&sort_type=priceChange&direct=down&offset=0&count=150")
     def read():
-        raw,received=p.get(url)
+        raw,received=p.get(url,attempts=1,timeout=2) if recheck else p.get(url)
         body=json.loads(raw)
         rows=(body.get("data") or {}).get("rank_list")
         if body.get("code")!=0 or not isinstance(rows,list) or not rows:
@@ -848,12 +941,39 @@ def board_breadth(response,board):
             continue
         # An agreeing quote is corroboration only. Rank rows have no provider time.
         result["boards"][code]={"name":q["name"],"up":up,"total":total,"up_ratio":up/total,
-                                "index_quote_at":q["quote_at"],"rank_volume":volume,
+                                "index_quote_at":q["quote_at"],"rank_received_at":received.isoformat(),
+                                "rank_volume":volume,"rank_price":price,"volume_delta":volume-q["volume"],
                                 "index_match":price==q["price"] and volume==q["volume"]}
     covered=len(result["boards"])
     result["status"]=("not_needed" if not expected else "ok" if covered==expected
                       else "partial" if covered else "unavailable")
     return result
+
+
+def aligned_board_breadth(response,board):
+    """Keep original index quotes and matched rows. Never infer a rank timestamp."""
+    first=board_breadth(response,board)
+    now=p.now()
+    lagging=[code for code,item in first["boards"].items()
+             if item["volume_delta"]<0 and p.classify(dt.datetime.fromisoformat(item["index_quote_at"]),now)=="LIVE"]
+    if not lagging:
+        return first
+    second=board_breadth(fetch_board_rank(recheck=True),board)
+    check={"lagging":lagging,"recovered":[],"elapsed_ms":second["elapsed_ms"]}
+    first["recheck"]=check
+    if second.get("error"):
+        check["error"]=second["error"]
+        return first
+    for code in lagging:
+        item=second["boards"].get(code)
+        if not item or not item["index_match"]:
+            continue
+        received=dt.datetime.fromisoformat(item["rank_received_at"])
+        if received<now or p.classify(dt.datetime.fromisoformat(item["index_quote_at"]),received)!="LIVE":
+            continue
+        first["boards"][code]=item
+        check["recovered"].append(code)
+    return first
 
 
 def parse_flow_anchor(x,received,fields,stamp_field,source):
@@ -995,12 +1115,15 @@ def usable_fund_context(row):
 
 def main():
     start=p.now()
+    session_calendar.cache_clear()
     try:
         slot=planned_slot(start)
         if slot is None:
             print("FOCUS_SKIP_NON_TRADING_DAY_OR_SLOT")
             return
         expected=previous_session(start.date())
+        sessions,calendar_source=session_calendar(start.date())
+        print("FOCUS_CALENDAR",calendar_source,expected)
     except ValueError as exc:
         raise SystemExit("FOCUS_CALENDAR_BLOCKED:"+str(exc)) from exc
     if not 0<=(p.now()-slot).total_seconds()<=150:
@@ -1015,14 +1138,15 @@ def main():
     with cf.ThreadPoolExecutor(max_workers=6) as pool, cf.ThreadPoolExecutor(max_workers=4) as hist_pool:
         bf=pool.submit(wrapped,lambda:baseline(expected))
         hf=pool.submit(wrapped,holdings)
-        breadthf=pool.submit(wrapped,market_breadth)
-        idxf={sym:pool.submit(wrapped,lambda sym=sym:p.quote("sina",sym)) for sym in INDEXES}
+        batchf=pool.submit(wrapped,sina_market_batch)
+        breadthf=pool.submit(wrapped,lambda:market_breadth(batchf.result()))
+        idxf=pool.submit(lambda:market_indexes(batchf.result()))
         b=bf.result(); h=hf.result()
         public=set(b.get("data",{}).get("symbols",[]))
         private=set(h.get("data",{}).get("symbols",[]))
         targets=sorted(public|private)
         try:
-            dates=history.session_dates(covered_sessions(dt.date.fromisoformat(expected)),expected)
+            dates=history.session_dates(sessions,expected)
             frozen_rows=history.frozen_histories(ROOT,expected,targets,dates,b.get("data",{}).get("run_id"))
         except (ValueError,TypeError,KeyError):
             dates=[]; frozen_rows={}
@@ -1030,9 +1154,12 @@ def main():
         opening_primaries={} if context_quality.opening_slot(slot) else None
         rows=collect(targets,opening_primaries=opening_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
-        indexes={sym:f.result() for sym,f in idxf.items()}
+        indexes=idxf.result()
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
-        rankf=pool.submit(fetch_board_rank) if rows else None
+        def participation_for_round():
+            rank=fetch_board_rank()
+            return aligned_board_breadth(rank,boardf.result().get("data",{}))
+        rankf=pool.submit(participation_for_round) if rows else None
         anchors=anchorf.result()
         breadth=breadthf.result()
         board=boardf.result()
@@ -1063,11 +1190,10 @@ def main():
     # Publish public market quotes only, without position quantities, cost, personal plans,
     # or a role tag on individual stocks. Target codes still permit inference of holdings.
     board_data=board.get("data",{})
-    participation=board_breadth(rankf.result(),board_data) if rankf else {"status":"not_needed","boards":{}}
+    participation=rankf.result() if rankf else {"status":"not_needed","boards":{}}
     related=board_data.get("related",{sym:{"taxonomy":"UNRESOLVED","data":None,"status":"UNRESOLVED"} for sym in rows})
     # Keep the market baseline unchanged. Only a trailing per-stock gap can
     # qualify, with independent, dated full-session suspension evidence.
-    sessions=covered_sessions(start.date())
     events=suspension.official_events(ROOT/"research/intraday_suspension_evidence.json")
     for sym,row in rows.items():
         row["core_gate"]=stock_gate(row,expected,sym,sessions,events)
@@ -1078,6 +1204,14 @@ def main():
         extra=suspension.provider_events(unresolved,expected)
         for sym in unresolved:
             rows[sym]["core_gate"]=stock_gate(rows[sym],expected,sym,sessions,events+extra)
+    missing=[sym for sym,row in rows.items() if row["core_gate"]=="DAILY_UNAVAILABLE"]
+    if missing:
+        with cf.ThreadPoolExecutor(max_workers=3) as pool:
+            jobs=[pool.submit(restore_daily,sym,rows[sym],expected,sessions) for sym in missing]
+            for job in jobs:
+                job.result()
+    for sym,row in rows.items():
+        restore_same_time(sym,row,previous,slot,expected)
     if opening_primaries is not None:
         for sym,row in rows.items():
             supplement_opening_flow(row,slot,opening_primaries.get(sym))

@@ -1,8 +1,12 @@
 """Live market-provider transport and parsers for the scheduled collector."""
+import calendar
+import concurrent.futures as cf
 import datetime as dt
 import json
 import math
 import re
+import subprocess
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -14,20 +18,20 @@ SLOTS = ("09:37", "10:37", "13:17", "14:27")
 def now():
     return dt.datetime.now(TZ)
 
-def get(url, encoding="utf-8", referer="https://gu.qq.com/"):
+def get(url, encoding="utf-8", referer="https://gu.qq.com/", *, attempts=2, timeout=6):
     errors = []
-    for attempt in range(2):
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(url, headers={
                 "User-Agent": "Mozilla/5.0", "Referer": referer,
                 "Cache-Control": "no-cache", "Pragma": "no-cache"})
-            with urllib.request.urlopen(req, timeout=6) as res:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
                 return res.read(4_000_000).decode(encoding), now()
         except Exception as exc:
             errors.append(type(exc).__name__+(":"+str(exc.code) if hasattr(exc,"code") else ""))
             if getattr(exc,"code",None) in (401,403,429):
                 break
-            if not attempt:
+            if attempt+1 < attempts:
                 time.sleep(.5)
     raise RuntimeError("HTTP_FAILED:" + ",".join(errors))
 
@@ -36,6 +40,51 @@ def number(value):
     if not math.isfinite(v):
         raise ValueError("NONFINITE")
     return v
+
+
+def _akshare(script, *args, timeout=15):
+    # AKShare does not bound the upstream HTTP wait for these two calls.
+    run=subprocess.run([sys.executable,"-c",script,*args],capture_output=True,
+                       check=True,text=True,timeout=timeout)
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+def sina_sessions():
+    return _akshare("""import akshare as ak, json
+print(json.dumps(ak.tool_trade_date_hist_sina()['trade_date'].astype(str).tolist()))""")
+
+
+def _szse_month(first):
+    month=first.strftime("%Y-%m")
+    text,_=get("https://www.szse.cn/api/report/exchange/onepersistenthour/monthList?month="+month,
+               referer="https://www.szse.cn/",timeout=4,attempts=1)
+    rows=json.loads(text)["data"]
+    days=calendar.monthrange(first.year,first.month)[1]
+    if len(rows)!=days:
+        raise ValueError("INCOMPLETE_MONTH")
+    sessions=[]
+    for n,row in enumerate(rows,1):
+        day=first.replace(day=n)
+        if row["jyrq"]!=day.isoformat() or row["jybz"] not in ("0","1"):
+            raise ValueError("INVALID_CALENDAR_ROW")
+        if row["jybz"]=="1":
+            if day.weekday()>=5:
+                raise ValueError("INVALID_SESSION")
+            sessions.append(day)
+    if not sessions:
+        raise ValueError("EMPTY_MONTH")
+    return sessions
+
+
+def szse_sessions(day):
+    months=[day.replace(day=1)]
+    for _ in range(2):
+        months.insert(0,(months[0]-dt.timedelta(days=1)).replace(day=1))
+    with cf.ThreadPoolExecutor(max_workers=3) as pool:
+        sessions=tuple(d for group in pool.map(_szse_month,months) for d in group)
+    if sum(d<day for d in sessions)<20:
+        raise ValueError("SHORT_CALENDAR")
+    return sessions
 
 def parse_tencent(text, symbol):
     match = re.search(r'v_'+symbol+r'="([^"]+)"', text)
@@ -88,10 +137,13 @@ def classify(stamp, received):
 def quote(provider, symbol):
     if provider=="tencent":
         txt, received=get("https://qt.gtimg.cn/q="+symbol,"gb18030")
-        row=parse_tencent(txt,symbol)
     else:
         txt, received=get("https://hq.sinajs.cn/list="+symbol,"gb18030","https://finance.sina.com.cn/")
-        row=parse_sina(txt,symbol)
+    return quote_from_response(provider, symbol, txt, received)
+
+
+def quote_from_response(provider, symbol, txt, received):
+    row=(parse_tencent if provider=="tencent" else parse_sina)(txt,symbol)
     stamp=dt.datetime.fromisoformat(row["quote_at"])
     quality=classify(stamp,received)
     if stamp.date()==received.date() and stamp<=received+dt.timedelta(seconds=2) and row.get("suspension_marker"):
@@ -247,15 +299,9 @@ def retry_session_component(fetch, parse):
         raise first_error
     raise ValueError("SESSION_COMPONENT_UNAVAILABLE")
 
-def daily(symbol):
-    url="https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="+urllib.parse.quote(symbol+",day,,,40,qfq",safe=",")
-    txt, received=get(url)
-    block=json.loads(txt)["data"][symbol]
-    # Never silently substitute an unadjusted series for qfq.
-    if "qfqday" not in block:
-        raise ValueError("ADJUSTMENT_UNCONFIRMED")
+def _daily_rows(series,received,provider):
     rows=[]
-    for f in block["qfqday"]:
+    for f in series:
         day=dt.date.fromisoformat(f[0])
         if day>=received.date():
             continue
@@ -265,7 +311,42 @@ def daily(symbol):
         rows.append({"date":f[0],"open":o,"close":c,"high":h,"low":l,"volume_raw":v})
     if len(rows)<30:
         raise ValueError("DAILY_INCOMPLETE")
-    return {"source":"tencent","adjustment":"qfq","received_at":received.isoformat(),"bars":rows[-30:]}
+    return {"source":provider,"adjustment":"qfq","received_at":received.isoformat(),"bars":rows[-30:]}
+
+
+def daily(symbol):
+    url="https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="+urllib.parse.quote(symbol+",day,,,40,qfq",safe=",")
+    txt, received=get(url)
+    block=json.loads(txt)["data"][symbol]
+    # Never silently substitute an unadjusted series for qfq.
+    if "qfqday" not in block:
+        raise ValueError("ADJUSTMENT_UNCONFIRMED")
+    return _daily_rows(block["qfqday"],received,"tencent")
+
+
+def sina_daily(symbol,expected,sessions,quote):
+    if quote.get("symbol")!=symbol or quote.get("quality")!="LIVE":
+        raise ValueError("DAILY_IDENTITY_UNVERIFIED")
+    end=dt.date.fromisoformat(expected)
+    raw=_akshare("""import ast,sys
+from akshare.stock import stock_zh_a_sina as sina
+# The pinned adapter evaluates qfq.js. Accept only literal data in this worker.
+sina.eval=ast.literal_eval
+s,b,e=sys.argv[1:]
+x=sina.stock_zh_a_daily(symbol=s,start_date=b,end_date=e,adjust='qfq')
+x['date']=x.date.astype(str).str[:10]
+print(x[['date','open','close','high','low','volume']].to_json(orient='values'))""",
+                 symbol,(end-dt.timedelta(days=100)).strftime("%Y%m%d"),end.strftime("%Y%m%d"),timeout=25)
+    # Sina volume is shares. The collector and the historical sample gate use lots.
+    series=([*r[:5],number(r[5])/100] for r in raw)
+    result=_daily_rows(series,now(),"sina")
+    bars=result["bars"]
+    if bars[-1]["date"]!=expected or any(dt.date.fromisoformat(r["date"]) not in sessions
+                                        or r["volume_raw"]<=0 for r in bars):
+        raise ValueError("DAILY_SESSION_MISMATCH")
+    if abs(bars[-1]["close"]-number(quote["prev_close"]))>=.005:
+        raise ValueError("DAILY_PREV_CLOSE_MISMATCH")
+    return result
 
 
 def fetch_eastmoney_flow(symbol):
