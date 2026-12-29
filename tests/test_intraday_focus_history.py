@@ -345,13 +345,56 @@ class HistoryProviderTests(unittest.TestCase):
         self.assertEqual(result["source_errors"], {"sina": "HISTORY_QUOTE_COVERAGE"})
         self.get.assert_called_once()
 
-    def test_shared_quote_failure_does_not_request_either_provider(self):
+    def test_both_quote_sources_failed_do_not_request_funds(self):
         import subprocess
+        backup = self.enterContext(patch.object(h, "_tencent_quotes", side_effect=TimeoutError()))
         self.quotes.pop(self.dates[-1])
-        self.assertEqual(self.run_history()["source_errors"], {"sina": "HISTORY_LAST_CLOSE_MISSING"})
+        self.assertEqual(self.run_history()["source_errors"], {"sina": "HISTORY_LAST_CLOSE_MISSING", "tencent_newkline": "TimeoutError"})
         self.quote.side_effect = subprocess.TimeoutExpired("private command", 40)
-        self.assertEqual(self.run_history()["source_errors"], {"sina": "QUOTE_TIMEOUT"})
+        self.assertEqual(self.run_history()["source_errors"], {"sina": "QUOTE_TIMEOUT", "tencent_newkline": "TimeoutError"})
+        self.assertEqual(backup.call_count, 2)
         self.get.assert_not_called()
+
+    def quote_backup(self):
+        rows = [[d, "10.00", "10.00", "10.10", "9.90", "100.00", {}, "1.00", "10.00"]
+                for d in self.dates]
+        return {"code": 0, "data": {self.sym: {"qt": {self.sym: ["51", "股票", self.sym[2:]]},
+                                                "day": rows}}}
+
+    def test_tencent_unadjusted_baseline_is_one_series_and_keeps_precision_in_cache(self):
+        self.quotes.pop(self.dates[-2])
+        backup = self.quote_backup()
+        backup["data"][self.sym]["day"].append([self.today, "intraday"])
+        result = self.run_history(backup, self.tencent)
+        self.assertEqual(result["source_errors"], {"sina": "HISTORY_QUOTE_COVERAGE"})
+        self.assertEqual(self.get.call_count, 2)
+        self.assertIn("newkline/newkline?param=sz002815,day,,,40,", self.get.call_args_list[0].args[0])
+        data = result["data"]
+        self.assertEqual(data["quote_source"], "tencent_newkline")
+        self.assertEqual(data["amount_resolution_cny"], 100)
+        self.assertEqual([r["amount_cny"] for r in data["daily"]], [100000]*20)
+        self.assertEqual(data["windows"]["20"]["net_cny"], -1000)
+        previous = {"trade_date": self.today, "expected_baseline_date": self.dates[-1],
+                    "stocks": {self.sym: {"historical_fund_flow": result}}}
+        self.assertEqual(h.cached_history(previous, self.sym, self.dates, self.today), data)
+
+    def test_bad_quote_backup_does_not_request_funds(self):
+        self.quote.side_effect = TimeoutError()
+        for mode in ("identity", "qfq", "duplicate", "amount_unit", "precision", "gap"):
+            response = self.quote_backup()
+            block = response["data"][self.sym]
+            if mode == "identity": block["qt"][self.sym][2] = "600000"
+            if mode == "qfq": block["qfqday"] = block.pop("day")
+            if mode == "duplicate": block["day"].append(block["day"][-1])
+            if mode == "amount_unit": block["day"][-1][8] = "100000.00"
+            if mode == "precision": block["day"][-1][8] = "10"
+            if mode == "gap": block["day"].pop(-3)
+            with self.subTest(mode=mode):
+                self.get.reset_mock()
+                result = self.run_history(response)
+                self.assertEqual(result["status"], "failed")
+                self.get.assert_called_once()
+                self.assertIn("tencent_newkline", result["source_errors"])
 
     def test_both_fail_specific_reasons_and_no_private_text(self):
         import intraday_focus_collector as collector
