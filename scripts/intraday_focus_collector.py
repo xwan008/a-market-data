@@ -465,6 +465,8 @@ def stock_gate(row,expected,sym=None,sessions=(),events=()):
 def restore_daily(sym,row,expected,sessions):
     if row["core_gate"]!="DAILY_UNAVAILABLE":
         return
+    if row.get("daily_gap_validation",{}).get("status")=="CONFLICTING_SUSPENSION_EVIDENCE":
+        return
     cs=row["components"]
     quote=next(data(cs,k) for k in ("tencent_quote","sina_quote") if data(cs,k).get("quality")=="LIVE")
     backup=wrapped(lambda:p.sina_daily(sym,expected,sessions,quote))

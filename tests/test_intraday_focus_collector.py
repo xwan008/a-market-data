@@ -1,5 +1,6 @@
 import unittest
 import datetime as dt
+from copy import deepcopy
 from unittest.mock import patch
 import sys
 sys.path.insert(0,"scripts")
@@ -970,6 +971,32 @@ class DailyAndSameTimeTests(unittest.TestCase):
 
     def restore(self):
         f.restore_daily(self.sym,self.row,self.expected,self.days)
+
+    def gate_with_trailing_gap(self,events):
+        bars=[{"date":str(d),"close":10,"volume_raw":1000} for d in self.days[-31:-1]]
+        self.cs["daily"]={"status":"ok","data":{"bars":bars}}
+        self.row["core_gate"]=f.stock_gate(self.row,self.expected,self.sym,self.days+[self.at.date()],events)
+        self.assertEqual(self.row["core_gate"],"DAILY_UNAVAILABLE")
+
+    def test_conflicting_suspension_blocks_daily_fallback(self):
+        event={"code":self.sym[2:],"scope":"FULL_SESSION","source":"official_announcement",
+               "start_date":self.expected,"end_date":self.expected,"resume_date":"2026-12-30",
+               "published_date":self.expected,"source_url":"https://www.sse.com.cn/example.pdf"}
+        self.gate_with_trailing_gap([event])
+        self.assertEqual(self.row["daily_gap_validation"]["status"],"CONFLICTING_SUSPENSION_EVIDENCE")
+        self.assertEqual(self.row["daily_gap_validation"]["conflicting_evidence"],[event])
+        before=deepcopy(self.row)
+        self.restore()
+        self.ak.assert_not_called()
+        self.assertEqual(self.row,before)
+
+    def test_unverified_gap_can_still_use_complete_daily_fallback(self):
+        self.gate_with_trailing_gap([])
+        self.assertEqual(self.row["daily_gap_validation"]["status"],"UNVERIFIED_SUSPENSION")
+        self.restore()
+        self.ak.assert_called_once()
+        self.assertEqual(self.row["core_gate"],"CORE_VALID")
+        self.assertEqual(f.data(self.cs,"daily")["source"],"sina")
 
     def test_sina_qfq_converts_shares_to_lots_and_leaves_valid_primary_alone(self):
         self.restore()
