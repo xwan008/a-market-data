@@ -148,6 +148,14 @@ jobs:
             await check('2028-01-03T11:40:00Z', cron, digest);
           } finally { globalThis.Date = RealDate; }
           JS
+      - name: Install market calendar dependencies
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            deps=(-r requirements.txt)
+          else
+            deps=("pandas>=2.2,<3" lxml)
+          fi
+          python -m pip install "${deps[@]}" exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
       - name: Offline parser checks
         run: |
           python scripts/global_digest_source_probe.py --self-test
@@ -156,14 +164,6 @@ jobs:
           python tests/test_global_digest_research_material.py
           python tests/test_global_digest_sources.py
           python tests/test_global_digest_selection.py
-      - name: Install market calendar dependencies
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            deps=(-r requirements.txt)
-          else
-            deps=("pandas>=2.2,<3")
-          fi
-          python -m pip install "${deps[@]}" exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
       - name: Completed market session regression (no external requests)
         if: github.event_name == 'pull_request'
         run: python tests/test_global_digest_sessions.py
