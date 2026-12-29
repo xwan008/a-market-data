@@ -53,7 +53,14 @@ jobs:
           for sym in symbols:
               matches = re.findall('hq_str_' + sym + '_zdp="([^"]*)"', raw)
               print("BREADTH_SAMPLE", sym, ascii([m[:150] for m in matches]))
-          print("BREADTH_FIELDS", ascii(re.findall(r'hq_str_(\w+)=', raw)))
+          from unittest.mock import patch
+          with patch.object(f.p, "get", return_value=(raw, at)) as req, patch.object(f, "east_request") as east:
+              result = f.market_breadth()
+          req.assert_called_once_with("https://hq.sinajs.cn/list=" + query, "gb18030", "https://finance.sina.com.cn/")
+          east.assert_not_called()
+          assert result["source"] == "sina"
+          assert all(row["quality"] == "INDEX_TIME_ONLY" and row["quote_at"] is None for row in result["rows"])
+          print("BREADTH_VERIFIED", result)
           PY
       - name: Verify single formal entry and absence of retired path references
         run: |

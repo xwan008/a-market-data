@@ -472,9 +472,11 @@ def sina_breadth():
             if index["name"]!=name or p.classify(stamp,received)!="LIVE":
                 raise ValueError("BREADTH_INDEX_INVALID")
             counts=re.findall(r'hq_str_'+sym+r'_zdp="([^"]*)"',text)
-            if len(counts)!=1 or not re.fullmatch(r"[0-9]+,[0-9]+,[0-9]+",counts[0]):
+            fields=counts[0].split(",") if len(counts)==1 else []
+            if len(fields) not in (3,6) or not all(re.fullmatch(r"[0-9]+",v) for v in fields):
                 raise ValueError("BREADTH_COUNTS_INVALID")
-            up,down,flat=map(int,counts[0].split(","))
+            # Keep the original up/down/flat series. The appended triplet has a different scope.
+            up,down,flat=map(int,fields[:3])
             if up+down+flat==0:
                 raise ValueError("BREADTH_EMPTY")
         except ValueError:
