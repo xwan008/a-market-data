@@ -605,11 +605,13 @@ def parse_nbs_calendar(raw,year):
                     if not re.search(r"[0-9]",cell):
                         continue
                     raise ValueError("NBS_CELL_UNPARSED")
-                if len(days)>1 and len(times)==1 and "采购经理指数" in title:
-                    # NBS publishes two PMI dates in March 2026 (one delayed
-                    # by Spring Festival, note 5), with a shared time cell.
-                    # Reject arbitrary multi-date/one-time cells elsewhere.
-                    if year==2026 and m==3 and days==[("4","三"),("31","二")] and times==[("9","30")]:
+                if (m==3 and "采购经理指数" in title and len(days)==2 and
+                        times==[("9","30")] and
+                        re.fullmatch(r"\d{1,2}/[一二三四五六日天]注5" r"31/[一二三四五六日天] 9:30",cell)):
+                    # Official March cell shares one time across the delayed February
+                    # PMI and the regular March release. Require its explanatory note.
+                    note=re.search(r"5\.[^。]*2月份采购经理指数月度报告[^。]*。",compact(flat(text)))
+                    if note and f"3月{int(days[0][0])}日" in note.group():
                         times=times*len(days)
                 if len(days)!=len(times):
                     raise ValueError("NBS_DAY_TIME_PAIR_MISMATCH")
