@@ -515,16 +515,17 @@ class AuxiliaryEvidenceTests(unittest.TestCase):
                     f.sina_breadth()
 
     def test_breadth_whole_source_fallback_and_independent_failure(self):
-        at=dt.datetime(2026,12,21,9,38,10,tzinfo=f.p.TZ)
-        rows=[dict(f12=sym[2:],f14=name,f104=40,f105=55,f106=5,f124=int(at.timestamp()))
-              for sym,name in f.BREADTH_MARKETS.items()]
-        with patch.object(f,"sina_breadth",side_effect=ValueError("BREADTH_SH_SZ_INCOMPLETE")), \
-             patch.object(f,"east_request",return_value=({"diff":rows},at)):
-            result=f.market_breadth()
-            self.assertEqual(result["source"],"eastmoney")
-            self.assertEqual(result["sh_sz"]["up"],80)
-            rows[1]["f124"]-=180
-            self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
+        raw,at=self.sina_batch({"sh000001":"762,1405,82,805,1464,91","sz399001":"1,2,3,4,5,6"})
+        for bad in (raw+'\nvar hq_str_sz399001_zdp="1,2,3";',raw.replace("09:47:27","09:45:27",1)):
+            rows=[dict(f12=sym[2:],f14=name,f104=40,f105=55,f106=5,f124=int(at.timestamp()))
+                  for sym,name in f.BREADTH_MARKETS.items()]
+            with patch.object(f.p,"get",return_value=(bad,at)), \
+                 patch.object(f,"east_request",return_value=({"diff":rows},at)):
+                result=f.market_breadth()
+                self.assertEqual(result["source"],"eastmoney")
+                self.assertEqual(result["sh_sz"]["up"],80)
+                rows[1]["f124"]-=180
+                self.assertEqual(f.wrapped(f.market_breadth)["status"],"failed")
 
     def test_opening_supplement_diagnostic_does_not_replace_primary_or_final_result(self):
         slot,mn,flow,anchor=self.opening_case()

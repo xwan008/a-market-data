@@ -188,7 +188,12 @@
 
 已核验当轮日期、slot、run_id、真实研判时间及标的 CORE_VALID 后，消费者按实际有效股票增量写入 main 的 research/intraday_crossday_archive.json 对应日期 focus_research[六位代码]。只允许 scripts/intraday_focus_history.py#checked_research 七字段及枚举：basis=AI_MARKET_HYPOTHESIS_NOT_FACT、source_run_id、slot、scan_at、trend_stage、hypothesis_update、flags；不写自由文本、身份、持仓动作、数量或其他私人信息。`scan_at` 记录实际研判时间，不套用首读的报价年龄上限。记录须属于同一北京时间slot且早于下一slot或该交易时段结束（先到者）。每股每日保留最后一轮有效判断。生产者只归档事实观察并保留今日条目，不生成AI判断。
 
-写前读取最新 blob SHA 和完整 JSON，校验并按日期/代码合并，保留其他日期及已有事实记录；冲突最多一次重读安全合并；GitHub READBACK 一致才报告保存成功，否则明确未保存，不当有效历史。没有有效历史研究则注明缺失。此权限不授权其他写入或正式信号。
+写前读取最新 blob SHA 和完整 JSON，校验档案后按 `scripts/intraday_focus_history.py#merge_focus_research` 的规则合并。
+
+- **当日行不存在时主动创建**。采集端归档上一轮事实，首轮读到的档案可能只到上一交易日。本轮有有效研究时，消费者在 `days` 中新增唯一的当日行，`trade_date` 取本轮交易日，`focus_stocks` 置为 `{}`，同次写入 `focus_research`。不等下一轮，不补造事实。没有有效研究时不建空行。
+- **当日行已存在时原位合并**。仅按代码更新 `focus_research`，保留更晚的有效判断、其余代码、已有事实和其他日期。档案读取或校验失败时不得重建档案。
+
+冲突最多一次重读安全合并；GitHub READBACK 一致才报告保存成功，否则明确未保存，不当有效历史。没有有效历史研究则注明缺失。此权限不授权其他写入或正式信号。
 
 ## 6. 精简输出
 
