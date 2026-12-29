@@ -2,6 +2,7 @@
 from __future__ import annotations
 import concurrent.futures as cf
 import datetime as dt
+from decimal import Decimal
 import hashlib
 from functools import lru_cache
 import json
@@ -311,7 +312,7 @@ def aligned_components(sym,c):
     return row
 
 
-def collect(symbols, *, opening_primaries=None):
+def collect(symbols, *, opening_primaries=None, isolated_primaries=None):
     out={sym:{} for sym in symbols}
     calls={sym:component_calls(sym) for sym in symbols}
     # Quotes first: do not request Sina for an accepted Tencent quote.
@@ -341,7 +342,7 @@ def collect(symbols, *, opening_primaries=None):
         futures={sym:pool.submit(aligned_components,sym,c) for sym,c in out.items()}
         rows={sym:job.result() for sym,job in futures.items()}
     # Validate primary against independently collected current quotes and turnover.
-    # Only a rejected primary requests Eastmoney; never splice providers.
+    # An isolated window must not preempt a regular Eastmoney window.
     def choose(sym,row):
         cs=row["components"]
         if any(data(cs,k).get("quality")=="SUSPENDED" for k in ("tencent_quote","sina_quote")):
@@ -353,14 +354,18 @@ def collect(symbols, *, opening_primaries=None):
             row["metrics"]["volume_units_crosschecked"],data(cs,"tencent_quote")))
         evidence=result.get("data",{})
         ok=evidence.get("status")=="TENCENT_TURNOVER_BOUNDED_CANDIDATE"
-        row["fund_provider_selection"]={"primary":"tencent","primary_status":"accepted_candidate" if ok else "rejected",
+        isolated=evidence.get("status")==context_quality.ISOLATED_WINDOWS
+        primary_status="accepted_candidate" if ok else ("isolated_candidate" if isolated else "rejected")
+        row["fund_provider_selection"]={"primary":"tencent","primary_status":primary_status,
             "primary_error":cs.get("fund_flow",{}).get("error") or result.get("error"),
-            "primary_diagnostics":{k:v for k,v in evidence.items() if k!="windows"},
+            "primary_diagnostics":{k:v for k,v in evidence.items() if k not in ("windows","auxiliary_windows")},
             "fallback_requested":not ok}
         if ok:
             row["fund_flow_evidence"]=evidence
             return
         # Keep the original component in memory only. Never suppress the fallback.
+        if isolated and isolated_primaries is not None:
+            isolated_primaries[sym]=(cs["fund_flow"],evidence)
         if opening_primaries is not None and evidence.get("reason")=="CUMULATIVE_SEMANTICS_UNVERIFIED":
             opening_primaries[sym]=cs["fund_flow"]
         cs["fund_flow"]=wrapped(lambda:locked_flow(sym))
@@ -904,6 +909,36 @@ def fetch_board_rank(*, recheck=False):
     return response
 
 
+def sw2_quotes(related):
+    return {item["data"]["board_code"]:item["data"] for item in related.values()
+            if item["status"]=="ok" and item["data"]["sw_level"]==2 and item["data"]["quality"]=="LIVE"}
+
+
+def within_rank_limit(value,reference):
+    # Compare decimal quotes at the inclusive 0.1% boundary in both directions.
+    ref=Decimal(str(reference))
+    return abs(Decimal(str(value))-ref)*1000<=ref
+
+
+def grade_board_breadth(participation,related,finished):
+    """Grade the final rows after any recheck. Reception is not a vendor timestamp."""
+    quotes=sw2_quotes(related)
+    for code,item in participation["boards"].items():
+        item["evidence_status"]="EXCLUDED"
+        quote=quotes.get(code)
+        if not quote:
+            continue
+        stamps=(quote["quote_at"],item["rank_received_at"])
+        if not all(0<=(finished-dt.datetime.fromisoformat(t)).total_seconds()<=60 for t in stamps):
+            continue
+        if item["index_match"]:
+            item["evidence_status"]="EXACT"
+            continue
+        if (within_rank_limit(item["rank_price"],quote["price"])
+                and within_rank_limit(item["rank_volume"],quote["volume"])):
+            item["evidence_status"]="ASYNC_AUXILIARY"
+
+
 def board_breadth(response,board):
     """Keep only matched SW2 aggregates, separate from validated index quotes."""
     expected=board.get("coverage",{}).get("sw2_requested",0)
@@ -913,8 +948,7 @@ def board_breadth(response,board):
         return {**result,"status":"failed","error":response["error"]}
     rows,received=response["data"]
     result["received_at"]=received.isoformat()
-    quotes={item["data"]["board_code"]:item["data"] for item in board.get("related",{}).values()
-            if item["status"]=="ok" and item["data"]["sw_level"]==2 and item["data"]["quality"]=="LIVE"}
+    quotes=sw2_quotes(board.get("related",{}))
     for code,q in quotes.items():
         matches=[r for r in rows if isinstance(r,dict) and r.get("code")=="pt01"+code]
         if len(matches)!=1:
@@ -1072,7 +1106,7 @@ def supplement_opening_flow(row,slot,primary):
     if not context_quality.opening_slot(slot) or row.get("core_gate")!="CORE_VALID":
         return
     evidence=row["fund_flow_evidence"]
-    if evidence.get("status") in ("TENCENT_TURNOVER_BOUNDED_CANDIDATE","LIVE_CROSSCHECKED_CANDIDATE"):
+    if evidence.get("status") in ("TENCENT_TURNOVER_BOUNDED_CANDIDATE","LIVE_CROSSCHECKED_CANDIDATE",context_quality.ISOLATED_WINDOWS):
         return
     cs=row["components"]
     minute=data(cs,"minute")
@@ -1099,13 +1133,32 @@ def supplement_opening_flow(row,slot,primary):
         "anchor_matches":check.get("anchor_matches",False)}
     if check.get("status")!=context_quality.CUMULATIVE_ONLY:
         return
-    # Restore the whole source together, never pair Tencent points with an Eastmoney anchor.
-    cs["fund_flow"]=primary
-    row["fund_flow_evidence"]=result["data"]
-    row["fund_flow_live_anchor"]=flow["summary_anchor"]
+    restore_tencent_flow(row,primary,check)
     row["fund_provider_selection"]["cumulative_only_source"]="tencent"
+
+
+def restore_tencent_flow(row,primary,evidence):
+    # Restore the whole source together, never pair Tencent points with an Eastmoney anchor.
+    row["components"]["fund_flow"]=primary
+    row["fund_flow_evidence"]=evidence
+    row["fund_flow_live_anchor"]=primary["data"]["summary_anchor"]
     comparison=row["fund_flow_comparability"]
     comparison.update(intraday_provider="tencent",same_provider=comparison["historical_provider"]=="tencent")
+
+
+def supplement_isolated_flow(row,primary):
+    """Prefer an existing normal window or the timestamped fallback at equal grade."""
+    fallback=row["fund_flow_evidence"]
+    if (row["core_gate"]!="CORE_VALID" or usable_fund_context(row)
+            or fallback.get("status")==context_quality.ISOLATED_WINDOWS):
+        return
+    selection=row["fund_provider_selection"]
+    selection["fallback_evidence_status"]=fallback["status"]
+    error=row["components"]["fund_flow"].get("error") or fallback.get("error")
+    if error:
+        selection["fallback_error"]=error
+    restore_tencent_flow(row,*primary)
+
 
 def usable_fund_context(row):
     """Transport success is not usable financial evidence."""
@@ -1152,7 +1205,8 @@ def main():
             dates=[]; frozen_rows={}
         histories={sym:hist_pool.submit(history_result,sym,dates,today,frozen_rows,previous) for sym in targets} if dates else {}
         opening_primaries={} if context_quality.opening_slot(slot) else None
-        rows=collect(targets,opening_primaries=opening_primaries)
+        isolated_primaries={}
+        rows=collect(targets,opening_primaries=opening_primaries,isolated_primaries=isolated_primaries)
         anchorf=pool.submit(wrapped,lambda:resolve_flow_anchors(rows))
         indexes=idxf.result()
         boardf=pool.submit(wrapped,lambda:resolve_board_context(rows,b.get("data",{}).get("industries",{}),today))
@@ -1212,6 +1266,8 @@ def main():
                 job.result()
     for sym,row in rows.items():
         restore_same_time(sym,row,previous,slot,expected)
+    for sym,primary in isolated_primaries.items():
+        supplement_isolated_flow(rows[sym],primary)
     if opening_primaries is not None:
         for sym,row in rows.items():
             supplement_opening_flow(row,slot,opening_primaries.get(sym))
@@ -1222,10 +1278,12 @@ def main():
     if b["status"]=="ok" and h["status"]=="ok" and h["data"]["complete"] and rows and valid_count==len(rows) and breadth["status"]=="ok" and all(r["status"]=="ok" and r["data"].get("quality")=="LIVE" for r in related.values()) and all(usable_fund_context(row) and row["metrics"]["same_time_sample_count"]>=3 for row in rows.values()):
         status=history.FOCUS_COMPLETE_STATUS
     # The only portfolio metadata is source availability; never embed private records.
+    finished=p.now()
+    grade_board_breadth(participation,related,finished)
     result={"schema_version":history.FOCUS_SCHEMA_VERSION,"result_kind":history.FOCUS_RESULT_KIND,"mode":history.FOCUS_MODE,
             "slot":slot.isoformat(),"expected_baseline_date":expected,
             "run_id":str(os.environ.get("GITHUB_RUN_ID"))+"-"+str(os.environ.get("GITHUB_RUN_ATTEMPT","1")),
-            "started_at":start.isoformat(),"finished_at":p.now().isoformat(),"trade_date":str(start.date()),
+            "started_at":start.isoformat(),"finished_at":finished.isoformat(),"trade_date":str(start.date()),
             "baseline":b if b["status"]=="ok" else {"status":"failed","error":b.get("error","BASELINE_UNAVAILABLE")},
             "holdings_source_status":"COMPLETE" if h["status"]=="ok" and h["data"]["complete"] else ("PARTIAL" if h["status"]=="ok" else "UNAVAILABLE"),
             "stocks":rows,"market_indexes":indexes,"market_breadth":breadth,

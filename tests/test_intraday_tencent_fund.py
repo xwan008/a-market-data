@@ -127,6 +127,118 @@ class OpeningEvidenceTests(unittest.TestCase):
         self.assertEqual(collector.data(row["components"],"fund_flow")["source"],"eastmoney")
 
 
+class IsolatedWindowTests(unittest.TestCase):
+    @staticmethod
+    def sample(index):
+        mn,flow,q=fixture()
+        # A spike and its reversal exceed 105% on two of 30 intervals.
+        flow["points"][index].update(net(20000))
+        return mn,flow,q
+
+    def test_only_clean_windows_survive_and_never_count_as_complete(self):
+        for index,expected in ((4,{"5","15"}),(18,{"5"}),(26,set())):
+            with self.subTest(index=index):
+                mn,flow,q=self.sample(index)
+                ev=m.evidence(mn,flow,True,q)
+                self.assertEqual(ev["delta_bound_failures"],2)
+                self.assertEqual(ev["status"],"ISOLATED_WINDOW_CANDIDATE" if expected else "UNVERIFIED")
+                self.assertTrue(ev["anchor_matches"])
+                self.assertEqual(ev["windows"],{})
+                self.assertEqual(set(ev.get("auxiliary_windows",{})),expected)
+                self.assertFalse(collector.usable_fund_context({"fund_flow_evidence":ev}))
+                for window in ev.get("auxiliary_windows",{}).values():
+                    self.assertEqual(window["end"],stamp("1330").isoformat())
+
+    def test_excluded_intervals_cannot_prove_cumulative_semantics(self):
+        mn,flow,q=fixture()
+        for i,point in enumerate(flow["points"]):
+            point.update(net(3000 if i in (2,5,8) else 0))
+        flow["summary_anchor"].update(net(0))
+        ev=m.evidence(mn,flow,True,q)
+        self.assertEqual(ev["raw_bound_failures"],3)
+        self.assertEqual(ev["status"],"UNVERIFIED")
+        self.assertNotIn("auxiliary_windows",ev)
+
+    def test_exactly_two_percent_stays_regular(self):
+        mn,flow,q=self.sample(4)
+        for i in range(70):
+            t=stamp("0931")+dt.timedelta(minutes=i)
+            mn["points"].insert(i,{"time":t.strftime("%H%M"),"cumulative_amount_raw":1000*(i+1)})
+            flow["points"].insert(i,{"time":t.isoformat(),**net(5000+i*100)})
+        # The lunch break is excluded, so 69 morning + 30 afternoon = 99.
+        self.assertEqual(m.evidence(mn,flow,True,q)["status"],"ISOLATED_WINDOW_CANDIDATE")
+        mn["points"].insert(70,{"time":"1041","cumulative_amount_raw":71000})
+        flow["points"].insert(70,{"time":stamp("1041").isoformat(),**net(12000)})
+        ev=m.evidence(mn,flow,True,q)
+        self.assertEqual((ev["delta_bound_failures"],ev["comparable_intervals"]),(2,100))
+        self.assertEqual(ev["status"],"TENCENT_TURNOVER_BOUNDED_CANDIDATE")
+        self.assertEqual(set(ev["windows"]),{"5","15"})
+
+    def test_isolation_preserves_anchor_units_and_coverage_gates(self):
+        for case in ("units","source","quote","anchor","age","gap"):
+            with self.subTest(case=case):
+                mn,flow,q=self.sample(4)
+                anchor=flow["summary_anchor"]
+                if case=="source": anchor["source"]="eastmoney_ulist"
+                if case=="quote": q["amount_raw"]=16
+                if case=="anchor": anchor.update(net(13400))
+                if case=="age": anchor["received_at"]=stamp("1330").isoformat()
+                if case=="gap": flow["missing_minutes"]=["1308"]
+                ev=m.evidence(mn,flow,case!="units",q)
+                self.assertEqual(ev["status"],"UNVERIFIED")
+                self.assertNotIn("auxiliary_windows",ev)
+
+    def test_eastmoney_windows_require_own_live_anchor_and_end_at_own_minute(self):
+        for index,expected in ((4,{"5","15"}),(18,{"5"}),(26,set())):
+            mn,flow,q=self.sample(index)
+            flow["source"]="eastmoney"
+            anchor={**flow.pop("summary_anchor"),"source":"eastmoney_ulist",
+                    "quality":"LIVE","quote_at":q["quote_at"]}
+            ev=collector.context_quality.flow_evidence(mn,flow,anchor,True)
+            self.assertEqual(ev["status"],"ISOLATED_WINDOW_CANDIDATE" if expected else "UNVERIFIED")
+            self.assertEqual(ev["windows"],{})
+            self.assertEqual(set(ev.get("auxiliary_windows",{})),expected)
+            self.assertEqual(ev["asof"],stamp("1331").isoformat())
+            for invalid in ({},dict(anchor,source="tencent"),dict(anchor,quality="STALE"),
+                            dict(anchor,**net(15000))):
+                rejected=collector.context_quality.flow_evidence(mn,flow,invalid,True)
+                self.assertEqual(rejected["status"],"UNVERIFIED")
+                self.assertNotIn("auxiliary_windows",rejected)
+
+    def test_normal_or_timestamped_fallback_wins_without_splicing(self):
+        mn,flow,q=self.sample(18)
+        calls=lambda sym:{"fund_flow":lambda:flow,"minute":lambda:mn,"tencent_quote":lambda:q}
+        backup={"source":"eastmoney","points":[]}
+        pending={}
+        with (patch.object(collector,"component_calls",calls),
+              patch.object(collector,"metrics",return_value={"volume_units_crosschecked":True}),
+              patch.object(collector,"locked_flow",return_value=backup) as east):
+            row=collector.collect(["sz000001"],isolated_primaries=pending)["sz000001"]
+        east.assert_called_once_with("sz000001")
+        self.assertNotIn("auxiliary_windows",row["fund_provider_selection"]["primary_diagnostics"])
+        row.update(core_gate="CORE_VALID",fund_flow_live_anchor={"source":"eastmoney_ulist"},
+                   fund_flow_comparability={"historical_provider":"tencent","intraday_provider":"eastmoney",
+                                            "same_provider":False,"merge_allowed":False})
+        for fallback in ({"status":"LIVE_CROSSCHECKED_CANDIDATE","windows":{"15":{"turnover_cny":5000}}},
+                         {"status":"ISOLATED_WINDOW_CANDIDATE","auxiliary_windows":{"15":{}}}):
+            row["fund_flow_evidence"]=fallback
+            collector.supplement_isolated_flow(row,pending["sz000001"])
+            self.assertIs(row["fund_flow_evidence"],fallback)
+            self.assertIs(collector.data(row["components"],"fund_flow"),backup)
+        row.update(core_gate="DAILY_UNAVAILABLE",fund_flow_evidence={"status":"UNVERIFIED"})
+        collector.supplement_isolated_flow(row,pending["sz000001"])
+        self.assertIs(collector.data(row["components"],"fund_flow"),backup)
+        row["core_gate"]="CORE_VALID"
+        row["components"]["fund_flow"]={"status":"failed","error":"HTTP_FAILED:502"}
+        collector.supplement_isolated_flow(row,pending["sz000001"])
+        self.assertEqual(row["fund_provider_selection"]["fallback_error"],"HTTP_FAILED:502")
+        self.assertIs(collector.data(row["components"],"fund_flow"),flow)
+        self.assertIs(row["fund_flow_live_anchor"],flow["summary_anchor"])
+        self.assertTrue(row["fund_flow_comparability"]["same_provider"])
+        self.assertEqual(set(row["fund_flow_evidence"]["auxiliary_windows"]),{"5"})
+        self.assertFalse(collector.usable_fund_context(row))
+
+
 class TencentEvidenceTests(unittest.TestCase):
     def test_bounded_anchor_candidate_and_tail_exclusion(self):
         mn,flow,q=fixture()
