@@ -42,7 +42,7 @@
 
 **客观数据输入**：同一提交优先读取`data/research/sector_discovery_model_input.jsonl`，首行为元数据，按行范围读取全部`part_count`分片（避免截断）。`constants`为公共字段，`columns`与`rows`位置对应，`raw`原样保留，逐日记录以`industry_id`连接行业`id`。核对日期、原始audit blob SHA、全量行业数和逐日记录数。
 
-视图缺失、过期或不完整时，用同一提交的原始行情在本轮目录重建客观视图，按上述要求完整核验。冻结前模型只读去除评分、触发信号和辅助清单的视图，禁止直接展示原始审计文件。无法重建或核验时报告 BLOCKED，不缩小范围。
+全量行业视图缺失、过期或不完整时，由程序从同一提交的行业审计文件在本轮目录重建视图。无法重建或完整核验时报告 BLOCKED，不缩小范围。独立发现冻结前，行情扫描只读全量客观视图和下述个股行情，禁止向模型提供原始审计文件、评分、触发信号或辅助清单。
 
 ~~~bash
 python scripts/build_trend_model_input.py --audit data/research/sector_discovery_audit.json --output "$RUN_DIR/sector_discovery_model_input.jsonl"
@@ -50,7 +50,9 @@ python scripts/build_trend_model_input.py --audit data/research/sector_discovery
 
 原始`data/research/sector_discovery_audit.json#sectors[].daily_structure`为程序校验及冻结后核验权威输入：带日期、覆盖/分母、中位收益、相对强度、上涨广度、量比及越过前一交易日高/低计数（仅线索，不等同核心突破/支撑）。历史行情按当轮映射及截至当轮的价格计算，与历次已确认研究结论分别记录。缺数据、低覆盖或历史未验证须披露并补证，不能将空值视作零、不编造连续性；辅助字段仅提供客观研究证据；发布资格和优先级按第3、4节判断。
 
-**个股逐日复核**　收盘后统一覆盖 `data/research/sector_member_daily.jsonl`，仅保留最近5个交易日。独立发现、辅助查漏和存量复核按需读取同一提交的文件首行和 `daily_structure_metadata.member_line` 对应的行业行，核对日期与行业代码。按首行列名对照同一批受益股的逐日涨跌、相对市场强弱、量比、收盘与前日高低、窗口内回撤和反弹。明细缺失、异动早于窗口或关键位不清时，回查 `data/history_shards/*.json#stocks.history` 或可核验行情。明细仅供复核，不触发额外推荐。
+**个股逐日复核**　收盘后统一覆盖 `data/research/sector_member_daily.jsonl`，仅保留截至当日的最近5个交易日。全量行业扫描后，独立发现、辅助查漏和存量复核按需读取同一提交的首行和对应行业行。视图的 `daily_structure_metadata.member_line` 从1起算，首行为表头。核对交易日和 `industry_id`，按 `dates` 与 `day_columns` 逐日对照同一批受益股的涨跌、相对市场中位数的超额、量比、收盘及前日高低位、窗口内回撤与反弹。首次发现先看当日之前的记录，再结合当日表现按第2.2节分类。
+
+明细仅供复核，不指定核心股、不触发推荐。文件或行号缺失、日期或行业不符、历史不足或关键位不明时，回查同一提交的 `data/history_shards/*.json#stocks.history` 或截至当时可核验的行情。缺口按上文记录，不据此判作单日爆发。
 
 **三级行业市场状态**只有观察、候选趋势、趋势确认。观察有可跟踪的异动，证据尚不足。候选趋势已有可信驱动、真实受益及初步量价共振。趋势确认须有核心结构、广度、相对强度及独立证据相互支持且承接成立。状态不是必须逐级经过的机械序列。新异动是线索，过热和衰减是风险提示，失效按第2节退出。
 
@@ -96,6 +98,8 @@ python scripts/build_trend_model_input.py --audit data/research/sector_discovery
    冻结时用 `TZ=Asia/Shanghai date -Iseconds` 取实际时刻，连同方向数写入 `scan_audit.independent_discovery_frozen_at` 和 `scan_audit.independent_discovery_count`。`scan_audit.source_latest_blob_sha` 正常填仓库视图的 Git blob SHA，重建时填已核验的原始 `sector_discovery_audit.json` 的 Git blob SHA（重建视图首行 `source_blob`）。
 
 2. **辅助交叉验证与连续复核**：冻结后读取同日`data/research/theme_evidence_snapshot.json#crosscheck_shortlist`。程序按申万二级及已核验主题聚合去重，评分：相对强度30%、上涨广度20%、跨三级共振25%、成交参与15%、近期结构10%；0—10个主题（通常5个综合位、最多5个多三级持续结构补漏位，不足按综合补齐），同主题一位并保留三级代码/证据。仅是辅助优先级，非Gate；下探所有触发有效信号的三级行业，按第0节独立研究，不以聚合替代判断。重合核对、遗漏补查、冲突解释，不排除模型已发现的方向、不为补漏预留名额，不把未完成说成否决、同源行情说成独立证据、程序补漏说成首次发现；辅助资料缺失或覆盖不足时说明缺口，继续研究有效线索，不阻断正式发布。
+
+   **主题统计口径**　主题和申万二级组只合并目录中 `core` 行业的成分股，按股票代码去重。`related` 仅供研究。按1、3、5日各自有效样本计算收益中位数和上涨占比，量比取有效值中位数。三级行业在 `industry_evidence` 内独立统计。3日收益、5日收益和量比分项计算覆盖率，各项至少有3只有效股，且占当日有效报价样本的比例达到60%（主题或二级组）或80%（三级明细），不足则该项留空。行业排列顺序不影响汇总值和评分。目录中的核心行业不直接指定核心股，行业确认仍使用本行业证据。
 
    **三级行业独立分化复核**：读取同日`data/research/theme_evidence_snapshot.json#sw3_independent_review_hints`（触发STRONG/EMERGING且强于所属二级聚合），不参与综合排名/新增名额。辅助线索与独立发现采用同一研究标准（第0节），核查逐日结构，不得因其来自辅助发现、容量延期或上级弱而降低深度/直接否定，也不机械纳入观察。
 
@@ -262,7 +266,7 @@ D1–D3仅用于本周期的首次验证，按有效收盘计次。新发现的�
 python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --verify-research-bundle "$RUN_DIR/trend-active-readback"
 ~~~
 
-核验通过后只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。包不可用或版本不符时弃用整个包，直接用同一 main 提交生成工作集。
+核验通过后，从该工作集包内只读取 `active_industry_input.json` 作为模型研究输入，`runtime/` 中的原始文件及脚本只供程序直接使用、不回显。产物与健康度结果独立。包不可用或版本不符时弃用整个包，直接用同一 main 提交生成工作集。
 
 ~~~bash
 python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-input

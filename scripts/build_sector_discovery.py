@@ -130,17 +130,26 @@ def write_member_daily(path, trade_date, members, companies):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     names = {str(code).zfill(6): info.get("name") for code, info in companies.items()}
-    with path.open("w", encoding="utf-8") as file:
-        def emit(row):
-            print(json.dumps(row, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
-                  file=file)
-        emit({"schema_version": 1, "trade_date": trade_date, "role": "OBJECTIVE_EVIDENCE_ONLY",
-              "dates": members["dates"], "day_columns": MemberDay._fields,
-              "member_columns": ["code", "name", "days"]})
-        for industry, stocks in members["industries"].items():
-            emit({"industry_id": industry,
-                  "members": [[code, names.get(code), days]
-                              for code, days in stocks.items()]})
+
+    def encode(row):
+        return json.dumps(row, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+    lines = [encode({
+        "schema_version": 1, "trade_date": trade_date, "role": "OBJECTIVE_EVIDENCE_ONLY",
+        "dates": members["dates"], "day_columns": MemberDay._fields,
+        "member_columns": ["code", "name", "days"],
+    })]
+    for industry, stocks in members["industries"].items():
+        lines.append(encode({
+            "industry_id": industry,
+            "members": [[code, names.get(code), days] for code, days in stocks.items()],
+        }))
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def daily_structure_evidence(groups, features, history, trade_date):
@@ -504,13 +513,14 @@ def main():
     snapshot, audit, members = build(
         latest, industry_index, load_momentum_shards(trade_date, args.shard_dir),
         args.review_cap, sw2, anchors, history)
-    member_path = Path(args.audit).with_name(MEMBER_FILE)
-    write_member_daily(member_path, trade_date, members, industry_index["companies"])
     for path, payload in ((args.output, snapshot), (args.audit, audit)):
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
+    # The objective view can still be built from the audit if this optional write fails.
+    member_path = Path(args.audit).with_name(MEMBER_FILE)
+    write_member_daily(member_path, trade_date, members, industry_index["companies"])
     print(json.dumps({"date": snapshot["trade_date"], "status": snapshot["status"],
                       "industries": audit["industry_count"], "scan_scope": audit["scan_scope"],
                       "eligible": audit["eligible_count"], "selected": audit["selected_count"],

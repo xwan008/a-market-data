@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_sector_discovery import MEMBER_FILE, build, write_member_daily
-from build_trend_model_input import market_view, unpack
+from build_trend_model_input import unpack, write_model_input
 
 
 def inputs():
@@ -57,8 +57,11 @@ class SectorDiscoveryTests(unittest.TestCase):
         latest, index, structure, history, days = self.dynamic_fixture()
         index["companies"]["000001"]["name"] = "样本"
         _, audit, members = build(latest, index, structure, daily_history=history)
-        view = market_view(audit)
         with tempfile.TemporaryDirectory() as root:
+            source, view = Path(root) / "audit.json", Path(root) / "view.jsonl"
+            source.write_text(json.dumps(audit), encoding="utf-8")
+            write_model_input(source, view, chunk_size=1)
+            meta, *parts = map(json.loads, view.read_text(encoding="utf-8").splitlines())
             path = Path(root) / MEMBER_FILE
             write_member_daily(path, latest["trade_date"], members, index["companies"])
             lines = list(map(json.loads, path.read_text(encoding="utf-8").splitlines()))
@@ -66,7 +69,12 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(header["dates"], days[-5:])
         self.assertEqual(header["trade_date"], latest["trade_date"])
         self.assertEqual(len(lines), audit["industry_count"] + 1)
-        for industry in unpack(view["industries"]):
+        self.assertEqual(meta["trade_date"], header["trade_date"])
+        self.assertEqual(len(parts), audit["industry_count"])
+        for part in parts:
+            industry, = unpack(part["industries"])
+            self.assertEqual([d["trade_date"] for d in unpack(part["daily_observations"])],
+                             header["dates"])
             metadata = industry["daily_structure_metadata"]
             row = lines[metadata["member_line"] - 1]
             self.assertEqual(row["industry_id"], industry["id"])
