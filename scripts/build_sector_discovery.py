@@ -9,6 +9,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 from statistics import median
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from price_inputs import load_momentum_shards
@@ -19,6 +20,8 @@ TZ = ZoneInfo("Asia/Shanghai")
 
 # Industry-level seed capacity stays at 3; theme-level cross-check is independent.
 THEME_CROSSCHECK_LIMIT = 10
+DAILY_WINDOW = 5
+MEMBER_FILE = "sector_member_daily.jsonl"
 
 
 def number(value):
@@ -59,7 +62,8 @@ def stock_features(code, latest, structure, trade_date):
 
 
 def load_daily_history(codes, history_dir, trade_date):
-    """Reuse the existing adjusted OHLCV shards; do not create another price store."""
+    """Load enough adjusted OHLCV for the rolling window and prior volume."""
+    history_size = DAILY_WINDOW + 1 + 20  # Prior session and volume lookback.
     by_prefix = defaultdict(set)
     for code in codes:
         by_prefix[str(code).zfill(6)[:4]].add(str(code).zfill(6))
@@ -74,13 +78,78 @@ def load_daily_history(codes, history_dir, trade_date):
             continue
         for code in members:
             rows = (stocks.get(code) or {}).get("history") or []
-            # Retain enough earlier bars for the five sessions and 20-bar volume.
             # Never use future bars or silently bridge missing market sessions.
             result[code] = sorted(
                 (r for r in rows if isinstance(r, dict)
                  and isinstance(r.get("date"), str) and r["date"] <= trade_date),
-                key=lambda r: r["date"])[-26:]
+                key=lambda r: r["date"])[-history_size:]
     return result
+
+
+class MemberDay(NamedTuple):
+    return_pct: float | None
+    volume_ratio_20d: float | None
+    close: float | None
+    prior_high: float | None
+    prior_low: float | None
+    excess_vs_market_pct: float | None = None
+    drawdown_pct: float | None = None
+    rebound_pct: float | None = None
+
+
+def _member_series(code, by_session):
+    """Measure moves from the running closing peak and its subsequent trough."""
+    peak = trough = None
+    days = []
+    for metrics, benchmark, _ in by_session.values():
+        day = metrics[code]
+        change, volume, close = day.return_pct, day.volume_ratio_20d, day.close
+        excess = change - benchmark if change is not None and benchmark is not None else None
+        drawdown = rebound = None
+        if close is None:
+            peak = trough = None
+        else:
+            if peak is None:
+                peak = trough = close
+            trough = min(trough, close)
+            drawdown = round((close / max(peak, close) - 1) * 100, 3)
+            # Preserve the recovery on the day the previous peak is reclaimed.
+            rebound = round((close / trough - 1) * 100, 3) if trough < peak else 0
+            if close >= peak:
+                peak = trough = close
+        days.append(day._replace(
+            return_pct=round(change, 3) if change is not None else None,
+            volume_ratio_20d=round(volume, 3) if volume is not None and volume > 0 else None,
+            excess_vs_market_pct=round(excess, 3) if excess is not None else None,
+            drawdown_pct=drawdown, rebound_pct=rebound))
+    return days
+
+
+def write_member_daily(path, trade_date, members, companies):
+    """Replace the rolling file with one header and one line per industry in scan order."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    names = {str(code).zfill(6): info.get("name") for code, info in companies.items()}
+
+    def encode(row):
+        return json.dumps(row, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+    lines = [encode({
+        "schema_version": 1, "trade_date": trade_date, "role": "OBJECTIVE_EVIDENCE_ONLY",
+        "dates": members["dates"], "day_columns": MemberDay._fields,
+        "member_columns": ["code", "name", "days"],
+    })]
+    for industry, stocks in members["industries"].items():
+        lines.append(encode({
+            "industry_id": industry,
+            "members": [[code, names.get(code), days] for code, days in stocks.items()],
+        }))
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def daily_structure_evidence(groups, features, history, trade_date):
@@ -111,8 +180,8 @@ def daily_structure_evidence(groups, features, history, trade_date):
             by_day.pop(day, None)
         indexed[code] = by_day
         dates.update(by_day)
-    sessions = sorted(dates)[-6:]
-    report_days = sessions[-5:]
+    sessions = sorted(dates)[-(DAILY_WINDOW + 1):]
+    report_days = sessions[-DAILY_WINDOW:]
     previous = {d: sessions[i-1] if i else None for i, d in enumerate(sessions)}
     by_session = {}
     for day in report_days:
@@ -122,14 +191,13 @@ def daily_structure_evidence(groups, features, history, trade_date):
             rows = indexed.get(code, {})
             row = rows.get(day)
             prior = rows.get(prev_day)
-            daily_return = volume = above = below = None
+            close = number(row["close"]) if row is not None else None
+            daily_return = volume = high = low = None
             if row is not None and prior is not None:
-                close, prev_close = number(row.get("close")), number(prior.get("close"))
-                if close is not None and prev_close is not None and prev_close > 0:
-                    daily_return = (close / prev_close - 1) * 100
+                daily_return = (close / number(prior["close"]) - 1) * 100
                 hi, lo = number(prior.get("high")), number(prior.get("low"))
-                if close is not None and hi is not None and lo is not None and hi >= lo > 0:
-                    above, below = close > hi, close < lo
+                if hi is not None and lo is not None and hi >= lo > 0:
+                    high, low = hi, lo
             if row is not None:
                 old = [rows[d] for d in sorted(rows) if d < day][-20:]
                 vol = number(normalized_volume(row))
@@ -142,22 +210,24 @@ def daily_structure_evidence(groups, features, history, trade_date):
                 daily_return = feature["r1"] if feature is not None else None
                 volume = feature["volume"] if feature is not None else None
                 if feature is None:
-                    above = below = None
-            stock_metrics[code] = (daily_return, volume, above, below)
-        market = [v[0] for v in stock_metrics.values() if v[0] is not None]
+                    close = high = low = None
+            stock_metrics[code] = MemberDay(daily_return, volume, close, high, low)
+        market = [v.return_pct for v in stock_metrics.values() if v.return_pct is not None]
         benchmark = median(market) if market and len(market) >= .90 * len(features) else None
         by_session[day] = (stock_metrics, benchmark, len(market))
-    output = {}
-    for group in groups:
+    output, industries = {}, {}
+    for line, group in enumerate(groups, start=2):
+        stocks = {code: _member_series(code, by_session) for code in sorted(group["codes"])}
+        industries[group["id"]] = stocks
         series = []
         n = len(group["codes"])
         minimum = max(3, math.ceil(.8 * n))
         for day in report_days:
             metrics, benchmark, market_n = by_session[day]
             values = [metrics[c] for c in group["codes"]]
-            returns = [v[0] for v in values if v[0] is not None]
-            volumes = [v[1] for v in values if v[1] is not None and v[1] > 0]
-            ranges = [v for v in values if v[2] is not None and v[3] is not None]
+            returns = [v.return_pct for v in values if v.return_pct is not None]
+            volumes = [v.volume_ratio_20d for v in values if (v.volume_ratio_20d or 0) > 0]
+            ranges = [v for v in values if v.prior_high is not None]
             med = median(returns) if len(returns) >= minimum else None
             advancing = sum(v > 0 for v in returns)
             series.append({
@@ -175,18 +245,19 @@ def daily_structure_evidence(groups, features, history, trade_date):
                 "median_volume_ratio_vs_prior_20d": (
                     round(median(volumes), 3) if len(volumes) >= minimum else None),
                 "prior_range_sample_size": len(ranges),
-                "close_above_prior_day_high_count": sum(v[2] for v in ranges),
-                "close_below_prior_day_low_count": sum(v[3] for v in ranges),
+                "close_above_prior_day_high_count": sum(v.close > v.prior_high for v in ranges),
+                "close_below_prior_day_low_count": sum(v.close < v.prior_low for v in ranges),
             })
         output[group["id"]] = {
-            "status": "COMPLETE" if len(series) == 5 and all(
+            "status": "COMPLETE" if len(series) == DAILY_WINDOW and all(
                 r["relative_1d_vs_market_median_pct"] is not None
                 and r["median_volume_ratio_vs_prior_20d"] is not None
                 and r["prior_range_sample_size"] >= minimum for r in series) else "PARTIAL",
             "role": "OBJECTIVE_EVIDENCE_ONLY",
+            "member_line": line,
             "series": series,
         }
-    return output
+    return output, {"dates": report_days, "industries": industries}
 
 
 def build(latest, industry_index, structure, review_cap=3,
@@ -224,7 +295,7 @@ def build(latest, industry_index, structure, review_cap=3,
     if not market_changes or sum(f is not None for f in features.values()) / max(len(features), 1) < .90:
         raise ValueError("mapped_quote_coverage_below_90pct")
     market_median = median(market_changes)
-    dynamic = daily_structure_evidence(groups, features, daily_history, trade_date)
+    dynamic, members_daily = daily_structure_evidence(groups, features, daily_history, trade_date)
 
     rows = []
     for g in groups:
@@ -320,9 +391,10 @@ def build(latest, industry_index, structure, review_cap=3,
         "daily_structure_contract": {
             "role": "OBJECTIVE_EVIDENCE_ONLY",
             "membership": "ASOF_CURRENT_MAPPED_SW3_MAIN_BOARD",
-            "session_window": 5,
+            "session_window": DAILY_WINDOW,
             "historical_return": "adjacent observed market sessions, adjusted history closes",
             "current_return": "completed quote change_pct",
+            "member_file": MEMBER_FILE,
             "prior_range": "prior session high/low, not confirmed technical support",
             "missing_values_are_not_zero": True,
             "affects_scores_or_state": False,
@@ -412,7 +484,7 @@ def build(latest, industry_index, structure, review_cap=3,
         "all_industry_metrics": "data/research/sector_discovery_audit.json#sectors",
         "handoff_routing_reference": "data/low_risk/index.json",
     }
-    return snapshot, audit
+    return snapshot, audit, members_daily
 
 
 def main():
@@ -438,14 +510,17 @@ def main():
         (code for code, item in industry_index["companies"].items()
          if item.get("mapping_status") == "mapped"),
         args.history_dir, trade_date)
-    snapshot, audit = build(latest, industry_index,
-                            load_momentum_shards(trade_date, args.shard_dir),
-                            args.review_cap, sw2, anchors, history)
+    snapshot, audit, members = build(
+        latest, industry_index, load_momentum_shards(trade_date, args.shard_dir),
+        args.review_cap, sw2, anchors, history)
     for path, payload in ((args.output, snapshot), (args.audit, audit)):
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
+    # The objective view can still be built from the audit if this optional write fails.
+    member_path = Path(args.audit).with_name(MEMBER_FILE)
+    write_member_daily(member_path, trade_date, members, industry_index["companies"])
     print(json.dumps({"date": snapshot["trade_date"], "status": snapshot["status"],
                       "industries": audit["industry_count"], "scan_scope": audit["scan_scope"],
                       "eligible": audit["eligible_count"], "selected": audit["selected_count"],

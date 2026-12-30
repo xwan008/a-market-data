@@ -233,6 +233,7 @@ jobs:
         run: |
           rm -f data/research/sector_discovery_snapshot.json
           rm -f data/research/sector_discovery_audit.json
+          rm -f data/research/sector_member_daily.jsonl
           rm -f data/research/sector_discovery_model_input.jsonl
           rm -f data/research/theme_evidence_snapshot.json
 
@@ -285,6 +286,7 @@ jobs:
           if not sector_ok:
               sector.unlink(missing_ok=True)
               audit.unlink(missing_ok=True)
+              (root / "sector_member_daily.jsonl").unlink(missing_ok=True)
               statuses.append(("sector_discovery", "UNAVAILABLE"))
           else:
               statuses.append(("sector_discovery", s["status"]))
@@ -386,6 +388,7 @@ jobs:
               Path("data/research/sector_discovery_snapshot.json"),
               Path("data/research/sector_discovery_audit.json"),
               Path("data/research/sector_discovery_model_input.jsonl"),
+              Path("data/research/sector_member_daily.jsonl"),
               Path("data/research/theme_evidence_snapshot.json"),
           ]
           for path in paths:

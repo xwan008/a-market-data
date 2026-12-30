@@ -66,6 +66,8 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             (root / "data/latest.json").write_text(json.dumps({"trade_date": day}))
             sector = root / "data/research/sector_discovery_snapshot.json"
             audit = root / "data/research/sector_discovery_audit.json"
+            members = root / "data/research/sector_member_daily.jsonl"
+            members.write_text(json.dumps({"trade_date": day}) + "\n")
             theme = root / "data/research/theme_evidence_snapshot.json"
             sector.write_text(json.dumps({
                 "schema_version": 1, "result_kind": "sector_discovery_snapshot",
@@ -87,6 +89,7 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             self.assertIn("sector_discovery=COMPLETE", a.stdout)
             self.assertIn("theme_evidence=COMPLETE", a.stdout)
             self.assertTrue(sector.exists())
+            self.assertTrue(members.exists())
             self.assertTrue(theme.exists())
 
             # Old or future-dated evidence is removed, not silently committed.
@@ -103,6 +106,7 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             self.assertIn("theme_evidence=UNAVAILABLE", b.stdout)
             self.assertFalse(sector.exists())
             self.assertFalse(audit.exists())
+            self.assertFalse(members.exists())
             self.assertFalse(theme.exists())
             self.assertIn("::warning", b.stdout)
 

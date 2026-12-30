@@ -490,7 +490,11 @@ class ConfirmationEvidenceTests(unittest.TestCase):
             dict(trade_date=DAY, trends=[self.theme]), previous or {}, {"A": self.review}, self.data)
 
     def test_evidence_sources_use_one_production_policy(self):
+        members = "data/research/sector_member_daily.jsonl"
         for source, valid in (("https://example.org/report", True), ("data/research/a.json", True),
+                              (members, True), (members + "#L2", True), (members + "#L184", True),
+                              (members + "#L1", False), (members + "#L0", False),
+                              (members + "#L184/../other", False), ("data/research/a.json#L2", False),
                               ("research/close.json", True), ("validation/replay.json", False),
                               ("data/../validation/replay.json", False), ("", False)):
             with self.subTest(source=source):
@@ -548,6 +552,21 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.check(), [])
                 self.facts[1]["finding"] += "另称4/6上涨。"
                 self.assertIn(self.code + ":confirmation_quote_mismatch:advancing_count", self.check())
+
+    def test_excluding_a_leader_cannot_supply_or_override_industry_breadth(self):
+        self.today.update(return_sample_size=18, advancing_count=15, prior_range_sample_size=18)
+        self.audit["strongest_counter"] = "当日仍有1/18跌破前日低点。"
+        metrics = "当日中位+3.663%、相对市场+4.242个百分点"
+        subset = "剔除海通发展仍14/17上涨"
+        self.quote(f"{metrics}、上涨15/18。{subset}。")
+        self.assertEqual(self.check(), [])
+        self.quote(f"{metrics}，{subset}。")
+        self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+        self.quote(f"{metrics}、上涨15/18。")
+        self.row["market_reason"] = "剔除领涨股后，剩余上涨13/17。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
+        self.row["market_reason"] = f"{subset}，全行业上涨14/18。"
+        self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:advancing_count"])
 
     def test_core_group_label_applies_to_the_whole_statement(self):
         core = "核心股：上涨2/3，当日中位+1%，相对市场+2个百分点。"

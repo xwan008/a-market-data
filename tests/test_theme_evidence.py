@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_sector_discovery import build as build_sectors
 from build_theme_evidence import build, _theme_metrics, _crosscheck_shortlist
 
 
@@ -58,6 +59,56 @@ def sample_data():
 
 
 class ThemeEvidenceTests(unittest.TestCase):
+    def test_pooled_theme_metrics_are_independent_of_industry_order(self):
+        groups = {"large": set("abcde"), "small": set("fg")}
+        features = {c: {"r1": v, "r3": 2*v, "r5": 3*v, "volume": 1}
+                    for c, v in zip("abcdefg", [1, 2, 3, 4, 5, -2, -1])}
+        results = []
+        for order in (["large", "small"], ["small", "large"]):
+            theme = {"theme_id": "mix", "theme_name": "Mixed",
+                     "industries": [{"code": c, "role": "core"} for c in order]}
+            row = _theme_metrics(theme, groups, features, 0)
+            for n in (1, 3, 5):
+                self.assertEqual(row[f"breadth_{n}d"], .7143)
+            self.assertEqual([row[f"median_return_{n}d_pct"] for n in (1, 3, 5)], [2, 4, 6])
+            sub = {r["code"]: r for r in row["core_industries"]}
+            self.assertIsNone(sub["small"]["median_return_3d_pct"])
+            self.assertEqual(sub["large"]["median_return_3d_pct"], 6)
+            row["evidence_group_type"] = "RESEARCH_THEME"
+            lead, = _crosscheck_shortlist(None, groups, [row], [], features, 0, .5)
+            results.append((lead["score"], lead["median_return_3d_pct"], lead["median_return_5d_pct"]))
+        self.assertEqual(results[0], results[1])
+
+    def test_shortlist_keeps_theme_and_industry_coverage_separate(self):
+        latest, index, structure, catalog, _ = sample_data()
+        industries = catalog["themes"][0]["industries"]
+        industries.append({"code": "S300101", "name": "Unmapped hot", "role": "core"})
+        # 8/12 usable 3d returns, 7/12 usable 5d returns. The second core
+        # industry alone has insufficient history for either horizon.
+        for i in range(13, 19):
+            code = f"{i:06d}"
+            latest["stocks"][code]["change_pct"] = 2
+            structure["companies"][code]["phase_evidence"].update(
+                return_3d_pct=-1 if i <= 14 else None,
+                return_5d_pct=3 if i == 13 else None,
+                volume_ratio_1d=2.5)
+        for _ in range(2):
+            result = build(latest, index, structure, catalog)
+            theme, = result["research_candidates"]
+            lead, = result["crosscheck_shortlist"]
+            for row in (theme, lead):
+                self.assertEqual(row["usable_stock_count"], 12)
+                self.assertEqual(row["median_return_1d_pct"], 3)
+                self.assertEqual(row["median_return_3d_pct"], 6)
+                self.assertIsNone(row["median_return_5d_pct"])
+                self.assertEqual(row["median_volume_ratio_vs_20d"], 2)
+            self.assertEqual(theme["breadth_3d"], .75)
+            self.assertIsNone(theme["breadth_5d"])
+            children = {r["industry_code"]: r for r in lead["industry_evidence"]}
+            self.assertEqual(children["S100101"]["median_return_5d_pct"], 4)
+            self.assertIsNone(children["S300101"]["median_return_3d_pct"])
+            industries.reverse()
+
     def test_strong_sw3_inside_weak_sw2_gets_separate_review_hint(self):
         # Like 2026-11-12 offline pharmacies: weak SW2 aggregation must not
         # swallow the stronger SW3; neither the group rank nor slots change.
@@ -107,7 +158,7 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertNotIn("market_state", hint)
         self.assertNotIn("d123_stage", hint)
 
-    def test_sw3_review_hint_does_not_duplicate_strong_parent(self):
+    def single_industry_parents(self):
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["base_industry_groups"] = [
@@ -126,6 +177,35 @@ class ThemeEvidenceTests(unittest.TestCase):
         ]
         data[4] = copy.deepcopy(data[4])
         data[4]["sectors"][0]["channels"] = []
+        return data
+
+    def test_two_strong_members_do_not_create_an_industry_hint(self):
+        latest, index, structure, catalog, _ = self.single_industry_parents()
+        leaders = {"000007", "000008"}
+        history = {}
+        for code, quote in latest["stocks"].items():
+            if code in leaders:
+                quote["change_pct"] = 7
+            prev = 105 if code in leaders else 100
+            close = prev * (1 + quote["change_pct"] / 100)
+            history[code] = [
+                {"date": day, "close": price, "high": price + 1, "low": price - 1}
+                for day, price in [("2026-10-07", 100), ("2026-10-08", prev),
+                                   (latest["trade_date"], close)]]
+
+        _, audit, members = build_sectors(latest, index, structure, daily_history=history)
+        for code in leaders:
+            prior, today = members["industries"]["industry:S200101"][code][-2:]
+            self.assertGreater(prior.close, prior.prior_high)
+            self.assertGreater(today.close, prior.prior_high)
+            self.assertGreater(min(prior.excess_vs_market_pct, today.excess_vs_market_pct), 0)
+        result = build(latest, index, structure, catalog, audit)
+        self.assertEqual(result["sw3_independent_review_hints"], [])
+        self.assertFalse(any("S200101" in item["industry_codes"]
+                             for item in result["crosscheck_shortlist"]))
+
+    def test_sw3_review_hint_does_not_duplicate_strong_parent(self):
+        data = self.single_industry_parents()
         result = build(*data)
         self.assertEqual(result["sw3_independent_review_hints"], [])
         self.assertEqual(result["scan_summary"]["sw3_independent_review_hint_count"], 0)
@@ -442,7 +522,8 @@ class ThemeEvidenceTests(unittest.TestCase):
         # Several disconnected one-day spikes should not crowd out a
         # slower multi-L3 photovoltaic structure, even when all are positive.
         for i in range(12):
-            add_industry(f"S70{i:04d}", 6, 9, -5, -8, 2.0)
+            # Outrank the 29-member pooled theme on breadth as well as daily strength.
+            add_industry(f"S70{i:04d}", 30, 9, -5, -8, 2.0)
         photovoltaic_codes = ["S630501", "S630502", "S630503", "S630504", "S630505"]
         for code, count, change, r3, r5 in [
             ("S630501", 6, 2.5, 4, -1),

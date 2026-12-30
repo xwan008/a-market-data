@@ -22,7 +22,11 @@ DIMENSIONS = CONFIRMATION_DIMENSIONS | {
     "COMMODITY_ANCHOR",
 }
 # Research and market data are production inputs. Offline validation archives are not.
-SOURCE = re.compile(r"^(?:https?://\S+|(?:data|research)(?:/(?!\.\.(?:/|$))[\w.-]+)+)$")
+SOURCE = re.compile(
+    r"^(?:https?://\S+|(?:data|research)(?:/(?!\.\.(?:/|$))[\w.-]+)+"
+    # Only the rolling member file has an industry line locator. Line 1 is the header.
+    r"|data/research/sector_member_daily\.jsonl#L(?:[2-9]|[1-9][0-9]+))$"
+)
 
 
 def _valid_day(value):
@@ -99,7 +103,7 @@ QUOTE_DATE = re.compile(r"(?:(?:(\d{4})年)?(\d{1,2})月(\d{1,2})|(\d{2}))日")
 
 
 def _daily_quotes(text, day):
-    """Return today's industry and separately labelled core quotes."""
+    """Separate full-industry quotes from core and exclusion samples."""
     if not isinstance(text, str):
         return "", ""
     text = re.sub(r"[^\S\n]+", "", text).replace("核心股", "核心")
@@ -120,9 +124,9 @@ def _daily_quotes(text, day):
                 session = today
             if session != today:
                 continue
-            if part.startswith(("核心：", "核心:")):
+            if part.startswith(("核心：", "核心:", "剔除")):
                 target = core
-            elif part.startswith("行业"):
+            elif part.startswith(("行业", "全行业")):
                 target = industry
             target.append(part)
     return "；".join(industry), "；".join(core)
