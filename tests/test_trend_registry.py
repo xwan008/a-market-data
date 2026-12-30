@@ -70,6 +70,35 @@ class TrendRegistryTests(unittest.TestCase):
                 self.assertEqual(lifecycle.industry_review_phase(row)[:2], (stage, "PENDING"))
                 self.assertFalse(lifecycle.industry_route_confirmed(row))
 
+    def test_shipping_continuity_keeps_d1_and_requires_separate_confirmation(self):
+        # The model supplies the basis. Earlier price action must not backdate D1.
+        book = json.loads((ARCHIVE / "2026-12-30/trend_registry.json").read_text())
+        day = book["trade_date"]
+        row = next(a for t in book["trends"] for a in t["industry_assessments"]
+                   if a["industry_code"] == "S421101")
+        ep, = row["industry_lifecycle"]["episodes"]
+        ep["initial_discovery_basis"] = "CONTINUING_STRUCTURE"
+        first, = ep["state_history"]
+        reason = "28日招商轮船、中远海能走强，29日行业中位持平但两股继续上涨，30日放量突破。"
+        row["market_reason"] = first["reason"] = reason
+        ep["trigger_evidence"]["finding"] = reason
+        self.assertEqual(lifecycle.validate_industry_lifecycle(row, None, day), [])
+        self.assertEqual(lifecycle.industry_review_phase(row), ("D1", "PENDING", None))
+        self.assertFalse(lifecycle.industry_route_confirmed(row))
+
+        row["market_state"] = first["to"] = "趋势确认"
+        ep.update(d123_decision="CONFIRMED", d123_decision_trade_date=day)
+        evidence = dict(ep["trigger_evidence"], source="data/research/sector_discovery_audit.json", impact="NORMAL")
+        ep["confirmation_evidence"] = [
+            ep["trigger_evidence"],
+            dict(evidence, dimension="MARKET_BREADTH", finding="上涨15/18"),
+            dict(evidence, dimension="RELATIVE_STRENGTH", finding="当日中位+1.754%、相对市场+2.895个百分点"),
+        ]
+        self.assertEqual(lifecycle.validate_industry_lifecycle(row, None, day), [])
+        ep["initial_discovery_basis"] = "ONE_DAY_SURGE"
+        self.assertIn(f"S421101:{ep['episode_id']}:industry_surge_must_observe",
+                      lifecycle.validate_industry_lifecycle(row, None, day))
+
     def test_missing_profit_proof_is_not_market_counter(self):
         missing = fact("INDUSTRY_FUNDAMENTALS", date="2026-11-10")
         missing["finding"] = "板块上涨但尚未形成覆盖全链的订单、利润兑现闭环"
@@ -703,6 +732,17 @@ class BusinessModelEvidenceProtocolTests(unittest.TestCase):
                      "首次发现须回查", "不改变确认标准和第2节期限", "未入池按第1.3节记录"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, review)
+
+    def test_first_discovery_checks_prior_structure_before_calling_a_surge(self):
+        from pathlib import Path
+
+        protocol = (Path(__file__).resolve().parents[1] / "skill/TREND_REGISTRY_PROTOCOL.md").read_text()
+        review = protocol.split("### 0.1 ")[1].split("### 0.2 ")[0]
+        d1 = protocol.split("### 2.2 ")[1].split("- **D2")[0]
+        self.assertRegex(review, r"截至上一交易日[^。]*回撤承接[^。]*再判断当日")
+        self.assertRegex(d1, r"承接此前核心异动[^。]*CONTINUING_STRUCTURE")
+        self.assertRegex(d1, r"此前无可延续的核心结构[^。]*只凭当日爆发[^。]*ONE_DAY_SURGE[^。]*market_reason")
+        self.assertIn("历史证据不足先补查", d1)
 
     def test_leading_evidence_discovery_and_audit_scope(self):
         from pathlib import Path
