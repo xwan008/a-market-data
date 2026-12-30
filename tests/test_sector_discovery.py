@@ -72,7 +72,7 @@ class SectorDiscoveryTests(unittest.TestCase):
             self.assertEqual(row["industry_id"], industry["id"])
             self.assertEqual(len(row["members"]), industry["member_count"])
             self.assertEqual(set(row), {"industry_id", "members"})
-            self.assertFalse({"score", "channels", "reason", "review_basis"} & industry.keys())
+            self.assertFalse({"score", "channels", "reason", "overlaps_with"} & industry.keys())
         code, name, series = lines[1]["members"][0]
         self.assertEqual((code, name), ("000001", "样本"))
         self.assertEqual(len(series), 5)
@@ -99,20 +99,16 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIsNone(gap[3].prior_high)
         self.assertEqual(gap[3].rebound_pct, 0)
 
-    def test_count_tracks_same_members_and_excludes_unobservable_pairs(self):
-        latest, index, structure, history, days = self.dynamic_fixture()
-        # Two earlier leaders lag today. Two different winners did not break out.
-        for code in ("000001", "000002"):
-            latest["stocks"][code]["change_pct"] = -2
-        for code in ("000003", "000004"):
-            history[code][-4]["high"] = history[code][-3]["close"]
-        # A duplicate yesterday and a missing close today are not failures or holds.
+    def test_member_prices_do_not_bridge_duplicate_or_missing_sessions(self):
+        latest, index, structure, history, _ = self.dynamic_fixture()
         history["000005"].append(history["000005"][-3].copy())
         del history["000006"][-2]
-        _, audit, _ = build(latest, index, structure, daily_history=history)
-        daily = audit["sectors"][0]["daily_structure"]
-        self.assertEqual(daily["held_breakout_sample_size"], 4)
-        self.assertEqual(daily["held_breakout_count"], 0)
+        _, _, members = build(latest, index, structure, daily_history=history)
+        stocks = members["industries"]["industry:S100101"]
+        self.assertIsNone(stocks["000005"][-2].close)
+        self.assertIsNone(stocks["000005"][-1].prior_high)
+        self.assertIsNone(stocks["000006"][-1].close)
+        self.assertIsNone(stocks["000006"][-1].drawdown_pct)
 
     def test_dynamic_series_exposes_turnaround_without_changing_ranking(self):
         latest, industry, structure, history, days = self.dynamic_fixture()
@@ -126,8 +122,6 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(snap["candidate_overview"], old_snap["candidate_overview"])
         evidence = hot["daily_structure"]
         self.assertEqual(evidence["status"], "COMPLETE")
-        self.assertEqual(evidence["held_breakout_sample_size"], 6)
-        self.assertEqual(evidence["held_breakout_count"], 6)
         self.assertEqual(evidence["role"], "OBJECTIVE_EVIDENCE_ONLY")
         series = evidence["series"]
         self.assertEqual([r["trade_date"] for r in series], days[-5:])
@@ -163,8 +157,6 @@ class SectorDiscoveryTests(unittest.TestCase):
         row = next(r for r in no_history["sectors"] if r["id"] == hot["id"])
         self.assertEqual(row["daily_structure"]["status"], "PARTIAL")
         self.assertEqual(len(row["daily_structure"]["series"]), 1)
-        self.assertEqual(row["daily_structure"]["held_breakout_sample_size"], 0)
-        self.assertIsNone(row["daily_structure"]["held_breakout_count"])
 
     def test_protocol_requires_dynamic_evidence_not_cumulative_return_gate(self):
         protocol = (Path(__file__).resolve().parents[1]

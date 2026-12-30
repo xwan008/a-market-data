@@ -440,9 +440,9 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
         market_median, sum(x > 0 for x in valid) / len(valid),
         limit=crosscheck_limit, persistence_seats=persistence_seats)
 
-    # Preserve divergent SW3 hints. Add same-member leads only for industries
-    # missed by the grouped shortlist, without changing its ranking or capacity.
-    covered = {code for lead in crosscheck for code in lead["industry_codes"]}
+    # A strongly divergent SW3 gets its own evidence-review hint even when
+    # covered by a weak SW2 taxonomy group. These hints NEVER enter the
+    # grouped top-ten, change ranking, or decide formal D1/trend states.
     sw3_independent_review_hints = []
     if sector_audit is not None and taxonomy:
         parent_by_code = {
@@ -464,18 +464,11 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
                 continue
             parent = taxonomy_by_id[parent_info[1]]
             channels = row.get("channels") or []
-            divergent = channel_strength(channels) > channel_strength(parent["channels"])
-            daily = row.get("daily_structure") or {}
-            held = daily.get("held_breakout_count")
-            member_lead = code not in covered and held is not None and held >= 2
-            if not (divergent or member_lead):
+            if channel_strength(channels) <= channel_strength(parent["channels"]):
                 continue
             sw3_independent_review_hints.append({
                 "industry_code": code, "industry_name": row["name"],
                 "parent_group_name": parent_info[0],
-                "review_basis": "STRONGER_THAN_PARENT" if divergent else "MULTIPLE_HELD_BREAKOUTS",
-                "held_breakout_count": held,
-                "held_breakout_sample_size": daily.get("held_breakout_sample_size"),
                 "parent_channels": parent["channels"], "channels": channels,
                 "member_count": row["member_count"],
                 "median_return_1d_pct": row.get("median_1d_pct"),

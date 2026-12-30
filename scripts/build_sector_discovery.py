@@ -124,18 +124,6 @@ def _member_series(code, by_session):
     return days
 
 
-def _held_breakout(days):
-    """Two comparable closes for the same stock. None means not observable."""
-    if len(days) < 2:
-        return None
-    prev, now = days[-2:]
-    if None in (prev.close, prev.prior_high, prev.excess_vs_market_pct,
-                now.close, now.excess_vs_market_pct):
-        return None
-    return (prev.close > prev.prior_high and now.close >= prev.prior_high
-            and prev.excess_vs_market_pct > 0 and now.excess_vs_market_pct > 0)
-
-
 def write_member_daily(path, trade_date, members, companies):
     """One header, then one directly addressable line per industry, in scan order."""
     path = Path(path)
@@ -221,7 +209,6 @@ def daily_structure_evidence(groups, features, history, trade_date):
     for line, group in enumerate(groups, start=2):
         stocks = {code: _member_series(code, by_session) for code in sorted(group["codes"])}
         industries[group["id"]] = stocks
-        holds = [held for days in stocks.values() if (held := _held_breakout(days)) is not None]
         series = []
         n = len(group["codes"])
         minimum = max(3, math.ceil(.8 * n))
@@ -258,8 +245,6 @@ def daily_structure_evidence(groups, features, history, trade_date):
                 and r["prior_range_sample_size"] >= minimum for r in series) else "PARTIAL",
             "role": "OBJECTIVE_EVIDENCE_ONLY",
             "member_line": line,
-            "held_breakout_sample_size": len(holds),
-            "held_breakout_count": sum(holds) if holds else None,
             "series": series,
         }
     return output, {"dates": report_days, "industries": industries}
@@ -400,8 +385,6 @@ def build(latest, industry_index, structure, review_cap=3,
             "historical_return": "adjacent observed market sessions, adjusted history closes",
             "current_return": "completed quote change_pct",
             "member_file": MEMBER_FILE,
-            "held_breakout": ("previous close above prior high, latest close holds that level, "
-                              "both days outperform market median"),
             "prior_range": "prior session high/low, not confirmed technical support",
             "missing_values_are_not_zero": True,
             "affects_scores_or_state": False,
