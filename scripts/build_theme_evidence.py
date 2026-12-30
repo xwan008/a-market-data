@@ -122,6 +122,34 @@ def _validate_catalog(catalog, trade_date, index_names, retrospective):
     return asof > trade_date
 
 
+def _industry_metrics(industry, members, stock_data, market_median):
+    """Keep each L3's sampling and persistence independent of pooled theme metrics."""
+    available = [stock_data[x] for x in sorted(members) if stock_data.get(x) is not None]
+    observations = _rows(available, "r1")
+    r3, r5 = _rows(available, "r3"), _rows(available, "r5")
+    volumes = [v for v in _rows(available, "volume") if v > 0]
+    minimum = max(3, math.ceil(len(available) * .8))
+    med3 = _med(r3) if len(r3) >= minimum else None
+    med5 = _med(r5) if len(r5) >= minimum else None
+    breadth1 = _pct(sum(x > 0 for x in observations), len(observations))
+    breadth3 = _pct(sum(x > 0 for x in r3), len(r3)) if med3 is not None else None
+    breadth5 = _pct(sum(x > 0 for x in r5), len(r5)) if med5 is not None else None
+    med1 = _med(observations)
+    persistent = bool(len(available) >= 5 and med1 is not None
+                      and med1 > market_median and breadth1 >= .6
+                      and med3 is not None and med3 > 0 and breadth3 >= .6
+                      and med5 is not None and med5 > 0 and breadth5 >= .5)
+    return {
+        "code": industry["code"], "name": industry.get("name"),
+        "n": len(members), "valid": len(observations),
+        "breadth_1d": breadth1, "breadth_3d": breadth3, "breadth_5d": breadth5,
+        "median_return_1d_pct": med1, "median_return_3d_pct": med3,
+        "median_return_5d_pct": med5,
+        "median_volume_ratio_vs_20d": _med(volumes) if len(volumes) >= minimum else None,
+        "persistent_structure_hint": persistent
+    }
+
+
 def _theme_metrics(theme, groups, stock_data, market_median):
     core = [i["code"] for i in theme["industries"] if i["role"] == "core"]
     related = [i["code"] for i in theme["industries"] if i["role"] == "related"]
@@ -149,37 +177,10 @@ def _theme_metrics(theme, groups, stock_data, market_median):
     emerging = bool(quality == "OK" and breadth >= .6 and med1 >= .35
                     and rs >= .3 and accel is not None and accel >= .35)
     channels = (["STRONG"] if strong else []) + (["EMERGING"] if emerging else [])
-    # Preserve every L3 code as independent evidence. Aggregated theme strength
-    # is a discovery hint, not confirmation for all constituent industries.
-    industry_names = {i["code"]: i.get("name") for i in theme["industries"]
-                      if i["role"] == "core"}
-    industry_rows = []
-    for code in core:
-        available_sub = [stock_data[x] for x in sorted(groups[code])
-                         if stock_data.get(x) is not None]
-        observations = _rows(available_sub, "r1")
-        sub3, sub5 = _rows(available_sub, "r3"), _rows(available_sub, "r5")
-        volumes = [v for v in _rows(available_sub, "volume") if v > 0]
-        minimum = max(3, math.ceil(len(available_sub) * .8))
-        med3 = _med(sub3) if len(sub3) >= minimum else None
-        med5 = _med(sub5) if len(sub5) >= minimum else None
-        breadth1 = _pct(sum(x > 0 for x in observations), len(observations))
-        breadth3 = _pct(sum(x > 0 for x in sub3), len(sub3)) if med3 is not None else None
-        breadth5 = _pct(sum(x > 0 for x in sub5), len(sub5)) if med5 is not None else None
-        med1 = _med(observations)
-        persistent = bool(len(available_sub) >= 5 and med1 is not None
-                          and med1 > market_median and breadth1 >= .6
-                          and med3 is not None and med3 > 0 and breadth3 >= .6
-                          and med5 is not None and med5 > 0 and breadth5 >= .5)
-        industry_rows.append({
-            "code": code, "name": industry_names.get(code),
-            "n": len(groups[code]), "valid": len(observations),
-            "breadth_1d": breadth1, "breadth_3d": breadth3, "breadth_5d": breadth5,
-            "median_return_1d_pct": med1, "median_return_3d_pct": med3,
-            "median_return_5d_pct": med5,
-            "median_volume_ratio_vs_20d": _med(volumes) if len(volumes) >= minimum else None,
-            "persistent_structure_hint": persistent
-        })
+    industry_rows = [
+        _industry_metrics(i, groups[i["code"]], stock_data, market_median)
+        for i in theme["industries"] if i["role"] == "core"
+    ]
     valid_breadths = [x["breadth_1d"] for x in industry_rows if x["valid"] >= 5
                       and x["breadth_1d"] is not None]
     divergence = round(max(valid_breadths) - min(valid_breadths), 4) if len(valid_breadths) >= 2 else None
@@ -439,9 +440,9 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
         market_median, sum(x > 0 for x in valid) / len(valid),
         limit=crosscheck_limit, persistence_seats=persistence_seats)
 
-    # A strongly divergent SW3 gets its own evidence-review hint even when
-    # covered by a weak SW2 taxonomy group. These hints NEVER enter the
-    # grouped top-ten, change ranking, or decide formal D1/trend states.
+    # Preserve divergent SW3 hints. Add same-member leads only for industries
+    # missed by the grouped shortlist, without changing its ranking or capacity.
+    covered = {code for lead in crosscheck for code in lead["industry_codes"]}
     sw3_independent_review_hints = []
     if sector_audit is not None and taxonomy:
         parent_by_code = {
@@ -463,11 +464,18 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
                 continue
             parent = taxonomy_by_id[parent_info[1]]
             channels = row.get("channels") or []
-            if channel_strength(channels) <= channel_strength(parent["channels"]):
+            divergent = channel_strength(channels) > channel_strength(parent["channels"])
+            daily = row.get("daily_structure") or {}
+            held = daily.get("held_breakout_count")
+            member_lead = code not in covered and held is not None and held >= 2
+            if not (divergent or member_lead):
                 continue
             sw3_independent_review_hints.append({
                 "industry_code": code, "industry_name": row["name"],
                 "parent_group_name": parent_info[0],
+                "review_basis": "STRONGER_THAN_PARENT" if divergent else "MULTIPLE_HELD_BREAKOUTS",
+                "held_breakout_count": held,
+                "held_breakout_sample_size": daily.get("held_breakout_sample_size"),
                 "parent_channels": parent["channels"], "channels": channels,
                 "member_count": row["member_count"],
                 "median_return_1d_pct": row.get("median_1d_pct"),

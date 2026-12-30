@@ -1,10 +1,13 @@
+import json
 import sys
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_sector_discovery import build
+from build_sector_discovery import build, write_member_daily
+from build_trend_model_input import market_view, unpack
 
 
 def inputs():
@@ -50,10 +53,71 @@ class SectorDiscoveryTests(unittest.TestCase):
                 return_3d_pct=1, return_5d_pct=-4)
         return latest, industry, structure, history, days
 
+    def test_member_file_is_addressable_from_the_unranked_scan(self):
+        latest, index, structure, history, days = self.dynamic_fixture()
+        index["companies"]["000001"]["name"] = "样本"
+        _, audit, members = build(latest, index, structure, daily_history=history)
+        view = market_view(audit)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "sector_member_daily.jsonl"
+            write_member_daily(path, latest["trade_date"], members, index["companies"])
+            lines = list(map(json.loads, path.read_text(encoding="utf-8").splitlines()))
+        header = lines[0]
+        self.assertEqual(header["dates"], days[-5:])
+        self.assertEqual(header["trade_date"], latest["trade_date"])
+        self.assertEqual(len(lines), audit["industry_count"] + 1)
+        for industry in unpack(view["industries"]):
+            metadata = industry["daily_structure_metadata"]
+            row = lines[metadata["member_line"] - 1]
+            self.assertEqual(row["industry_id"], industry["id"])
+            self.assertEqual(len(row["members"]), industry["member_count"])
+            self.assertEqual(set(row), {"industry_id", "members"})
+            self.assertFalse({"score", "channels", "reason", "review_basis"} & industry.keys())
+        code, name, series = lines[1]["members"][0]
+        self.assertEqual((code, name), ("000001", "样本"))
+        self.assertEqual(len(series), 5)
+        last = dict(zip(header["day_columns"], series[-1]))
+        self.assertEqual(last["return_pct"], 3)
+        self.assertEqual(last["excess_vs_market_pct"], 2)
+        self.assertEqual(last["volume_ratio_20d"], 1.8)
+        self.assertEqual(last["prior_high"], history[code][-3]["high"])
+        self.assertEqual(last["prior_low"], history[code][-3]["low"])
+        self.assertEqual(last["close"], history[code][-2]["close"])
+
+    def test_member_drawdown_recovery_and_gap_reset(self):
+        latest, index, structure, history, days = self.dynamic_fixture()
+        for row, value in zip(history["000001"][-6:-1], [100, 90, 95, 100, 102]):
+            row.update(close=value, high=value+1, low=value-1)
+        history["000002"][-4]["confidence"] = "invalid"
+        _, _, members = build(latest, index, structure, daily_history=history)
+        stocks = members["industries"]["industry:S100101"]
+        self.assertEqual([x.drawdown_pct for x in stocks["000001"]], [0, -10, -5, 0, 0])
+        self.assertEqual([x.rebound_pct for x in stocks["000001"]], [0, 0, 5.556, 11.111, 0])
+        gap = stocks["000002"]
+        self.assertIsNone(gap[2].drawdown_pct)
+        self.assertIsNone(gap[3].return_pct)
+        self.assertIsNone(gap[3].prior_high)
+        self.assertEqual(gap[3].rebound_pct, 0)
+
+    def test_count_tracks_same_members_and_excludes_unobservable_pairs(self):
+        latest, index, structure, history, days = self.dynamic_fixture()
+        # Two earlier leaders lag today. Two different winners did not break out.
+        for code in ("000001", "000002"):
+            latest["stocks"][code]["change_pct"] = -2
+        for code in ("000003", "000004"):
+            history[code][-4]["high"] = history[code][-3]["close"]
+        # A duplicate yesterday and a missing close today are not failures or holds.
+        history["000005"].append(history["000005"][-3].copy())
+        del history["000006"][-2]
+        _, audit, _ = build(latest, index, structure, daily_history=history)
+        daily = audit["sectors"][0]["daily_structure"]
+        self.assertEqual(daily["held_breakout_sample_size"], 4)
+        self.assertEqual(daily["held_breakout_count"], 0)
+
     def test_dynamic_series_exposes_turnaround_without_changing_ranking(self):
         latest, industry, structure, history, days = self.dynamic_fixture()
-        old_snap, old_audit = build(latest, industry, structure)
-        snap, audit = build(latest, industry, structure, daily_history=history)
+        old_snap, old_audit, _ = build(latest, industry, structure)
+        snap, audit, _ = build(latest, industry, structure, daily_history=history)
         hot = next(r for r in audit["sectors"] if r["id"] == "industry:S100101")
         before = next(r for r in old_audit["sectors"] if r["id"] == hot["id"])
         self.assertEqual(hot["median_5d_pct"], -4)
@@ -62,6 +126,8 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(snap["candidate_overview"], old_snap["candidate_overview"])
         evidence = hot["daily_structure"]
         self.assertEqual(evidence["status"], "COMPLETE")
+        self.assertEqual(evidence["held_breakout_sample_size"], 6)
+        self.assertEqual(evidence["held_breakout_count"], 6)
         self.assertEqual(evidence["role"], "OBJECTIVE_EVIDENCE_ONLY")
         series = evidence["series"]
         self.assertEqual([r["trade_date"] for r in series], days[-5:])
@@ -82,7 +148,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         latest, industry, structure, history, days = self.dynamic_fixture()
         for code in ("000001", "000002"):
             history[code] = [r for r in history[code] if r["date"] != days[-3]]
-        _, audit = build(latest, industry, structure, daily_history=history)
+        _, audit, _ = build(latest, industry, structure, daily_history=history)
         hot = next(r for r in audit["sectors"] if r["id"] == "industry:S100101")
         evidence = hot["daily_structure"]
         self.assertEqual(evidence["status"], "PARTIAL")
@@ -93,10 +159,12 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIsNone(series[-2]["market_median_1d_pct"])
         self.assertEqual(series[-2]["prior_range_sample_size"], 4)
         self.assertEqual(series[-1]["return_sample_size"], 6)
-        _, no_history = build(latest, industry, structure)
+        _, no_history, _ = build(latest, industry, structure)
         row = next(r for r in no_history["sectors"] if r["id"] == hot["id"])
         self.assertEqual(row["daily_structure"]["status"], "PARTIAL")
         self.assertEqual(len(row["daily_structure"]["series"]), 1)
+        self.assertEqual(row["daily_structure"]["held_breakout_sample_size"], 0)
+        self.assertIsNone(row["daily_structure"]["held_breakout_count"])
 
     def test_protocol_requires_dynamic_evidence_not_cumulative_return_gate(self):
         protocol = (Path(__file__).resolve().parents[1]
@@ -114,14 +182,14 @@ class SectorDiscoveryTests(unittest.TestCase):
         for code in ("000001", "000002"):
             structure["companies"][code]["phase_evidence"]["return_3d_pct"] = None
             structure["companies"][code]["phase_evidence"]["return_5d_pct"] = None
-        _, audit = build(latest, industry, structure)
+        _, audit, _ = build(latest, industry, structure)
         hot = next(x for x in audit["sectors"] if x["id"] == "industry:S100101")
         self.assertEqual(hot["usable_3d_count"], 4)
         self.assertIsNone(hot["breadth_3d"])
         self.assertIsNone(hot["breadth_5d"])
 
     def test_sw3_only_scan_reports_complete_with_no_legacy_inputs(self):
-        snap, audit = build(*inputs())
+        snap, audit, _ = build(*inputs())
         self.assertEqual(snap["status"], "COMPLETE")
         self.assertEqual(audit["industry_count"], 2)
         self.assertEqual(audit["scan_scope"], "MAPPED_SW_LEVEL3_ONLY")
@@ -257,7 +325,7 @@ class SectorDiscoveryTests(unittest.TestCase):
                 "phase_evidence": {"return_3d_pct": 5 if hot else -2,
                                    "return_5d_pct": 2 if hot else -3,
                                    "volume_ratio_1d": 2 if hot else .8}}
-        snap, audit = build(latest, index, structure, review_cap=1)
+        snap, audit, _ = build(latest, index, structure, review_cap=1)
         self.assertEqual(audit["eligible_count"], 2)
         self.assertEqual(audit["overlap_deduplicated_count"], 0)
         self.assertEqual(len(snap["model_research_candidates"]), 1)
@@ -279,7 +347,7 @@ class SectorDiscoveryTests(unittest.TestCase):
                 "phase_evidence": {"return_3d_pct": 5 if hot else -2,
                                    "return_5d_pct": 2 if hot else -3,
                                    "volume_ratio_1d": 2 if hot else .8}}
-        snap, audit = build(latest, index, structure, review_cap=1)
+        snap, audit, _ = build(latest, index, structure, review_cap=1)
         queue = snap["candidate_overview"]
         self.assertEqual(len(queue), audit["eligible_count"])
         self.assertEqual({row["industry_code"] for row in queue},
@@ -302,7 +370,7 @@ class SectorDiscoveryTests(unittest.TestCase):
                 "data_status": "verified", "data_date": latest["trade_date"],
                 "phase_evidence": {"return_3d_pct": -1, "return_5d_pct": -2,
                                    "volume_ratio_1d": .7}}
-        snap, audit = build(latest, index, structure)
+        snap, audit, _ = build(latest, index, structure)
         seed = next(x for x in snap["classification_peer_hints"]
                     if x["anchor_industry_code"] == "S100101")
         self.assertTrue(seed["classification_only"])
@@ -327,7 +395,7 @@ class SectorDiscoveryTests(unittest.TestCase):
             latest, index, structure = inputs()
             for code in ("000004", "000005", "000006")[:6 - remaining]:
                 del index["companies"][code]
-            snap, audit = build(latest, index, structure)
+            snap, audit, _ = build(latest, index, structure)
             hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
             self.assertEqual(hot["member_count"], remaining)
             self.assertEqual(hot["sample_quality"], "SMALL_SAMPLE")
@@ -340,7 +408,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         for code in ("000005", "000006"):
             del index["companies"][code]
         del latest["stocks"]["000004"]
-        _, audit = build(latest, index, structure)
+        _, audit, _ = build(latest, index, structure)
         hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
         self.assertEqual(hot["sample_quality"], "INSUFFICIENT")
         self.assertEqual(hot["channels"], [])
@@ -350,7 +418,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         for key in list(index["companies"]):
             if int(key) < 6:
                 del index["companies"][key]
-        snap, audit = build(latest, index, structure)
+        snap, audit, _ = build(latest, index, structure)
         hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
         self.assertEqual(hot["sample_quality"], "LOW_SAMPLE")
         self.assertEqual(hot["channels"], [])
@@ -362,7 +430,7 @@ class SectorDiscoveryTests(unittest.TestCase):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -.2
         for i in range(7, 13):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -4
-        snap, audit = build(latest, index, structure, review_cap=1)
+        snap, audit, _ = build(latest, index, structure, review_cap=1)
         coverage = snap["discovery_coverage_audit"]
         hints = coverage["sw3_watch_hints"]
         self.assertEqual(len(snap["model_research_candidates"]), 0)
@@ -388,7 +456,7 @@ class SectorDiscoveryTests(unittest.TestCase):
                         "price_basis": "close", "quote_at": "2026-10-09T15:00:00+08:00",
                         "price": 100, "unit": "test unit", "change_5d_pct": 3,
                         "research_sw3_codes": ["S200101"], "source": "test source"}]}
-        snap, _ = build(latest, index, structure, review_cap=3,
+        snap, _, _ = build(latest, index, structure, review_cap=3,
                   sw2_indices=sw2, price_anchors=anchors)
         result = snap["discovery_coverage_audit"]
         self.assertEqual(result["counts"]["official_indices"], 1)

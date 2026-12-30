@@ -58,6 +58,26 @@ def sample_data():
 
 
 class ThemeEvidenceTests(unittest.TestCase):
+    def test_pooled_theme_metrics_are_independent_of_industry_order(self):
+        groups = {"large": set("abcde"), "small": set("fg")}
+        features = {c: {"r1": v, "r3": 2*v, "r5": 3*v, "volume": 1}
+                    for c, v in zip("abcdefg", [1, 2, 3, 4, 5, -2, -1])}
+        results = []
+        for order in (["large", "small"], ["small", "large"]):
+            theme = {"theme_id": "mix", "theme_name": "Mixed",
+                     "industries": [{"code": c, "role": "core"} for c in order]}
+            row = _theme_metrics(theme, groups, features, 0)
+            for n in (1, 3, 5):
+                self.assertEqual(row[f"breadth_{n}d"], .7143)
+            self.assertEqual([row[f"median_return_{n}d_pct"] for n in (1, 3, 5)], [2, 4, 6])
+            sub = {r["code"]: r for r in row["core_industries"]}
+            self.assertIsNone(sub["small"]["median_return_3d_pct"])
+            self.assertEqual(sub["large"]["median_return_3d_pct"], 6)
+            row["evidence_group_type"] = "RESEARCH_THEME"
+            lead, = _crosscheck_shortlist(None, groups, [row], [], features, 0, .5)
+            results.append((lead["score"], lead["median_return_3d_pct"], lead["median_return_5d_pct"]))
+        self.assertEqual(results[0], results[1])
+
     def test_strong_sw3_inside_weak_sw2_gets_separate_review_hint(self):
         # Like 2026-11-12 offline pharmacies: weak SW2 aggregation must not
         # swallow the stronger SW3; neither the group rank nor slots change.
@@ -88,6 +108,8 @@ class ThemeEvidenceTests(unittest.TestCase):
         # an intentionally exaggerated relative score not backed by quotes.
         data[4]["sectors"][0]["channels"] = []
         data[4]["sectors"][1]["reason"] = "CAPACITY_DEFERRED"
+        data[4]["sectors"][1]["daily_structure"] = {
+            "held_breakout_count": 2, "held_breakout_sample_size": 6}
         data[4]["sectors"][1]["median_3d_pct"] = -.215
         data[4]["sectors"][1]["median_5d_pct"] = -2.975
         result = build(*data)
@@ -95,6 +117,7 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertEqual([h["industry_code"] for h in hints], ["S100101"])
         hint = hints[0]
         self.assertEqual(hint["parent_group_name"], "Weak broad sector")
+        self.assertEqual(hint["review_basis"], "STRONGER_THAN_PARENT")
         self.assertEqual(hint["parent_channels"], [])
         self.assertIn("STRONG", hint["channels"])
         self.assertEqual(hint["sector_audit_reason"], "CAPACITY_DEFERRED")
@@ -107,7 +130,7 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertNotIn("market_state", hint)
         self.assertNotIn("d123_stage", hint)
 
-    def test_sw3_review_hint_does_not_duplicate_strong_parent(self):
+    def single_industry_parents(self):
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["base_industry_groups"] = [
@@ -126,6 +149,32 @@ class ThemeEvidenceTests(unittest.TestCase):
         ]
         data[4] = copy.deepcopy(data[4])
         data[4]["sectors"][0]["channels"] = []
+        return data
+
+    def test_member_leads_only_supplement_uncovered_industries(self):
+        data = self.single_industry_parents()
+        baseline = build(*data)
+        weak = {"kind": "industry", "id": "industry:S200101", "name": "Related only",
+                "channels": [], "sample_quality": "OK", "member_count": 6}
+        data[4]["sectors"].append(weak)
+        for count in (None, 0, 1, 2):
+            with self.subTest(count=count):
+                weak["daily_structure"] = {"held_breakout_count": count,
+                                           "held_breakout_sample_size": 6}
+                result = build(*data)
+                self.assertEqual(result["crosscheck_shortlist"], baseline["crosscheck_shortlist"])
+                hints = result["sw3_independent_review_hints"]
+                self.assertEqual(len(hints), int(count == 2))
+                if hints:
+                    self.assertEqual(hints[0]["industry_code"], "S200101")
+                    self.assertEqual(hints[0]["review_basis"], "MULTIPLE_HELD_BREAKOUTS")
+                    self.assertEqual(hints[0]["held_breakout_count"], 2)
+                    self.assertFalse(hints[0]["automatic_trend_admission"])
+
+    def test_sw3_review_hint_does_not_duplicate_strong_parent(self):
+        data = self.single_industry_parents()
+        data[4]["sectors"][1]["daily_structure"] = {
+            "held_breakout_count": 3, "held_breakout_sample_size": 6}
         result = build(*data)
         self.assertEqual(result["sw3_independent_review_hints"], [])
         self.assertEqual(result["scan_summary"]["sw3_independent_review_hint_count"], 0)
@@ -442,7 +491,8 @@ class ThemeEvidenceTests(unittest.TestCase):
         # Several disconnected one-day spikes should not crowd out a
         # slower multi-L3 photovoltaic structure, even when all are positive.
         for i in range(12):
-            add_industry(f"S70{i:04d}", 6, 9, -5, -8, 2.0)
+            # Outrank the 29-member pooled theme on breadth as well as daily strength.
+            add_industry(f"S70{i:04d}", 30, 9, -5, -8, 2.0)
         photovoltaic_codes = ["S630501", "S630502", "S630503", "S630504", "S630505"]
         for code, count, change, r3, r5 in [
             ("S630501", 6, 2.5, 4, -1),
