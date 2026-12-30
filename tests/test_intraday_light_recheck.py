@@ -28,6 +28,48 @@ def quote(symbol, price=10.1, lots=10300, time="104200"):
     return 'v_' + symbol + '="' + '~'.join(fields) + '";'
 
 
+class EntryPricingTests(unittest.TestCase):
+    def setUp(self):
+        self.row = stock()
+        self.row["metrics"]["volume_units_crosschecked"] = True
+        self.row["components"].update(
+            daily={"data": {"bars": [{"high": 10.60}, {"high": 10.00}]}},
+            minute={"data": {"points": [
+                dict(time="0934", price=9.92),
+                dict(time="0935", price=10.04),
+                dict(time="0936", price=10.13),
+                dict(time="0937", price=10.11, cumulative_volume_raw=10,
+                     cumulative_amount_raw=10046)]}})
+        self.refs = dict(lower=[(">", "D-1.high")], upper=("<=", "max@0935-0937"),
+                         cap=("<", "m0937"), invalid="m0934")
+
+    def test_only_selected_bounds_apply(self):
+        before = copy.deepcopy((self.row, self.refs))
+        result = check.price_entry(self.row, **self.refs, pressure="D-2.high")
+        self.assertEqual(result, dict(entry=[10.01, 10.13, 10.10], range=[10.01, 10.10],
+                                      invalid=9.92, risk=0.18, space=0.50))
+        self.assertEqual((self.row, self.refs), before)
+        self.refs["lower"].append((">=", "min@0935-0937"))
+        narrowed = check.price_entry(self.row, **self.refs, pressure="D-3.high")
+        self.assertEqual(narrowed["range"], [10.04, 10.10])
+        self.assertIsNone(narrowed["space"])
+
+    def test_round_once_and_keep_single_tick_interval(self):
+        self.refs.update(lower=[(">", "v0937")], cap=("<", ("budget", 10.059)))
+        result = check.price_entry(self.row, **self.refs)
+        self.assertEqual(result["range"], [10.05, 10.05])
+        self.assertIsNone(result["space"])
+        self.row["metrics"]["volume_units_crosschecked"] = False
+        self.assertIsNone(check.price_entry(self.row, **self.refs))
+
+    def test_missing_or_conflicting_bounds_do_not_widen_entry(self):
+        for change in (dict(upper=("<=", "max@0935-0938")), dict(lower=[]),
+                       dict(cap=("<=", "prev_close")), dict(cap=None),
+                       dict(invalid="m0936")):
+            with self.subTest(change=change):
+                self.assertIsNone(check.price_entry(self.row, **(self.refs | change)))
+
+
 class RecheckTests(unittest.TestCase):
     def setUp(self):
         self.frame = dict(run_id="run", mode="FORMAL", slot="2026-12-21T10:37:00+08:00",
@@ -41,6 +83,21 @@ class RecheckTests(unittest.TestCase):
 
     def run_check(self, plans):
         return check.recheck(self.frame, plans)["reviews"]
+
+    def test_pricing_reuses_snapshot_and_preserves_frozen_entry(self):
+        row = self.frame["stocks"][A]
+        row["components"]["minute"] = {"data": {"points": [
+            dict(time="1037", price=9.9), dict(time="1038", price=10.1)]}}
+        priced = check.price_entry(row, lower=[(">=", "prev_close")],
+                                   upper=("<=", "m1038"), cap=("<=", ("limit", 10.2)),
+                                   invalid="m1037")
+        self.assertEqual(priced["range"], [10, 10.1])
+        self.get.assert_not_called()
+        rows = self.run_check({A: {"entry": priced["entry"]}, B: {}})
+        self.assertTrue(rows[A]["in_entry"])
+        self.assertNotIn("in_entry", rows[B])
+        self.get.assert_called_once()
+        self.minute.assert_not_called()
 
     def test_one_batch_frozen_bounds_and_no_minute(self):
         plans = {B: {"entry": [10, 10.2, 10.09]}, A: {"entry": [10, 10.1, 10.1]}}
