@@ -122,34 +122,6 @@ def _validate_catalog(catalog, trade_date, index_names, retrospective):
     return asof > trade_date
 
 
-def _industry_metrics(industry, members, stock_data, market_median):
-    """Keep each L3's sampling and persistence independent of pooled theme metrics."""
-    available = [stock_data[x] for x in sorted(members) if stock_data.get(x) is not None]
-    observations = _rows(available, "r1")
-    r3, r5 = _rows(available, "r3"), _rows(available, "r5")
-    volumes = [v for v in _rows(available, "volume") if v > 0]
-    minimum = max(3, math.ceil(len(available) * .8))
-    med3 = _med(r3) if len(r3) >= minimum else None
-    med5 = _med(r5) if len(r5) >= minimum else None
-    breadth1 = _pct(sum(x > 0 for x in observations), len(observations))
-    breadth3 = _pct(sum(x > 0 for x in r3), len(r3)) if med3 is not None else None
-    breadth5 = _pct(sum(x > 0 for x in r5), len(r5)) if med5 is not None else None
-    med1 = _med(observations)
-    persistent = bool(len(available) >= 5 and med1 is not None
-                      and med1 > market_median and breadth1 >= .6
-                      and med3 is not None and med3 > 0 and breadth3 >= .6
-                      and med5 is not None and med5 > 0 and breadth5 >= .5)
-    return {
-        "code": industry["code"], "name": industry.get("name"),
-        "n": len(members), "valid": len(observations),
-        "breadth_1d": breadth1, "breadth_3d": breadth3, "breadth_5d": breadth5,
-        "median_return_1d_pct": med1, "median_return_3d_pct": med3,
-        "median_return_5d_pct": med5,
-        "median_volume_ratio_vs_20d": _med(volumes) if len(volumes) >= minimum else None,
-        "persistent_structure_hint": persistent
-    }
-
-
 def _theme_metrics(theme, groups, stock_data, market_median):
     core = [i["code"] for i in theme["industries"] if i["role"] == "core"]
     related = [i["code"] for i in theme["industries"] if i["role"] == "related"]
@@ -177,10 +149,37 @@ def _theme_metrics(theme, groups, stock_data, market_median):
     emerging = bool(quality == "OK" and breadth >= .6 and med1 >= .35
                     and rs >= .3 and accel is not None and accel >= .35)
     channels = (["STRONG"] if strong else []) + (["EMERGING"] if emerging else [])
-    industry_rows = [
-        _industry_metrics(i, groups[i["code"]], stock_data, market_median)
-        for i in theme["industries"] if i["role"] == "core"
-    ]
+    # Preserve every L3 code as independent evidence. Aggregated theme strength
+    # is a discovery hint, not confirmation for all constituent industries.
+    industry_names = {i["code"]: i.get("name") for i in theme["industries"]
+                      if i["role"] == "core"}
+    industry_rows = []
+    for code in core:
+        available_sub = [stock_data[x] for x in sorted(groups[code])
+                         if stock_data.get(x) is not None]
+        observations = _rows(available_sub, "r1")
+        sub3, sub5 = _rows(available_sub, "r3"), _rows(available_sub, "r5")
+        volumes = [v for v in _rows(available_sub, "volume") if v > 0]
+        minimum = max(3, math.ceil(len(available_sub) * .8))
+        med3 = _med(sub3) if len(sub3) >= minimum else None
+        med5 = _med(sub5) if len(sub5) >= minimum else None
+        breadth1 = _pct(sum(x > 0 for x in observations), len(observations))
+        breadth3 = _pct(sum(x > 0 for x in sub3), len(sub3)) if med3 is not None else None
+        breadth5 = _pct(sum(x > 0 for x in sub5), len(sub5)) if med5 is not None else None
+        med1 = _med(observations)
+        persistent = bool(len(available_sub) >= 5 and med1 is not None
+                          and med1 > market_median and breadth1 >= .6
+                          and med3 is not None and med3 > 0 and breadth3 >= .6
+                          and med5 is not None and med5 > 0 and breadth5 >= .5)
+        industry_rows.append({
+            "code": code, "name": industry_names.get(code),
+            "n": len(groups[code]), "valid": len(observations),
+            "breadth_1d": breadth1, "breadth_3d": breadth3, "breadth_5d": breadth5,
+            "median_return_1d_pct": med1, "median_return_3d_pct": med3,
+            "median_return_5d_pct": med5,
+            "median_volume_ratio_vs_20d": _med(volumes) if len(volumes) >= minimum else None,
+            "persistent_structure_hint": persistent
+        })
     valid_breadths = [x["breadth_1d"] for x in industry_rows if x["valid"] >= 5
                       and x["breadth_1d"] is not None]
     divergence = round(max(valid_breadths) - min(valid_breadths), 4) if len(valid_breadths) >= 2 else None

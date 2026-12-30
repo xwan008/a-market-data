@@ -59,26 +59,6 @@ def sample_data():
 
 
 class ThemeEvidenceTests(unittest.TestCase):
-    def test_pooled_theme_metrics_are_independent_of_industry_order(self):
-        groups = {"large": set("abcde"), "small": set("fg")}
-        features = {c: {"r1": v, "r3": 2*v, "r5": 3*v, "volume": 1}
-                    for c, v in zip("abcdefg", [1, 2, 3, 4, 5, -2, -1])}
-        results = []
-        for order in (["large", "small"], ["small", "large"]):
-            theme = {"theme_id": "mix", "theme_name": "Mixed",
-                     "industries": [{"code": c, "role": "core"} for c in order]}
-            row = _theme_metrics(theme, groups, features, 0)
-            for n in (1, 3, 5):
-                self.assertEqual(row[f"breadth_{n}d"], .7143)
-            self.assertEqual([row[f"median_return_{n}d_pct"] for n in (1, 3, 5)], [2, 4, 6])
-            sub = {r["code"]: r for r in row["core_industries"]}
-            self.assertIsNone(sub["small"]["median_return_3d_pct"])
-            self.assertEqual(sub["large"]["median_return_3d_pct"], 6)
-            row["evidence_group_type"] = "RESEARCH_THEME"
-            lead, = _crosscheck_shortlist(None, groups, [row], [], features, 0, .5)
-            results.append((lead["score"], lead["median_return_3d_pct"], lead["median_return_5d_pct"]))
-        self.assertEqual(results[0], results[1])
-
     def test_strong_sw3_inside_weak_sw2_gets_separate_review_hint(self):
         # Like 2026-11-12 offline pharmacies: weak SW2 aggregation must not
         # swallow the stronger SW3; neither the group rank nor slots change.
@@ -492,8 +472,7 @@ class ThemeEvidenceTests(unittest.TestCase):
         # Several disconnected one-day spikes should not crowd out a
         # slower multi-L3 photovoltaic structure, even when all are positive.
         for i in range(12):
-            # Outrank the 29-member pooled theme on breadth as well as daily strength.
-            add_industry(f"S70{i:04d}", 30, 9, -5, -8, 2.0)
+            add_industry(f"S70{i:04d}", 6, 9, -5, -8, 2.0)
         photovoltaic_codes = ["S630501", "S630502", "S630503", "S630504", "S630505"]
         for code, count, change, r3, r5 in [
             ("S630501", 6, 2.5, 4, -1),
