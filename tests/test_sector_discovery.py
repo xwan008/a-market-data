@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_sector_discovery import build, write_member_daily
+from build_sector_discovery import MEMBER_FILE, build, write_member_daily
 from build_trend_model_input import market_view, unpack
 
 
@@ -59,7 +59,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         _, audit, members = build(latest, index, structure, daily_history=history)
         view = market_view(audit)
         with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / "sector_member_daily.jsonl"
+            path = Path(root) / MEMBER_FILE
             write_member_daily(path, latest["trade_date"], members, index["companies"])
             lines = list(map(json.loads, path.read_text(encoding="utf-8").splitlines()))
         header = lines[0]
@@ -83,6 +83,32 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(last["prior_high"], history[code][-3]["high"])
         self.assertEqual(last["prior_low"], history[code][-3]["low"])
         self.assertEqual(last["close"], history[code][-2]["close"])
+
+    def test_member_file_rolls_across_weekend_and_replaces_same_day(self):
+        latest, index, structure, history, days = self.dynamic_fixture()
+        friday, monday = days[-1], "2026-10-12"
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / MEMBER_FILE
+            for day, expected in ((friday, days[-5:]), (monday, days[-4:] + [monday])):
+                latest["trade_date"] = structure["reference_trade_date"] = day
+                for stock in structure["companies"].values():
+                    stock["data_date"] = day
+                _, audit, members = build(latest, index, structure, daily_history=history)
+                write_member_daily(path, day, members, index["companies"])
+                header, *rows = map(json.loads, path.read_text(encoding="utf-8").splitlines())
+                self.assertEqual(header["dates"], expected)
+                self.assertEqual(header["trade_date"], day)
+                self.assertEqual(len(rows), audit["industry_count"])
+                close = header["day_columns"].index("close")
+                for row in rows:
+                    for code, _, series in row["members"]:
+                        self.assertEqual(len(series), 5)
+                        self.assertEqual([d[close] for d in series],
+                                         [r["close"] for r in history[code] if r["date"] in expected])
+            previous = path.read_bytes()
+            write_member_daily(path, monday, members, index["companies"])
+            self.assertEqual(path.read_bytes(), previous)
+            self.assertEqual(list(Path(root).iterdir()), [path])
 
     def test_member_drawdown_recovery_and_gap_reset(self):
         latest, index, structure, history, days = self.dynamic_fixture()

@@ -20,6 +20,7 @@ TZ = ZoneInfo("Asia/Shanghai")
 
 # Industry-level seed capacity stays at 3; theme-level cross-check is independent.
 THEME_CROSSCHECK_LIMIT = 10
+DAILY_WINDOW = 5
 MEMBER_FILE = "sector_member_daily.jsonl"
 
 
@@ -61,7 +62,8 @@ def stock_features(code, latest, structure, trade_date):
 
 
 def load_daily_history(codes, history_dir, trade_date):
-    """Reuse the existing adjusted OHLCV shards; do not create another price store."""
+    """Load enough adjusted OHLCV for the rolling window and prior volume."""
+    history_size = DAILY_WINDOW + 1 + 20  # Prior session and volume lookback.
     by_prefix = defaultdict(set)
     for code in codes:
         by_prefix[str(code).zfill(6)[:4]].add(str(code).zfill(6))
@@ -76,12 +78,11 @@ def load_daily_history(codes, history_dir, trade_date):
             continue
         for code in members:
             rows = (stocks.get(code) or {}).get("history") or []
-            # Retain enough earlier bars for the five sessions and 20-bar volume.
             # Never use future bars or silently bridge missing market sessions.
             result[code] = sorted(
                 (r for r in rows if isinstance(r, dict)
                  and isinstance(r.get("date"), str) and r["date"] <= trade_date),
-                key=lambda r: r["date"])[-26:]
+                key=lambda r: r["date"])[-history_size:]
     return result
 
 
@@ -125,7 +126,7 @@ def _member_series(code, by_session):
 
 
 def write_member_daily(path, trade_date, members, companies):
-    """One header, then one directly addressable line per industry, in scan order."""
+    """Replace the rolling file with one header and one line per industry in scan order."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     names = {str(code).zfill(6): info.get("name") for code, info in companies.items()}
@@ -170,8 +171,8 @@ def daily_structure_evidence(groups, features, history, trade_date):
             by_day.pop(day, None)
         indexed[code] = by_day
         dates.update(by_day)
-    sessions = sorted(dates)[-6:]
-    report_days = sessions[-5:]
+    sessions = sorted(dates)[-(DAILY_WINDOW + 1):]
+    report_days = sessions[-DAILY_WINDOW:]
     previous = {d: sessions[i-1] if i else None for i, d in enumerate(sessions)}
     by_session = {}
     for day in report_days:
@@ -239,7 +240,7 @@ def daily_structure_evidence(groups, features, history, trade_date):
                 "close_below_prior_day_low_count": sum(v.close < v.prior_low for v in ranges),
             })
         output[group["id"]] = {
-            "status": "COMPLETE" if len(series) == 5 and all(
+            "status": "COMPLETE" if len(series) == DAILY_WINDOW and all(
                 r["relative_1d_vs_market_median_pct"] is not None
                 and r["median_volume_ratio_vs_prior_20d"] is not None
                 and r["prior_range_sample_size"] >= minimum for r in series) else "PARTIAL",
@@ -381,7 +382,7 @@ def build(latest, industry_index, structure, review_cap=3,
         "daily_structure_contract": {
             "role": "OBJECTIVE_EVIDENCE_ONLY",
             "membership": "ASOF_CURRENT_MAPPED_SW3_MAIN_BOARD",
-            "session_window": 5,
+            "session_window": DAILY_WINDOW,
             "historical_return": "adjacent observed market sessions, adjusted history closes",
             "current_return": "completed quote change_pct",
             "member_file": MEMBER_FILE,
