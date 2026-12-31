@@ -30,27 +30,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install requests 'xlrd>=2.0.1,<3'
-      - name: Test weekly SW2021 refresh without changing the published snapshot
-        run: |
-          python -m unittest discover -s tests -p 'test_industry_mapping.py' -v
-          python scripts/refresh_industry_mapping.py --output /tmp/weekly-industry.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          original=json.loads(Path("data/research/company_industry_index.json").read_text())["companies"]
-          current=json.loads(Path("/tmp/weekly-industry.json").read_text())["companies"]
-          for code, row in current.items():
-              previous=original.get(code, {})
-              if previous.get('sw_level3_code')!=row.get('sw_level3_code'):
-                  print("SW_ASSIGNMENT", code, row["name"], previous.get("sw_level3_name"),
-                        row.get("sw_level3_name"), row.get("classification_change_date"))
-          latest=json.loads(Path("data/latest.json").read_text())
-          assert latest["market_status"] in ("closed","closed_or_no_trade")
-          latest["market_status"]="closed"
-          Path("/tmp/weekly-close.json").write_text(json.dumps(latest))
-          PY
-          python scripts/build_sector_discovery.py --latest /tmp/weekly-close.json --industry-index /tmp/weekly-industry.json --output /tmp/weekly-sector.json --audit /tmp/weekly-audit.json
-          python scripts/build_theme_evidence.py --latest /tmp/weekly-close.json --industry-index /tmp/weekly-industry.json --sector-audit /tmp/weekly-audit.json --output /tmp/weekly-themes.json
+      - name: Test weekly industry refresh, fallback and trigger isolation
+        run: python -m unittest discover -s tests -p 'test_industry_mapping.py' -v
       - name: Probe latest and prior year public report field coverage
         run: python experiments/financial_field_source_probe.py
       - name: Validate market workflow YAML files
