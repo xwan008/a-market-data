@@ -9,7 +9,7 @@ from scripts.industry_lifecycle import industry_review_phase, industry_tracking_
 from scripts.render_trend_report import RUNTIME_SCRIPTS, export_research_bundle, render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD, ENVIRONMENT,
                                              active_baseline, canonical_registry, assemble,
-                                             member_review, publication_handoff_bytes)
+                                             member_review, publication_handoff_bytes, research_brief)
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts.trend_registry import validate as migration_gate
 from scripts.trend_health import health_one, observation_file
@@ -158,6 +158,52 @@ class IncrementalResearchTests(unittest.TestCase):
                               if r["assessment"]["industry_code"] == "S640101"), ["2026-12-30"])
         with self.assertRaises(ValueError):
             research_input(self.current, handoff, industry="S461004")
+
+    def test_brief_retains_daily_reasons_and_original_confirmation_through_repairs(self):
+        handoff = json.loads((ARCHIVE / "2026-12-30/trend_handoff.json").read_text())
+        full = research_input(self.current, handoff)
+        brief = research_input(self.current, handoff, compact=True)
+        themes = {t["episode_id"]: t for t in brief["active_themes"]}
+        for old, item in zip(full["active_industries"], brief["active_industries"], strict=True):
+            ep, = old["assessment"]["industry_lifecycle"]["episodes"]
+            daily = {e["trade_date"]: e for e in ep["state_history"]}
+            reasons = item.get("reason_by_date", {})
+            self.assertNotIn(brief["trade_date"], reasons)
+            self.assertEqual({**reasons, brief["trade_date"]: item["assessment"]["market_reason"]},
+                             {day: e["reason"] for day, e in daily.items()})
+            if ep["d123_decision"] != "CONFIRMED":
+                self.assertNotIn("confirmation_evidence", item)
+                continue
+            self.assertEqual(item["confirmation_evidence"], ep["confirmation_evidence"])
+            theme = themes[item["theme_episode_id"]]
+            for fact in item["confirmation_evidence"]:
+                self.assertEqual(fact["trade_date"], ep["d123_decision_trade_date"])
+                self.assertNotIn(fact, theme["supporting_evidence"] + theme["contrary_evidence"])
+
+    def test_brief_pairs_revised_state_with_reason_and_preserves_distinct_facts(self):
+        handoff = json.loads((ARCHIVE / "2026-12-30/trend_handoff.json").read_text())
+        view = research_input(self.current, handoff, industry="S230402")
+        row = view["active_industries"][0]["assessment"]
+        ep, = row["industry_lifecycle"]["episodes"]
+        history = ep["state_history"]
+        history.insert(1, dict(history[1], to="候选趋势", reason="同日修订前的判断"))
+        row["market_reason"] = "另有当日验证条件"
+        ep["confirmation_quote"] = {"trade_date": view["trade_date"], "industry_code": "S230402"}
+        fact = ep["confirmation_evidence"][0]
+        distinct = dict(fact, source="data/history_shards/0009.json")
+        counter = dict(fact, direction="COUNTER", finding="同日反证")
+        view["active_themes"][0]["supporting_evidence"].append(distinct)
+        view["active_themes"][0]["contrary_evidence"].append(counter)
+        original = copy.deepcopy(view)
+        brief = research_brief(view)
+        item, = brief["active_industries"]
+        self.assertEqual(item["state_by_date"]["2026-12-29"], "观察")
+        self.assertEqual(item["reason_by_date"]["2026-12-29"], history[2]["reason"])
+        self.assertEqual(item["reason_by_date"][view["trade_date"]], history[-1]["reason"])
+        self.assertEqual(item["confirmation_quote"], ep["confirmation_quote"])
+        self.assertIn(distinct, brief["active_themes"][0]["supporting_evidence"])
+        self.assertIn(counter, brief["active_themes"][0]["contrary_evidence"])
+        self.assertEqual(view, original)
 
     def test_explicit_conflicts_do_not_get_repaired_by_assembly(self):
         theme = self.draft["trends"][0]

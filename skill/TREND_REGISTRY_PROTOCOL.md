@@ -204,9 +204,11 @@ python scripts/render_trend_report.py --registry research/trend_registry.json --
 python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --research-brief
 ~~~
 
-`active_industries` 是唯一存量复核范围。逐项读取当前判断、首次决议、逐日状态、修复日期及核心样本。`active_themes` 保留产业与商品依据、当日市场证据及反证，隐藏旧名次。完全相同的市场环境合并为 `market_context`。`review_note` 仅提示上轮记录缺口，用当轮证据核实，不写回、不展示、不阻断。
+`active_industries` 是唯一存量复核范围。逐项读取当前判断和首次决议，按 `state_by_date` 和 `reason_by_date` 对照本轮逐日状态与理由。同日修订取最终记录，最近收盘的相同理由只在 `market_reason` 保留。曾确认行业默认带出首次确认的完整 `confirmation_evidence` 及已有的 `confirmation_quote`，降级、修复或再确认后仍沿用首次记录。结合核心样本、关键位、修复日期和后续反证判断原依据是否延续。历史证据保留原日期，不计作当日新增事实。
 
-需核对原始触发、首次确认、历次迁移理由或早先行情证据时，使用同一版程序按有效行业展开，不能拿摘要代替原始证据。配对或程序契约失败报 `REGISTRY_BASELINE_UNAVAILABLE`，不得静默继承。
+`active_themes` 保留产业与商品依据、当日市场证据及反证，隐藏旧名次。与首次确认证据完全相同的记录只在对应行业展示。共用市场环境合并为 `market_context`。`review_note` 仅提示上轮记录缺口，用当轮证据核实，不写回、不展示、不阻断。
+
+需核实原始触发、同日修订过程、其他历史行情证据或缺失的样本与条件时，用同一版程序按有效行业展开。配对或程序契约失败报 `REGISTRY_BASELINE_UNAVAILABLE`，不得静默继承。
 
 ~~~bash
 python scripts/render_trend_report.py --registry research/trend_registry.json --handoff research/trend_handoff.json --industry "$SW3_CODE"

@@ -309,13 +309,33 @@ def research_brief(view):
                 theme[field] = [e for e in theme[field] if not isinstance(e, dict)
                                 or e.get("dimension") not in CONFIRMATION_DIMENSIONS
                                 or e.get("trade_date") == brief["trade_date"]]
+    by_theme = {t["episode_id"]: t for t in themes}
     for item in brief["active_industries"]:
         row = item["assessment"]
         item["repair_dates"] = industry_repair_dates(row)
         ep, = row.pop("industry_lifecycle")["episodes"]
         item["episode_id"] = ep["episode_id"]
         item["initial_discovery_basis"] = ep["initial_discovery_basis"]
-        item["state_by_date"] = {event["trade_date"]: event["to"] for event in ep["state_history"]}
+        # Use the same final event for each day's state and reason, including revisions.
+        daily = {event["trade_date"]: event for event in ep["state_history"]}
+        item["state_by_date"] = {day: event["to"] for day, event in daily.items()}
+        reasons = {day: event["reason"] for day, event in daily.items() if event.get("reason")}
+        if reasons.get(brief["trade_date"]) == row.get("market_reason"):
+            reasons.pop(brief["trade_date"], None)
+        if reasons:
+            item["reason_by_date"] = reasons
+
+        # The first verdict stays frozen through downgrades and repairs.
+        if item["d123_decision"] == "CONFIRMED":
+            item["confirmation_evidence"] = ep["confirmation_evidence"]
+            if "confirmation_quote" in ep:
+                item["confirmation_quote"] = ep["confirmation_quote"]
+            # Keep exact matches once, next to the industry they confirmed.
+            theme = by_theme[item["theme_episode_id"]]
+            for field in EVIDENCE:
+                if field in theme:
+                    theme[field] = [fact for fact in theme[field]
+                                    if fact not in item["confirmation_evidence"]]
     return brief
 
 
