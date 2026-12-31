@@ -137,7 +137,7 @@ python -m scripts.render_trend_buy_report --report "$REPORT_VIEW" --candidates "
 ```
 
 - `REPORT_VIEW`、`CANDIDATE_VIEW` 复用已核验的正式报告视图和第2节候选视图。工作目录 `FROZEN_ROOT` 使用同轮已读的 `research/trend_handoff.json`。候选视图不可用时省略 `--candidates`，按原回读规则从同轮冻结目录的 index、manifest 和分片取简称，并在说明中传真实 `candidate_run_id`。报告视图不可用时，完成原始回读后复用 `trend_buy_token_views.py --report-readback`，不得自行标记回读成功。
-- `NOTES` 是本轮临时 JSON，填正式 `run_id`、`summary`（摘要正文）、`industries`（按行业代码填 `title`、`detail`）及可选 `note`（共用说明）。需跨行业表时加 `overall`（整体判断）和 `priority`（按股票代码填 `evidence`、`risk`、`condition`，依次对应最后三列）。沿用已核实的研究和来源，不新增研究轮次，不写入正式文件。
+- `NOTES` 是本轮临时 JSON，填正式 `run_id`、`summary`（摘要正文）、`industries`（按行业代码填 `title`、`detail`，报告视图含 `abstention` 的行业保留键并填 `{}`）及可选 `note`（共用说明）。需跨行业表时加 `overall`（整体判断）和 `priority`（按股票代码填 `evidence`、`risk`、`condition`，依次对应最后三列）。沿用已核实的研究和来源，不新增研究轮次，不写入正式文件。
 
 ### 分行业结果
 
@@ -152,7 +152,7 @@ python -m scripts.render_trend_buy_report --report "$REPORT_VIEW" --candidates "
 
 **逐行业说明**
 
-按表中顺序，每个行业一条。对已选 TOP1 说明相对最强竞争者的决定性优势、主要反证、判断失效条件及数据缺口。无有效 TOP1 时结合决策记录和研究证据说明原因。
+按表中顺序，每个行业一条。对已选 TOP1 说明相对最强竞争者的决定性优势、主要反证、判断失效条件及数据缺口。有候选的弃权组按[模型研究协议第3–5节](TREND_BUY_MODEL_TOP1_RESEARCH.md)完成同等研究校验，程序直接展示被比较个股、支持它的最强事实和弃权依据，不把它列为 TOP1 或传给盘中监测。其他无有效 TOP1 的情形结合决策记录和研究证据说明原因。
 
 程序按正式顺序逐行取值，核对说明覆盖范围。若渲染失败，仅核对当轮输入并修正展示缺漏。仍失败则说明实际发布状态和报告失败原因，不手排替代，不重复发布或改动正式结果与交接。
 

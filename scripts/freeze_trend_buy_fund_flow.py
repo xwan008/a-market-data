@@ -398,7 +398,7 @@ def validate_frozen(root, admission):
 
 
 def validate_selections(admission, selections):
-    # Old locked abstentions stay reproducible; no new COMPLETE may bypass frozen funds.
+    # Prior publications without a structured abstention remain readable.
     complete=[p for p in selections["items"] if p["status"] in ("COMPLETE","NO_SELECTION")]
     if not complete:
         return
@@ -410,9 +410,9 @@ def validate_selections(admission, selections):
                     and p.get("top1_code") is None,"FUND_EMPTY_GROUP_MUST_ABSTAIN")
             continue
         require(statuses.get(p["industry_code"])=="VERIFIED","FUND_GROUP_NOT_VERIFIED:"+p["industry_code"])
-        if p["status"]=="COMPLETE":
+        if p["status"]=="COMPLETE" or "abstention" in p:
             for code in p["candidate_codes"]:
-                a=p["research_matrix"][code]["A"]
+                a=p.get("research_matrix",{}).get(code,{}).get("A",{})
                 require(a.get("frozen_fund_ref")=="fund_flow.groups/"+p["industry_code"]+"/stocks/"+code,
                         "MODEL_FROZEN_FUND_REFERENCE_REQUIRED:"+code)
 

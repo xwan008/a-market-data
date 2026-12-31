@@ -16,6 +16,8 @@ PHASES = {"INITIATING": "启动", "PULLBACK": "分歧回踩", "REACCELERATING": 
           "TRANSITION": "过渡，证据尚不足"}
 RESULTS = {"ELIGIBLE": "研究资格有效", "EXCLUDED": "硬资格排除", "UNVERIFIED": "资格未核验",
            "NO_SELECTION": "弃权", "INCOMPLETE": "研究未完成"}
+ABSTENTION_LABELS = {"NO_CLEAR_EDGE": "难分高下", "EDGE_NEGATED": "反证抵消优势",
+                     "ALL_VETOED": "全部触发否决条件"}
 INDUSTRY = ("三级行业及代码", "TOP5 候选（按预筛原序）", "TOP1 或结果状态", "收盘价",
             "趋势阶段", "趋势健康度", "应对建议及变化")
 PRIORITY = ("名次", "股票及代码", "三级行业与主题", "趋势健康度", "应对建议及变化",
@@ -136,8 +138,18 @@ def render_report(view, notes, *, candidates=None, root=views.ROOT):
             picks[code] = (labels[code], industry + " · " + "、".join(themes))
         rows.append([f"{industry} {key}", roster, result, price, phase,
                      *_labels(health[key], ranked.get(code, {}).get("watch_only", False))])
-        note = notes["industries"][key]
-        explanations.append(f"- **{industry}｜{_text(note['title'])}** {_text(note['detail'])}")
+        if "abstention" in group:
+            review = group["abstention"]
+            require(group["selection_status"] == "NO_SELECTION" and code is None
+                    and not group["monitoring_eligible"], "REPORT_ABSTENTION_MISMATCH")
+            title = "弃权，" + ABSTENTION_LABELS[review["basis"]]
+            subject = labels[review["reference_code"]]
+            edge = _text(group["strongest_counter"]).rstrip("。")
+            detail = f"{subject}{edge}。{_text(group['selection_reason'])}"
+        else:
+            note = notes["industries"][key]
+            title, detail = _text(note["title"]), _text(note["detail"])
+        explanations.append(f"- **{industry}｜{title}** {detail}")
     parts.extend([_table(INDUSTRY, rows, 3), "**逐行业说明**", "\n".join(explanations)])
     if notes.get("note"):
         parts.append(_text(notes["note"]))

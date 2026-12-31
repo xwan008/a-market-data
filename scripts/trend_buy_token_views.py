@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from scripts import freeze_trend_buy_fund_flow as funds
 from scripts import trend_buy_handoff as handoff
 from scripts.validate_theme_handoff_routes import routes_by_industry
-from scripts.research_model_top1 import industry_health, normalize_evidence, validate_published_priority
+from scripts.research_model_top1 import industry_health, normalize_evidence, validate_pick, validate_published_priority
 
 ADMISSION = "research/trend_buy_candidates/latest.json"
 EVIDENCE = "research/trend_buy_company_reviews/latest.json"
@@ -90,6 +90,22 @@ def fund_view(raw):
     return view
 
 
+def fund_split_5d_pct(admission):
+    """Label both parts of the verified five-session window without changing it."""
+    def share(rows):
+        return 100 * sum(r["main_net_cny"] for r in rows) / sum(r["amount_cny"] for r in rows)
+
+    result = {}
+    for group in admission["fund_flow"]["groups"]:
+        if group["status"] != "VERIFIED":
+            continue
+        for code, stock in group["stocks"].items():
+            rows = stock["daily"][-5:]
+            require(len(rows) == 5, "FUND_DAILY_COVERAGE")
+            result[code] = {"prior_2d": share(rows[:2]), "latest_3d": share(rows[2:])}
+    return result
+
+
 def git_bytes(ref, path):
     return subprocess.check_output(["git", "show", f"{ref}:{path}"], cwd=ROOT)
 
@@ -154,6 +170,9 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
         require(codes == selection["candidate_codes"] == decision["candidate_codes"]
                 and selection["top1_code"] == decision["top1_code"]
                 and selection["status"] == decision["selection_status"], "DECISION_SCOPE_MISMATCH")
+        if "abstention" in selection:
+            validate_pick(selection, codes)
+            require(decision["selection_reason"] == selection["reason"], "ABSTENTION_REASON_MISMATCH")
         require(industry in routes, "REPORT_ROUTE_MISSING")
         matrix = selection.get("research_matrix", {})
         # Keep complete dynamic comparisons, non-selection reasons and counterevidence;
@@ -178,6 +197,7 @@ def publication_view(formal_raw, handoff_raw, admission_raw, evidence_raw, *, up
                if len(routes[industry]) > 1 else {}),
             "python_top5": group, "selection_status": selection["status"],
             "top1_code": selection["top1_code"], "selection_reason": selection["reason"],
+            **({"abstention": selection["abstention"]} if "abstention" in selection else {}),
             "candidate_status": decision.get("candidate_status"),
             "candidate_reason": reason,
             "monitoring_eligible": decision["monitoring_eligible"],
@@ -300,6 +320,7 @@ def candidate_readback(snapshot, run_id):
     require(admission["source"]["confirmed_handoff_sha256"] == hashlib.sha256(raw[upstream]).hexdigest(),
             "HEALTH_HANDOFF_SOURCE_MISMATCH")
     return {**fund_view(raw[ADMISSION]), "objective_groups":groups,
+            "fund_split_5d_pct":fund_split_5d_pct(admission),
             "industry_health":industry_health(json.loads(raw[upstream])),
             "input_commit":snapshot["input_commit"],"published_commit":published,
             "readback_commit":observed,"actions_run_id":str(run_id),

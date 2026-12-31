@@ -105,6 +105,37 @@ class FormalTop1Tests(unittest.TestCase):
         self.assertEqual(self.run_formal(), expected)
         self.assertEqual(self.evidence, raw_evidence)
 
+    def test_abstention_follows_same_frozen_evidence_path_and_never_routes(self):
+        f = self.f
+        f.abstain()
+        for cells in f.pick["research_matrix"].values():
+            cells["A"]["sources"] = ["https://example.com/synthetic"]
+            del cells["A"]["frozen_fund_ref"]
+        before = copy.deepcopy(self.evidence)
+        result = self.run_formal()
+        self.assertEqual(self.evidence, before)
+        pick = result["model_top1_selection"]["items"][0]
+        self.assertEqual(pick["abstention"], f.pick["abstention"])
+        self.assertEqual(result["coverage"]["judged"], 0)
+        self.assertEqual(handoff.project(result, "sha", for_publication=True)["items"], [])
+        self.assertNotIn("cross_industry_priority", result)
+        for code, cells in pick["research_matrix"].items():
+            self.assertEqual(cells["A"]["frozen_fund_ref"], f"fund_flow.groups/S480201/stocks/{code}")
+        self.evidence["top1_selection"]["items"][0] = pick
+        pick["research_matrix"][f.codes[0]]["A"]["frozen_fund_ref"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "MODEL_FROZEN_FUND_REFERENCE_REQUIRED"):
+            self.run_formal()
+
+    def test_five_session_split_is_amount_weighted_two_then_three(self):
+        from scripts.trend_buy_token_views import fund_split_5d_pct
+        # A large sixth-oldest observation must have no effect on the prior two.
+        samples = [(800, 1000), (-6, 100), (-34, 400), (-2, 100), (-2, 100), (16, 200)]
+        rows = [dict(main_net_cny=net, amount_cny=amount) for net, amount in samples]
+        groups = [dict(status="VERIFIED", stocks={"600001": dict(daily=rows)}),
+                  dict(status="INCOMPLETE", stocks={}), dict(status="SKIPPED_NO_CANDIDATES", stocks={})]
+        self.assertEqual(fund_split_5d_pct({"fund_flow": {"groups": groups}}),
+                         {"600001": {"prior_2d": -8.0, "latest_3d": 3.0}})
+
     def test_omitted_reference_does_not_bypass_evidence_gates(self):
         f = self.f
         code = f.codes[0]
