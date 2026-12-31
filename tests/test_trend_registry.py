@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import mock_open, patch
 from test_trend_industry_report import published, ARCHIVE
-from scripts.trend_research_boundary import assemble, active_baseline
+from scripts.trend_research_boundary import assemble, active_baseline, bind_confirmation_quotes
 from scripts import industry_lifecycle as lifecycle
 from scripts import trend_registry as engine
 
@@ -121,26 +121,42 @@ class TrendRegistryTests(unittest.TestCase):
         self.assertIn(f"S421101:{ep['episode_id']}:industry_surge_must_observe",
                       lifecycle.validate_industry_lifecycle(row, None, day))
 
-    def test_missing_profit_proof_is_not_market_counter(self):
+    def test_missing_profit_wording_prompts_review_without_overruling_facts(self):
         missing = fact("INDUSTRY_FUNDAMENTALS", date="2026-11-10")
         missing["finding"] = "板块上涨但尚未形成覆盖全链的订单、利润兑现闭环"
-        self.assertFalse(engine._valid_evidence(missing, "2026-11-10"))
+        self.assertTrue(engine._valid_evidence(missing, "2026-11-10"))
+        self.assertTrue(engine._pseudo_counter_gap(missing))
         adverse = fact("INDUSTRY_FUNDAMENTALS", date="2026-11-10")
         adverse["finding"] = "核心产品价格同比下降，上市公司毛利率明显恶化"
         self.assertTrue(engine._valid_evidence(adverse, "2026-11-10"))
         old = fact("INDUSTRY_FUNDAMENTALS", date="2026-11-09")
         old["finding"] = missing["finding"]
-        self.assertFalse(engine._valid_evidence(old, "2026-11-10"))
+        self.assertTrue(engine._valid_evidence(old, "2026-11-10"))
+        before, proposed = bank_pair()
+        theme = proposed["trends"][0]
+        theme["contrary_evidence"] = [dict(missing, trade_date=proposed["trade_date"])]
+        self.assertEqual(engine.validate(before, proposed, SHA), [])
+        self.assertIn(theme["episode_id"] + ":missing_proof_mislabeled_counter",
+                      engine.review_warnings(proposed))
 
 
-    def test_positive_quote_cannot_be_fresh_market_counter(self):
+    def test_positive_quote_warns_without_keyword_gate(self):
         quote = ("空调有效样本4只：当日+1.414%、相对主板映射样本中位+2.780个百分点、"
                  "当日广度75.00%、3日+4.605%/广度75.00%、5日+2.990%/"
                  "广度75.00%、量比1.133。")
         self.assertTrue(engine._positive_only_market_snapshot(quote))
         counter = fact("MARKET_STRUCTURE", date="2026-11-18")
         counter["finding"] = quote
-        self.assertFalse(engine._valid_evidence(counter, "2026-11-18"))
+        self.assertTrue(engine._valid_evidence(counter, "2026-11-18"))
+        before, proposed = bank_pair()
+        theme = proposed["trends"][0]
+        theme["confirmation_audit"]["strongest_counter"] = quote
+        review = proposed["scan_audit"]["state_migration_gate"]["reviews"][0]
+        review["evidence"].append(dict(counter, trade_date=proposed["trade_date"]))
+        self.assertEqual(engine.validate(before, proposed, SHA), [])
+        notes = engine.review_warnings(proposed)
+        self.assertIn(theme["episode_id"] + ":positive_market_snapshot_as_counter", notes)
+        self.assertIn(theme["episode_id"] + ":positive_snapshot_as_strongest_counter", notes)
         counter["direction"] = "SUPPORT"
         self.assertTrue(engine._valid_evidence(counter, "2026-11-18"))
         counter["direction"] = "COUNTER"
@@ -514,6 +530,50 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         for e in self.facts:
             e["finding"] = text
 
+    def bind(self):
+        bind_confirmation_quotes(dict(trade_date=DAY, trends=[self.theme], scan_audit={}), self.data)
+
+    def test_equivalent_quoted_numbers_are_still_checked(self):
+        text = "当日中位涨幅为+3.663%，相对市场为+4.242个百分点，上涨家数为5/6。"
+        self.quote(text)
+        self.assertEqual(self.check(), [])
+        self.bind()
+        for value, wrong in (("3.663", "0"), ("4.242", "0"), ("5/6", "4/6")):
+            self.quote(text.replace(value, wrong))
+            self.assertIn("confirmation_quote_mismatch", str(self.check()))
+
+    def test_program_quote_supplies_numbers_but_never_support_or_source(self):
+        self.quote("多只核心股守住关键位置，同业参与面扩大，连续两个收盘跑赢市场。")
+        self.bind()
+        self.assertEqual(self.check(), [])
+        sample = self.ep["confirmation_quote"]
+        self.assertEqual(sample["advancing_count"], 5)
+        for field, bad in (("trade_date", OLD), ("industry_code", "S999999"), ("advancing_count", 4),
+                           ("median_1d_pct", 0), ("source", "data/other.json")):
+            self.ep["confirmation_quote"] = {**sample, field: bad}
+            self.bind()
+            self.assertIn(self.code + ":confirmation_quote_mismatch:industry_sample", self.check())
+        self.ep["confirmation_quote"] = sample
+        self.facts[0]["source"] = ""
+        self.assertTrue(self.check())
+        self.facts.pop(0)
+        self.assertTrue(self.check())
+
+    def test_structured_sample_does_not_resolve_a_conflict_by_itself(self):
+        self.prev.update(advancing_count=6, advance_ratio=1, median_1d_pct=4,
+                         relative_1d_vs_market_median_pct=4.579)
+        self.bind()
+        self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:MARKET_BREADTH"])
+        self.facts.append(dict(self.facts[1], direction="COUNTER", finding="行业参与面和相对优势同步收窄。",
+                               source=self.ep["confirmation_quote"]["source"]))
+        self.assertEqual(self.check(), [])
+        for subset in ("核心上涨2/3。", "核心股：上涨2/3。", "剔除领涨股后，仍4/5上涨。",
+                       "2026-10-16 行业上涨6/6。"):
+            self.facts[-1]["finding"] = subset
+            self.assertEqual(self.check(), [self.code + ":confirmation_counter_required:MARKET_BREADTH"])
+        self.facts[-1]["finding"] = "上涨家数为3/6。"
+        self.assertIn("confirmation_quote_mismatch", str(self.check()))
+
     def check(self, previous=None):
         # Mirror the public gate: industry identity is checked before quote review.
         errors = (lifecycle.confirmation_evidence_errors(self.ep, self.code, DAY)
@@ -803,6 +863,21 @@ class ConfirmationEvidenceTests(unittest.TestCase):
 
 class BusinessModelEvidenceProtocolTests(unittest.TestCase):
     """The single canonical trend protocol must keep leading-evidence research non-gating."""
+
+    def test_protocol_routes_to_the_deployed_read_and_publish_commands(self):
+        root = ARCHIVE.parents[1] / "skill"
+        entry = (root / "TREND_REGISTRY_PROTOCOL.md").read_text()
+        self.assertIn("--research-brief", entry)
+        self.assertIn("--industry", entry)
+        self.assertNotIn("--previous-blob-sha", entry)
+        for name, markers in (("TREND_REGISTRY_CLOSE.md", ("--previous-blob-sha", "--close-input-root",
+                                                         "market_context", "state_history_append")),
+                              ("TREND_REGISTRY_RECOVERY.md", ("same_day_revisions", "stage-publication"))):
+            self.assertIn(f"]({name})", entry)
+            appendix = (root / name).read_text()
+            for marker in markers:
+                self.assertIn(marker, appendix)
+        self.assertNotIn("stage-publication", (root / "TREND_REGISTRY_CLOSE.md").read_text())
 
     def test_divergence_review_preserves_industry_confirmation_and_deadlines(self):
         from pathlib import Path

@@ -14,16 +14,20 @@ from statistics import median
 
 try:
     from scripts.industry_lifecycle import (
+        CONFIRMATION_DIMENSIONS, confirmation_quote, industry_repair_dates,
         industry_expiry_date, industry_review_phase, industry_route_confirmed, industry_tracking_active,
     )
 except ModuleNotFoundError:
     from industry_lifecycle import (
+        CONFIRMATION_DIMENSIONS, confirmation_quote, industry_repair_dates,
         industry_expiry_date, industry_review_phase, industry_route_confirmed, industry_tracking_active,
     )
 
 CONTRACT = "ACTIVE_ONLY_V1"
 CONTRACT_FIELD = "active_research_contract"
 ARCHIVE_FIELD = "active_baseline_archive"
+ENVIRONMENT = ("market_environment", "market_environment_reason", "market_environment_source")
+EVIDENCE = {"supporting_evidence": "SUPPORT", "contrary_evidence": "COUNTER"}
 
 
 # Old publications are immutable. Only the next full close writes the new schema.
@@ -115,7 +119,7 @@ _POSITION_RANK = re.compile(
     r"(?=$|[^\w]|的)", re.I)
 
 
-def _theme_context(theme, retired_codes):
+def _theme_context(theme):
     """Filter by structured industry identity, not names in evidence prose.
 
     Keep shared theme facts and the complete original evidence for active
@@ -134,12 +138,11 @@ def _theme_context(theme, retired_codes):
             if isinstance(record.get(key), str):
                 text = _POSITION_RANK.sub("新仓优先榜", record[key])
                 record[key] = re.sub(r"(?<=确认)并列第\s*[一二三1-3１-３](?:名|位|优先)?(?=$|[^\w]|的)", "", text)
-    for field in ("supporting_evidence", "contrary_evidence"):
+    active = {r["industry_code"] for r in theme["industry_assessments"]}
+    for field in EVIDENCE:
         if isinstance(context.get(field), list):
-            context[field] = [
-                e for e in context[field] if not isinstance(e, dict)
-                or e.get("industry_code") not in retired_codes
-            ]
+            context[field] = [e for e in context[field] if not isinstance(e, dict)
+                              or not e.get("industry_code") or e["industry_code"] in active]
     for field in THEME_MARKET_FIELDS:
         context.pop(field, None)
     for field in DECISION_FIELDS:
@@ -257,15 +260,10 @@ def research_view(registry):
     """Model-facing projection; never return the raw ledger or archive receipt."""
     registry = canonical_registry(registry)
     baseline, _ = active_baseline(registry)
-    raw = {t["episode_id"]: t for t in registry["trends"]}
     notes = industry_review_notes(registry)
     active_themes, active_industries = [], []
     for theme in baseline["trends"]:
-        old = raw[theme["episode_id"]]
-        retired_codes = {r["industry_code"] for r in old.get("industry_assessments") or []} - {
-            r["industry_code"] for r in theme.get("industry_assessments") or []
-        }
-        active_themes.append(_theme_context(theme, retired_codes))
+        active_themes.append(_theme_context(theme))
         for row in theme.get("industry_assessments") or []:
             stage, decision, day = industry_review_phase(row)
             item = {
@@ -291,6 +289,36 @@ def research_view(registry):
             "active_industries": active_industries}
 
 
+def research_brief(view):
+    """Condense only the verified, active view. Keep the ledger available for drill-down."""
+    brief = copy.deepcopy(view)
+    themes = brief["active_themes"]
+    audits = [t.get("confirmation_audit") or {} for t in themes]
+    if audits and all(k in audits[0] for k in ENVIRONMENT):
+        shared = {k: audits[0][k] for k in ENVIRONMENT}
+        if all(shared.items() <= a.items() for a in audits):
+            brief["market_context"] = shared
+            for audit in audits:
+                for k in ENVIRONMENT:
+                    del audit[k]
+    for theme, audit in zip(themes, audits):
+        if theme.get("change_reason") == audit.get("decision_reason"):
+            theme.pop("change_reason", None)
+        for field in EVIDENCE:
+            if field in theme:
+                theme[field] = [e for e in theme[field] if not isinstance(e, dict)
+                                or e.get("dimension") not in CONFIRMATION_DIMENSIONS
+                                or e.get("trade_date") == brief["trade_date"]]
+    for item in brief["active_industries"]:
+        row = item["assessment"]
+        item["repair_dates"] = industry_repair_dates(row)
+        ep, = row.pop("industry_lifecycle")["episodes"]
+        item["episode_id"] = ep["episode_id"]
+        item["initial_discovery_basis"] = ep["initial_discovery_basis"]
+        item["state_by_date"] = {event["trade_date"]: event["to"] for event in ep["state_history"]}
+    return brief
+
+
 def _compact_dispositions(scan):
     """Keep sourced facts intact. Omit only verbatim repeats within a single new decision."""
     for item in scan.get("candidate_disposition_audit") or []:
@@ -308,9 +336,76 @@ def _compact_dispositions(scan):
                     seen.add(value)
 
 
+def _expand_close(baseline, proposed):
+    """Resolve draft shorthand only against the active, SHA-bound previous close."""
+    scan = proposed["scan_audit"]
+    shared = scan.pop("market_context", None)
+    if shared is not None and (not isinstance(shared, dict) or set(shared) != set(ENVIRONMENT)):
+        raise ValueError("incomplete shared market context")
+    reviews = {r["episode_id"]: r["evidence"] for r in scan["state_migration_gate"].get("reviews", [])}
+    previous = {t["episode_id"]: t for t in baseline["trends"]}
+    industries = {r["industry_code"]: r for t in previous.values() for r in t["industry_assessments"]}
+    for theme in proposed["trends"]:
+        eid = theme["episode_id"]
+        if shared:
+            audit = theme["confirmation_audit"]
+            for k, value in shared.items():
+                if audit.setdefault(k, value) != value:
+                    raise ValueError(f"{eid}:conflicting_market_context")
+        if eid in previous:
+            # Reviews already contain the day's additions. Keep original dates and sources.
+            prior = previous[eid]
+            for field, direction in EVIDENCE.items():
+                if field in theme:
+                    continue
+                facts = copy.deepcopy(prior.get(field, []))
+                for fact in reviews[eid]:
+                    if fact["direction"] == direction and fact not in facts:
+                        facts.append(copy.deepcopy(fact))
+                theme[field] = facts
+        for row in theme["industry_assessments"]:
+            episodes = row["industry_lifecycle"]["episodes"]
+            ep, = episodes
+            if "state_history_append" not in ep:
+                continue
+            code = row["industry_code"]
+            prior = industries.get(code)
+            if prior is None or "state_history" in ep:
+                raise ValueError(f"{code}:invalid_history_append")
+            old, = prior["industry_lifecycle"]["episodes"]
+            if ep["episode_id"] != old["episode_id"]:
+                raise ValueError(f"{code}:industry_episode_identity_rewritten")
+            event = {"trade_date": proposed["trade_date"], "from": prior["market_state"],
+                     "to": row["market_state"], "event": "daily_review", "reason": row["market_reason"],
+                     **ep.pop("state_history_append")}
+            # Pass explicit fields through to migration validation. Never repair a conflict.
+            episodes[0] = {**copy.deepcopy(old), **ep}
+            episodes[0]["state_history"].append(event)
+
+
+def bind_confirmation_quotes(proposed, sector):
+    """One objective snapshot per fresh verdict. Never supply a judgment or a missing fact."""
+    day = proposed["trade_date"]
+    sectors = {s["id"]: s for s in sector["sectors"]}
+    revisions = proposed["scan_audit"].get("same_day_revisions")
+    changed = {r["episode_id"] for r in revisions[-1]["changes"]} if revisions else None
+    for theme in proposed["trends"]:
+        if changed is not None and theme["episode_id"] not in changed:
+            continue
+        for row in theme["industry_assessments"]:
+            ep, = row["industry_lifecycle"]["episodes"]
+            if (ep.get("d123_decision") != "CONFIRMED" or ep.get("d123_decision_trade_date") != day
+                    or ep.get("confirmation_quote") is not None):
+                continue
+            code = row["industry_code"]
+            series = sectors.get("industry:" + code, {}).get("daily_structure", {}).get("series")
+            if series and series[-1].get("trade_date") == day:
+                ep["confirmation_quote"] = confirmation_quote(code, series[-1])
+
+
 def assemble(previous, draft, source_sha):
     """Assemble a cross-day proposal without asking the model to copy old records."""
-    _, receipt = active_baseline(previous)
+    baseline, receipt = active_baseline(previous)
     proposed = copy.deepcopy(draft)
     proposed["schema_version"] = 3
     day = proposed["trade_date"]
@@ -335,7 +430,7 @@ def assemble(previous, draft, source_sha):
         gate[key] = value
     gate[ARCHIVE_FIELD] = receipt
     proposed.pop("invalidated_history", None)
-    # Industry histories are already supplied per SW3. No theme state to append.
+    _expand_close(baseline, proposed)
     return canonical_registry(proposed)
 
 
@@ -363,11 +458,11 @@ def main():
     args = parser.parse_args()
     try:
         from scripts import trend_health, trend_priority
-        from scripts.trend_registry import validate as validate_migrations
+        from scripts.trend_registry import review_warnings, validate as validate_migrations
         from scripts.validate_trend_publication_pair import build_handoff, validate as validate_pair
     except ModuleNotFoundError:
         import trend_health, trend_priority
-        from trend_registry import validate as validate_migrations
+        from trend_registry import review_warnings, validate as validate_migrations
         from validate_trend_publication_pair import build_handoff, validate as validate_pair
 
     def load(path):
@@ -389,6 +484,7 @@ def main():
         proposed = (canonical_registry(draft) if draft.get("trade_date") == previous["trade_date"]
                     else assemble(previous, draft, sha))
         sector = load(args.sector_audit or Path(trend_health.AUDIT_PATH))
+        bind_confirmation_quotes(proposed, sector)
         errors = validate_migrations(previous, proposed, sha,
                     snapshot=load(args.snapshot) if args.snapshot else None,
                     sector_audit=sector)
@@ -404,6 +500,7 @@ def main():
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
+        warnings = review_warnings(proposed)
         # Write only after both gates pass. Do not print the assembled ledger.
         inputs = {p.resolve() for p in
                   (args.previous, args.previous_handoff, args.previous_health, args.draft, args.snapshot,
@@ -415,9 +512,9 @@ def main():
         args.output.write_text(json.dumps(proposed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         args.health_output.write_text(json.dumps(health, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         args.handoff_output.write_bytes(handoff_raw)
-        print(json.dumps({"status": "PASS"}))
+        print(json.dumps({"status": "PASS", **({"warnings": warnings} if warnings else {})}, ensure_ascii=False))
         return 0
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         print(json.dumps({"status": "BLOCKED", "errors": [str(exc)]}, ensure_ascii=False))
         return 1
 

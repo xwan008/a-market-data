@@ -91,11 +91,12 @@ def _usable_session(row):
     return abs(median - market - relative) <= .002 and abs(up / n - ratio) <= .0001
 
 
-# Core figures cannot supply or contradict the required industry quotes.
-MEDIAN = r"(?<!核心)当日(?:涨幅)?(?:中位数?)?([+-]?\d+(?:\.\d+)?)%"
-RELATIVE = r"(?<!核心)相对(?:主板映射样本中位|市场)([+-]?\d+(?:\.\d+)?)(?:%|个百分点|pct)"
-BREADTH = r"(?<!核心)当日广度(\d+(?:\.\d+)?)%"
-ADVANCING = (r"(核心)?上涨(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
+# Check explicit numbers in prose, even when the program supplied the quote.
+VALUE = r"(?:为|是|[:：=])?([+-]?\d+(?:\.\d+)?)"
+MEDIAN = r"(?<!核心)当日(?:涨幅中位数?|中位数?涨幅|中位数?|涨幅)?" + VALUE + "%"
+RELATIVE = r"(?<!核心)相对(?:主板映射样本中位|市场(?:中位数?)?)" + VALUE + r"(?:%|个百分点|pct)"
+BREADTH = r"(?<!核心)当日广度" + VALUE + "%"
+ADVANCING = (r"(核心)?上涨(?:家数)?(?:为|[:：])?(\d+)/(\d+)", r"(核心)?(\d+)/(\d+)上涨")
 
 
 # Use a leading date, never a price reference within prose. Bare DD日 is a
@@ -107,7 +108,7 @@ def _daily_quotes(text, day):
     """Separate full-industry quotes from core and exclusion samples."""
     if not isinstance(text, str):
         return "", ""
-    text = re.sub(r"[^\S\n]+", "", text).replace("核心股", "核心")
+    text = re.sub(r"[^\S\n]+", "", text).replace("核心股", "核心").replace("％", "%")
     text = re.sub(r"(\d{4})-(\d{2})-(\d{2})", r"\1年\2月\3日", text)
     today = tuple(map(int, day.split("-")))
     industry, core = [], []
@@ -170,7 +171,14 @@ def _quote_errors(text, today):
     return errors
 
 
-def confirmation_market_errors(code, day, sector, evidence, statements):
+def confirmation_quote(code, today):
+    """Freeze the industry sample separately from the researcher's interpretation."""
+    return {"industry_code": code, "source": "data/research/sector_discovery_audit.json",
+            **{key: today[key] for key in ("trade_date", "median_1d_pct",
+                "relative_1d_vs_market_median_pct", "advancing_count", "return_sample_size")}}
+
+
+def confirmation_market_errors(code, day, sector, evidence, statements, quote=None):
     """Only for fresh confirmations. An adverse print triggers review, never an exit."""
     structure = sector.get("daily_structure") if isinstance(sector, dict) else None
     series = structure.get("series") if isinstance(structure, dict) else None
@@ -194,9 +202,15 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
         return bool(re.search(BREADTH, text)) or any(not core for core, _, _ in _advancing_counts(text))
 
     supports = [e for e in evidence if e["direction"] == "SUPPORT"]
-    quotes, _ = _daily_quotes("；".join(e["finding"] for e in supports), day)
-    if not (re.search(MEDIAN, quotes) and re.search(RELATIVE, quotes) and has_breadth(quotes)):
-        errors.append(f"{code}:confirmation_daily_quotes_required")
+    if quote is not None:
+        expected = confirmation_quote(code, today)
+        if quote != expected or any(type(quote[k]) is not type(v) for k, v in expected.items()):
+            errors.append(f"{code}:confirmation_quote_mismatch:industry_sample")
+    else:
+        # Older complete ledgers carry the sample only in their evidence text.
+        quotes, _ = _daily_quotes("；".join(e["finding"] for e in supports), day)
+        if not (re.search(MEDIAN, quotes) and re.search(RELATIVE, quotes) and has_breadth(quotes)):
+            errors.append(f"{code}:confirmation_daily_quotes_required")
     relative = today["relative_1d_vs_market_median_pct"]
     weaker = (today["advancing_count"] * prev["return_sample_size"]
               < prev["advancing_count"] * today["return_sample_size"]
@@ -208,13 +222,21 @@ def confirmation_market_errors(code, day, sector, evidence, statements):
     # cannot resolve an adverse observation for this industry.
     dimension = "RELATIVE_STRENGTH" if relative < 0 else "MARKET_BREADTH"
 
-    def has_counter_quote(finding):
-        text, _ = _daily_quotes(finding, day)
+    def has_metric(text):
         return re.search(RELATIVE, text) if relative < 0 else has_breadth(text)
+
+    def has_counter_quote(fact):
+        text, _ = _daily_quotes(fact["finding"], day)
+        if has_metric(text):
+            return True
+        # A direct audit reference supplies the figures. Old dates and expressly
+        # labelled subsets alone cannot stand in for today's industry counter.
+        return (isinstance(quote, dict) and fact.get("source") == quote.get("source")
+                and bool(text.strip("；")) and not has_metric(text.replace("核心", "")))
 
     counters = {e["finding"].strip() for e in evidence
                 if e["direction"] == "COUNTER" and e["dimension"] == dimension
-                and has_counter_quote(e["finding"])}
+                and has_counter_quote(e)}
     if not counters.difference(e["finding"].strip() for e in supports):
         errors.append(f"{code}:confirmation_counter_required:{dimension}")
     if relative < 0 or today["median_1d_pct"] < 0:
@@ -478,7 +500,7 @@ def validate_industry_lifecycle(current, previous, day, *, same_day=False):
     prior = old_episodes[0]
     if (prior.get("d123_decision") == "CONFIRMED"
             and prior.get("d123_decision_trade_date") != day
-            and prior.get("confirmation_evidence") != latest.get("confirmation_evidence")):
+            and any(prior.get(k) != latest.get(k) for k in ("confirmation_evidence", "confirmation_quote"))):
         errors.append(f"{code}:industry_confirmation_evidence_rewritten")
 
     if same_day:
