@@ -22,10 +22,11 @@ DIMENSIONS = CONFIRMATION_DIMENSIONS | {
     "COMMODITY_ANCHOR",
 }
 # Research and market data are production inputs. Offline validation archives are not.
+MEMBER_LINE_PREFIX = "data/research/sector_member_daily.jsonl#L"
 SOURCE = re.compile(
     r"^(?:https?://\S+|(?:data|research)(?:/(?!\.\.(?:/|$))[\w.-]+)+"
     # Only the rolling member file has an industry line locator. Line 1 is the header.
-    r"|data/research/sector_member_daily\.jsonl#L(?:[2-9]|[1-9][0-9]+))$"
+    rf"|{re.escape(MEMBER_LINE_PREFIX)}(?:[2-9]|[1-9][0-9]+))$"
 )
 
 
@@ -124,7 +125,7 @@ def _daily_quotes(text, day):
                 session = today
             if session != today:
                 continue
-            if part.startswith(("核心：", "核心:", "剔除")):
+            if part.startswith(("核心：", "核心:")) or re.match(r"(?:今日|今天)?(?:若|如果)?剔除", part):
                 target = core
             elif part.startswith(("行业", "全行业")):
                 target = industry

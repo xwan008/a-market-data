@@ -8,7 +8,8 @@ try:
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
-        DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
+        DAY, SOURCE, MEMBER_LINE_PREFIX, CONFIRMATION_DIMENSIONS, confirmation_market_errors,
+        index_industries, industry_review_phase,
         industry_expiry_date, industry_tracking_active, has_text, valid_evidence_fields, validate_industry_lifecycle,
     )
     from scripts.trend_research_boundary import (
@@ -19,7 +20,8 @@ except ModuleNotFoundError:
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
-        DAY, SOURCE, CONFIRMATION_DIMENSIONS, confirmation_market_errors, index_industries, industry_review_phase,
+        DAY, SOURCE, MEMBER_LINE_PREFIX, CONFIRMATION_DIMENSIONS, confirmation_market_errors,
+        index_industries, industry_review_phase,
         industry_expiry_date, industry_tracking_active, has_text, valid_evidence_fields, validate_industry_lifecycle,
     )
     from trend_research_boundary import (
@@ -274,10 +276,40 @@ def _optional_sector_audit_valid(sector_audit, day):
             and sum(i.startswith("industry:") for i in ids) == count)
 
 
-def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
-    """Check newly confirmed industries against the same close’s sector audit."""
+def _member_line_refs(proposed, reviews):
+    """Only today's citations can be checked against the rolling line index."""
     day = proposed["trade_date"]
-    sectors = None
+    refs = set()
+
+    def collect(fact, code=None):
+        if not isinstance(fact, dict) or fact.get("trade_date", day) != day:
+            return
+        source = fact.get("source")
+        if isinstance(source, str) and source.startswith(MEMBER_LINE_PREFIX):
+            refs.add((code or fact.get("industry_code") or "unknown", source))
+
+    for review in reviews.values():
+        for fact in review["evidence"]:
+            collect(fact)
+    candidates = proposed.get("scan_audit", {}).get("candidate_disposition_audit") or []
+    for item in proposed["trends"] + candidates:
+        if not isinstance(item, dict):
+            continue
+        for field in ("supporting_evidence", "contrary_evidence"):
+            for fact in item.get(field) or []:
+                collect(fact)
+        for row in item.get("industry_assessments") or []:
+            for ep in row["industry_lifecycle"]["episodes"]:
+                collect(ep.get("trigger_evidence"), row["industry_code"])
+                for fact in ep.get("confirmation_evidence") or []:
+                    collect(fact, row["industry_code"])
+    return refs
+
+
+def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
+    """Share the close's sector audit between line references and fresh confirmations."""
+    day = proposed["trade_date"]
+    confirmations = []
     errors = []
     for theme in proposed["trends"]:
         eid = theme.get("episode_id")
@@ -306,18 +338,6 @@ def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
                 reason = re.sub(r"[\W_]", "", str(audit.get("decision_reason") or ""))
                 if not counter or counter == reason:
                     errors.append(f"{eid}:independent_counter_required")
-            if sectors is None:
-                # Both the assembly and standalone migration CLI allow an explicit
-                # audit. Otherwise use the same input as the close's health step.
-                if sector_audit is None:
-                    try:
-                        with open(AUDIT_PATH, encoding="utf-8") as stream:
-                            sector_audit = json.load(stream)
-                    except (OSError, ValueError):
-                        return errors + ["confirmation_sector_audit_unavailable"]
-                    if not _optional_sector_audit_valid(sector_audit, day):
-                        return errors + ["confirmation_sector_audit_invalid"]
-                sectors = {s["id"]: s for s in sector_audit["sectors"]}
             # Match the current industry and day only.
             scoped = [e for e in facts if e["trade_date"] == day and e.get("industry_code") == code]
             evidence = ep["confirmation_evidence"]
@@ -327,8 +347,28 @@ def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
             statements = [row.get("market_reason")] + [e["finding"] for e in evidence + scoped]
             if len(rows) == 1:
                 statements.extend([audit.get("strongest_counter"), audit.get("decision_reason")])
-            errors.extend(confirmation_market_errors(
-                code, day, sectors.get(f"industry:{code}"), evidence, statements))
+            confirmations.append((code, evidence, statements))
+
+    refs = _member_line_refs(proposed, reviews)
+    if not refs and not confirmations:
+        return errors
+    if sector_audit is None:
+        try:
+            with open(AUDIT_PATH, encoding="utf-8") as stream:
+                sector_audit = json.load(stream)
+        except (OSError, ValueError):
+            return errors + ["confirmation_sector_audit_unavailable"]
+        if not _optional_sector_audit_valid(sector_audit, day):
+            return errors + ["confirmation_sector_audit_invalid"]
+    sectors = {s["id"]: s for s in sector_audit["sectors"]}
+    for code, source in sorted(refs):
+        sector = sectors.get(f"industry:{code}", {})
+        line = (sector.get("daily_structure") or {}).get("member_line")
+        if line is None or source != f"{MEMBER_LINE_PREFIX}{line}":
+            errors.append(f"{code}:member_line_mismatch")
+    for code, evidence, statements in confirmations:
+        errors.extend(confirmation_market_errors(
+            code, day, sectors.get(f"industry:{code}"), evidence, statements))
     return errors
 
 

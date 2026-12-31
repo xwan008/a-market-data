@@ -465,7 +465,8 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                           relative_1d_vs_market_median_pct=4.242, prior_range_sample_size=6,
                           close_above_prior_day_high_count=4, close_below_prior_day_low_count=1)
         self.prev = dict(self.today, trade_date=OLD, advancing_count=4, advance_ratio=.6667)
-        self.sector = dict(id="industry:" + self.code, daily_structure=dict(series=[self.prev, self.today]))
+        self.sector = dict(id="industry:" + self.code,
+                           daily_structure=dict(member_line=184, series=[self.prev, self.today]))
         self.data = dict(trade_date=DAY, industry_count=1, sectors=[self.sector])
         self.facts = [dict(fact(dim, "SUPPORT", "STRUCTURAL"), industry_code=self.code)
                       for dim in ("MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH")]
@@ -485,14 +486,15 @@ class ConfirmationEvidenceTests(unittest.TestCase):
 
     def check(self, previous=None):
         # Mirror the public gate: industry identity is checked before quote review.
-        errors = lifecycle.confirmation_evidence_errors(self.ep, self.code, DAY)
+        errors = (lifecycle.confirmation_evidence_errors(self.ep, self.code, DAY)
+                  if self.ep["d123_decision"] == "CONFIRMED" else [])
         return errors or engine._confirmation_errors(
             dict(trade_date=DAY, trends=[self.theme]), previous or {}, {"A": self.review}, self.data)
 
     def test_evidence_sources_use_one_production_policy(self):
         members = "data/research/sector_member_daily.jsonl"
         for source, valid in (("https://example.org/report", True), ("data/research/a.json", True),
-                              (members, True), (members + "#L2", True), (members + "#L184", True),
+                              (members, True), (members + "#L184", True),
                               (members + "#L1", False), (members + "#L0", False),
                               (members + "#L184/../other", False), ("data/research/a.json#L2", False),
                               ("research/close.json", True), ("validation/replay.json", False),
@@ -502,6 +504,34 @@ class ConfirmationEvidenceTests(unittest.TestCase):
                 self.assertEqual(lifecycle._valid_evidence(self.facts[0], DAY), valid)
                 self.assertEqual(engine._valid_evidence(self.facts[0], DAY), valid)
                 self.assertEqual(not self.check(), valid)
+
+    def test_member_line_must_match_the_current_industry_only(self):
+        source = "data/research/sector_member_daily.jsonl"
+        other = dict(id="industry:S280601", daily_structure=dict(member_line=185))
+        self.data.update(industry_count=2, sectors=[self.sector, other])
+        self.facts[0]["source"] = source + "#L184"
+        self.assertEqual(self.check(), [])
+        for line in (185, 9999):
+            self.facts[0]["source"] = f"{source}#L{line}"
+            self.assertEqual(self.check(), [self.code + ":member_line_mismatch"])
+        self.sector["daily_structure"].pop("member_line")
+        self.assertEqual(self.check(), [self.code + ":member_line_mismatch"])
+        self.facts[0]["source"] = source
+        self.assertEqual(self.check(), [])
+
+    def test_member_line_checked_outside_new_confirmations_and_not_rebased(self):
+        self.sector["daily_structure"]["member_line"] = 2
+        self.ep.update(d123_decision="PENDING", d123_decision_trade_date=None, confirmation_evidence=[])
+        ref = dict(self.facts[0], source="data/research/sector_member_daily.jsonl#L3")
+        self.ep["trigger_evidence"] = ref
+        self.assertEqual(self.check(), [self.code + ":member_line_mismatch"])
+        ref["trade_date"] = OLD
+        self.assertEqual(self.check(), [])
+        reviewed = dict(ref, trade_date=DAY)
+        self.review["evidence"].append(reviewed)
+        self.assertEqual(self.check(), [self.code + ":member_line_mismatch"])
+        reviewed["source"] = "data/research/sector_member_daily.jsonl#L2"
+        self.assertEqual(self.check(), [])
 
     def test_industry_and_review_keep_their_distinct_requirements(self):
         earlier = dict(self.facts[0], trade_date=OLD)
@@ -557,15 +587,17 @@ class ConfirmationEvidenceTests(unittest.TestCase):
         self.today.update(return_sample_size=18, advancing_count=15, prior_range_sample_size=18)
         self.audit["strongest_counter"] = "当日仍有1/18跌破前日低点。"
         metrics = "当日中位+3.663%、相对市场+4.242个百分点"
-        subset = "剔除海通发展仍14/17上涨"
-        self.quote(f"{metrics}、上涨15/18。{subset}。")
-        self.assertEqual(self.check(), [])
-        self.quote(f"{metrics}，{subset}。")
-        self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
+        for subset in ("剔除海通发展仍14/17上涨", "若剔除海通发展，仍14/17上涨",
+                       "今日剔除海通发展后，仍14/17上涨"):
+            with self.subTest(subset=subset):
+                self.quote(f"{metrics}、上涨15/18。{subset}。")
+                self.assertEqual(self.check(), [])
+                self.quote(f"{metrics}，{subset}。")
+                self.assertEqual(self.check(), [self.code + ":confirmation_daily_quotes_required"])
         self.quote(f"{metrics}、上涨15/18。")
         self.row["market_reason"] = "剔除领涨股后，剩余上涨13/17。"
         self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:core_advancing_count"])
-        self.row["market_reason"] = f"{subset}，全行业上涨14/18。"
+        self.row["market_reason"] = "若剔除海通发展，仍14/17上涨，全行业上涨14/18。"
         self.assertEqual(self.check(), [self.code + ":confirmation_quote_mismatch:advancing_count"])
 
     def test_core_group_label_applies_to_the_whole_statement(self):
