@@ -121,6 +121,21 @@ class BuyReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INDEX_MISMATCH"):
             self.render()
 
+    def test_abstention_uses_locked_edge_and_reason_without_nominating_reference(self):
+        self.view.pop("cross_industry_priority")
+        self.view["monitoring_codes"] = ["600002"]
+        self.notes.pop("priority")
+        self.notes["industries"]["S1"] = {}
+        group = self.view["groups"][0]
+        group.update(monitoring_eligible=False, candidate_status=None, selection_status="NO_SELECTION",
+                     top1_code=None, candidate=None, strongest_counter="当日回流强于同业。",
+                     selection_reason="回流集中在一天，同业价格更强，难以区分。",
+                     abstention=dict(basis="NO_CLEAR_EDGE", reference_code="000001", rival_code="000003"))
+        body = self.render()
+        self.assertIn("| 弃权 | — | — |", body)
+        self.assertIn("行业甲｜弃权，难分高下** 股票1（000001）当日回流强于同业。回流集中在一天", body)
+        self.assertNotIn("跨行业 TOP1", body)
+
     def test_health_falls_back_to_paired_handoff_only(self):
         expected = self.render()
         self.candidates["industry_health"].pop("S1")

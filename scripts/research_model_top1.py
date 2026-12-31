@@ -80,15 +80,37 @@ def expand_evidence_sources(evidence):
     return result
 
 
+def validate_abstention(pick, roster):
+    """Identify the strongest case for selection without nominating a TOP1."""
+    review = pick.get("abstention")
+    require(isinstance(review, dict) and set(review) == {"basis", "reference_code", "rival_code"},
+            "ABSTENTION_REVIEW_REQUIRED")
+    basis = review["basis"]
+    reference, rival = review["reference_code"], review["rival_code"]
+    require(basis in ("NO_CLEAR_EDGE", "EDGE_NEGATED", "ALL_VETOED"), "ABSTENTION_BASIS_INVALID")
+    require(reference in roster, "ABSTENTION_REFERENCE_OUTSIDE_ROSTER")
+    if len(roster) == 1:
+        require(rival is None and basis != "NO_CLEAR_EDGE", "ABSTENTION_SINGLE_CANDIDATE")
+    else:
+        require(rival in roster and rival != reference, "ABSTENTION_RIVAL_INVALID")
+    # strongest_counter argues *against* abstaining. The decision must answer it.
+    require(pick["strongest_counter"].strip() != pick["reason"].strip(),
+            "ABSTENTION_EDGE_AND_REASON_IDENTICAL")
+
+
 def validate_pick(pick, roster):
     require(pick.get("candidate_codes") == roster, "FROZEN_ROSTER_OR_ORDER_MISMATCH")
     status, code = pick.get("status"), pick.get("top1_code")
     require("top1_code" in pick, "TOP1_FIELD_REQUIRED")
     require(nonempty(pick.get("reason")), "MISSING_SELECTION_OR_ABSTENTION_REASON")
+    abstaining = status == "NO_SELECTION" and bool(roster)
+    require(abstaining or "abstention" not in pick, "UNEXPECTED_ABSTENTION_REVIEW")
     if status in ("INCOMPLETE", "NO_SELECTION"):
         require(code is None, "ABSTENTION_MUST_NOT_SELECT")
-        return
-    require(status == "COMPLETE" and code in roster, "INVALID_TOP1_SELECTION")
+        if not abstaining:
+            return
+    else:
+        require(status == "COMPLETE" and code in roster, "INVALID_TOP1_SELECTION")
     gates = pick.get("completion_gate") or {}
     require(all(gates.get(k) is True for k in GATES), "MODEL_COMPLETION_GATE_FAILED")
     matrix = pick.get("research_matrix") or {}
@@ -99,17 +121,23 @@ def validate_pick(pick, roster):
         require(set(cells) == set("ABCDE"), "INCOMPLETE_RESEARCH_MATRIX")
         for category, cell in cells.items():
             allowed = ("VERIFIED_FACT",) if category == "A" else ("VERIFIED_FACT", "NO_NEW_VERIFIED_EVENT")
-            require(cell.get("status") in allowed and bool(cell.get("sources")),
+            sources = cell.get("sources")
+            require(cell.get("status") in allowed and isinstance(sources, list)
+                    and bool(sources) and all(nonempty(source) for source in sources),
                     "RESEARCH_CATEGORY_NOT_VERIFIED:" + symbol + ":" + category)
         require(all(nonempty(dynamic[symbol].get(k)) for k in DIMENSIONS),
                 "DYNAMIC_COMPARISON_MISSING:" + symbol)
     reasons = pick.get("comparison_reasons") or {}
-    require(set(reasons) == set(roster) - {code} and all(nonempty(v) for v in reasons.values()),
+    expected_reasons = set(roster) if abstaining else set(roster) - {code}
+    require(isinstance(reasons, dict) and set(reasons) == expected_reasons
+            and all(nonempty(v) for v in reasons.values()),
             "OTHER_CANDIDATE_REASONS_MISSING")
     require(nonempty(pick.get("strongest_counter")) and nonempty(pick.get("falsifier")),
             "COUNTEREVIDENCE_OR_FALSIFIER_MISSING")
     require(not pick.get("material_conflicts"), "UNRESOLVED_MATERIAL_CONFLICT")
     require(not any(k in pick for k in PLAN_FIELDS), "MODEL_MUST_NOT_SUPPLY_TRADE_PLAN")
+    if abstaining:
+        validate_abstention(pick, roster)
 
 
 
@@ -159,10 +187,15 @@ def normalize_evidence(admission_raw, evidence, *, handoff=None):
     if handoff is not None:
         bind_priority_health(result, handoff)
     selections = result["top1_selection"]
-    missing = [(p, code, p["research_matrix"][code]["A"])
-               for p in selections["items"] if p["status"] == "COMPLETE"
-               for code in p["candidate_codes"]
-               if "frozen_fund_ref" not in p["research_matrix"][code]["A"]]
+    # Historical abstentions have no review object. Do not backfill their evidence.
+    missing = []
+    for pick in selections["items"]:
+        if pick["status"] != "COMPLETE" and "abstention" not in pick:
+            continue
+        for code in pick["candidate_codes"]:
+            cell = pick.get("research_matrix", {}).get(code, {}).get("A", {})
+            if "frozen_fund_ref" not in cell:
+                missing.append((pick, code, cell))
     if not missing:
         return result
     try:
@@ -187,6 +220,10 @@ def normalize_evidence(admission_raw, evidence, *, handoff=None):
     require(len(picks) == len(selections["items"]) == len(rosters)
             and set(picks) == set(rosters), "SELECTION_GROUP_MISMATCH")
     for industry, pick in picks.items():
+        # Mixed historical snapshots can lack a COMPLETE fund reference as well
+        # as the later abstention fields. Production validates every pick in run().
+        if pick["status"] == "NO_SELECTION" and "abstention" not in pick:
+            continue
         validate_pick(pick, rosters[industry])
     admission_url = ("https://github.com/xwan008/a-market-data/blob/main/"
                      "research/trend_buy_candidates/latest.json")
