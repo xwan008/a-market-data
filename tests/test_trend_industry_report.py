@@ -284,6 +284,24 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             self.assertFalse(baseline["trends"])
             self.assertEqual(receipt["themes"], [theme["episode_id"]])
 
+    def test_summary_counts_unique_live_industries_and_separates_repairs(self):
+        from scripts.render_trend_report import _pool_summary
+        registry, handoff = published("2026-12-30")
+        report = render(registry, handoff)
+        self.assertIn("当前市场状态 | 首次验证 |", report)
+        self.assertIn("在跟 27 个行业，趋势确认 5 个，候选趋势 5 个，观察 17 个", report)
+        self.assertIn("首次验证 D1 共 12 个", report)
+        pending = next(line for line in report.splitlines() if line.startswith("首次验证 D2"))
+        self.assertIn("下个有效收盘到期", pending)
+        self.assertIn("共 9 个", pending)
+        self.assertIn("城商行Ⅲ", pending)
+        self.assertNotIn("核力发电", pending)  # Historical D2 confirmation.
+        self.assertIn("确认后修复 1/3 共 1 个，机床工具", report)
+        rows = [a for t in registry["trends"] for a in t["industry_assessments"]
+                if industry_tracking_active(a)]
+        self.assertEqual(_pool_summary(rows+rows), _pool_summary(rows))
+        self.assertIn("在跟 0 个行业", _pool_summary([]))
+
     def test_repair_progress_and_same_day_revision(self):
         for day, count in (("2026-12-23", 1), ("2026-12-24", 2)):
             registry, handoff = published(day)
