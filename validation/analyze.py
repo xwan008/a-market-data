@@ -10,6 +10,7 @@ import argparse
 import json
 from collections import Counter
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
@@ -172,7 +173,6 @@ def compile_results(base=BASE) -> dict:
     if not days:
         return {"status": "COLLECTING", "archive_days": 0, "trend_episodes": 0}
 
-    latest_prices = snapshots[max(snapshots)] if snapshots else {}
     # Merge historical trading calendars so old matured signals do not disappear
     # from evaluation after the source 65-bar window rolls forward.
     calendar = sorted(set(d for price in snapshots.values()
@@ -182,10 +182,41 @@ def compile_results(base=BASE) -> dict:
     registry_by_day = {day: load(folder / "universe.json") for day, folder in days}
     dates = [d for d, _ in days]
 
-    def event_start(name, day, record):
+    @lru_cache(None)
+    def legacy_sessions(day):
+        """Only use archived SW3 evidence for continuity, never a theme's basket or label."""
+        folder = base / "archive" / day
+        book = load(folder / "trend_registry.json")
+        if book.get("schema_version") != 2 or book.get("trade_date") != day:
+            return set(), set()
+        confirmed = {(r["industry_code"], ep["episode_id"]) for t in book["trends"]
+                     for r in t.get("industry_assessments", []) if r.get("market_state") == "趋势确认"
+                     for ep in (r.get("industry_lifecycle") or {}).get("episodes", [])[-1:]
+                     if ep.get("episode_id")}
+        path = folder / "trend_handoff.json"
+        handoff = load(path) if path.is_file() else {}
+        routed = {(e.get("industry_code"), e.get("episode_id")) for s in handoff.get("signals", [])
+                  for e in s.get("industry_lifecycles", [])
+                  if e.get("industry_code") in s.get("industry_codes", [])}
+        return confirmed, (confirmed & routed if handoff.get("trade_date") == day else set())
+
+    def event_start(name, day, record, *, recommendation=False):
         entry = {"trend_name": name, "start_date": day, "last_date": day}
-        if "episode_id" in record:
-            entry["episode_id"] = record["episode_id"]
+        episode = record.get("episode_id")
+        if episode:
+            entry["episode_id"] = episode
+        # At the change of granularity only, count the uninterrupted run before
+        # the first SW3 observation. Keep start_date as the frozen pricing date.
+        if episode and day in calendar:
+            for prior in reversed(calendar[:calendar.index(day)]):
+                if prior not in registry_by_day or name in registry_by_day[prior]:
+                    break
+                confirmed, routed = legacy_sessions(prior)
+                if (name, episode) not in (routed if recommendation else confirmed):
+                    break
+                entry["continued_from"] = prior
+                entry["prior_sessions"] = entry.get("prior_sessions", 0) + 1
+        entry["recommended_sessions" if recommendation else "confirmed_sessions"] = 1 + entry.get("prior_sessions", 0)
         return entry
 
     def same_episode(record, event):
@@ -215,8 +246,7 @@ def compile_results(base=BASE) -> dict:
                     active.pop(name)
             if is_confirmed:
                 if name not in active:
-                    entry = {**event_start(name, day, record),
-                             "confirmed_sessions": 1, "end_date": None,
+                    entry = {**event_start(name, day, record), "end_date": None,
                              "first_downgrade_date": None, "ending": "right_censored",
                              "constituents": record["constituents"] if record.get("constituents_usable") else [],
                              "universe_issues": record.get("universe_issues", [])}
@@ -270,8 +300,7 @@ def compile_results(base=BASE) -> dict:
             if name in recommended and record is not None:
                 if name not in active_recommendations:
                     entry = {
-                        **event_start(name, day, record),
-                        "recommended_sessions": 1, "end_date": None,
+                        **event_start(name, day, record, recommendation=True), "end_date": None,
                         "first_removed_date": None, "ending": "right_censored",
                         "initial_market_state": record.get("market_state"),
                         "constituents": record["constituents"] if record.get("constituents_usable") else [],

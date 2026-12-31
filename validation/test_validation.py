@@ -112,7 +112,7 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(events[0]["first_downgrade_date"], next_day)
             self.assertEqual(events[0]["ending"], "lost_confirmation")
 
-    def industry_events(self, sessions):
+    def industry_events(self, sessions, legacy=None):
         with tempfile.TemporaryDirectory() as d, patch.object(signals, "ROOT", Path(d)):
             base = Path(d)
             dates = [day for day, _, _ in sessions]
@@ -131,11 +131,39 @@ class ValidationTests(unittest.TestCase):
                                                         signals=routes if state == "趋势确认" else []))
                 universe = signals.frozen_universe(book, day)
                 self.assertEqual(list(universe), [code])
+                if legacy and day in legacy:
+                    # A shared theme and its basket are not a proxy for an SW3 verdict.
+                    book.update(schema_version=2)
+                    save(folder / "trend_registry.json", book)
+                    route = dict(industry_codes=[code], industry_lifecycles=[
+                        dict(industry_code=code, episode_id=episode["episode_id"])])
+                    save(folder / "trend_handoff.json", dict(schema_version=1, trade_date=day,
+                         signals=[dict(route, trend_name="旧主题")] if legacy[day] else []))
+                    universe = {"旧主题": dict(market_state="趋势确认", constituents_usable=True,
+                                             constituents=["000001", "000002"])}
                 save(folder / "universe.json", universe)
                 save(base / "prices" / (day + ".json"), dict(trade_date=day, expected_market_calendar=dates,
                                                            market_daily_return_pct=0, stocks={}))
             result = compile_results(base)
             return result, json.loads((base / "results" / "trends.json").read_text())
+
+    def test_cutover_preserves_runs_without_borrowing_the_theme_basket(self):
+        a, b, c, d = ("2026-12-" + day for day in ("25", "28", "29", "30"))
+        sessions = [(a, a, "趋势确认"), (b, a, "趋势确认"), (c, a, "趋势确认"), (d, a, "观察")]
+        summary, events = self.industry_events(sessions, {a: False, b: True})
+        self.assertEqual((summary["one_day_confirmations"], summary["one_day_recommendations"]), (0, 0))
+        confirmed, recommended = events["items"][-1], events["recommendations"][-1]
+        self.assertEqual((confirmed["continued_from"], confirmed["confirmed_sessions"]), (a, 3))
+        self.assertEqual((recommended["continued_from"], recommended["recommended_sessions"]), (b, 2))
+        for e in (confirmed, recommended):
+            self.assertEqual((e["start_date"], e["frozen_constituent_count"]), (c, 0))
+        # A prior confirmation without a handoff does not lengthen a recommendation.
+        summary, _ = self.industry_events(sessions, {a: False, b: False})
+        self.assertEqual((summary["one_day_confirmations"], summary["one_day_recommendations"]), (0, 1))
+        # A downgrade and a new episode each break the run even if the theme stays confirmed.
+        for old in [(b, a, "候选趋势"), (b, b, "趋势确认")]:
+            summary, _ = self.industry_events([sessions[0], old, *sessions[2:]], {a: True, b: True})
+            self.assertEqual((summary["one_day_confirmations"], summary["one_day_recommendations"]), (1, 1))
 
     def test_industry_archives_deduplicate_routes_and_track_the_same_code(self):
         first = "2026-12-23"

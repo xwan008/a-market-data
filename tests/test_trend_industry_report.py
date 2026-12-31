@@ -9,7 +9,7 @@ from scripts.industry_lifecycle import industry_review_phase, industry_tracking_
 from scripts.render_trend_report import RUNTIME_SCRIPTS, export_research_bundle, render, render_report, research_input
 from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
                                              active_baseline, canonical_registry, assemble,
-                                             publication_handoff_bytes)
+                                             member_review, publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
 from scripts.trend_registry import validate as migration_gate
 from scripts.trend_health import health_one, observation_file
@@ -140,6 +140,62 @@ class PriorityReportTests(unittest.TestCase):
 
 
 class ActiveResearchBoundaryTests(unittest.TestCase):
+    def test_member_review_binds_prices_to_codes_and_keeps_the_full_cohort(self):
+        dates = ["2026-12-24", "2026-12-25", "2026-12-28"]
+        header = dict(trade_date=dates[-1], dates=dates, day_columns=[
+            "close", "prior_high", "prior_low", "return_pct", "excess_vs_market_pct", "volume_ratio_20d"])
+        missing = [None] * 6
+        row = dict(industry_id="industry:S640101", members=[
+            ["002559", "亚威股份", [missing, missing, [8.16, 8.05, 7.73, 4.35, 3, 2]]],
+            ["002248", "华东数控", [missing, [10.41, 10.29, 9.9, 3.069, 5.618, 1.272],
+                                   [10.14, 10.73, 10.01, -2.59, -4, None]]]])
+        codes = ["002248", "002559", "002248", "000410"]
+        data = member_review(header, row, dates[-1], "S640101", codes, exclude=["002559"],
+                             levels={"002248": (dates[0], "high")})
+        first, _, last = data["series"]
+        self.assertEqual(data["missing_codes"], ["000410"])
+        self.assertEqual(first["sample"]["return_sample_size"], 0)
+        self.assertIsNone(first["sample"]["median_excess_pct"])
+        self.assertIn("华东数控(002248)收10.14，低于昨高10.73", last["facts"]["002248"]["quote"])
+        self.assertIn("低于2026-12-24高10.29", last["facts"]["002248"]["quote"])
+        self.assertIn("亚威股份(002559)收8.16，高于昨高8.05", last["facts"]["002559"]["quote"])
+        self.assertEqual((last["sample"]["advancing_count"], last["sample"]["return_sample_size"]), (1, 2))
+        self.assertEqual((last["remaining"]["advancing_count"], last["remaining"]["return_sample_size"]), (0, 1))
+        self.assertEqual(last["sample"]["close_above_prior_day_high_count"], 1)
+        self.assertEqual(last["remaining"]["close_above_prior_day_high_count"], 0)
+        self.assertIsNone(last["remaining"]["median_volume_ratio"])
+        self.assertEqual(last["remaining"]["median_excess_pct"], -4)
+        row["members"][0][2][-1][0] = 8.05
+        flat = member_review(header, row, dates[-1], "S640101", codes,
+                             levels={"002559": ("2026-12-23", "low")})
+        quote = flat["series"][-1]["facts"]["002559"]["quote"]
+        self.assertIn("持平昨高", quote)
+        self.assertEqual(flat["series"][-1]["sample"]["close_above_prior_day_high_count"], 0)
+        self.assertIn("低待核", quote)
+        for day, code in ((dates[0], "S640101"), (dates[-1], "S421102")):
+            with self.assertRaises(ValueError):
+                member_review(header, row, day, code, codes)
+
+    def test_last_confirmed_sample_survives_repair_without_changing_handoff(self):
+        registry, handoff = published("2026-12-30")
+        machine = next(r for t in registry["trends"] for r in t["industry_assessments"]
+                       if r["industry_code"] == "S640101")
+        history = machine["industry_lifecycle"]["episodes"][-1]["state_history"]
+
+        def reference():
+            view = research_input(registry, handoff)
+            return next(item for item in view["active_industries"]
+                        if item["assessment"]["industry_code"] == "S640101").get("core_reference")
+
+        self.assertIsNone(reference())
+        history[0]["core_codes"] = ["000837"]
+        history[-3]["core_codes"] = ["000837", "601882"]
+        history[-1]["core_codes"] = ["002520"]  # today's downgrade cannot replace the original group
+        self.assertEqual(reference(), {"trade_date": "2026-12-28", "codes": ["000837", "601882"]})
+        history[-2]["core_codes"] = []
+        self.assertIsNone(reference())
+        self.assertEqual(build_handoff(registry, pending_health(registry)), handoff)
+
     def test_main_workflow_covers_runtime_and_stale_bundle_is_rejected(self):
         workflow = (ROOT / ".github/workflows/trend-health.yml").read_text()
         push = workflow.split("  push:", 1)[1].split("  workflow_dispatch:", 1)[0]

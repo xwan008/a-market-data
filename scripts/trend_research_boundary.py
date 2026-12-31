@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from statistics import median
 
 try:
     from scripts.industry_lifecycle import (
@@ -185,6 +186,73 @@ def industry_review_notes(registry):
     return notes
 
 
+def member_review(header, industry, trade_date, industry_code, codes, *, exclude=(), levels=None):
+    """Read only the two objective JSONL lines. The researcher chooses the sample and levels."""
+    dates = header["dates"]
+    if (header["trade_date"] != trade_date or not dates or dates[-1] != trade_date
+            or dates != sorted(set(dates)) or industry["industry_id"] != "industry:" + industry_code):
+        raise ValueError("member date or industry mismatch")
+    sample = list(dict.fromkeys(codes))
+    excluded = set(exclude)
+    if not excluded.issubset(sample):
+        raise ValueError("excluded stock outside the selected sample")
+    stocks = {}
+    for code, name, days in industry["members"]:
+        if code not in sample:
+            continue
+        if code in stocks or len(days) != len(dates):
+            raise ValueError(f"{code}: ambiguous member series")
+        stocks[code] = (name, [dict(zip(header["day_columns"], d, strict=True)) for d in days])
+
+    def compare(close, value, label):
+        if close is None or value is None:
+            return label + "待核"
+        return ("高于" if close > value else "低于" if close < value else "持平") + label + str(value)
+
+    def summary(rows):
+        def values(key):
+            return [r[key] for r in rows if r[key] is not None]
+
+        moves = values("return_pct")
+        excess = values("excess_vs_market_pct")
+        volumes = values("volume_ratio_20d")
+        ranges = [r for r in rows if None not in (r["close"], r["prior_high"], r["prior_low"])]
+        return {"advancing_count": sum(v > 0 for v in moves), "return_sample_size": len(moves),
+                "prior_range_sample_size": len(ranges),
+                "close_above_prior_day_high_count": sum(r["close"] > r["prior_high"] for r in ranges),
+                "close_below_prior_day_low_count": sum(r["close"] < r["prior_low"] for r in ranges),
+                "median_excess_pct": median(excess) if excess else None, "excess_sample_size": len(excess),
+                "median_volume_ratio": median(volumes) if volumes else None, "volume_sample_size": len(volumes)}
+
+    result = []
+    for i, day in enumerate(dates):
+        facts = {}
+        for code in sample:
+            if code not in stocks:
+                continue
+            name, series = stocks[code]
+            row = series[i]
+            close = row["close"]
+            quote = f"{name or ''}({code})" + (f"收{close}" if close is not None else "收盘待核")
+            comparisons = [compare(close, row["prior_high"], "昨高"), compare(close, row["prior_low"], "昨低")]
+            if i == len(dates) - 1 and code in (levels or {}):
+                date, field = levels[code]
+                label = {"high": "高", "low": "低", "close": "收"}[field]
+                # The next session stores the actual previous high/low. Never cross a gap.
+                level = None
+                if date in dates[:-1]:
+                    j = dates.index(date)
+                    level = series[j]["close"] if field == "close" else series[j+1]["prior_" + field]
+                comparisons.append(compare(close, level, date + label))
+            facts[code] = dict(row, quote=quote + "，" + "、".join(comparisons))
+        entry = {"trade_date": day, "facts": facts, "sample": summary(list(facts.values()))}
+        if excluded:
+            entry["remaining"] = summary([v for k, v in facts.items() if k not in excluded])
+        result.append(entry)
+    return {"codes": sample, "missing_codes": [c for c in sample if c not in stocks],
+            "excluded": sorted(excluded), "series": result}
+
+
 def research_view(registry):
     """Model-facing projection; never return the raw ledger or archive receipt."""
     registry = canonical_registry(registry)
@@ -205,6 +273,16 @@ def research_view(registry):
                 "d123_stage": stage, "d123_decision": decision,
                 "d123_decision_trade_date": day, "assessment": copy.deepcopy(row),
             }
+            # Keep the last explicitly confirmed cohort through a downgrade or repair.
+            history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
+            for event in reversed(history):
+                if event.get("to") == "趋势确认" and "core_codes" in event:
+                    codes = event["core_codes"]
+                    if isinstance(codes, list) and codes and all(
+                            isinstance(c, str) and re.fullmatch("[0-9]{6}", c) for c in codes):
+                        item["core_reference"] = {"trade_date": event["trade_date"],
+                                                  "codes": list(dict.fromkeys(codes))}
+                    break
             note = notes.get((theme["episode_id"], row["industry_code"]))
             if note:
                 item["review_note"] = note
