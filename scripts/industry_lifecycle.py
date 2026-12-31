@@ -285,7 +285,8 @@ def _episode_errors(episode, code, day):
         errors.append(f"{prefix}:industry_episode_identity_invalid")
     if episode.get("initial_discovery_basis") not in DISCOVERY_BASES:
         errors.append(f"{prefix}:industry_discovery_basis_invalid")
-    if not _valid_evidence(episode.get("trigger_evidence"), trigger):
+    fact = episode.get("trigger_evidence")
+    if not _valid_evidence(fact, trigger) or (trigger == day and fact.get("industry_code") != code):
         errors.append(f"{prefix}:industry_trigger_evidence_invalid")
 
     history_errors, sessions, state_by_date = _history_errors(

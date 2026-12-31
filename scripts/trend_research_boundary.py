@@ -178,7 +178,7 @@ def industry_review_notes(registry):
             confirmed = row["market_state"] == "趋势确认"
             history = row["industry_lifecycle"]["episodes"][-1].get("state_history") or []
             if not support.get((*key, "MARKET_STRUCTURE")):
-                notes[key] = "缺少当日结构支持" if confirmed else "缺少修复依据"
+                notes[key] = "缺少当日结构支持" if confirmed else "未单列当日结构支持，复核剩余支撑"
             elif (confirmed and history and history[-1].get("from") in {"候选趋势", "观察"}
                   and not (support.get((*key, "MARKET_BREADTH")) and support.get((*key, "RELATIVE_STRENGTH")))):
                 notes[key] = "重新确认依据不全"
@@ -239,6 +239,9 @@ def assemble(previous, draft, source_sha):
     if day <= previous["trade_date"]:
         raise ValueError("active research assembly requires a new close")
     scan = proposed["scan_audit"]
+    directions = scan.get("independent_discovery_by_direction")
+    if isinstance(directions, dict):
+        scan["independent_discovery_count"] = len(directions)
     _compact_dispositions(scan)
     if ((previous.get("scan_audit") or {}).get("sw3_lifecycle_contract") != "SW3_V1"
             or (previous.get("scan_audit") or {}).get(CONTRACT_FIELD) != CONTRACT):
@@ -314,8 +317,9 @@ def main():
         if errors:
             print(json.dumps({"status": "BLOCKED", "errors": errors}, ensure_ascii=False))
             return 1
-        health = trend_health.prepare(proposed, sector,
-                                      args.previous_health, previous_day=previous["trade_date"])
+        health = trend_health.prepare(proposed, sector, args.previous_health,
+                                      previous_day=previous["trade_date"],
+                                      previous_registry_version=previous["schema_version"])
         trend_priority.rank_selected(proposed, health, sector)
         handoff_raw = publication_handoff_bytes(build_handoff(proposed, health), previous_handoff_raw)
         errors = validate_pair(proposed, json.loads(handoff_raw), health)

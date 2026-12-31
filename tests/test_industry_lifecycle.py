@@ -24,7 +24,7 @@ def episode(code="S330102", stage="D1", decision="PENDING", state="观察"):
         "d123_stage": stage, "d123_decision": decision,
         "d123_decision_trade_date": None,
         "initial_discovery_basis": "CONTINUING_STRUCTURE",
-        "trigger_evidence": fact(),
+        "trigger_evidence": dict(fact(), industry_code=code),
         "state_history": [{"trade_date": DAY1, "from": None, "to": state}],
         "backfill_audit": None,
     }
@@ -76,6 +76,11 @@ class IndustryLifecycleTests(unittest.TestCase):
     def test_new_industry_starts_at_d1(self):
         row = assessment()
         self.assertEqual(validate_industry_lifecycle(row, None, DAY1), [])
+        trigger = row["industry_lifecycle"]["episodes"][0]["trigger_evidence"]
+        for code in ("S330103", None):
+            trigger["industry_code"] = code
+            self.assertIn("industry_trigger_evidence_invalid",
+                          str(validate_industry_lifecycle(row, None, DAY1)))
 
     def test_surge_cannot_enter_candidate_on_first_day(self):
         ep = episode(state="候选趋势")
@@ -159,7 +164,7 @@ class IndustryLifecycleTests(unittest.TestCase):
         second = episode()
         second["episode_id"] = f"S330102#{DAY4}"
         second["trigger_trade_date"] = DAY4
-        second["trigger_evidence"] = fact(DAY4)
+        second["trigger_evidence"] = dict(fact(DAY4), industry_code="S330102")
         second["state_history"] = [
             {"trade_date": DAY4, "from": None, "to": "候选趋势"}
         ]

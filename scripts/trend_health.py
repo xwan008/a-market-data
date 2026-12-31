@@ -366,10 +366,13 @@ def read_history(path, day, previous_day):
     return previous
 
 
-def prepare(registry, sector_path, previous_path, *, previous_day=None):
+def prepare(registry, sector_path, previous_path, *, previous_day=None, previous_registry_version=3):
     """Use the same in-memory audit as migration and ranking, or read a standalone file."""
     day = registry["trade_date"]
     previous = read_history(previous_path, day, previous_day)
+    # Only the first close after a v2 ledger can discard theme observations.
+    if previous_registry_version != 2 and previous.get("scope") != "SW3":
+        raise ValueError("INVALID_PREVIOUS_HEALTH_SCOPE")
     try:
         sector = sector_path if isinstance(sector_path, dict) else read(sector_path)
         if not isinstance(sector, dict) or sector.get("trade_date") != day:

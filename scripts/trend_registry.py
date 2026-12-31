@@ -427,6 +427,8 @@ def _check_industry_change(prior, current, facts, day):
             return [f"{code}:industry_reconfirmation_support_missing"]
     if not industry_tracking_active(prior):
         return []
+    if current and industry_expiry_date(current) == day and not scoped:
+        return [f"{code}:industry_expiry_evidence_missing"]
     counters = {e["dimension"] for e in scoped if e["direction"] == "COUNTER"
                 and (e["dimension"] != "MARKET_STRUCTURE" or e["impact"] in {"STRUCTURAL", "CRITICAL"})}
     if current is None:
@@ -467,6 +469,30 @@ def _review_map(batch, old, new, same_day, day, errors):
     return reviews
 
 
+def _valid_discovery(scan, day, sector_audit):
+    """The frozen roster is for attribution only. Never require a match to the final pool."""
+    directions = scan.get("independent_discovery_by_direction")
+    count = scan.get("independent_discovery_count")
+    if not isinstance(directions, dict) or type(count) is not int or count != len(directions):
+        return False
+    try:
+        frozen = datetime.fromisoformat(scan.get("independent_discovery_frozen_at"))
+        if frozen.tzinfo is None or frozen.astimezone(BEIJING).date().isoformat() != day:
+            return False
+    except (TypeError, ValueError, OverflowError):
+        return False
+    known = {s["id"] for s in sector_audit["sectors"]} if sector_audit is not None else None
+    for name, codes in directions.items():
+        if not has_text(name) or not isinstance(codes, list):
+            return False
+        if any(not isinstance(code, str) or not re.fullmatch(r"S[0-9]{6}", code)
+               or (known is not None and "industry:" + code not in known) for code in codes):
+            return False
+        if len(set(codes)) != len(codes):
+            return False
+    return True
+
+
 def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
     errors = []
     before, day = previous["trade_date"], proposed["trade_date"]
@@ -493,6 +519,8 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         if any(previous.get(k) != proposed.get(k) for k in (previous.keys() | proposed.keys()) - allowed):
             errors.append("same_day_protected_fields_changed")
     else:
+        if not _valid_discovery(scan, day, sector_audit):
+            errors.append("independent_discovery_invalid")
         previous, receipt = active_baseline(previous)
         batch = scan["state_migration_gate"]
         if (batch.get("mode") != "full_close" or batch.get("previous_registry_blob_sha") != source_sha
