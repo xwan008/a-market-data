@@ -4,9 +4,9 @@ import argparse
 import json
 import sys
 try:
-    from scripts.trend_registry import validate
+    from scripts.trend_registry import review_warnings, validate
 except ModuleNotFoundError:
-    from trend_registry import validate
+    from trend_registry import review_warnings, validate
 
 
 def main(argv=None):
@@ -21,12 +21,16 @@ def main(argv=None):
         def load(path):
             with open(path, encoding="utf-8") as f:
                 return json.load(f)
-        errors = validate(load(a.previous), load(a.proposed), a.previous_blob_sha,
+        proposed = load(a.proposed)
+        errors = validate(load(a.previous), proposed, a.previous_blob_sha,
                           snapshot=load(a.snapshot) if a.snapshot else None,
                           sector_audit=load(a.sector_audit) if a.sector_audit else None)
     except (OSError, ValueError, TypeError) as exc:
         errors = ["input_error:" + str(exc)]
-    print(json.dumps({"status": "PASS" if not errors else "BLOCKED", "errors": errors}, ensure_ascii=False))
+    result = {"status": "PASS" if not errors else "BLOCKED", "errors": errors}
+    if not errors and (warnings := review_warnings(proposed)):
+        result["warnings"] = warnings
+    print(json.dumps(result, ensure_ascii=False))
     return 1 if errors else 0
 
 

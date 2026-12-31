@@ -15,14 +15,14 @@ try:
         REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
     from scripts.validate_trend_publication_pair import blob, validate
-    from scripts.trend_research_boundary import research_view
+    from scripts.trend_research_boundary import research_brief, research_view
 except ModuleNotFoundError:
     import trend_health
     from industry_lifecycle import (
         REPAIR_LIMIT, industry_expiry_date, industry_repair_dates, industry_review_phase, industry_tracking_active,
     )
     from validate_trend_publication_pair import blob, validate
-    from trend_research_boundary import research_view
+    from trend_research_boundary import research_brief, research_view
 
 
 HEALTH_LABELS = {"正常/未触发": "🟢 正常", "放缓": "🟡 放缓",
@@ -204,12 +204,20 @@ def render_report(registry, handoff, health=None, health_verified=False, unavail
     return tables + "\n\n" + render_protection(registry, health, health_verified, unavailable_reason)
 
 
-def research_input(registry, handoff):
+def research_input(registry, handoff, *, compact=False, industry=None):
     """Previous close active industry rows, after independent discovery."""
     errors = validate(registry, handoff)
     if errors:
         raise ValueError("正式趋势账本与交接文件不一致：" + "; ".join(errors))
-    return research_view(registry)
+    view = research_view(registry)
+    if industry:
+        rows = [r for r in view["active_industries"] if r["assessment"]["industry_code"] == industry]
+        if not rows:
+            raise ValueError("行业不在有效工作集内")
+        themes = {r["theme_episode_id"] for r in rows}
+        view["active_industries"] = rows
+        view["active_themes"] = [t for t in view["active_themes"] if t["episode_id"] in themes]
+    return research_brief(view) if compact else view
 
 
 RUNTIME_SCRIPTS = ("render_trend_report.py", "industry_lifecycle.py", "trend_research_boundary.py",
@@ -221,7 +229,7 @@ def export_research_bundle(registry_path, handoff_path, destination, *, verify=F
     """Export or verify the same files against this checkout, never against the bundled code."""
     registry_raw = registry_path.read_bytes()
     handoff_raw = handoff_path.read_bytes()
-    view = research_input(json.loads(registry_raw), json.loads(handoff_raw))
+    view = research_input(json.loads(registry_raw), json.loads(handoff_raw), compact=True)
     scripts = {name: Path(__file__).resolve().with_name(name).read_bytes() for name in RUNTIME_SCRIPTS}
     source = {
         "trade_date": view["trade_date"],
@@ -232,7 +240,7 @@ def export_research_bundle(registry_path, handoff_path, destination, *, verify=F
     }
     files = {"runtime/trend_registry.json": registry_raw, "runtime/trend_handoff.json": handoff_raw,
              **{"runtime/scripts/" + name: raw for name, raw in scripts.items()},
-             "active_industry_input.json": json.dumps(view, ensure_ascii=False, indent=2).encode(),
+             "active_industry_input.json": json.dumps(view, ensure_ascii=False, indent=0).encode(),
              "source.json": json.dumps(source, ensure_ascii=False).encode()}
     if not verify:
         destination.mkdir(parents=True, exist_ok=False)
@@ -252,6 +260,8 @@ def main():
     parser.add_argument("--handoff", required=True, type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--research-input", action="store_true")
+    mode.add_argument("--research-brief", action="store_true", help="Compact model input, as in the bundle")
+    mode.add_argument("--industry", help="Full active context for one SW3 code")
     mode.add_argument("--research-bundle", type=Path, help="Export a read-only research view and program runtime")
     mode.add_argument("--verify-research-bundle", type=Path, help="Compare a bundle with the trusted checkout")
     parser.add_argument("--health", type=Path, help="Health from the same verified publication")
@@ -267,8 +277,9 @@ def main():
         return
     registry = json.loads(args.registry.read_text("utf-8"))
     handoff = json.loads(args.handoff.read_text("utf-8"))
-    if args.research_input:
-        print(json.dumps(research_input(registry, handoff), ensure_ascii=False, indent=2))
+    if args.research_input or args.research_brief or args.industry:
+        view = research_input(registry, handoff, compact=args.research_brief, industry=args.industry)
+        print(json.dumps(view, ensure_ascii=False, indent=0))
     else:
         health = None
         reason = args.health_unavailable_reason

@@ -7,7 +7,7 @@ import unittest
 
 from scripts.industry_lifecycle import industry_review_phase, industry_tracking_active, validate_industry_lifecycle
 from scripts.render_trend_report import RUNTIME_SCRIPTS, export_research_bundle, render, render_report, research_input
-from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD,
+from scripts.trend_research_boundary import (ARCHIVE_FIELD, CONTRACT, CONTRACT_FIELD, ENVIRONMENT,
                                              active_baseline, canonical_registry, assemble,
                                              member_review, publication_handoff_bytes)
 from scripts.validate_trend_publication_pair import build_handoff
@@ -100,6 +100,86 @@ def without_empty_audits(record):
                 visit(item)
     visit(result)
     return result
+
+
+class IncrementalResearchTests(unittest.TestCase):
+    def setUp(self):
+        self.previous = json.loads((ARCHIVE / "2026-12-29/trend_registry.json").read_text())
+        self.current = json.loads((ARCHIVE / "2026-12-30/trend_registry.json").read_text())
+        self.draft = copy.deepcopy(self.current)
+        scan = self.draft["scan_audit"]
+        self.sha = scan["state_migration_gate"]["previous_registry_blob_sha"]
+        scan["market_context"] = {k: self.current["trends"][0]["confirmation_audit"][k] for k in ENVIRONMENT}
+        active = {t["episode_id"] for t in active_baseline(self.previous)[0]["trends"]}
+        for t in self.draft["trends"]:
+            for k in ENVIRONMENT:
+                del t["confirmation_audit"][k]
+            if t["episode_id"] in active:
+                del t["supporting_evidence"], t["contrary_evidence"]
+            for row in t["industry_assessments"]:
+                ep, = row["industry_lifecycle"]["episodes"]
+                if ep["trigger_trade_date"] == self.draft["trade_date"]:
+                    continue
+                for k in ("trigger_evidence", "trigger_trade_date", "state_history", "initial_discovery_basis"):
+                    del ep[k]
+                ep["state_history_append"] = {}
+                if ep["d123_decision_trade_date"] and ep["d123_decision_trade_date"] < self.draft["trade_date"]:
+                    for k in ("d123_stage", "d123_decision", "d123_decision_trade_date", "confirmation_evidence"):
+                        del ep[k]
+
+    def test_real_delta_restores_full_ledger_including_early_exit(self):
+        original = copy.deepcopy(self.draft)
+        previous = copy.deepcopy(self.previous)
+        expected = assemble(self.previous, self.current, self.sha)
+        actual = assemble(self.previous, self.draft, self.sha)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["trends"], self.current["trends"])
+        self.assertEqual(self.draft, original)
+        self.assertEqual(self.previous, previous)
+
+    def test_brief_keeps_active_scope_and_detail_is_available_without_archives(self):
+        handoff = json.loads((ARCHIVE / "2026-12-30/trend_handoff.json").read_text())
+        full = research_input(self.current, handoff)
+        brief = research_input(self.current, handoff, compact=True)
+        self.assertEqual(brief["market_context"], self.draft["scan_audit"]["market_context"])
+        self.assertLess(len(json.dumps(brief, ensure_ascii=False)), .65 * len(json.dumps(full, ensure_ascii=False)))
+        self.assertEqual(len(brief["active_industries"]), 27)
+        for old, new in zip(full["active_industries"], brief["active_industries"], strict=True):
+            self.assertEqual(new["assessment"], {k: v for k, v in old["assessment"].items()
+                                                  if k != "industry_lifecycle"})
+            for k in ("d123_stage", "d123_decision", "d123_decision_trade_date", "review_note", "core_reference"):
+                self.assertEqual(new.get(k), old.get(k))
+        self.assertNotIn("S461004", json.dumps(brief))
+        detail = research_input(self.current, handoff, industry="S640101")
+        machine, = detail["active_industries"]
+        self.assertEqual(machine, next(r for r in full["active_industries"]
+                                       if r["assessment"]["industry_code"] == "S640101"))
+        self.assertEqual(next(r["repair_dates"] for r in brief["active_industries"]
+                              if r["assessment"]["industry_code"] == "S640101"), ["2026-12-30"])
+        with self.assertRaises(ValueError):
+            research_input(self.current, handoff, industry="S461004")
+
+    def test_explicit_conflicts_do_not_get_repaired_by_assembly(self):
+        theme = self.draft["trends"][0]
+        theme["confirmation_audit"]["market_environment"] = "NORMAL"
+        with self.assertRaisesRegex(ValueError, "conflicting_market_context"):
+            assemble(self.previous, self.draft, self.sha)
+        del theme["confirmation_audit"]["market_environment"]
+        row = theme["industry_assessments"][0]
+        ep, = row["industry_lifecycle"]["episodes"]
+        ep["state_history"] = []
+        with self.assertRaisesRegex(ValueError, "invalid_history_append"):
+            assemble(self.previous, self.draft, self.sha)
+        del ep["state_history"]
+        ep["confirmation_evidence"] = []
+        new = assemble(self.previous, self.draft, self.sha)["trends"][0]["industry_assessments"][0]
+        prior = next(r for t in self.previous["trends"] for r in t["industry_assessments"]
+                     if r["industry_code"] == row["industry_code"])
+        errors = validate_industry_lifecycle(new, prior, self.draft["trade_date"])
+        self.assertIn(row["industry_code"] + ":industry_confirmation_evidence_rewritten", errors)
+        ep["episode_id"] = "S640101#2026-12-30"
+        with self.assertRaisesRegex(ValueError, "identity_rewritten"):
+            assemble(self.previous, self.draft, self.sha)
 
 
 class PriorityReportTests(unittest.TestCase):

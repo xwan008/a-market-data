@@ -35,7 +35,7 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _pseudo_counter_gap(e):
-    """Reject the known missing-proof false-counter pattern only."""
+    """Flag a possible gap described as counter-evidence for human/model review."""
     if not isinstance(e, dict) or e.get("direction") != "COUNTER":
         return False
     finding = e.get("finding") or ""
@@ -73,21 +73,43 @@ def _positive_only_market_snapshot(finding):
 def _valid_evidence(e, after_day):
     """Verify provenance/shape, not the truth of external market claims."""
     return (valid_evidence_fields(e) and e["trade_date"] <= after_day
-            and _review_context_valid(e, after_day))
+            and _valid_window(e))
 
 
-def _review_context_valid(e, after_day):
-    """Only evaluate the window and counter after the shared field checks."""
+def _valid_window(e):
     window = e.get("window_trading_days")
-    return (
-        not _pseudo_counter_gap(e)
-        and not (e["trade_date"] == after_day
-                 and e.get("direction") == "COUNTER"
-                 and e.get("dimension") in {"MARKET_STRUCTURE", "MARKET_BREADTH",
-                                           "RELATIVE_STRENGTH"}
-                 and _positive_only_market_snapshot(e.get("finding")))
-        and (window is None or (isinstance(window, int) and not isinstance(window, bool) and window > 0))
-    )
+    return window is None or (type(window) is int and window > 0)
+
+
+def review_warnings(book):
+    """Wording can prompt a second look, never veto a sourced judgment."""
+    day = book["trade_date"]
+    notes = {}
+
+    def inspect(eid, facts):
+        for fact in facts or []:
+            if not isinstance(fact, dict) or fact.get("trade_date") != day or fact.get("direction") != "COUNTER":
+                continue
+            who = fact.get("industry_code") or eid
+            if _pseudo_counter_gap(fact):
+                notes[f"{who}:missing_proof_mislabeled_counter"] = None
+            if (fact.get("dimension") in CONFIRMATION_DIMENSIONS
+                    and _positive_only_market_snapshot(fact.get("finding"))):
+                notes[f"{who}:positive_market_snapshot_as_counter"] = None
+
+    scan = book["scan_audit"]
+    revisions = scan.get("same_day_revisions") or []
+    gate = revisions[-1] if revisions else scan["state_migration_gate"]
+    for record in gate.get("changes" if revisions else "reviews", []) + gate.get("exits", []):
+        inspect(record["episode_id"], record["evidence"])
+    for theme in book["trends"]:
+        eid = theme["episode_id"]
+        if _positive_only_market_snapshot(theme["confirmation_audit"].get("strongest_counter")):
+            notes[f"{eid}:positive_snapshot_as_strongest_counter"] = None
+        inspect(eid, theme.get("contrary_evidence"))
+        for row in theme["industry_assessments"]:
+            inspect(eid, row["industry_lifecycle"]["episodes"][0].get("confirmation_evidence"))
+    return list(notes)
 
 
 SW3_CONTRACT = "SW3_V1"
@@ -243,22 +265,6 @@ def _research_audit_errors(item, day):
             row.get("benefit_level") in {"CORE", "DIRECT"} and row.get("market_state") in ("候选趋势", "趋势确认")
             for row in item.get("industry_assessments", [])):
         errors.append(f"{episode}:unverified_driver_cannot_progress")
-    # Prospective evidence quality only: never rewrite or invalidate old closes.
-    if _positive_only_market_snapshot(audit.get("strongest_counter")):
-        errors.append(f"{episode}:positive_snapshot_as_strongest_counter")
-    for evidence in item.get("contrary_evidence") or []:
-        if (isinstance(evidence, dict) and evidence.get("trade_date") == day
-                and evidence.get("direction") == "COUNTER"
-                and evidence.get("dimension") in {
-                    "MARKET_STRUCTURE", "MARKET_BREADTH", "RELATIVE_STRENGTH"}
-                and _positive_only_market_snapshot(evidence.get("finding"))):
-            errors.append(f"{episode}:positive_market_snapshot_as_counter")
-    # Keep frozen historical findings untouched; check new counters only.
-    for evidence in item.get("contrary_evidence") or []:
-        if (isinstance(evidence, dict)
-                and evidence.get("trade_date") == day
-                and _pseudo_counter_gap(evidence)):
-            errors.append(f"{episode}:missing_proof_mislabeled_counter")
     errors.extend(_commodity_price_review_errors(item, day))
     return errors
 
@@ -341,13 +347,13 @@ def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
             # Match the current industry and day only.
             scoped = [e for e in facts if e["trade_date"] == day and e.get("industry_code") == code]
             evidence = ep["confirmation_evidence"]
-            if not all(_review_context_valid(e, day) for e in evidence):
+            if not all(_valid_window(e) for e in evidence):
                 errors.append(f"{code}:confirmation_evidence_invalid")
                 continue
             statements = [row.get("market_reason")] + [e["finding"] for e in evidence + scoped]
             if len(rows) == 1:
                 statements.extend([audit.get("strongest_counter"), audit.get("decision_reason")])
-            confirmations.append((code, evidence, statements))
+            confirmations.append((code, evidence, statements, ep.get("confirmation_quote")))
 
     refs = _member_line_refs(proposed, reviews)
     if not refs and not confirmations:
@@ -366,9 +372,9 @@ def _confirmation_errors(proposed, prior_by_id, reviews, sector_audit):
         line = (sector.get("daily_structure") or {}).get("member_line")
         if line is None or source != f"{MEMBER_LINE_PREFIX}{line}":
             errors.append(f"{code}:member_line_mismatch")
-    for code, evidence, statements in confirmations:
+    for code, evidence, statements, quote in confirmations:
         errors.extend(confirmation_market_errors(
-            code, day, sectors.get(f"industry:{code}"), evidence, statements))
+            code, day, sectors.get(f"industry:{code}"), evidence, statements, quote))
     return errors
 
 
