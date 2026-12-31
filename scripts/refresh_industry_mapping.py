@@ -22,9 +22,20 @@ def download(filename):
     ctx = ssl.create_default_context()
     ctx.load_verify_locations(cafile=str(Path(__file__).with_name("certs") /
                                          "geotrust-g2-tls-cn-2022-ca1.pem"))
-    request = Request(SOURCE + filename, headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(request, timeout=30, context=ctx) as response:
-        return response.read()
+    headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+               "Referer": "https://www.swsresearch.com/institute_sw/allIndex/downloadCenter/industryType"}
+    for base in (SOURCE, SOURCE.replace("swsresearch", "swhyresearch")):
+        try:
+            with urlopen(Request(base + filename, headers=headers), timeout=16, context=ctx) as response:
+                data = response.read()
+                print("SW_WORKBOOK", filename, response.url, len(data), response.headers.get("Last-Modified"))
+                if not data.startswith(bytes.fromhex("d0cf11e0")):
+                    raise ValueError("expected industry XLS")
+                return data
+        except (OSError, ValueError) as exc:
+            print("SW_WORKBOOK_UNAVAILABLE", base, filename, exc)
+            if base != SOURCE:
+                raise
 
 
 def rows(filename, headers):

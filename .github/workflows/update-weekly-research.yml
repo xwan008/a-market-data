@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.guard.outputs.should_run }}
+      industry_only: ${{ steps.guard.outputs.industry_only }}
     steps:
       - uses: actions/checkout@v4
       - name: Skip native Sunday fallback when external Sunday finance refresh succeeded
@@ -36,6 +37,9 @@ jobs:
           from datetime import datetime
           from pathlib import Path
           from zoneinfo import ZoneInfo
+          # An explicit one-off reindex must never fetch intraday prices.
+          industry_only = (os.environ.get("TRIGGER_EVENT") == "push" and
+                           "mode=industry_only" in Path(".github/external-trigger-weekly.txt").read_text().split())
           allowed=True
           reason="manual_or_external_push"
           if os.environ.get("TRIGGER_EVENT")=="schedule":
@@ -57,6 +61,7 @@ jobs:
               except (OSError,ValueError,TypeError):
                   reason="native_weekly_fallback_missing_audit"
           with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as f:
+              f.write(f"industry_only={str(industry_only).lower()}\n")
               f.write("should_run="+("true" if allowed else "false")+"\n")
           print("WEEKLY_FINANCE_RUN_DECISION",reason,allowed)
           PY
@@ -84,9 +89,11 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Refresh full financial and valuation data
+        if: needs.check_weekly_freshness.outputs.industry_only != 'true'
         run: python scripts/fetch_market_resilient.py
 
       - name: Enrich core earnings from verified F10 batches (no quote refresh)
+        if: needs.check_weekly_freshness.outputs.industry_only != 'true'
         run: |
           python scripts/refresh_core_financial_only.py \
             --input data/latest.json \
@@ -106,6 +113,7 @@ jobs:
           PY
 
       - name: Persist verified F10 evidence snapshot for canonical prescreen
+        if: needs.check_weekly_freshness.outputs.industry_only != 'true'
         run: |
           python - <<'PY'
           import json
@@ -148,6 +156,7 @@ jobs:
           PY
 
       - name: Validate weekly financial coverage
+        if: needs.check_weekly_freshness.outputs.industry_only != 'true'
         shell: bash
         run: |
           python - <<'PY'
@@ -180,6 +189,7 @@ jobs:
           python scripts/refresh_industry_mapping.py || echo "::warning::SW2021 refresh failed. Keeping the previous industry index."
 
       - name: Rebuild quote shards with refreshed fundamentals
+        if: needs.check_weekly_freshness.outputs.industry_only != 'true'
         run: python scripts/build_bridge.py
 
       - name: Reapply and validate industry mapping
