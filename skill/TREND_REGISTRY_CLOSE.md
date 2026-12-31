@@ -48,7 +48,7 @@ review = member_review(header, industry, trade_date, industry_code, codes)
 - `driver_type` 取 INDUSTRIAL_GROWTH / CONTENT_COMMERCIALIZATION / COMMODITY / DEFENSIVE / OTHER，商品类型须与 `trend_basis=COMMODITY` 一致。
 - `catalyst_kind` 取 EVENT / SUSTAINED_DRIVER / COMMODITY_SUPPLY / UNVERIFIED。`catalyst_fact` 分清事实和预期，`catalyst_source` 记录来源，`catalyst_available_at` 为带时区的 ISO 时间，不得晚于当日北京时间18:30。
 - **商品跨时区审计**：`trend_basis=COMMODITY`时，`confirmation_audit.commodity_price_review`记录`reference_status`（AVAILABLE/UNAVAILABLE）、`completed_reference`（已完成时段的`instrument/trade_date/price_basis/source/available_at`，缺失为null并说明）、`current_session_status`（OPEN/SETTLED/CLOSED/HOLIDAY/UNAVAILABLE）、`current_quote`（`observed_at/price_basis/source/finding`，无则null）、`completed_price_structure`（`status/finding/source`及`completed_sessions`）、`independent_supply_driver`（`status/finding/source`）及传导缺口 `transmission_gap`。无基准价时解释 `reference_gap`。缺证如实记录，不另设商品裁决。
-- `strongest_counter` 说明最强反证或真实缺口，`decision_reason` 解释当日判断。首次或恢复确认时，用已有证据回应最强反证及上轮仍相关的关键缺口，说明趋势为何能延续。若短期反弹或风格轮动同样能解释走势，且行业独立证据不足以支持趋势延续，则不确认，按主协议第2节原期限处理。首次确认及当日改证按下文核验。
+- `strongest_counter` 说明最强反证或真实缺口，`decision_reason` 解释当日判断。首次确认及当日改证按下文核验。
 
 跨日草案的 `scan_audit.state_migration_gate` 按上轮有效分组逐一记录。仍有行业行（含当天期限终局）的写入 `reviews[]`，提前移除全部关联的写入 `exits[]`。新增分组无需上一轮记录。每项仅含 `episode_id`、`reason`及 `evidence[]`。程序绑定原账本日期、SHA 和自动归档清单。
 
