@@ -24,17 +24,17 @@ def download(filename):
                                          "geotrust-g2-tls-cn-2022-ca1.pem"))
     headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
                "Referer": "https://www.swsresearch.com/institute_sw/allIndex/downloadCenter/industryType"}
-    for base in (SOURCE, SOURCE.replace("swsresearch", "swhyresearch")):
+    for attempt in range(2):
         try:
-            with urlopen(Request(base + filename, headers=headers), timeout=16, context=ctx) as response:
+            with urlopen(Request(SOURCE + filename, headers=headers), timeout=30, context=ctx) as response:
                 data = response.read()
                 print("SW_WORKBOOK", filename, response.url, len(data), response.headers.get("Last-Modified"))
                 if not data.startswith(bytes.fromhex("d0cf11e0")):
                     raise ValueError("expected industry XLS")
                 return data
         except (OSError, ValueError) as exc:
-            print("SW_WORKBOOK_UNAVAILABLE", base, filename, exc)
-            if base != SOURCE:
+            print("SW_WORKBOOK_UNAVAILABLE", filename, exc)
+            if attempt:
                 raise
 
 

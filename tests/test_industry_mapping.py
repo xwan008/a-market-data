@@ -95,3 +95,23 @@ class IndustryRefreshTests(unittest.TestCase):
                         weekly.index("enrich_shards_with_industry.py"))
         self.assertLess(weekly.index("enrich_shards_with_industry.py"),
                         weekly.index("build_low_risk_working_sets.py"))
+
+    def test_weekly_trigger_isolation(self):
+        import os
+        import subprocess
+        import textwrap
+        workflow = (ROOT / ".github/workflows/update-weekly-research.yml").read_text()
+        check = textwrap.dedent(workflow.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / ".github").mkdir()
+            output = root / "outputs"
+            for event, marker, expected in (("push", "mode=industry_only", "true"),
+                                             ("push", "reason=external_scheduler_weekly", "false"),
+                                             ("workflow_dispatch", "mode=industry_only", "false"),
+                                             ("schedule", "mode=industry_only", "false")):
+                (root / ".github/external-trigger-weekly.txt").write_text(marker)
+                output.write_text("")
+                env = dict(os.environ, TRIGGER_EVENT=event, GITHUB_OUTPUT=str(output))
+                subprocess.run([sys.executable, "-c", check], cwd=root, env=env, check=True)
+                self.assertIn("industry_only=" + expected, output.read_text())

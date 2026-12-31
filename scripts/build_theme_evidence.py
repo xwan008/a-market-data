@@ -48,6 +48,35 @@ def _industry_map(industry_index):
     return groups, names
 
 
+def _current_catalog(catalog, industry_index, names):
+    """Use weekly SW parents for the actual universe. Never change curated links on disk."""
+    if industry_index.get("source") != "swsresearch_sw2021":
+        return catalog
+    parents = {}
+    for item in industry_index["companies"].values():
+        if item.get("mapping_status") == "mapped":
+            parents[item["sw_level2_code"]] = item["sw_level2_name"]
+    groups = {}
+    for code, name in sorted(names.items()):
+        parent = code[:5]
+        group = groups.setdefault(parent, {
+            "group_id": "sw_l2_" + parent[1:], "group_name": parents[parent],
+            "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": parent[1:] + "00",
+            "industry_count": 0, "industries": []})
+        group["industries"].append({"code": code, "name": name, "role": "core"})
+        group["industry_count"] += 1
+
+    # A known classification can have no mainland main-board constituents.
+    absent = {i["code"] for g in catalog["base_industry_groups"]
+              for i in g["industries"]} - names.keys()
+    themes = []
+    for theme in catalog["themes"]:
+        rows = [r for r in theme["industries"] if r["code"] not in absent]
+        if any(r["role"] == "core" for r in rows):
+            themes.append(dict(theme, industries=rows))
+    return dict(catalog, themes=themes, base_industry_groups=list(groups.values()))
+
+
 def _validate_catalog(catalog, trade_date, index_names, retrospective):
     if catalog.get("schema_version") != 1 or catalog.get("result_kind") != "a_share_static_theme_industry_catalog":
         raise ValueError("catalog_invalid_schema")
@@ -356,6 +385,7 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
     if max_research < 1 or max_unmapped < 0 or crosscheck_limit < 1:
         raise ValueError("invalid_review_limits")
     groups, names = _industry_map(industry_index)
+    catalog = _current_catalog(catalog, industry_index, names)
     is_retrospective = _validate_catalog(catalog, trade_date, names, retrospective)
     if sector_audit is not None and (
         sector_audit.get("trade_date") != trade_date or

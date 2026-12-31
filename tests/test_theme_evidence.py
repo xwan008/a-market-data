@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_sector_discovery import build as build_sectors
-from build_theme_evidence import build, _theme_metrics, _crosscheck_shortlist
+from build_theme_evidence import build, _theme_metrics, _crosscheck_shortlist, _current_catalog
 
 
 def sample_data():
@@ -364,16 +364,17 @@ class ThemeEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "catalog_invalid_industry_code"):
             build(*data)
 
-    def test_committed_catalog_has_complete_disjoint_331_sector_taxonomy(self):
+    def test_applied_taxonomy_exactly_covers_published_industries(self):
         import json
         root = Path(__file__).resolve().parents[1]
         catalog = json.loads((root / "research/theme_industry_catalog.json").read_text(encoding="utf-8"))
         universe = json.loads((root / "data/low_risk/index.json").read_text(encoding="utf-8"))
-        groups = catalog["base_industry_groups"]
+        index = json.loads((root / "data/research/company_industry_index.json").read_text())
+        names = {code: item["industry_name"] for code, item in universe["industries"].items()}
+        groups = _current_catalog(catalog, index, names)["base_industry_groups"]
         codes = [industry["code"] for group in groups for industry in group["industries"]]
-        self.assertEqual(len(groups), 131)
-        self.assertEqual(len(codes), 331)
-        self.assertEqual(len(set(codes)), 331)
+        self.assertEqual(len(groups), len({c[:5] for c in names}))
+        self.assertEqual(len(set(codes)), len(codes))
         self.assertEqual(set(codes), set(universe["industries"]))
         self.assertEqual(len(catalog["themes"]), 17)
         for group in groups:
@@ -383,6 +384,22 @@ class ThemeEvidenceTests(unittest.TestCase):
                 self.assertEqual(industry["code"][1:5], group["sw_level2_code"][:4])
                 self.assertEqual(industry["name"],
                                  universe["industries"][industry["code"]]["industry_name"])
+
+    def test_weekly_membership_can_remove_and_add_industries_without_editing_themes(self):
+        latest, index, structure, catalog, _ = sample_data()
+        index["source"] = "swsresearch_sw2021"
+        catalog["base_industry_groups"] = [{"industries": [{"code":"S200101"}]}]
+        original = copy.deepcopy(catalog)
+        for item in index["companies"].values():
+            if item["industry_code"] == "S200101":
+                item.update(industry_code="S400201", sw_level3_name="New")
+            item["sw_level2_code"] = item["industry_code"][:5]
+            item["sw_level2_name"] = item["sw_level2_code"] + " parent"
+        _, audit, _ = build_sectors(latest, index, structure)
+        report = build(latest, index, structure, catalog, audit)
+        self.assertEqual(report["scan_summary"]["taxonomy_covered_level3_industries"], 3)
+        self.assertEqual(report["scan_summary"]["themes_evaluated"], 1)
+        self.assertEqual(catalog, original)
 
     def test_taxonomy_groups_are_an_independent_market_evidence_layer(self):
         data = list(sample_data())
