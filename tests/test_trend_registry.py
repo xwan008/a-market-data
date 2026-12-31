@@ -28,6 +28,28 @@ def bank_pair():
 
 
 class TrendRegistryTests(unittest.TestCase):
+    def test_frozen_directions_count_once_and_do_not_change_selection(self):
+        before, draft = bank_pair()
+        scan = draft["scan_audit"]
+        scan["independent_discovery_by_direction"] = {
+            "银行": ["S480201", "S480301"], "高股息": ["S480201"]}
+        scan.pop("independent_discovery_count")
+        proposed = assemble(before, draft, SHA)
+        self.assertEqual(proposed["scan_audit"]["independent_discovery_count"], 2)
+        self.assertEqual(proposed["trends"], draft["trends"])
+        audit = dict(trade_date=proposed["trade_date"], industry_count=2,
+                     sectors=[{"id": "industry:S480201"}, {"id": "industry:S480301"}])
+        self.assertEqual(engine.validate(before, proposed, SHA, sector_audit=audit), [])
+        for key, value in (("independent_discovery_count", 3),
+                           ("independent_discovery_frozen_at", None),
+                           ("independent_discovery_frozen_at", OLD + "T18:30:00+08:00"),
+                           ("independent_discovery_by_direction", None),
+                           ("independent_discovery_by_direction", {"银行": ["S999999"], "高股息": []}),
+                           ("independent_discovery_by_direction", {"银行": ["S480201"] * 2, "高股息": []})):
+            invalid = copy.deepcopy(proposed)
+            invalid["scan_audit"][key] = value
+            self.assertIn("independent_discovery_invalid", engine.validate(before, invalid, SHA, sector_audit=audit))
+
     def test_compact_only_identical_disposition_text_on_new_close(self):
         before, draft = bank_pair()
         raw = json.loads((ARCHIVE / "2026-12-29/trend_registry.json").read_text())
@@ -161,11 +183,19 @@ class TrendRegistryTests(unittest.TestCase):
                                     "from": row["market_state"], "to": "观察", "reason": terminal["reason"]})
         ep.update(d123_stage="D3", d123_decision="NOT_CONFIRMED", d123_decision_trade_date=day)
         row.update(market_state="观察", market_reason=terminal["reason"], evidence_trade_date=day)
-        after["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"].extend(terminal["evidence"])
+        facts = after["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"]
+        self.assertIn(row["industry_code"] + ":industry_expiry_evidence_missing",
+                      engine.validate(before, after, SHA))
+        facts.extend(terminal["evidence"])
         self.assertEqual(engine.validate(before, after, SHA), [])
         live, receipt = active_baseline(after)
         self.assertEqual(live["trends"][0]["industry_codes"], ["S480201", "S480301"])
         self.assertEqual(len(receipt["industries"]), 3)
+        stale = copy.deepcopy(after)
+        for item in stale["scan_audit"]["state_migration_gate"]["reviews"][0]["evidence"]:
+            if item.get("industry_code") == "S480401":
+                item["trade_date"] = before["trade_date"]
+        self.assertEqual(engine.validate(before, stale, SHA), ["S480401:industry_expiry_evidence_missing"])
         ep.update(d123_decision="PENDING", d123_decision_trade_date=None)
         self.assertTrue(engine.validate(before, after, SHA))
 
@@ -415,11 +445,11 @@ class ConfirmedIndustryReviewTests(unittest.TestCase):
         check_note("缺少当日结构支持")
         self.assertEqual(registry, before)
         row["market_state"] = "观察"
-        check_note("缺少修复依据")
+        check_note("未单列当日结构支持，复核剩余支撑")
         revisions = scan["same_day_revisions"] = [{"changes": [dict(review, evidence=[self.support])]}]
         check_note(None)
         revisions.append({"changes": [dict(review, evidence=self.counter)]})
-        check_note("缺少修复依据")
+        check_note("未单列当日结构支持，复核剩余支撑")
 
         row["market_state"] = "趋势确认"
         episode = row["industry_lifecycle"]["episodes"][0]
@@ -555,6 +585,7 @@ class ConfirmationEvidenceTests(unittest.TestCase):
     def test_explicit_audit_is_checked_even_without_new_confirmations(self):
         before, after = bank_pair()
         before["trade_date"], after["trade_date"] = OLD, DAY
+        after["scan_audit"]["independent_discovery_frozen_at"] = DAY + "T18:30:00+08:00"
         before["trends"] = after["trends"] = []
         gate = after["scan_audit"]["state_migration_gate"]
         gate.update(reviews=[], previous_registry_trade_date=OLD, current_trade_date=DAY)

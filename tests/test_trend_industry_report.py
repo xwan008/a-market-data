@@ -51,6 +51,8 @@ def industry_snapshot(registry):
         audit.get("commodity_price_review", {}).pop("market_blockers", None)
     scan = result["scan_audit"]
     scan.pop("same_day_revisions", None)
+    # These historical fixtures predate the roster. Exercise a valid empty discovery.
+    scan.update(independent_discovery_by_direction={}, independent_discovery_count=0)
     gate = scan["state_migration_gate"]
     gate.pop("new_confirmation_reviews", None)
     for key in ("reviews", "exits"):
@@ -473,6 +475,17 @@ class ActiveResearchBoundaryTests(unittest.TestCase):
             handoff_output.unlink()
             health_output.unlink()
             original_seed = seed.read_bytes()
+            for scope in (None, "THEME"):
+                invalid = json.loads(original_seed)
+                if scope is None:
+                    del invalid["scope"]
+                else:
+                    invalid["scope"] = scope
+                seed.write_text(json.dumps(invalid))
+                blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
+                self.assertNotEqual(blocked.returncode, 0)
+                self.assertIn("INVALID_PREVIOUS_HEALTH_SCOPE", blocked.stdout)
+                self.assertFalse(any(path.exists() for path in (output, handoff_output, health_output)))
             seed.unlink()
             blocked = subprocess.run(command, cwd=root, capture_output=True, text=True)
             self.assertNotEqual(blocked.returncode, 0)
