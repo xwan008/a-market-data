@@ -130,7 +130,14 @@
 
 报告参考交易日、上游确认行业、实际 Actions、发布及 READBACK 证据或阻断原因。合法零信号按第2节报告。正式工作流完成字节级main READBACK后，可由 `scripts/trend_buy_token_views.py` 生成 `trend-buy-formal-report-view`；仅当实际Actions成功、run_id、参考日、现行policy、源Git blob和main配对均核实且live_readback_verified=true时供报告读取。附件或完整性核验后的同一运行视图日志均可读取（方式同第2节）。程序完整核验原始记录、交接和来源后再投影；保留原始证据按需读取，视图缺失或冲突时执行原完整回读，绝不将任何报告视图用于选股。
 
-第7节核验通过后，先列发布与回读摘要，再按下列固定表头输出分行业结果和适用的跨行业表。摘要不得替代明细。
+第7节核验通过后，用与本协议同一提交的 `scripts/render_trend_buy_report.py` 生成整份 Markdown，**最终消息原样交付程序完整输出**。先列发布与回读摘要，再按下列固定表头输出分行业结果和适用的跨行业表。模型只填写研究文字，不手排、重排或改写程序输出。
+
+```bash
+python -m scripts.render_trend_buy_report --report "$REPORT_VIEW" --candidates "$CANDIDATE_VIEW" --notes "$NOTES" --root "$FROZEN_ROOT"
+```
+
+- `REPORT_VIEW`、`CANDIDATE_VIEW` 复用已核验的正式报告视图和第2节候选视图。工作目录 `FROZEN_ROOT` 使用同轮已读的 `research/trend_handoff.json`。候选视图不可用时省略 `--candidates`，按原回读规则从同轮冻结目录的 index、manifest 和分片取简称，并在说明中传真实 `candidate_run_id`。报告视图不可用时，完成原始回读后复用 `trend_buy_token_views.py --report-readback`，不得自行标记回读成功。
+- `NOTES` 是本轮临时 JSON，填正式 `run_id`、`summary`（摘要正文）、`industries`（按行业代码填 `title`、`detail`）及可选 `note`（共用说明）。需跨行业表时加 `overall`（整体判断）和 `priority`（按股票代码填 `evidence`、`risk`、`condition`，依次对应最后三列）。沿用已核实的研究和来源，不新增研究轮次，不写入正式文件。
 
 ### 分行业结果
 
@@ -147,7 +154,7 @@
 
 按表中顺序，每个行业一条。对已选 TOP1 说明相对最强竞争者的决定性优势、主要反证、判断失效条件及数据缺口。无有效 TOP1 时结合决策记录和研究证据说明原因。
 
-发送前逐行核对行业、候选代码及顺序，确认两表适用的必填列均已展示。遗漏只在报告中补齐，不改动正式结果或交接。
+程序按正式顺序逐行取值，核对说明覆盖范围。若渲染失败，仅核对当轮输入并修正展示缺漏。仍失败则说明实际发布状态和报告失败原因，不手排替代，不重复发布或改动正式结果与交接。
 
 分行业结果和跨行业表均并排展示「趋势健康度」与「应对建议」。分行业按第3.2节读取同轮候选视图的 `industry_health`，视图不可用或缺项时回读同轮趋势交接。跨行业直接取正式排序项的 `industry_health`。两列分别读取同一条适用记录的两个字段，注明行业及变化，不互相推算。
 
