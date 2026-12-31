@@ -175,6 +175,10 @@ jobs:
           })
           PY
 
+      - name: Refresh SW2021 industry assignments for the completed close
+        run: |
+          python scripts/refresh_industry_mapping.py || echo "::warning::SW2021 refresh failed. Keeping the previous industry index."
+
       - name: Rebuild quote shards with refreshed fundamentals
         run: python scripts/build_bridge.py
 

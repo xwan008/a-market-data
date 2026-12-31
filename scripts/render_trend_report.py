@@ -6,6 +6,7 @@ industries. The research model may append context outside these tables.
 """
 import argparse
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
 
 try:
@@ -127,8 +128,29 @@ def render(registry, handoff, *, health_verified=False):
     return _render_tables(registry, handoff, health_verified)
 
 
+def _pool_summary(active):
+    """Count each active industry once, even when it benefits several themes."""
+    rows = {row["industry_code"]: row for row in active}
+    counts = Counter(row["market_state"] for row in rows.values())
+    lines = [f"在跟 {len(rows)} 个行业，趋势确认 {counts['趋势确认']} 个，"
+             f"候选趋势 {counts['候选趋势']} 个，观察 {counts['观察']} 个。"]
+    groups = defaultdict(list)
+    for row in rows.values():
+        stage, decision, _ = industry_review_phase(row)
+        if decision == "PENDING":
+            groups[stage].append(row["industry_name"])
+        elif days := len(industry_repair_dates(row)):
+            groups[days].append(row["industry_name"])
+    labels = [("D1", "首次验证 D1"), ("D2", "首次验证 D2（下个有效收盘到期）")]
+    labels.extend((day, f"确认后修复 {day}/{REPAIR_LIMIT}") for day in range(1, REPAIR_LIMIT))
+    for key, label in labels:
+        if names := groups.get(key):
+            lines.append(f"{label} 共 {len(names)} 个，{'、'.join(sorted(names))}。")
+    return "  \n".join(lines)
+
+
 def _render_tables(registry, handoff, health_verified):
-    active, expired = [], []
+    active, expired, tracked = [], [], []
     for theme in registry["trends"]:
         name = theme["trend_name"]
         for row in theme.get("industry_assessments") or []:
@@ -140,11 +162,13 @@ def _render_tables(registry, handoff, health_verified):
                     label = "修复到期" if industry_review_phase(row)[1] == "CONFIRMED" else phase
                     expired.append((display, label, evidence))
                 continue
+            tracked.append(row)
             active.append((display, row["market_state"], phase, evidence, _change(row)))
     order = {"趋势确认": 0, "候选趋势": 1, "观察": 2}
     active.sort(key=lambda row: order[row[1]])
     parts = [f"### 完整趋势池｜{registry['trade_date']}",
-             _table(["主题－三级行业", "当前市场状态", "D阶段", "核心证据", "本轮变化"], active)]
+             _pool_summary(tracked),
+             _table(["主题－三级行业", "当前市场状态", "首次验证", "核心证据", "本轮变化"], active)]
     if expired:
         parts += ["### 验证期限退出", _table(["退出对象", "期限结论", "依据"], expired)]
     scores = registry.get("priority_scores") if health_verified else None
