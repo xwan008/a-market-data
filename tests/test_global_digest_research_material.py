@@ -13,8 +13,8 @@ import global_digest_source_probe as probe
 from global_digest_snapshot_research import normalize, stamp
 from global_digest_research_material import MAX_CHARS, material
 from global_digest_source_probe import parse_rss_candidates
-from global_digest_model_handoff import build, limit_huxiu
-from global_digest_research_budget import compact_json, references, attach_view, HARD_LIMIT, MAX_VIEW
+from global_digest_model_handoff import build
+from global_digest_research_budget import compact_json, references, attach_view, HARD_LIMIT, MAX_VIEW, pack_batches
 
 CUT = "2026-12-12T11:41:00+00:00"
 
@@ -55,27 +55,35 @@ class ResearchMaterialTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"INVALID_RESEARCH_MATERIAL_LENGTH"):
             build(s)
 
-    def test_huxiu_latest_twenty_and_other_sources_unchanged(self):
-        s=fixture()
-        row=s["rss_candidates"][0]
-        h=[dict(row,source_id="huxiu_rss",title=f"Huxiu {i}",url=f"https://example.test/h{i}",
-                published_at=f"2026-12-12T{(i//60)+1:02d}:{i%60:02d}:00+00:00") for i in range(30)]
-        other=[dict(row,source_id="ithome_rss",title=f"Other {i}",url=f"https://example.test/o{i}") for i in range(25)]
-        s["rss_candidates"]=h[:15]+other+h[15:]+[dict(h[-1],within_window_candidate=False)]
-        out=build(s)
-        rows=out["current_window_feed_candidates"]
-        self.assertEqual([x["title"] for x in rows if x["source_id"]=="huxiu_rss"],[f"Huxiu {i}" for i in range(10,30)])
-        self.assertEqual([x["title"] for x in rows if x["source_id"]=="ithome_rss"],[x["title"] for x in other])
-        self.assertEqual(out["source_selection"]["huxiu_rss"],{"eligible":30,"retained":20,"excluded_by_limit":10,"limit":20})
-        self.assertEqual(out["research_view"]["source_selection"],out["source_selection"])
-        self.assertEqual(limit_huxiu(h[:5])[0],h[:5])
-        # Rank by absolute publication time, not the feed's ordering or offset.
-        a=dict(h[0],published_at="2026-12-12T09:00:00+08:00")
-        b=dict(h[1],published_at="2026-12-12T01:01:00+00:00")
-        rows,stats=limit_huxiu([b,a]+h[2:])
-        self.assertEqual(stats["retained"],20)
-        self.assertNotIn(a,rows)
-        self.assertNotIn(b,rows)
+    def test_remove_repeated_headline_before_summary_limit(self):
+        headline = "Long headline " * 20 + "ends"
+        def extract(desc, title=headline):
+            item = ET.Element("item")
+            ET.SubElement(item,"description").text = desc
+            return material(item, title)
+        tail = "The correction gives a different estimate."
+        self.assertEqual(extract(headline + " — " + tail)["text"], tail)
+        byline = "Reporter / Paper:\n"
+        item = extract(byline + headline + " — " + tail, headline + " (Reporter/Paper)")
+        self.assertEqual(item["text"], byline + tail)
+        self.assertFalse(item["truncated"])
+        self.assertEqual(extract("企业确认尚未批准。", "企业确认")["text"], "企业确认尚未批准。")
+        self.assertIn("25%", extract("费率升至25% — 具体日期未定", "费率升至35%")["text"])
+        self.assertEqual(extract("说法。", "说法")["kind"], "TITLE_ONLY")
+
+    def test_pack_mixed_sources_and_exact_size(self):
+        rows = [[["F" + str(i)], "跨组🧭", "D换行\n数据"] for i in range(1, 24)]
+        batches, manifest = pack_batches({"one":rows[:3],"two":rows[3:21],"three":rows[21:]})
+        self.assertEqual([list(batch) for batch in batches], [["one","two"], ["two","three"]])
+        self.assertEqual([n for n, _ in manifest["feed"]], [20, 3])
+        self.assertEqual([r for b in batches for g in b.values() for r in g], rows)
+        self.assertEqual([len(compact_json(b)) for b in batches], [n for _,n in manifest["feed"]])
+        remaining = 5000 - len(compact_json({"组":[""]}))
+        b, m = pack_batches({"组":["字"*remaining, "a", "b"*(remaining+1)],"尾":["last"]})
+        self.assertEqual(m["feed"][0], [1,5000])
+        self.assertEqual(m["feed"][2], [1,5001])
+        self.assertEqual(len(b), 4)
+        self.assertEqual(pack_batches({}), ([], {"feed":[]}))
 
     def test_no_full_content_fallback(self):
         item=ET.fromstring('<item xmlns:content="http://purl.org/rss/1.0/modules/content/"><content:encoded>FULL_BODY</content:encoded></item>')
@@ -92,10 +100,10 @@ class ResearchMaterialTests(unittest.TestCase):
         self.assertEqual([x["title"] for x in rows],["fixture title","fixture title","Another topic"])
         self.assertEqual(out["research_budget"]["feed_unique"],2)
         view=out["research_view"]
-        groups=[r for rows in view["feed"].values() for r in rows]
+        groups=[r for batch in view["feed"] for rows in batch.values() for r in rows]
         self.assertEqual(groups[0][0],["F1","F2"])
         self.assertEqual(groups[1][1],"Another topic")
-        self.assertEqual(len(groups[0][2][1:]),180)
+        self.assertEqual(len(groups[0][2][1:]),300)
         self.assertEqual(set(references(out,["F1","F2"])),{"F1","F2"})
 
     def test_adaptive_budget_keeps_titles_and_reference_ids(self):
@@ -109,15 +117,17 @@ class ResearchMaterialTests(unittest.TestCase):
         self.assertLessEqual(budget["view_chars"],MAX_VIEW)
         self.assertEqual(budget["view_chars"],len(compact_json(view)))
         self.assertEqual(budget["view_chars"]+budget["reference_budget"]+budget["receipt_reserve"],HARD_LIMIT)
-        rows=[r for batch in view["feed"].values() for r in batch]
+        rows=[r for batch in view["feed"] for group in batch.values() for r in group]
         self.assertEqual(len(rows),400)
         self.assertEqual({r[1] for r in rows},{f"Unique {i}" for i in range(400)})
-        self.assertTrue(all(len(r[2][1:])<=180 for r in rows))
-        self.assertLess(budget["description_limit"],180)
-        for group, ranges in view["batch_manifest"]["feed"].items():
-            source=view["feed"][group]
-            self.assertEqual([i for start,end,_ in ranges for i in range(start,end)],list(range(len(source))))
-            self.assertTrue(all(end-start<=20 and size==len(compact_json(source[start:end])) for start,end,size in ranges))
+        self.assertTrue(all(len(r[2][1:])<=budget["description_limit"] for r in rows))
+        self.assertLess(budget["description_limit"],300)
+        self.assertEqual(budget["version"],2)
+        for group, (count, size) in zip(view["feed"], view["batch_manifest"]["feed"], strict=True):
+            self.assertEqual(count, sum(map(len, group.values())))
+            self.assertLessEqual(count, 20)
+            self.assertEqual(size, len(compact_json(group)))
+            self.assertLessEqual(size, 5000)
         with self.assertRaisesRegex(ValueError,"REFERENCE_BUDGET_EXCEEDED"):
             references(out,[f"F{i}" for i in range(1,401)])
 
