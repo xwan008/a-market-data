@@ -163,11 +163,12 @@ class CalendarRollover(unittest.TestCase):
         ["Thursday, December 10, 2026", "08:30 AM", "CPI"],
     ]
 
-    def handoff(self, jobs):
+    def handoff(self, jobs, *, cutoff=None):
         with patch.object(probe, "now", return_value=self.at), patch.object(probe.time, "sleep"):
             results = [probe.run_one(*job) for job in jobs]
-        snapshot = normalize(dict(schema_version=3, started_at=self.at, finished_at=self.at,
-                                  results=results), stamp(self.at))
+        cutoff = cutoff or self.at
+        snapshot = normalize(dict(schema_version=3, started_at=self.at, finished_at=cutoff,
+                                  results=results), stamp(cutoff))
         return build(snapshot)["research_view"]
 
     def calendar_view(self, pages, *prefixes):
@@ -177,6 +178,151 @@ class CalendarRollover(unittest.TestCase):
             return pages[url], "text/calendar" if url == probe.BLS_ICAL else "text/html"
         with patch.object(probe, "get", side_effect=get):
             return self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0].startswith(prefixes))
+
+    bea_full = cal.SOURCES["bea"][2]
+    bea_index = "https://www.bea.gov/news/current-releases"
+    gdp = ("https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-"
+           "state-gdp-and-state-personal-income-3rd")
+    income = "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026"
+
+    def bea_pages(self):
+        # New York has rolled over, but the annual page still labels January as 2026.
+        self.at = "2027-01-01T19:42:09+08:00"
+        notice = b"<strong>Next release:</strong>&nbsp;January 28, 2027, at 8:30 a.m. EST<br>"
+        return {
+            self.bea_full: table(["Year 2026", "", "Release", ""],
+                                 ["January 7 8:30 AM", "News", "U.S. International Trade", ""],
+                                 ["January 28 8:30 AM", "News", "GDP (Advance Estimate)", ""],
+                                 ["January 28 8:30 AM", "News", "Personal Income and Outlays", ""]).encode(),
+            self.bea_index: (
+                f'<a href="{self.gdp.removeprefix("https://www.bea.gov")}">GDP (Third Estimate)</a>'
+                f'<a href="{self.income}">Personal Income and Outlays, November 2026</a>'
+                '<a href="/news/2026/gdp-by-county-2025">GDP by County</a>').encode(),
+            self.gdp: notice + b"GDP (Advance Estimate), 4th Quarter and Year 2026",
+            self.income: notice + b"Personal Income and Outlays, December 2026",
+        }
+
+    def test_bea_rollover_both_next_releases_outside_window(self):
+        pages = self.bea_pages()
+        with patch.object(probe, "get", side_effect=lambda url: (pages[url], "text/html")) as fetch:
+            view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_bea")
+        self.assertEqual([c.args[0] for c in fetch.call_args_list],
+                         [self.bea_full, self.bea_full, self.bea_index, self.gdp, self.income])
+        self.assertEqual(view["calendar_status"], {"intl_bea": "PROBE_OK"})
+        self.assertEqual(view["calendar"], [])
+        self.assertEqual(view["calendar_errors"], {})
+        self.assertNotIn("calendar_rechecks", view)
+
+    def test_bea_valid_or_recovered_table_never_fetches_notices(self):
+        wrong = self.bea_pages()[self.bea_full]
+        valid = wrong.replace(b"Year 2026", b"Year 2027")
+        for responses in ([valid], [wrong, valid]):
+            with patch.object(probe, "get", side_effect=[(p, "text/html") for p in responses]) as fetch:
+                view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_bea")
+            self.assertEqual([c.args[0] for c in fetch.call_args_list], [self.bea_full] * len(responses))
+            self.assertEqual(view["calendar_status"], {"intl_bea": "PROBE_OK"})
+
+    def test_bea_notice_window_end_and_simultaneous_releases(self):
+        pages = self.bea_pages()
+        self.at = "2027-01-21T21:29:59+08:00"
+        self.assertFalse(self.calendar_view(pages, "intl_bea")["calendar"])
+        self.at = "2027-01-21T21:30:00+08:00"
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual([(r[0], r[1], r[4]) for r in view["calendar"]], [
+            ("GDP", "2027-01-28T21:30:00+08:00", self.gdp),
+            ("Personal Income and Outlays", "2027-01-28T21:30:00+08:00", self.income)])
+        self.at = "2027-01-28T21:30:00+08:00"
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertFalse(view["calendar"])
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
+
+    def test_bea_partial_notice_keeps_confirmed_release_only(self):
+        pages = self.bea_pages()
+        self.at = "2027-01-25T19:40:00+08:00"
+        gdp = pages[self.gdp]
+        for invalid in (b"Current release: January 28, 2027", pages[self.income],
+                        gdp.replace(b"2027", b"2028"), gdp.replace(b"2027", b"2026"),
+                        gdp.replace(b"EST", b"EDT"), gdp.replace(b"28,", b"32,"),
+                        gdp.replace(b"GDP (Advance Estimate)", b"GDP by County"),
+                        gdp + b"<br>" + gdp.replace(b"8:30", b"9:30")):
+            with self.subTest(invalid=invalid):
+                view = self.calendar_view({**pages, self.gdp: invalid}, "intl_bea")
+                self.assertEqual(view["calendar_status"], {"intl_bea": "COVERAGE_LIMITED"})
+                self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_GDP_UNCONFIRMED"]})
+                self.assertEqual([r[4] for r in view["calendar"]], [self.income])
+        del pages[self.income]
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_PIO_UNCONFIRMED"]})
+        self.assertEqual([r[4] for r in view["calendar"]], [self.gdp])
+
+    def test_bea_notices_are_independent_in_daylight_time(self):
+        pages = self.bea_pages()
+        self.at = "2027-07-22T19:40:00+08:00"
+        pages[self.gdp] = b"Next release: July 28, 2027, at 8:30 a.m. EDT<br>Gross Domestic Product"
+        pages[self.income] = b"Next release: July 30, 2027, at 8:30 a.m. ET<br>Personal Income and Outlays"
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual([r[:2] for r in view["calendar"]], [["GDP", "2027-07-28T20:30:00+08:00"]])
+        self.assertFalse(view["calendar_errors"])
+
+    def test_bea_unavailable_or_ambiguous_index_preserves_error(self):
+        pages = self.bea_pages()
+        for index in (b'', b'<a href="https://example.org/news/2026/gdp-third-estimate">GDP</a>',
+                      pages[self.bea_index] + b'<a href="/news/2026/gdp-second-estimate">GDP</a>'
+                      b'<a href="/news/2026/personal-income-and-outlays-october">Income</a>', None):
+            with self.subTest(index=index):
+                def fetch(url):
+                    if url == self.bea_full:
+                        return pages[url], "text/html"
+                    self.assertEqual(url, self.bea_index)
+                    if index is None:
+                        raise TimeoutError()
+                    return index, "text/html"
+                with patch.object(probe, "get", side_effect=fetch) as get:
+                    view = self.handoff(j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_bea")
+                self.assertEqual(get.call_count, 3)
+                self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
+                self.assertFalse(view["calendar"])
+
+    def test_bea_cross_year_notice_does_not_duplicate_other_page(self):
+        pages = self.bea_pages()
+        self.at = "2027-01-01T07:40:00+08:00"  # New York is still in December.
+        pages[cal.BEA_NEXT] = pages[self.bea_full].replace(b"Year 2026", b"Year 2027").replace(b"28", b"5")
+        pages[self.bea_full] = pages[cal.BEA_NEXT]
+        for url in (self.gdp, self.income):
+            pages[url] = pages[url].replace(b"28", b"5")
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertFalse(view["calendar_errors"])
+        self.assertEqual([r[4] for r in view["calendar"]], [cal.BEA_NEXT, cal.BEA_NEXT])
+
+    def test_bea_early_rollover_before_window_reaches_january(self):
+        pages = self.bea_pages()
+        self.at = "2026-12-25T07:42:09+08:00"  # Both ends are still December in New York.
+        pages[self.bea_full] = pages[self.bea_full].replace(b"Year 2026", b"Year 2027")
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual(view["calendar_status"], {"intl_bea": "PROBE_OK"})
+        self.assertFalse(view["calendar_errors"])
+        self.assertFalse(view["calendar"])
+        pages[self.gdp] = pages[self.gdp].replace(b"2027", b"2028")
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_GDP_UNCONFIRMED"]})
+
+    def test_bea_notice_expires_during_collection(self):
+        pages = self.bea_pages()
+        self.at = "2027-01-28T21:29:59+08:00"
+        cutoff = "2027-01-28T21:30:00+08:00"
+
+        def collect():
+            with patch.object(probe, "get", side_effect=lambda url: (pages[url], "text/html")):
+                jobs = [j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_bea"]
+                return self.handoff(jobs, cutoff=cutoff)
+
+        view = collect()
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
+        self.assertFalse(view["calendar"])
+        pages[self.income] = pages[self.income].replace(b"28,", b"29,")
+        view = collect()
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_GDP_UNCONFIRMED"]})
+        self.assertEqual([r[4] for r in view["calendar"]], [self.income])
 
     def test_bls_complete_markup_missing_entire_series_requires_recheck(self):
         url = probe.bls_url(2027, 1)
@@ -298,11 +444,11 @@ class CalendarRollover(unittest.TestCase):
             self.ism_base + "services/november/": self.notice("Services", "December 2026", "Thursday, January 7, 2027"),
         }
 
-    def test_ism_rejects_cross_site_response(self):
+    def test_ism_and_bea_reject_cross_site_response(self):
         with patch.object(probe, "urlopen") as request:
             response = request.return_value.__enter__.return_value
             response.geturl.return_value = "https://example.org/redirect"
-            for url in (self.ism_table, cal.ISM_NEWSROOM):
+            for url in (self.ism_table, cal.ISM_NEWSROOM, self.bea_index, self.gdp, self.income):
                 with self.assertRaises(probe.URLError):
                     probe.get(url)
             response.read.assert_not_called()
