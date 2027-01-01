@@ -276,7 +276,11 @@ jobs:
           windows={r['name']:r['window'] for r in d['discovery_sources']}
           print('SOURCE_WINDOWS',json.dumps({k:windows[k] for k in (*LIMITS,'nbs_release_candidates')}))
           nbs=next(r for r in d['discovery_sources'] if r['name']=='nbs_release_candidates')
-          print('NBS_RELEASES',nbs['status'], nbs.get('coverage'), nbs.get('error'))
+          releases=[r for r in s['rss_candidates'] if r['source_id']==nbs['name']]
+          print('NBS_RELEASES',nbs['status'],nbs.get('coverage'),nbs.get('error'),
+                {'latest':max((r['published_at'] for r in releases),default=None),
+                 'distinct':len({r['research_material']['text'] for r in releases}),
+                 'fields':dict(Counter(r['research_material']['field'] for r in releases))})
           coverage=check_live_sources(s,d)
           print('NEWS_COVERAGE',d['cutoff_at'],coverage)
           eligible=[r for r in s['rss_candidates'] if r['within_window_candidate']]

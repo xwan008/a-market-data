@@ -7,11 +7,12 @@ from collections import Counter
 from pathlib import Path
 from global_digest_source_probe import YAHOO, ASIA_INDEX, ASIA_PROVIDERS, bls_url
 from global_digest_calendars import NY, SOURCES, ism_gaps, local_dates
-from global_digest_snapshot_research import stamp
+from global_digest_snapshot_research import BJ, stamp
 from global_digest_session_review import copper_expected_date
 from global_digest_research_material import compact_candidate, metadata_candidate
 from global_digest_research_budget import attach_view
 from global_digest_selection import select_news
+
 
 def select_candidates(feeds):
     return select_news([r for r in feeds if r.get("within_window_candidate")])
@@ -20,7 +21,7 @@ def select_candidates(feeds):
 def news_windows(sources, feeds, selected):
     """Observed article spans before and after selection, not a completeness guarantee."""
     def span(rows, name):
-        times = [stamp(r["published_at"]) for r in rows if r.get("source_id") == name
+        times = [stamp(r["published_at"]).astimezone(BJ) for r in rows if r.get("source_id") == name
                  and r.get("within_window_candidate") and r.get("published_at")]
         return {"count": len(times), "first": min(times).isoformat() if times else None,
                 "last": max(times).isoformat() if times else None}

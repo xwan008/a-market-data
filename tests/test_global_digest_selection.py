@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import global_digest_news as news
 import global_digest_source_probe as probe
-from global_digest_model_handoff import build, select_candidates
+from global_digest_model_handoff import build, news_windows, select_candidates
 from global_digest_selection import LIMITS
 from global_digest_snapshot_research import normalize, stamp
 
@@ -134,6 +134,9 @@ class Ingestion(unittest.TestCase):
                 '<span class="time">2026/12/26 09:30</span>')
         self.assertEqual(news.nbs_release(url, page.encode())["published_at"], "2026-12-26T09:30:00+08:00")
         for html in (page.replace("2026/", "更新时间：2026/"), page.replace(" 09:30",""),
+                     page.replace('class="time"', 'class="update-time"'),
+                     page.replace('<span', '<div class="modified"><span') + '</div>',
+                     page.replace('<span', '<a href="/other"><span') + '</a>',
                      '<meta name="PubDate" content="2026-12-26 10:00">' + page,
                      page.replace(SUMMARY, "统计公告")):
             with self.assertRaises(ValueError):
@@ -217,6 +220,14 @@ class Ingestion(unittest.TestCase):
 
 
 class Selection(unittest.TestCase):
+    def test_window_diagnostics_compare_sources_in_beijing_time(self):
+        source = "ithome_rss"
+        rows = [row(source, 1, when="2026-12-25T23:41:00Z"), row(source, 2)]
+        result, = news_windows([{"name": source}], rows, rows[1:])
+        self.assertEqual(result["window"]["eligible"], {"count": 2, "first": EARLY, "last": NOW})
+        self.assertEqual(result["window"]["retained"], {"count": 1, "first": NOW, "last": NOW})
+        self.assertEqual(rows[0]["published_at"], "2026-12-25T23:41:00Z")
+
     def test_huxiu_earlier_evidence_competes_with_recent_articles(self):
         source = "huxiu_rss"
         early = row(source, "policy", "国务院公布新规，扩大就业支持范围", EARLY)

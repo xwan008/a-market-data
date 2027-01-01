@@ -163,11 +163,15 @@ def nbs_release(url, raw):
     # The visible publication line may be the only field with minute precision.
     header = doc.xpath('//*[contains(@class,"time") or contains(@class,"date") or @id="pubtime"]')
     for el in header:
+        # "update" also matches "date". A revision or linked teaser is not a release clock.
+        if el.xpath("ancestor-or-self::a | ancestor::nav | .//a") or any(
+                re.search(r"updat|modif|revis", node.get("class", "") + " " + node.get("id", ""), re.I)
+                for node in el.xpath("ancestor-or-self::*")):
+            continue
         value = " ".join(el.text_content().split())
-        if "更新" not in value and "修改" not in value:
-            match = re.fullmatch(r"(?:发布时间[：:]\s*)?(\d{4}[-/]\d\d[-/]\d\d \d\d:\d\d(?::\d\d)?)", value)
-            if match:
-                clocks.append(match[1])
+        match = re.fullmatch(r"(?:发布时间[：:]\s*)?(\d{4}[-/]\d\d[-/]\d\d \d\d:\d\d(?::\d\d)?)", value)
+        if match:
+            clocks.append(match[1])
     stamps = [dt.datetime.fromisoformat(stamp).astimezone(LOCAL)
               for v in clocks if v and (stamp := published(v.replace("/", "-")))]
     if len({t.replace(second=0, microsecond=0) for t in stamps}) != 1:
