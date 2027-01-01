@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from global_digest_news import PAGES
-from global_digest_calendars import CALENDAR_PREFIXES, calendar_error
+from global_digest_calendars import CALENDAR_PREFIXES, bea_coverage_error, calendar_error
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
 
@@ -243,9 +243,12 @@ def normalize(probe, cutoff, expected_dates=None):
         try:
             if data.get("parse_error"):
                 raise ValueError(data["parse_error"])
-            if data.get("coverage_error"):
+            coverage_error = data.get("coverage_error")
+            if row["name"].startswith("intl_bea") and "bea_next_at" in data:
+                coverage_error = bea_coverage_error(data["bea_next_at"], cutoff)
+            if coverage_error:
                 row["status"] = "COVERAGE_LIMITED"
-                row["errors"] = [data["coverage_error"]]
+                row["errors"] = [coverage_error]
             if row["name"].startswith(("intl_", "bls_")):
                 for event in data["events"]:
                     item = {**event, "observed_at": row["observed_at"]}

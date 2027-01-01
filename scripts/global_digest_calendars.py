@@ -152,32 +152,39 @@ def bea_notice(get, links, series):
     return when, {**event("bea", title, when.date(), when.time()), "source_url": url}
 
 
-def bea_year_fallback(get, as_of, year, last):
-    """A later next release can establish an empty window, even across New Year."""
+def bea_year_fallback(get, first, year):
+    """Keep the evidence for each series until the final cutoff is known."""
     failed = {"parse_error": "WRONG_BEA_YEAR"}
     try:
         links = Page(get(BEA_CURRENT)[0]).links
     except (OSError, HTTPException, ValueError):
         return failed
-    events, missing = [], []
+    events, next_at = [], {}
     for series in BEA_SERIES:
         try:
             notice = bea_notice(get, links, series)
         except (OSError, HTTPException, ValueError):
-            notice = None
+            continue
         if not notice:
-            missing.append(series)
             continue
         when, item = notice
-        if when <= as_of or not year <= when.year <= last.year:
-            missing.append(series)
-        elif when.year == year:
+        if when.year == year:
             events.append(item)
+        elif not (first.year == year and first.month == 12 and when.year == year + 1 and when.month == 1):
+            continue
+        # A January notice can rule out a remaining December release, but
+        # only the January job may contribute that event to the schedule.
+        next_at[series] = item["beijing_at"]
+    return {"events": events, "bea_next_at": next_at} if next_at else failed
+
+
+def bea_coverage_error(next_at, cutoff):
+    """An expired 'next release' can no longer establish future coverage."""
+    missing = [key for key in BEA_SERIES
+               if key not in next_at or dt.datetime.fromisoformat(next_at[key]) <= cutoff]
     if len(missing) == len(BEA_SERIES):
-        return failed
-    if missing:
-        return {"events": events, "coverage_error": f"WRONG_BEA_YEAR_{missing[0]}_UNCONFIRMED"}
-    return {"events": events}
+        raise ValueError("WRONG_BEA_YEAR")
+    return f"WRONG_BEA_YEAR_{missing[0]}_UNCONFIRMED" if missing else None
 
 
 def retail_releases(html):
@@ -432,7 +439,7 @@ def collect_ism(get, first, last, retry):
     return result
 
 
-def collect_page(key, url, get, first, last, year, *, retry=False, as_of=None):
+def collect_page(key, url, get, first, last, year, *, retry=False):
     if key == "ism":
         return collect_ism(get, first, last, retry)
     raw, _ = get(url)
@@ -440,8 +447,7 @@ def collect_page(key, url, get, first, last, year, *, retry=False, as_of=None):
         events = parse(key, raw, first, bea_year=year, url=url)
     except (ValueError, KeyError, OverflowError) as exc:
         if key == "bea" and retry and str(exc) == "WRONG_BEA_YEAR":
-            start = as_of or dt.datetime.combine(first, dt.time(), tzinfo=ZoneInfo(NY))
-            return bea_year_fallback(get, start, year, last)
+            return bea_year_fallback(get, first, year)
         return {"parse_error": calendar_error(exc)}
     result = {"events": events}
     if key != "bea":
@@ -469,5 +475,5 @@ def jobs(today, get, *, as_of=None):
                 page = BEA_NEXT
 
             def collect(key=key, page=page, first=first, last=last, year=year, attempts=count()):
-                return collect_page(key, page, get, first, last, year, retry=next(attempts) > 0, as_of=as_of)
+                return collect_page(key, page, get, first, last, year, retry=next(attempts) > 0)
             yield name, collect, page

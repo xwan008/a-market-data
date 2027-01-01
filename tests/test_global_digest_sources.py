@@ -163,11 +163,12 @@ class CalendarRollover(unittest.TestCase):
         ["Thursday, December 10, 2026", "08:30 AM", "CPI"],
     ]
 
-    def handoff(self, jobs):
+    def handoff(self, jobs, *, cutoff=None):
         with patch.object(probe, "now", return_value=self.at), patch.object(probe.time, "sleep"):
             results = [probe.run_one(*job) for job in jobs]
-        snapshot = normalize(dict(schema_version=3, started_at=self.at, finished_at=self.at,
-                                  results=results), stamp(self.at))
+        cutoff = cutoff or self.at
+        snapshot = normalize(dict(schema_version=3, started_at=self.at, finished_at=cutoff,
+                                  results=results), stamp(cutoff))
         return build(snapshot)["research_view"]
 
     def calendar_view(self, pages, *prefixes):
@@ -292,6 +293,36 @@ class CalendarRollover(unittest.TestCase):
         view = self.calendar_view(pages, "intl_bea")
         self.assertFalse(view["calendar_errors"])
         self.assertEqual([r[4] for r in view["calendar"]], [cal.BEA_NEXT, cal.BEA_NEXT])
+
+    def test_bea_early_rollover_before_window_reaches_january(self):
+        pages = self.bea_pages()
+        self.at = "2026-12-25T07:42:09+08:00"  # Both ends are still December in New York.
+        pages[self.bea_full] = pages[self.bea_full].replace(b"Year 2026", b"Year 2027")
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual(view["calendar_status"], {"intl_bea": "PROBE_OK"})
+        self.assertFalse(view["calendar_errors"])
+        self.assertFalse(view["calendar"])
+        pages[self.gdp] = pages[self.gdp].replace(b"2027", b"2028")
+        view = self.calendar_view(pages, "intl_bea")
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_GDP_UNCONFIRMED"]})
+
+    def test_bea_notice_expires_during_collection(self):
+        pages = self.bea_pages()
+        self.at = "2027-01-28T21:29:59+08:00"
+        cutoff = "2027-01-28T21:30:00+08:00"
+
+        def collect():
+            with patch.object(probe, "get", side_effect=lambda url: (pages[url], "text/html")):
+                jobs = [j for j in probe.schedule_jobs(stamp(self.at)) if j[0] == "intl_bea"]
+                return self.handoff(jobs, cutoff=cutoff)
+
+        view = collect()
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR"]})
+        self.assertFalse(view["calendar"])
+        pages[self.income] = pages[self.income].replace(b"28,", b"29,")
+        view = collect()
+        self.assertEqual(view["calendar_errors"], {"intl_bea": ["WRONG_BEA_YEAR_GDP_UNCONFIRMED"]})
+        self.assertEqual([r[4] for r in view["calendar"]], [self.income])
 
     def test_bls_complete_markup_missing_entire_series_requires_recheck(self):
         url = probe.bls_url(2027, 1)
