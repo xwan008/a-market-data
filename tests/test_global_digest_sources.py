@@ -639,11 +639,11 @@ class CalendarRollover(unittest.TestCase):
         self.assertEqual(len(view["calendar"]), 1)
 
     def test_nbs_shared_march_pmi_time_requires_official_note(self):
-        def fixture(year, march, note, title="采购经理指数月度报告", month=3):
+        def fixture(year, march, note, title="采购经理指数月度报告", month=3, clock="9:30"):
             dates = ["……"] * 12
             clocks = ["……"] * 12
             dates[month - 1] = march
-            clocks[month - 1] = "9:30"
+            clocks[month - 1] = clock
             rows = [["序号", "内容"] + [f"{m}月" for m in range(1, 13)],
                     ["4", title] + dates, ["4", title] + clocks,
                     ["9", "工业经济效益月度报告"] + ["……"] * 12]
@@ -662,9 +662,15 @@ class CalendarRollover(unittest.TestCase):
                 self.assertTrue(all("采购经理指数" in e["title"] for e in events))
 
         note = "5.3月1日发布2月份采购经理指数月度报告。"
+        # Read the referenced note and clock from the table even if renumbered or rescheduled.
+        moved = fixture(2027, "1/一注6<br>31/三", "6." + note[2:], clock="10：00")
+        self.assertEqual([e["beijing_at"] for e in probe.parse_nbs_calendar(moved, 2027)["events"]],
+                         ["2027-03-01T10:00:00+08:00", "2027-03-31T10:00:00+08:00"])
         for raw in (
             fixture(2027, "1/一31/三", note),
             fixture(2027, "1/一注531/三", ""),
+            fixture(2027, "1/一注531/三", "1" + note),  # Note 15 is not note 5.
+            fixture(2027, "1/一注531/三", note, clock="……"),
             fixture(2027, "1/一注531/三", note.replace("3月1日", "3月2日")),
             fixture(2027, "1/一注531/三", note, title="居民消费价格指数月度报告"),
             fixture(2027, "1/一注531/三", note, month=4),
