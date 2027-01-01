@@ -1,11 +1,13 @@
+"""Post-freeze SW3 screening, coverage and recommendation-boundary regressions."""
 import copy
 import sys
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_sector_discovery import build as build_sectors
-from build_theme_evidence import build, _theme_metrics, _crosscheck_shortlist, _current_catalog
+from build_theme_evidence import build, _current_catalog, _peers, _shortlist
 
 
 def sample_data():
@@ -13,21 +15,15 @@ def sample_data():
     latest = {"trade_date": day, "market_status": "closed", "stocks": {}}
     industry = {"companies": {}}
     structure = {"reference_trade_date": day, "companies": {}}
+    sectors = (("S100101", "Test core industry", 4), ("S200101", "Related only", -3),
+               ("S300101", "Unmapped hot", 0))
     for i in range(18):
         code = f"{i+1:06d}"
-        if i < 6:
-            ic, iname, change, r3, r5 = "S100101", "Test core industry", 4, 6, 4
-        elif i < 12:
-            ic, iname, change, r3, r5 = "S200101", "Related only", -3, -4, -2
-        else:
-            ic, iname, change, r3, r5 = "S300101", "Unmapped hot", 3, 4, 3
-        latest["stocks"][code] = {"change_pct": change, "confidence": "high"}
+        ic, iname, change = sectors[i // 6]
+        latest["stocks"][code] = {"price": 100 + change, "prev_close": 100,
+                                  "change_pct": change, "confidence": "high"}
         industry["companies"][code] = {"mapping_status": "mapped", "industry_code": ic,
-                                      "sw_level3_name": iname}
-        structure["companies"][code] = {
-            "data_status": "verified", "data_date": day,
-            "phase_evidence": {"return_3d_pct": r3, "return_5d_pct": r5,
-                               "volume_ratio_1d": 1.5}}
+                                       "sw_level3_name": iname}
     catalog = {"schema_version": 1, "result_kind": "a_share_static_theme_industry_catalog",
                "catalog_version": "test-1", "catalog_as_of_date": day,
                "authority": "AUXILIARY_ONLY",
@@ -40,297 +36,221 @@ def sample_data():
                     "industries": [
                         {"code": "S200101", "name": "Related only", "role": "core"}]}
                ]}
-    audit = {
-        "trade_date": day, "industry_count": 3,
-        "sectors": [
-            {"kind": "industry", "id": "industry:S300101", "name": "Unmapped hot",
-             "channels": ["STRONG"], "score": 5.1, "sample_quality": "OK",
-             "member_count": 6, "median_1d_pct": 3,
-             "advance_ratio": 1,
-             "relative_1d_vs_market_median_pct": 3.0},
-            {"kind": "industry", "id": "industry:S100101", "name": "Test core industry",
-             "channels": ["STRONG"], "score": 6, "sample_quality": "OK",
-             "member_count": 6, "median_1d_pct": 4,
-             "advance_ratio": 1,
-             "relative_1d_vs_market_median_pct": 4.0}
-        ]
-    }
+    _, audit, _ = build_sectors(latest, industry, structure)
     return latest, industry, structure, catalog, audit
 
 
+def histories(latest):
+    end = date.fromisoformat(latest["trade_date"])
+    days = sorted((end - timedelta(days=i)).isoformat() for i in range(40)
+                  if (end - timedelta(days=i)).weekday() < 5)[-25:]
+    result = {}
+    for c, q in latest["stocks"].items():
+        bars = [dict(date=d, open=100, high=100, low=100, close=100, prev_close=100,
+                     volume=100, volume_unit="shares", confidence="high") for d in days]
+        bars[-1].update(close=q["price"], high=max(q["price"], 100), low=min(q["price"], 100),
+                        volume=100 + 10 * q["change_pct"])
+        result[c] = bars
+    return result
+
+
+def report(*data, history=None, **options):
+    if history is None:
+        history = histories(data[0])
+    return build(*data, daily_history=history, **options)
+
+
 class ThemeEvidenceTests(unittest.TestCase):
-    def test_pooled_theme_metrics_are_independent_of_industry_order(self):
-        groups = {"large": set("abcde"), "small": set("fg")}
-        features = {c: {"r1": v, "r3": 2*v, "r5": 3*v, "volume": 1}
-                    for c, v in zip("abcdefg", [1, 2, 3, 4, 5, -2, -1])}
-        results = []
-        for order in (["large", "small"], ["small", "large"]):
-            theme = {"theme_id": "mix", "theme_name": "Mixed",
-                     "industries": [{"code": c, "role": "core"} for c in order]}
-            row = _theme_metrics(theme, groups, features, 0)
-            for n in (1, 3, 5):
-                self.assertEqual(row[f"breadth_{n}d"], .7143)
-            self.assertEqual([row[f"median_return_{n}d_pct"] for n in (1, 3, 5)], [2, 4, 6])
-            sub = {r["code"]: r for r in row["core_industries"]}
-            self.assertIsNone(sub["small"]["median_return_3d_pct"])
-            self.assertEqual(sub["large"]["median_return_3d_pct"], 6)
-            row["evidence_group_type"] = "RESEARCH_THEME"
-            lead, = _crosscheck_shortlist(None, groups, [row], [], features, 0, .5)
-            results.append((lead["score"], lead["median_return_3d_pct"], lead["median_return_5d_pct"]))
-        self.assertEqual(results[0], results[1])
-
-    def test_shortlist_keeps_theme_and_industry_coverage_separate(self):
-        latest, index, structure, catalog, _ = sample_data()
-        industries = catalog["themes"][0]["industries"]
-        industries.append({"code": "S300101", "name": "Unmapped hot", "role": "core"})
-        # 8/12 usable 3d returns, 7/12 usable 5d returns. The second core
-        # industry alone has insufficient history for either horizon.
-        for i in range(13, 19):
-            code = f"{i:06d}"
-            latest["stocks"][code]["change_pct"] = 2
-            structure["companies"][code]["phase_evidence"].update(
-                return_3d_pct=-1 if i <= 14 else None,
-                return_5d_pct=3 if i == 13 else None,
-                volume_ratio_1d=2.5)
-        for _ in range(2):
-            result = build(latest, index, structure, catalog)
-            theme, = result["research_candidates"]
-            lead, = result["crosscheck_shortlist"]
-            for row in (theme, lead):
-                self.assertEqual(row["usable_stock_count"], 12)
-                self.assertEqual(row["median_return_1d_pct"], 3)
-                self.assertEqual(row["median_return_3d_pct"], 6)
-                self.assertIsNone(row["median_return_5d_pct"])
-                self.assertEqual(row["median_volume_ratio_vs_20d"], 2)
-            self.assertEqual(theme["breadth_3d"], .75)
-            self.assertIsNone(theme["breadth_5d"])
-            children = {r["industry_code"]: r for r in lead["industry_evidence"]}
-            self.assertEqual(children["S100101"]["median_return_5d_pct"], 4)
-            self.assertIsNone(children["S300101"]["median_return_3d_pct"])
-            industries.reverse()
-
-    def test_strong_sw3_inside_weak_sw2_gets_separate_review_hint(self):
-        # Like 2026-11-12 offline pharmacies: weak SW2 aggregation must not
-        # swallow the stronger SW3; neither the group rank nor slots change.
-        data = list(sample_data())
-        for item in data[1]["companies"].values():
-            if item["industry_code"] == "S200101":
-                item["industry_code"] = "S100102"
-        data[3] = copy.deepcopy(data[3])
-        for theme in data[3]["themes"]:
-            for item in theme["industries"]:
-                if item["code"] == "S200101":
-                    item["code"] = "S100102"
-        data[3]["base_industry_groups"] = [
-            {"group_id": "sw_l2_1001", "group_name": "Weak broad sector",
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": "100100",
-             "industry_count": 2, "industries": [
-                 {"code": "S100101", "name": "Test core industry", "role": "core"},
-                 {"code": "S100102", "name": "Related only", "role": "core"}]},
-            {"group_id": "sw_l2_3001", "group_name": "Other broad sector",
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": "300100",
-             "industry_count": 1, "industries": [
-                 {"code": "S300101", "name": "Unmapped hot", "role": "core"}]},
-        ]
-        # Complete auxiliary scan can identify a child even when it was
-        # capacity-deferred by the earlier three-seed shortlist.
-        data[4] = copy.deepcopy(data[4])
-        # Isolate one divergent signal; the other synthetic audit row has
-        # an intentionally exaggerated relative score not backed by quotes.
-        data[4]["sectors"][0]["channels"] = []
-        data[4]["sectors"][1]["reason"] = "CAPACITY_DEFERRED"
-        data[4]["sectors"][1]["median_3d_pct"] = -.215
-        data[4]["sectors"][1]["median_5d_pct"] = -2.975
-        result = build(*data)
-        hints = result["sw3_independent_review_hints"]
-        self.assertEqual([h["industry_code"] for h in hints], ["S100101"])
-        hint = hints[0]
-        self.assertEqual(hint["parent_group_name"], "Weak broad sector")
-        self.assertEqual(hint["parent_channels"], [])
-        self.assertIn("STRONG", hint["channels"])
-        self.assertEqual(hint["sector_audit_reason"], "CAPACITY_DEFERRED")
-        self.assertLess(hint["median_return_3d_pct"], 0)
-        self.assertFalse(hint["automatic_trend_admission"])
-        self.assertEqual(result["scan_summary"]["sw3_independent_review_hint_count"], 1)
-        self.assertNotIn("industry:S100101",
-                         [x["source_id"] for x in result["crosscheck_shortlist"]])
-        self.assertLessEqual(len(result["crosscheck_shortlist"]), 10)
-        self.assertNotIn("market_state", hint)
-        self.assertNotIn("d123_stage", hint)
-
-    def single_industry_parents(self):
-        data = list(sample_data())
-        data[3] = copy.deepcopy(data[3])
-        data[3]["base_industry_groups"] = [
-            {"group_id": "sw_l2_1001", "group_name": "Strong broad sector",
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": "100100",
-             "industry_count": 1, "industries": [
-                 {"code": "S100101", "name": "Test core industry", "role": "core"}]},
-            {"group_id": "sw_l2_2001", "group_name": "Weak broad sector",
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": "200100",
-             "industry_count": 1, "industries": [
-                 {"code": "S200101", "name": "Related only", "role": "core"}]},
-            {"group_id": "sw_l2_3001", "group_name": "Strong other sector",
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": "300100",
-             "industry_count": 1, "industries": [
-                 {"code": "S300101", "name": "Unmapped hot", "role": "core"}]},
-        ]
-        data[4] = copy.deepcopy(data[4])
-        data[4]["sectors"][0]["channels"] = []
-        return data
-
-    def test_two_strong_members_do_not_create_an_industry_hint(self):
-        latest, index, structure, catalog, _ = self.single_industry_parents()
-        leaders = {"000007", "000008"}
-        history = {}
-        for code, quote in latest["stocks"].items():
-            if code in leaders:
-                quote["change_pct"] = 7
-            prev = 105 if code in leaders else 100
-            close = prev * (1 + quote["change_pct"] / 100)
-            history[code] = [
-                {"date": day, "close": price, "high": price + 1, "low": price - 1}
-                for day, price in [("2026-10-07", 100), ("2026-10-08", prev),
-                                   (latest["trade_date"], close)]]
-
-        _, audit, members = build_sectors(latest, index, structure, daily_history=history)
-        for code in leaders:
-            prior, today = members["industries"]["industry:S200101"][code][-2:]
-            self.assertGreater(prior.close, prior.prior_high)
-            self.assertGreater(today.close, prior.prior_high)
-            self.assertGreater(min(prior.excess_vs_market_pct, today.excess_vs_market_pct), 0)
-        result = build(latest, index, structure, catalog, audit)
-        self.assertEqual(result["sw3_independent_review_hints"], [])
-        self.assertFalse(any("S200101" in item["industry_codes"]
-                             for item in result["crosscheck_shortlist"]))
-
-    def test_sw3_review_hint_does_not_duplicate_strong_parent(self):
-        data = self.single_industry_parents()
-        result = build(*data)
-        self.assertEqual(result["sw3_independent_review_hints"], [])
-        self.assertEqual(result["scan_summary"]["sw3_independent_review_hint_count"], 0)
-
-    def test_assisted_discovery_requires_same_independent_evidence_review(self):
-        protocol = (Path(__file__).resolve().parents[1] /
-                    "skill/TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
-        self.assertIn("sw3_independent_review_hints", protocol)
-        self.assertIn("辅助线索与独立发现采用同一研究标准", protocol)
-        self.assertIn("candidate_disposition_audit", protocol)
-        self.assertIn("不得因其来自辅助发现", protocol)
-
-    def test_crosscheck_unifies_industry_and_theme_without_duplicate_slots(self):
-        result = build(*sample_data())
-        leads = result["crosscheck_shortlist"]
-        self.assertEqual(len(leads), 2)
-        self.assertEqual([lead["rank"] for lead in leads], [1, 2])
-        self.assertIn("industry:S300101", [lead["source_id"] for lead in leads])
-        # The curated theme and its single core industry share six stocks:
-        # whichever ranks first may enter, but they cannot take two slots.
-        overlap = {"industry:S100101", "RESEARCH_THEME:test"}
-        self.assertEqual(len(overlap & {lead["source_id"] for lead in leads}), 1)
-        self.assertTrue(all(lead["usable_stock_count"] >= 3 for lead in leads))
-        self.assertEqual(result["scan_summary"]["crosscheck_shortlist_count"], 2)
-
-    def test_crosscheck_caps_themes_at_ten_and_is_deterministic(self):
-        latest, index, structure, catalog, audit = sample_data()
-        for group in range(4):
-            industry_code = f"S{group + 4}00101"
-            for i in range(5):
-                stock = f"{100 + group * 5 + i:06d}"
-                latest["stocks"][stock] = {"change_pct": 5, "confidence": "high"}
-                index["companies"][stock] = {
-                    "mapping_status": "mapped", "industry_code": industry_code,
-                    "sw_level3_name": f"Additional hot {group}"}
-                structure["companies"][stock] = {
-                    "data_status": "verified", "data_date": latest["trade_date"],
-                    "phase_evidence": {"return_3d_pct": 6, "return_5d_pct": 3,
-                                       "volume_ratio_1d": 1.5}}
-            audit["sectors"].append({
-                "kind": "industry", "id": "industry:" + industry_code,
-                "name": f"Additional hot {group}", "channels": ["STRONG"],
-                "score": 8, "sample_quality": "OK",
-                "member_count": 5, "usable_count": 5, "median_1d_pct": 5,
-                "advance_ratio": 1,
-                "relative_1d_vs_market_median_pct": 5,
-                "acceleration_3d_vs_5d": 4})
-        audit["industry_count"] = 7
-        first = build(latest, index, structure, catalog, audit)
-        second = build(latest, index, structure, catalog, audit)
-        self.assertEqual(len(first["crosscheck_shortlist"]), 6)
-        self.assertEqual(first["crosscheck_shortlist"], second["crosscheck_shortlist"])
-        self.assertEqual(len({lead["source_id"] for lead in first["crosscheck_shortlist"]}), 6)
-
-    def test_small_sample_industry_can_enter_crosscheck_but_is_discounted(self):
-        latest, index, structure, catalog, audit = sample_data()
-        for code in ("000017", "000018"):
-            del index["companies"][code]
-        row = audit["sectors"][0]
-        row["member_count"] = 4
-        row["usable_count"] = 4
-        row["sample_quality"] = "SMALL_SAMPLE"
-        result = build(latest, index, structure, catalog, audit)
-        lead = next(x for x in result["crosscheck_shortlist"]
-                    if x["source_id"] == "industry:S300101")
-        self.assertEqual(lead["sample_quality"], "SMALL_SAMPLE")
-        self.assertLess(lead["review_priority_score"], lead["score"])
-
-    def test_compact_shortlist_core_only_and_research_only_roles(self):
-        result = build(*sample_data())
-        self.assertEqual(result["scan_summary"]["themes_evaluated"], 2)
-        self.assertEqual(len(result["research_candidates"]), 1)
-        candidate = result["research_candidates"][0]
-        self.assertEqual(candidate["theme_id"], "test")
-        self.assertEqual(candidate["core_stock_count"], 6)
-        self.assertEqual(candidate["usable_stock_count"], 6)
-        self.assertEqual(candidate["breadth_1d"], 1)
-        self.assertEqual(candidate["median_return_1d_pct"], 4)
-        self.assertEqual(candidate["related_industry_codes_not_scored"], ["S200101"])
-        self.assertNotIn("core_industries", candidate)
-        self.assertTrue(result["no_trade_signal"])
-        self.assertTrue(result["auxiliary_only"])
+    def test_single_sw3_source_no_extra_alerts_or_prior_decisions(self):
+        data = sample_data()
+        result = report(*data)
+        self.assertEqual(result["schema_version"], 2)
+        self.assertEqual(result["candidate_types"], ["SW_L3"])
         self.assertEqual(result["decision_authority"], "independent_model_research_only")
-        self.assertNotIn("trend_state", candidate)
-        self.assertNotIn("priority_rank", candidate)
-        self.assertEqual(len(result["unmapped_industry_alerts"]), 1)
-        self.assertEqual(result["unmapped_industry_alerts"][0]["industry_code"], "S300101")
+        self.assertTrue(result["no_trade_signal"] and result["auxiliary_only"])
+        self.assertEqual(result["scan_summary"]["industry_universe_count"], 3)
+        self.assertEqual(result["scan_summary"]["crosscheck_shortlist_count"], 1)
+        self.assertEqual(result["scan_summary"]["crosscheck_limit"], 20)
+        self.assertFalse({"research_candidates", "sw3_independent_review_hints",
+                          "unmapped_industry_alerts", "tracked_theme_alerts", "trends"} & result.keys())
+        lead, = result["crosscheck_shortlist"]
+        self.assertEqual((lead["rank"], lead["industry_code"], lead["route"]),
+                         (1, "S100101", "LAUNCH"))
+        self.assertFalse(lead["automatic_trend_admission"])
+        self.assertNotIn("industry_codes", lead)
+        self.assertNotIn("members", lead)
+        self.assertEqual(lead["own_score"], lead["score"])
+        # The discovery seed queue and any order, signals or labels in it have no vote.
+        data[-1]["sectors"].reverse()
+        for sector in data[-1]["sectors"]:
+            sector.update(score=999, channels=["STRONG"], reason="obsolete")
+        self.assertEqual(report(*data)["crosscheck_shortlist"], [lead])
+        self.assertEqual(report(*data[:-1])["crosscheck_shortlist"], [lead])
 
-    def test_independent_research_snapshot_has_no_prior_theme_bias(self):
-        result = build(*sample_data())
-        self.assertNotIn("tracked_theme_alerts", result)
-        self.assertNotIn("unknown_tracked_themes", result["scan_summary"])
-        self.assertNotIn("registry_baseline_trade_date", result["scan_summary"])
-        self.assertEqual(result["decision_authority"], "independent_model_research_only")
-        self.assertNotIn("legacy", str(result).lower())
+    def test_zero_qualified_never_fills_and_limits_are_hard(self):
+        data = sample_data()
+        for q in data[0]["stocks"].values():
+            q.update(price=100, change_pct=0)
+        self.assertEqual(report(*data)["crosscheck_shortlist"], [])
+        for limit in (0, -1, 21, 10.5):
+            with self.assertRaisesRegex(ValueError, "invalid_review_limits"):
+                report(*data, crosscheck_limit=limit)
 
-    def test_not_all_themes_are_written_to_snapshot(self):
-        result = build(*sample_data(), max_research=1)
-        self.assertEqual(len(result["research_candidates"]), 1)
-        self.assertNotIn("full_theme_metrics", result)
-        self.assertEqual(result["scan_summary"]["all_theme_detail_retention"],
-                         "computed_in_memory_not_persisted")
+    def test_cap_order_and_multiple_routes_use_one_slot_per_industry(self):
+        latest, index, structure, cat, _ = sample_data()
+        for i in range(120):
+            for j in range(3):
+                stock, code = f"{100000+3*i+j:06d}", f"S{4000+i:04d}01"
+                change = 4 if i < 24 else -1
+                latest["stocks"][stock] = dict(price=100+change, change_pct=change, confidence="high")
+                index["companies"][stock] = dict(mapping_status="mapped", industry_code=code,
+                                                  sw_level3_name=code)
+        data = (latest, index, structure, cat)
+        results = report(*data)
+        self.assertGreater(results["scan_summary"]["qualified_before_limit"], 20)
+        chosen = results["crosscheck_shortlist"]
+        self.assertEqual([x["rank"] for x in chosen], list(range(1, 21)))
+        self.assertEqual(len(set(x["industry_code"] for x in chosen)), 20)
+        self.assertEqual([x["industry_code"] for x in chosen],
+                         sorted(x["industry_code"] for x in chosen))
+        self.assertTrue(any(x["industry_code"].startswith("S40") for x in chosen))
+        index["companies"] = dict(reversed(index["companies"].items()))
+        self.assertEqual(report(*data)["crosscheck_shortlist"], chosen)
+        self.assertEqual(report(*data, crosscheck_limit=3)["crosscheck_shortlist"], chosen[:3])
 
-    def test_low_sample_theme_does_not_become_candidate(self):
-        data = list(sample_data())
-        for code in list(data[1]["companies"]):
-            if data[1]["companies"][code]["industry_code"] == "S100101" and int(code) > 4:
-                data[1]["companies"].pop(code)
-        # Keep the sector audit aligned with the modified test industry index.
-        data[4] = copy.deepcopy(data[4])
-        core = next(x for x in data[4]["sectors"]
-                    if x["id"] == "industry:S100101")
-        core["member_count"] = 4
-        core["sample_quality"] = "SMALL_SAMPLE"
-        result = build(*data)
-        self.assertEqual(len(result["research_candidates"]), 0)
-        self.assertEqual(result["scan_summary"]["invalid_or_low_sample_themes"], 1)
+    def test_missing_and_duplicate_sessions_do_not_bridge_or_backfill(self):
+        data = sample_data()
+        h = histories(data[0])
+        h["000001"].pop(-3)
+        lead, = report(*data, history=h)["crosscheck_shortlist"]
+        self.assertEqual(lead["usable_count"], 5)
+        h["000002"].append(h["000002"][-1].copy())
+        self.assertEqual(report(*data, history=h)["crosscheck_shortlist"], [])
+        with self.assertRaisesRegex(ValueError, "history_window_unavailable"):
+            report(*data, history={})
+        for rows in h.values():
+            rows[:] = rows[:-6]
+        with self.assertRaisesRegex(ValueError, "history_window_unavailable"):
+            report(*data, history=h)
+
+    def test_minimum_three_stocks_and_eighty_percent(self):
+        data = sample_data()
+        for i in range(4, 7):
+            del data[1]["companies"][f"{i:06d}"]
+        self.assertEqual(report(*data)["crosscheck_shortlist"][0]["usable_count"], 3)
+        del data[1]["companies"]["000003"]
+        self.assertEqual(report(*data)["crosscheck_shortlist"], [])
+
+    def test_volume_lookback_is_prior_only_and_uses_valid_samples(self):
+        data = sample_data()
+        h = histories(data[0])
+        for stock in list(h)[:6]:
+            for bar in h[stock][:5]:
+                bar["volume"] = 0
+        lead, = report(*data, history=h)["crosscheck_shortlist"]
+        self.assertEqual(lead["median_volume_ratio_vs_20d"], 1.4)
+        for stock in list(h)[:6]:
+            h[stock][5]["volume"] = 0
+        self.assertEqual(report(*data, history=h)["crosscheck_shortlist"], [])
+
+    def test_ignore_future_bars_and_individual_momentum_labels(self):
+        data = sample_data()
+        before = report(*data)["crosscheck_shortlist"]
+        h = histories(data[0])
+        for c, bars in h.items():
+            bars.append(dict(bars[-1], date="2026-10-12", close=1, volume=10**8))
+            data[2]["companies"][c] = dict(data_status="verified", data_date=data[0]["trade_date"],
+                                          phase_evidence={"return_3d_pct": -90, "return_5d_pct": -95})
+        self.assertEqual(report(*data, history=h)["crosscheck_shortlist"], before)
+
+    def test_no_single_stock_breakout_or_leader_is_required(self):
+        data = sample_data()
+        h = histories(data[0])
+        for c in list(h)[:6]:
+            h[c][-2]["high"] = 110  # All participants finish below the prior high.
+        lead, = report(*data, history=h)["crosscheck_shortlist"]
+        self.assertEqual(lead["industry_code"], "S100101")
+        self.assertEqual(lead["route"], "LAUNCH")
+
+    def test_launch_does_not_require_positive_cumulative_returns(self):
+        data = sample_data()
+        h = histories(data[0])
+        for c in list(h)[:6]:
+            h[c][-2].update(open=110, high=110, prev_close=110)
+        lead, = report(*data, history=h)["crosscheck_shortlist"]
+        self.assertLess(lead["median_return_3d_pct"], 0)
+        self.assertLess(lead["median_return_5d_pct"], 0)
+        self.assertEqual(lead["route"], "LAUNCH")
+
+    def test_continuation_can_qualify_without_a_fresh_launch(self):
+        data = sample_data()
+        h = histories(data[0])
+        for c in list(h)[:6]:
+            for j in range(5):
+                h[c][j-5].update(prev_close=96+j, open=96+j, close=97+j, high=97+j, low=96+j)
+            h[c][-1].update(close=100, volume=50)
+            data[0]["stocks"][c].update(price=100, change_pct=0)
+        lead, = report(*data, history=h)["crosscheck_shortlist"]
+        self.assertEqual(lead["route"], "CONTINUATION")
+        self.assertEqual(lead["advance_ratio"], 0)
+
+    def test_peer_union_excludes_self_duplicates_and_related(self):
+        a, b, c, d = "S100101", "S100102", "S200101", "S300101"
+        theme = {"industries": [{"code": i, "role": "core"} for i in (a, b, c)]
+                               + [{"code": d, "role": "related"}]}
+        peers = _peers([a, b, c, d], {"themes": [theme, theme]})
+        self.assertEqual(peers[a], {b, c})
+        self.assertEqual(peers[d], set())
+        self.assertEqual(_peers([a, b], {"themes": []})[a], {b})
+
+    def test_peer_bonus_cannot_rescue_a_failing_industry(self):
+        # Ranking third of four on every factor gives 62.5 points. Three strong
+        # siblings could push it over 65 only if the floor were applied too late.
+        codes = [f"S10010{i}" for i in range(1, 5)]
+        target = codes[2]
+        rows = {}
+        for i, c in enumerate(codes):
+            rows[c] = dict.fromkeys("rs delta width volume vfit rs3 rs5 dd daysplus".split(), i)
+            rows[c].update(launch=c == target, continuation=False, peer_ok=True,
+                           stale=False, n=5, r1=1, r3=1, r5=1)
+        names = {c: c for c in codes}
+        groups = {c: range(5) for c in codes}
+        args = (rows, names, groups, {"themes": []}, 20)
+        self.assertEqual(_shortlist(*args), ([], 0))
+        rows[target].update(rs=5, continuation=True)
+        (lead,), n = _shortlist(*args)
+        self.assertEqual(n, 1)
+        self.assertEqual(lead["peer_bonus"], 3)
+        self.assertEqual(lead["route"], "LAUNCH")
+        rows[codes[0]]["peer_ok"] = rows[codes[1]]["peer_ok"] = False
+        (lead,), _ = _shortlist(*args)
+        self.assertEqual(lead["peer_bonus"], 0)
+        rows[target]["stale"] = True
+        (lead,), _ = _shortlist(*args)
+        self.assertEqual(lead["cooling_penalty"], 4)
+
+    def test_quote_date_coverage_and_alias_guards(self):
+        data = sample_data()
+        data[0]["market_status"] = "morning_session"
+        with self.assertRaisesRegex(ValueError, "completed_market_session_required"):
+            report(*data)
+        data = sample_data()
+        for c in ("000001", "000002"):
+            data[0]["stocks"][c]["confidence"] = "invalid"
+        with self.assertRaisesRegex(ValueError, "mapped_quote_coverage_below_90pct"):
+            report(*data)
+        data = sample_data()
+        data[3]["themes"][1]["aliases"] = ["Test trend"]
+        with self.assertRaisesRegex(ValueError, "alias_collision"):
+            report(*data)
 
     def test_catalog_asof_future_and_retrospective_label(self):
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["catalog_as_of_date"] = "2026-10-11"
         with self.assertRaisesRegex(ValueError, "point_in_time_violation"):
-            build(*data)
-        retrospective = build(*data, retrospective=True)
+            report(*data)
+        retrospective = report(*data, retrospective=True)
         self.assertEqual(retrospective["status"], "RETROSPECTIVE_MAPPING_SMOKE")
         self.assertFalse(retrospective["point_in_time_eligible"])
 
@@ -339,30 +259,30 @@ class ThemeEvidenceTests(unittest.TestCase):
         data[2] = copy.deepcopy(data[2])
         data[2]["reference_trade_date"] = "2026-10-08"
         with self.assertRaisesRegex(ValueError, "structure_date_mismatch"):
-            build(*data)
+            report(*data)
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["themes"][0]["industries"][0]["name"] = "Invented"
         with self.assertRaisesRegex(ValueError, "catalog_industry_not_in_same_universe"):
-            build(*data)
+            report(*data)
         data = list(sample_data())
         data[4] = copy.deepcopy(data[4])
         data[4]["trade_date"] = "2026-10-08"
         with self.assertRaisesRegex(ValueError, "sector_audit_date_or_coverage_mismatch"):
-            build(*data)
+            report(*data)
 
     def test_catalog_does_not_become_handoff_or_apply_alias_scores(self):
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["authority"] = "PRIMARY"
         with self.assertRaisesRegex(ValueError, "catalog_cannot_be_authoritative"):
-            build(*data)
+            report(*data)
         data = list(sample_data())
         data[3] = copy.deepcopy(data[3])
         data[3]["themes"][0]["industries"].append(
             {"code": "S100101", "name": "Test core industry", "role": "core"})
         with self.assertRaisesRegex(ValueError, "catalog_invalid_industry_code"):
-            build(*data)
+            report(*data)
 
     def test_applied_taxonomy_exactly_covers_published_industries(self):
         import json
@@ -396,47 +316,10 @@ class ThemeEvidenceTests(unittest.TestCase):
             item["sw_level2_code"] = item["industry_code"][:5]
             item["sw_level2_name"] = item["sw_level2_code"] + " parent"
         _, audit, _ = build_sectors(latest, index, structure)
-        report = build(latest, index, structure, catalog, audit)
-        self.assertEqual(report["scan_summary"]["taxonomy_covered_level3_industries"], 3)
-        self.assertEqual(report["scan_summary"]["themes_evaluated"], 1)
+        snapshot = report(latest, index, structure, catalog, audit)
+        self.assertEqual(snapshot["scan_summary"]["taxonomy_covered_level3_industries"], 3)
+        self.assertEqual(snapshot["scan_summary"]["themes_evaluated"], 1)
         self.assertEqual(catalog, original)
-
-    def test_taxonomy_groups_are_an_independent_market_evidence_layer(self):
-        data = list(sample_data())
-        # Make both strong independent groups beat a low overall market median.
-        for i in range(19, 26):
-            code = f"{i:06d}"
-            data[0]["stocks"][code] = {"change_pct": -3, "confidence": "high"}
-            data[1]["companies"][code] = {
-                "mapping_status": "mapped", "industry_code": "S200101",
-                "sw_level3_name": "Related only"}
-            data[2]["companies"][code] = {
-                "data_status": "verified", "data_date": data[0]["trade_date"],
-                "phase_evidence": {"return_3d_pct": -4, "return_5d_pct": -2,
-                                   "volume_ratio_1d": 1.5}}
-        data[3] = copy.deepcopy(data[3])
-        data[3]["base_industry_groups"] = [
-            {"group_id": f"sw_l2_{prefix}", "group_name": label,
-             "group_kind": "SW_L2_TAXONOMY", "sw_level2_code": prefix+"00",
-             "industry_count": 1,
-             "industries": [{"code": sector, "name": name, "role": "core"}]}
-            for prefix, sector, name, label in [
-                ("1001", "S100101", "Test core industry", "test base"),
-                ("2001", "S200101", "Related only", "related base"),
-                ("3001", "S300101", "Unmapped hot", "unmapped base"),
-            ]
-        ]
-        result = build(*data, max_research=3)
-        self.assertEqual(result["scan_summary"]["taxonomy_groups_evaluated"], 3)
-        self.assertEqual(result["scan_summary"]["taxonomy_covered_level3_industries"], 3)
-        self.assertEqual(result["scan_summary"]["themes_evaluated"], 2)
-        self.assertEqual(result["scan_summary"]["curated_candidates_returned"], 1)
-        self.assertEqual(result["scan_summary"]["taxonomy_candidates_returned"], 1)
-        self.assertEqual(len(result["research_candidates"]), 2)
-        self.assertEqual({x["evidence_group_type"] for x in result["research_candidates"]},
-                         {"RESEARCH_THEME", "SW_L2_TAXONOMY"})
-        self.assertEqual(result["unmapped_industry_alerts"][0]["industry_code"], "S300101")
-        self.assertTrue(result["auxiliary_only"])
 
     def test_taxonomy_missing_duplicate_and_misplaced_industry_fail_closed(self):
         data = list(sample_data())
@@ -454,133 +337,23 @@ class ThemeEvidenceTests(unittest.TestCase):
         ]
         data[3]["base_industry_groups"] = baseline[:-1]
         with self.assertRaisesRegex(ValueError, "taxonomy_incomplete_level3_coverage"):
-            build(*data)
+            report(*data)
         data[3]["base_industry_groups"] = copy.deepcopy(baseline)
         data[3]["base_industry_groups"][1]["group_id"] = "sw_l2_1001"
         with self.assertRaisesRegex(ValueError, "taxonomy_invalid_group_identity"):
-            build(*data)
+            report(*data)
         data[3]["base_industry_groups"] = copy.deepcopy(baseline)
         data[3]["base_industry_groups"][2]["sw_level2_code"] = "100100"
         with self.assertRaisesRegex(ValueError, "taxonomy_code_hierarchy_mismatch"):
-            build(*data)
+            report(*data)
 
-    def test_broad_resonance_beats_single_small_spike(self):
-        groups, features = {}, {}
-        cases = [("S100101", 5, 5.4, 1, 2, 1),
-                 ("S200101", 8, 3.5, 1.8, -4, -7),
-                 ("S200102", 8, 3.4, 1.8, -4, -7),
-                 ("S200103", 8, 3.3, 1.8, -4, -7),
-                 ("S200104", 8, 3.2, 1.8, -4, -7)]
-        for sector, n, change, volume, three, five in cases:
-            groups[sector] = set()
-            for i in range(n):
-                symbol = sector + "_" + str(i)
-                groups[sector].add(symbol)
-                features[symbol] = {"r1": change, "r3": three, "r5": five,
-                                    "volume": volume}
-        themes = []
-        for key, codes in [("Small spike", ["S100101"]),
-                           ("Broad participation", [x[0] for x in cases[1:]])]:
-            t = _theme_metrics(
-                {"theme_id": key, "theme_name": key,
-                 "industries": [{"code": code, "role": "core"} for code in codes]},
-                groups, features, .5)
-            t["evidence_group_type"] = "SW_L2_TAXONOMY"
-            themes.append(t)
-        result = _crosscheck_shortlist(None, groups, [], themes, features, .5, .5)
-        self.assertEqual(result[0]["name"], "Broad participation")
-        self.assertEqual(result[0]["industry_count"], 4)
-        self.assertEqual(result[0]["advancing_count"], 32)
-        self.assertLess(result[0]["median_return_3d_pct"], 0)
-        self.assertEqual(result[0]["component_weights"], {
-            "relative_strength": 30, "breadth": 20,
-            "industry_resonance": 25, "volume_participation": 15,
-            "recent_structure": 10})
-        self.assertEqual(result[0]["volume_evidence_basis"], "PRICE_VOLUME_PROXY")
-
-    def test_negative_three_five_day_does_not_prevent_new_surge(self):
-        groups, features = {}, {}
-        for sector in ("S100101", "S100102"):
-            groups[sector] = set()
-            for i in range(6):
-                stock = sector + "-" + str(i)
-                groups[sector].add(stock)
-                features[stock] = {"r1": 3, "r3": -5, "r5": -10, "volume": 1.5}
-        t = _theme_metrics(
-            {"theme_id": "new", "theme_name": "New surge",
-             "industries": [{"code": code, "role": "core"} for code in groups]},
-            groups, features, .3)
-        t["evidence_group_type"] = "SW_L2_TAXONOMY"
-        result = _crosscheck_shortlist(None, groups, [], [t], features, .3, .5)
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]["strong_industry_count"], 2)
-        self.assertEqual(result[0]["median_return_5d_pct"], -10)
-
-    def test_single_composite_shortlist_has_auditable_components(self):
-        result = build(*sample_data())
-        self.assertEqual(result["scan_summary"]["crosscheck_scoring"],
-                         "SW2_AND_VERIFIED_THEME_COMPOSITE_30_20_25_15_10")
-        self.assertLessEqual(len(result["crosscheck_shortlist"]), 10)
-        self.assertTrue(all(sum(x["component_weights"].values()) == 100
-                            and len(x["component_scores"]) == 5
-                            for x in result["crosscheck_shortlist"]))
-
-
-    def test_ten_theme_slots_keep_level3_identity_and_reserve_sustained_breadth(self):
-        groups, features = {}, {}
-        def add_industry(code, count, change, r3, r5, volume):
-            groups[code] = set()
-            for i in range(count):
-                stock = code + "-" + str(i)
-                groups[code].add(stock)
-                features[stock] = {"r1": change, "r3": r3, "r5": r5,
-                                   "volume": volume}
-
-        # Several disconnected one-day spikes should not crowd out a
-        # slower multi-L3 photovoltaic structure, even when all are positive.
-        for i in range(12):
-            # Outrank the 29-member pooled theme on breadth as well as daily strength.
-            add_industry(f"S70{i:04d}", 30, 9, -5, -8, 2.0)
-        photovoltaic_codes = ["S630501", "S630502", "S630503", "S630504", "S630505"]
-        for code, count, change, r3, r5 in [
-            ("S630501", 6, 2.5, 4, -1),
-            ("S630502", 8, 3.0, 7, 4),
-            ("S630503", 2, 5, 6, 2),
-            ("S630504", 11, 2.8, 6, .3),
-            ("S630505", 2, 4, 6, 1),
-        ]:
-            add_industry(code, count, change, r3, r5, 1.5)
-        taxonomy = []
-        for i in range(12):
-            code = f"S70{i:04d}"
-            t = _theme_metrics(
-                {"theme_id": code, "theme_name": "Spike " + str(i),
-                 "industries": [{"code": code, "name": "Spike " + str(i),
-                                 "role": "core"}]}, groups, features, .5)
-            t["evidence_group_type"] = "SW_L2_TAXONOMY"
-            taxonomy.append(t)
-        pv = _theme_metrics(
-            {"theme_id": "sw_l2_6305", "theme_name": "光伏设备",
-             "industries": [
-                 {"code": code, "name": "Photovoltaic " + str(i), "role": "core"}
-                 for i, code in enumerate(photovoltaic_codes)]},
-            groups, features, .5)
-        pv["evidence_group_type"] = "SW_L2_TAXONOMY"
-        taxonomy.append(pv)
-        result = _crosscheck_shortlist(None, groups, [], taxonomy,
-                                       features, .5, .5)
-        self.assertEqual(len(result), 10)
-        self.assertEqual(len({x["source_id"] for x in result}), 10)
-        chosen = next(x for x in result if x["name"] == "光伏设备")
-        self.assertEqual(chosen["selection_track"], "MULTI_L3_PERSISTENCE")
-        self.assertEqual(chosen["persistent_industry_count"], 2)
-        self.assertEqual(chosen["industry_codes"], photovoltaic_codes)
-        self.assertEqual([x["industry_code"] for x in chosen["industry_evidence"]],
-                         photovoltaic_codes)
-        self.assertEqual(chosen["industry_evidence"][2]["usable_count"], 2)
-        self.assertFalse(chosen["industry_evidence"][2]["persistent_structure_hint"])
-        self.assertNotIn("market_state", chosen)
-        self.assertNotIn("in_new_position_priority", chosen)
+    def test_assisted_discovery_requires_same_independent_evidence_review(self):
+        protocol = (Path(__file__).resolve().parents[1] /
+                    "skill/TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
+        self.assertNotIn("sw3_independent_review_hints", protocol)
+        self.assertIn("辅助线索与独立发现采用同一研究标准", protocol)
+        self.assertIn("candidate_disposition_audit", protocol)
+        self.assertIn("不得因其来自辅助发现", protocol)
 
     def test_auxiliary_shortlist_follows_independent_discovery(self):
         protocol = (Path(__file__).resolve().parents[1]

@@ -358,7 +358,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(snap["deferred_candidates"]), 1)
         self.assertEqual(sum(r["reason"] == "CAPACITY_DEFERRED" for r in audit["sectors"]), 1)
 
-    def test_full_candidate_queue_is_available_after_seed_theme_merging(self):
+    def test_full_audit_queue_does_not_refill_the_independent_sw3_shortlist(self):
         latest, index, structure = inputs()
         for i in range(13, 25):
             code = f"{i:06d}"
@@ -380,8 +380,10 @@ class SectorDiscoveryTests(unittest.TestCase):
                          {"S100101", "S300101"})
         self.assertEqual(len(snap["model_research_candidates"]), 1)
         self.assertEqual(len(snap["deferred_candidates"]), 1)
-        self.assertEqual(snap["theme_research_budget"]["max_new_theme_deep_research"], 10)
-        self.assertTrue(snap["theme_research_budget"]["refill_from_candidate_overview_after_merging"])
+        budget = snap["theme_research_budget"]
+        self.assertEqual(budget["unit"], "SW_L3")
+        self.assertEqual(budget["max_recommended_industries"], 20)
+        self.assertFalse(budget["refill_from_candidate_overview_after_merging"])
         self.assertEqual(snap["all_industry_metrics"],
                          "data/research/sector_discovery_audit.json#sectors")
 

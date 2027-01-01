@@ -86,6 +86,7 @@ jobs:
                           coverage["momentum_total"] >= 3000
                           and sectors.get("trade_date") == today
                           and audit.get("trade_date") == today
+                          and themes.get("schema_version") == 2
                           and themes.get("trade_date") == today
                           and themes.get("status") == "COMPLETE"
                           and themes.get("point_in_time_eligible") is True
@@ -243,7 +244,7 @@ jobs:
         run: |
           python scripts/build_sector_discovery.py
 
-      - name: Build compact mapped-theme evidence (auxiliary only)
+      - name: Build SW3 cross-check shortlist (auxiliary only)
         if: steps.gate.outputs.persist == 'true'
         continue-on-error: true
         run: |
@@ -256,6 +257,7 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import re
           from pathlib import Path
 
           day = json.loads(Path("data/latest.json").read_text(encoding="utf-8"))["trade_date"]
@@ -292,8 +294,21 @@ jobs:
               statuses.append(("sector_discovery", s["status"]))
 
           t = read(theme)
+          leads = t.get("crosscheck_shortlist") if isinstance(t, dict) else None
+          scan = t.get("scan_summary") if isinstance(t, dict) else None
           theme_ok = bool(
-              isinstance(t, dict) and t.get("schema_version") == 1
+              isinstance(t, dict) and t.get("schema_version") == 2
+              and t.get("candidate_types") == ["SW_L3"]
+              and t.get("decision_authority") == "independent_model_research_only"
+              and not {"research_candidates", "sw3_independent_review_hints", "unmapped_industry_alerts"} & t.keys()
+              and isinstance(leads, list) and len(leads) <= 20
+              and isinstance(scan, dict) and scan.get("crosscheck_limit") == 20
+              and scan.get("crosscheck_shortlist_count") == len(leads)
+              and all(isinstance(r, dict) and isinstance(r.get("industry_code"), str)
+                      and re.fullmatch(r"S[0-9]{6}", r["industry_code"])
+                      and r.get("automatic_trend_admission") is False
+                      and r.get("rank") == i for i, r in enumerate(leads, 1))
+              and len({r["industry_code"] for r in leads}) == len(leads)
               and t.get("result_kind") == "a_share_theme_evidence_snapshot"
               and t.get("trade_date") == day and t.get("status") == "COMPLETE"
               and t.get("point_in_time_eligible") is True

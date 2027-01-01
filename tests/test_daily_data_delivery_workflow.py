@@ -76,11 +76,15 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             audit.write_text(json.dumps({"schema_version": 1, "trade_date": day,
                 "scan_scope": "MAPPED_SW_LEVEL3_ONLY", "industry_count": 2,
                 "sectors": [{"id": "industry:S100101"}, {"id": "industry:S100102"}]}))
-            theme.write_text(json.dumps({
-                "schema_version": 1, "result_kind": "a_share_theme_evidence_snapshot",
+            snapshot = {
+                "schema_version": 2, "result_kind": "a_share_theme_evidence_snapshot",
                 "trade_date": day, "status": "COMPLETE", "point_in_time_eligible": True,
                 "catalog_as_of_date": "2026-10-11", "no_trade_signal": True,
-                "auxiliary_only": True}))
+                "auxiliary_only": True, "candidate_types": ["SW_L3"],
+                "decision_authority": "independent_model_research_only",
+                "scan_summary": {"crosscheck_limit": 20, "crosscheck_shortlist_count": 0},
+                "crosscheck_shortlist": []}
+            theme.write_text(json.dumps(snapshot))
             env = os.environ.copy()
             env["GITHUB_STEP_SUMMARY"] = str(root / "summary.md")
             a = subprocess.run([sys.executable, "-c", block], cwd=root,
@@ -92,12 +96,32 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             self.assertTrue(members.exists())
             self.assertTrue(theme.exists())
 
+            def publish(payload):
+                theme.write_text(json.dumps(payload))
+                result = subprocess.run([sys.executable, "-c", block], cwd=root,
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(sector.exists())
+                return result.stdout
+
+            def shortlist(codes):
+                rows = [{"rank": i, "industry_code": code, "automatic_trend_admission": False}
+                        for i, code in enumerate(codes, 1)]
+                return dict(snapshot, crosscheck_shortlist=rows, scan_summary={
+                    "crosscheck_limit": 20, "crosscheck_shortlist_count": len(rows)})
+
+            self.assertIn("theme_evidence=COMPLETE", publish(shortlist(["S100101"])))
+            for invalid in (dict(snapshot, schema_version=1),
+                            dict(snapshot, sw3_independent_review_hints=[{}]),
+                            shortlist(["S1001"]),
+                            shortlist(["S100101", "S100101"]),
+                            shortlist([f"S{n:06d}" for n in range(21)])):
+                with self.subTest(invalid=invalid):
+                    self.assertIn("theme_evidence=UNAVAILABLE", publish(invalid))
+                    self.assertFalse(theme.exists())
+
             # Old or future-dated evidence is removed, not silently committed.
-            theme.write_text(json.dumps({
-                "schema_version": 1, "result_kind": "a_share_theme_evidence_snapshot",
-                "trade_date": day, "status": "COMPLETE", "point_in_time_eligible": True,
-                "catalog_as_of_date": "2026-10-13", "no_trade_signal": True,
-                "auxiliary_only": True}))
+            theme.write_text(json.dumps(dict(snapshot, catalog_as_of_date="2026-10-13")))
             audit.write_text(json.dumps({"schema_version": 1, "trade_date": "2026-10-09"}))
             b = subprocess.run([sys.executable, "-c", block], cwd=root,
                                env=env, capture_output=True, text=True)

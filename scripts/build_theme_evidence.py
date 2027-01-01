@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compact auxiliary theme evidence from a versioned catalog and frozen daily quotes.
+"""One post-freeze SW3 shortlist. Themes and SW2 supply peer evidence only.
 
 This module does NOT make trend/position/routing decisions.
 """
@@ -9,25 +9,24 @@ import argparse
 import json
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
 from statistics import median
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from build_sector_discovery import THEME_CROSSCHECK_LIMIT, number, read_json, stock_features
+from build_history import normalized_volume
+from build_sector_discovery import (SW3_CROSSCHECK_LIMIT, load_daily_history, number,
+                                    read_json, stock_features)
 from price_inputs import load_momentum_shards
 
 TZ = ZoneInfo("Asia/Shanghai")
+MIN_OWN_SCORE = 65.0
+WINDOW = 5
+VOLUME_LOOKBACK = 20
 CODE_RE = re.compile(r"^S\d{6}$")
-
-
-def _pct(n, d):
-    return round(n / d, 4) if d else None
-
-
-def _med(values):
-    return round(median(values), 3) if values else None
 
 
 def _industry_map(industry_index):
@@ -93,11 +92,16 @@ def _validate_catalog(catalog, trade_date, index_names, retrospective):
     if not isinstance(themes, list) or not themes:
         raise ValueError("catalog_empty")
     names_seen, ids_seen = set(), set()
+    identities = {}
     for theme in themes:
         tid, name = theme.get("theme_id"), theme.get("theme_name")
         if not tid or not name or tid in ids_seen or name in names_seen:
             raise ValueError("catalog_duplicate_or_missing_theme")
         ids_seen.add(tid)
+        for alias in [name, *(theme.get("aliases") or [])]:
+            if alias in identities and identities[alias] != tid:
+                raise ValueError("alias_collision:" + alias)
+            identities[alias] = tid
         names_seen.add(name)
         code_seen, core_count = set(), 0
         for row in theme.get("industries") or []:
@@ -146,243 +150,194 @@ def _validate_catalog(catalog, trade_date, index_names, retrospective):
     return asof > trade_date
 
 
-def _sample_metrics(members, stock_data, *, history_coverage):
-    """Compute each horizon from the valid stocks in this sample only."""
-    rows = [stock_data[c] for c in sorted(members) if stock_data.get(c) is not None]
-    minimum = max(3, math.ceil(len(rows) * history_coverage))
-    metrics = {}
-    for days in (1, 3, 5):
-        values = [v for row in rows if (v := row.get(f"r{days}")) is not None]
-        if days > 1 and len(values) < minimum:
-            values = []
-        metrics[f"median_return_{days}d_pct"] = _med(values)
-        metrics[f"breadth_{days}d"] = _pct(sum(v > 0 for v in values), len(values))
-    volumes = [row["volume"] for row in rows if (row.get("volume") or 0) > 0]
-    metrics["median_volume_ratio_vs_20d"] = _med(volumes) if len(volumes) >= minimum else None
-    return len(rows), metrics
+class _Bar(NamedTuple):
+    factor: float
+    high_over_close: float
+    volume: float
 
 
-def _industry_metrics(industry, members, stock_data, market_median):
-    valid, metrics = _sample_metrics(members, stock_data, history_coverage=.8)
-    med1, med3, med5 = (metrics[f"median_return_{d}d_pct"] for d in (1, 3, 5))
-    persistent = bool(valid >= 5 and med1 is not None
-                      and med1 > market_median and metrics["breadth_1d"] >= .6
-                      and med3 is not None and med3 > 0 and metrics["breadth_3d"] >= .6
-                      and med5 is not None and med5 > 0 and metrics["breadth_5d"] >= .5)
-    return {
-        "code": industry["code"], "name": industry.get("name"),
-        "n": len(members), "valid": valid, **metrics,
-        "persistent_structure_hint": persistent,
-    }
+def _bar(row):
+    """Use dated reference closes for returns and a single volume unit."""
+    if not row or row.get("confidence") == "invalid":
+        return None
+    close, high, prior, low, opening = (
+        number(row.get(k)) for k in ("close", "high", "prev_close", "low", "open"))
+    volume = number(normalized_volume(row))
+    if not all(v is not None and v > 0 for v in (close, high, prior, low, opening, volume)):
+        return None
+    return _Bar(close / prior, high / close, volume)
 
 
-def _theme_metrics(theme, groups, stock_data, market_median):
-    industries = [i for i in theme["industries"] if i["role"] == "core"]
-    core = [i["code"] for i in industries]
-    related = [i["code"] for i in theme["industries"] if i["role"] == "related"]
-    members = set().union(*(groups[code] for code in core))
-    usable, pooled = _sample_metrics(members, stock_data, history_coverage=.6)
-    core_count = len(members)
-    coverage = _pct(usable, core_count)
-    med1, med3, med5 = (pooled[f"median_return_{d}d_pct"] for d in (1, 3, 5))
-    breadth = pooled["breadth_1d"]
-    rs = round(med1 - market_median, 3) if med1 is not None else None
-    accel = round(med3 - .6 * med5, 3) if med3 is not None and med5 is not None else None
-    quality = ("LOW_SAMPLE" if core_count < 5 else
-               "INSUFFICIENT_COVERAGE" if coverage is None or coverage < .8 else "OK")
-    strong = bool(quality == "OK" and breadth >= .6 and med1 >= .5 and rs >= .8)
-    emerging = bool(quality == "OK" and breadth >= .6 and med1 >= .35
-                    and rs >= .3 and accel is not None and accel >= .35)
-    channels = (["STRONG"] if strong else []) + (["EMERGING"] if emerging else [])
-    industry_rows = [
-        _industry_metrics(i, groups[i["code"]], stock_data, market_median)
-        for i in industries
-    ]
-    valid_breadths = [x["breadth_1d"] for x in industry_rows if x["valid"] >= 5
-                      and x["breadth_1d"] is not None]
-    divergence = round(max(valid_breadths) - min(valid_breadths), 4) if len(valid_breadths) >= 2 else None
-    return {
-        "theme_id": theme["theme_id"], "theme_name": theme["theme_name"],
-        "core_industry_codes": core, "related_industry_codes_not_scored": related,
-        "core_industries": industry_rows, "core_stock_count": core_count,
-        "usable_stock_count": usable, "quote_coverage": coverage,
-        "sample_quality": quality, **pooled,
-        "relative_strength_1d_vs_market_median_pct": rs,
-        "acceleration_3d_vs_5d": accel, "industry_breadth_gap": divergence,
-        "channels": channels
-    }
+def _sessions(history, codes, trade_date):
+    # One market calendar for every member. Never roll past a missing session
+    # in an individual stock or count duplicate records as separate days.
+    days = set()
+    indexed = {}
+    for code in codes:
+        rows = {}
+        for row in history.get(code, ()):
+            day = row.get("date")
+            if not isinstance(day, str) or day > trade_date:
+                continue
+            days.add(day)
+            rows[day] = None if day in rows else row
+        indexed[code] = rows
+    dates = sorted(days)[-(WINDOW + VOLUME_LOOKBACK):]
+    if len(dates) < WINDOW + VOLUME_LOOKBACK or dates[-1] != trade_date:
+        raise ValueError("sw3_history_window_unavailable")
+    return dates, indexed
 
 
-def _percentile(values, value):
-    """Cross-sectional midrank makes unlike metrics comparable."""
-    if value is None:
-        return 50.0
-    from bisect import bisect_left, bisect_right
-    ordered = sorted(x for x in values if x is not None)
-    if len(ordered) < 2:
-        return 50.0
-    a, b = bisect_left(ordered, value), bisect_right(ordered, value)
-    return 100 * (a + b - 1) / (2 * (len(ordered) - 1))
+def _observations(history, quotes, trade_date):
+    """Produce inputs to industry medians, never classify individual leaders."""
+    dates, indexed = _sessions(history, quotes, trade_date)
+    benchmarks = [[] for _ in range(WINDOW)]
+    samples = {}
+    for code, rows in indexed.items():
+        bars = [_bar(rows.get(day)) for day in dates]
+        if quotes[code] is None:
+            bars[-1] = None
+        for values, bar in zip(benchmarks, bars[-WINDOW:]):
+            if bar is not None:
+                values.append(100 * (bar.factor - 1))
+        if not all(bars[-(WINDOW + 1):]):
+            continue
+        # Each of the five sessions needs at least 15 valid prior volumes.
+        if any(sum(b is not None for b in bars[i:i + VOLUME_LOOKBACK]) < 15
+               for i in range(WINDOW)):
+            continue
+        volumes = [b.volume for b in bars[-(VOLUME_LOOKBACK + 1):-1] if b]
+        moves = [100 * (b.factor - 1) for b in bars[-WINDOW:]]
+        prices = [1.0]
+        for bar in bars[-WINDOW:]:
+            prices.append(prices[-1] * bar.factor)
+        # Only the aggregate change in breakout breadth enters the cooling penalty.
+        breaks = [prices[i] > prices[i - 1] * bars[i - 1].high_over_close + 1e-10 for i in (-2, -1)]
+        samples[code] = {
+            "moves": moves, "volume": bars[-1].volume / (sum(volumes) / len(volumes)),
+            "r3": 100 * (prices[-1] / prices[-4] - 1),
+            "r5": 100 * (prices[-1] - 1),
+            "drawdown": 100 * (prices[-1] / max(prices[1:]) - 1),
+            "breaks": breaks,
+        }
+    if not samples or not all(benchmarks):
+        raise ValueError("sw3_history_unavailable")
+    return dates, samples, [median(values) for values in benchmarks]
 
 
-def _crosscheck_shortlist(sector_audit, groups, themes, taxonomy,
-                          features, market_median, market_breadth, limit=THEME_CROSSCHECK_LIMIT,
-                          persistence_seats=None):
-    """Grouped top-ten: composite 5 + up to 5 persistent multi-industry hints.
+def _industry_rows(groups, samples, market):
+    baseline3, baseline5 = (median(s[k] for s in samples.values()) for k in ("r3", "r5"))
+    rows = {}
+    for code, members in sorted(groups.items()):
+        valid = [samples[c] for c in members if c in samples]
+        n = len(valid)
+        if n < max(3, math.ceil(.8 * len(members))):
+            continue
+        rs = [median(s["moves"][i] - base for s in valid) for i, base in enumerate(market)]
+        breadth = [sum(s["moves"][i] > 0 for s in valid) / n for i in range(WINDOW)]
+        breaks = [sum(s["breaks"][i] for s in valid) for i in (0, 1)]
+        today = rs[-1] + market[-1]
+        volume = median(s["volume"] for s in valid)
+        r3, r5 = (median(s[k] for s in valid) for k in ("r3", "r5"))
+        dd = median(s["drawdown"] for s in valid)
+        rows[code] = {
+            "n": n, "r1": today, "r3": r3, "r5": r5,
+            "rs": rs[-1], "delta": rs[-1] - (rs[-3] + rs[-2]) / 2,
+            "width": breadth[-1], "volume": volume,
+            "vfit": volume if today > 0 else 1 / max(volume, .1),
+            "rs3": r3 - baseline3, "rs5": r5 - baseline5, "dd": dd,
+            "daysplus": sum(r > 0 for r in rs),
+            "launch": today >= .35 and rs[-1] >= .30 and breadth[-1] >= .60,
+            "continuation": ((r3 > baseline3 or r5 > baseline5)
+                             and sum(r > 0 for r in rs[:-1]) >= 2 and rs[-1] >= -1 and dd >= -3),
+            "stale": (min(rs[-3:-1]) >= .8 and min(breadth[-3:-1]) >= .6
+                      and rs[-1] < min(rs[-3:-1]) and breaks[1] <= breaks[0]),
+            "peer_ok": (rs[-1] > .3 and breadth[-1] >= .60
+                        and sum(r > 0 for r in rs[-3:]) >= 2),
+        }
+    return rows
 
-    Only supplemental research prioritization; never produces trend/handoff status.
-    """
-    pool = []
-    taxonomy_codes = {code for t in taxonomy for code in t["core_industry_codes"]}
-    weights = {"relative_strength": 30, "breadth": 20,
-               "industry_resonance": 25, "volume_participation": 15,
-               "recent_structure": 10}
 
-    def add(t, kind, name, identity):
-        core = t["core_industry_codes"]
-        members = set().union(*(groups.get(code, set()) for code in core))
-        n = t["usable_stock_count"]
-        if not t["channels"] or t["sample_quality"] not in ("OK", "SMALL_SAMPLE") or n < 3:
-            return
-        valid = [features[s] for s in sorted(members) if features.get(s) is not None]
-        if len(valid) != n:
-            raise ValueError("composite_membership_mismatch:" + identity)
-        rising = sum(x["r1"] > 0 for x in valid)
-        # Shrink 5/5 breadth toward market breadth; never grant a direct
-        # bonus proportional to market-cap or number of listed companies.
-        breadth = (rising + 8 * market_breadth) / (n + 8)
-        sub = [r for r in t["core_industries"] if r["valid"] >= 3]
-        strong_sub = [r for r in sub
-                      if r["breadth_1d"] is not None and r["breadth_1d"] >= .6
-                      and r["median_return_1d_pct"] is not None
-                      and r["median_return_1d_pct"] > market_median]
-        share = len(strong_sub) / len(sub) if sub else 0
-        # Reward genuine cross-subindustry participation without excluding
-        # focused single-industry surges.
-        diversity = min(math.log1p(len(strong_sub)) / math.log(5), 1)
-        resonance = share * (.6 + .4 * diversity)
-        volume = t["median_volume_ratio_vs_20d"]
-        activity = math.log(max(float(volume), .05)) if volume is not None else None
-        d3, d5 = t["median_return_3d_pct"], t["median_return_5d_pct"]
-        recent = d3 + .5 * d5 if d3 is not None and d5 is not None else None
-        pool.append({
-            "source_id": identity, "name": name, "kind": kind,
-            "industry_codes": core, "channels": t["channels"],
-            "sample_quality": t["sample_quality"],
-            "usable_stock_count": n, "advancing_count": rising,
-            "industry_count": len(sub), "strong_industry_count": len(strong_sub),
-            "persistent_industry_count": sum(
-                r["persistent_structure_hint"] for r in sub),
-            "industry_evidence": [
-                {"industry_code": r["code"], "industry_name": r["name"],
-                 "member_count": r["n"], "usable_count": r["valid"],
-                 "median_return_1d_pct": r["median_return_1d_pct"],
-                 "median_return_3d_pct": r["median_return_3d_pct"],
-                 "median_return_5d_pct": r["median_return_5d_pct"],
-                 "breadth_1d": r["breadth_1d"], "breadth_3d": r["breadth_3d"],
-                 "breadth_5d": r["breadth_5d"],
-                 "median_volume_ratio_vs_20d": r["median_volume_ratio_vs_20d"],
-                 "persistent_structure_hint": r["persistent_structure_hint"]}
-                for r in t["core_industries"]],
-            "relative_strength_1d_vs_market_median_pct":
-                t["relative_strength_1d_vs_market_median_pct"],
-            "advance_ratio": t["breadth_1d"],
-            "median_return_1d_pct": t["median_return_1d_pct"],
-            "median_return_3d_pct": d3, "median_return_5d_pct": d5,
-            "median_volume_ratio_vs_20d": volume,
-            "volume_evidence_basis": "PRICE_VOLUME_PROXY" if activity is not None else "UNVERIFIED",
-            "_members": members,
-            "_metrics": {
-                "relative_strength": t["relative_strength_1d_vs_market_median_pct"],
-                "breadth": breadth, "industry_resonance": resonance,
-                "volume_participation": activity, "recent_structure": recent},
+def _peers(rows, catalog):
+    """A sibling appearing in multiple themes or SW2 contributes at most once."""
+    peers = {code: set() for code in rows}
+    siblings = defaultdict(set)
+    for code in rows:
+        siblings[code[:5]].add(code)
+    groups = list(siblings.values())
+    for theme in catalog["themes"]:
+        groups.append({i["code"] for i in theme["industries"]
+                       if i["role"] == "core" and i["code"] in rows})
+    for group in groups:
+        for code in group:
+            peers[code].update(group - {code})
+    return peers
+
+
+def _shortlist(rows, names, groups, catalog, limit):
+    peers = _peers(rows, catalog)
+    # Midrank percentiles use all sample-qualified industries, including those
+    # without a launch or continuation. Ties share the same percentile.
+    ordered = {k: sorted(r[k] for r in rows.values())
+               for k in ("rs", "delta", "width", "volume", "vfit", "rs3", "rs5", "dd", "daysplus")}
+    qualified = []
+    for code, row in rows.items():
+        if not (row["launch"] or row["continuation"]):
+            continue
+
+        def p(key):
+            values, v = ordered[key], row[key]
+            return (bisect_left(values, v) + bisect_right(values, v)) / (2 * len(values))
+
+        # Both paths use industry aggregates. Never reserve seats by path.
+        scores = {}
+        if row["launch"]:
+            scores["LAUNCH"] = 100 * (
+                .35 * p("rs") + .25 * p("width") + .20 * p("delta") + .20 * p("volume"))
+        if row["continuation"]:
+            scores["CONTINUATION"] = 100 * (
+                .30 * p("rs3") + .20 * p("rs5") + .20 * p("daysplus")
+                + .15 * p("dd") + .15 * p("vfit"))
+        route = max(scores, key=scores.get)
+        penalty = 4 if row["stale"] else 0
+        own = scores[route] - penalty
+        if own < MIN_OWN_SCORE:
+            continue
+        count = len(peers[code])
+        agree = sum(rows[c]["peer_ok"] for c in peers[code])
+        # Only a strict majority adds evidence. Shrink the bonus for small peer sets.
+        bonus = 5 * max(0, (2 * agree - count) / (count + 2))
+        qualified.append({
+            "industry_code": code, "industry_name": names[code],
+            "route": route, "score": own + bonus,
+            "own_score": round(own, 4), "cooling_penalty": penalty,
+            "peer_count": count, "agreeing_peer_count": agree, "peer_bonus": round(bonus, 4),
+            "member_count": len(groups[code]), "usable_count": row["n"],
+            "median_return_1d_pct": round(row["r1"], 3),
+            "median_return_3d_pct": round(row["r3"], 3),
+            "median_return_5d_pct": round(row["r5"], 3),
+            "relative_1d_vs_market_median_pct": round(row["rs"], 3),
+            "relative_3d_vs_market_median_pct": round(row["rs3"], 3),
+            "relative_5d_vs_market_median_pct": round(row["rs5"], 3),
+            "advance_ratio": round(row["width"], 4),
+            "median_volume_ratio_vs_20d": round(row["volume"], 3),
+            "median_drawdown_5d_pct": round(row["dd"], 3),
+            "outperforming_days_5d": row["daysplus"],
+            "automatic_trend_admission": False,
         })
-
-    for t in themes + taxonomy:
-        add(t, t["evidence_group_type"], t["theme_name"],
-            t["evidence_group_type"] + ":" + t["theme_id"])
-
-    if sector_audit is not None:
-        for row in sector_audit["sectors"]:
-            if row.get("kind") != "industry":
-                continue
-            code = row["id"].split(":", 1)[1]
-            members = groups.get(code, set())
-            if code not in groups or len(members) != row["member_count"]:
-                raise ValueError("sector_audit_industry_membership_mismatch:" + code)
-            # Fallback only when SW2 taxonomy is absent/incomplete; a single
-            # SW3 must not compete with its already available SW2 parent.
-            if code not in taxonomy_codes:
-                t = _theme_metrics(
-                    {"theme_id": code, "theme_name": row["name"],
-                     "industries": [{"code": code, "role": "core"}]},
-                    groups, features, market_median)
-                if 3 <= len(members) <= 4 and t["sample_quality"] == "LOW_SAMPLE":
-                    t["sample_quality"] = "SMALL_SAMPLE"
-                # This fallback reuses the already date-validated L3 signal;
-                # recomputing its STRONG channel against a different market
-                # sample can silently erase a legitimate discovery hint.
-                t["channels"] = row.get("channels", [])
-                add(t, "SW3_FALLBACK", row["name"], row["id"])
-
-    references = {factor: [p["_metrics"][factor] for p in pool
-                           if p["_metrics"][factor] is not None]
-                  for factor in weights}
-    for item in pool:
-        breakdown = {factor: round(_percentile(references[factor],
-                                               item["_metrics"][factor]), 2)
-                     for factor in weights}
-        total = round(sum(weights[f] * breakdown[f] / 100 for f in weights), 3)
-        item["score"] = total
-        item["review_priority_score"] = round(
-            total * min(item["usable_stock_count"] / 5, 1), 3)
-        item["component_scores"] = breakdown
-        item["component_weights"] = dict(weights)
-        del item["_metrics"]
-    pool.sort(key=lambda row: (-row["review_priority_score"],
-                               -row["score"], row["source_id"]))
-    selected = []
-
-    def append_distinct(candidates, capacity, track):
-        for item in candidates:
-            if len(selected) >= capacity:
-                break
-            member_set = item["_members"]
-            if any(member_set and old and
-                   len(member_set & old) / len(member_set | old) >= .85
-                   for _, old in selected):
-                continue
-            if any(item["source_id"] == prior["source_id"] for prior, _ in selected):
-                continue
-            lead = {k: v for k, v in item.items() if k != "_members"}
-            lead["selection_track"] = track
-            selected.append((lead, member_set))
-
-    # One-day market-wide surges can occupy the entire composite ranking.
-    # Reserve up to half the ten independent *theme* slots for multi-L3
-    # price persistence hints. This is not a trend confirmation gate.
-    sustained_seats = (limit // 2 if persistence_seats is None
-                       else min(max(0, persistence_seats), limit))
-    append_distinct(pool, limit - sustained_seats, "COMPOSITE")
-    sustained = sorted(
-        (x for x in pool if x["persistent_industry_count"] >= 2),
-        key=lambda x: (-x["persistent_industry_count"],
-                       -(x["median_return_3d_pct"] or 0),
-                       -x["review_priority_score"], x["source_id"]))
-    append_distinct(sustained, limit, "MULTI_L3_PERSISTENCE")
-    append_distinct(pool, limit, "COMPOSITE_FILL")
-    return [dict(item, rank=i + 1) for i, (item, _) in enumerate(selected)]
+    qualified.sort(key=lambda item: (-item["score"], item["industry_code"]))
+    return [dict(item, rank=i, score=round(item["score"], 4))
+            for i, item in enumerate(qualified[:limit], 1)], len(qualified)
 
 
-def build(latest, industry_index, structure, catalog, sector_audit=None,
-          max_research=THEME_CROSSCHECK_LIMIT, max_unmapped=8, retrospective=False,
-          crosscheck_limit=THEME_CROSSCHECK_LIMIT, persistence_seats=None):
+def build(latest, industry_index, structure, catalog, sector_audit=None, *,
+          daily_history, retrospective=False, crosscheck_limit=SW3_CROSSCHECK_LIMIT):
     trade_date = str(latest.get("trade_date") or "")
     if not trade_date or latest.get("market_status") != "closed":
         raise ValueError("completed_market_session_required")
     if str(structure.get("reference_trade_date") or "") != trade_date:
         raise ValueError("structure_date_mismatch")
-    if max_research < 1 or max_unmapped < 0 or crosscheck_limit < 1:
+    if type(crosscheck_limit) is not int or not 1 <= crosscheck_limit <= SW3_CROSSCHECK_LIMIT:
         raise ValueError("invalid_review_limits")
     groups, names = _industry_map(industry_index)
     catalog = _current_catalog(catalog, industry_index, names)
@@ -394,179 +349,37 @@ def build(latest, industry_index, structure, catalog, sector_audit=None,
         raise ValueError("sector_audit_date_or_coverage_mismatch")
 
     stock_codes = set().union(*groups.values())
-    features = {code: stock_features(code, latest, structure, trade_date) for code in stock_codes}
-    valid = [row["r1"] for row in features.values() if row is not None]
-    if not valid or len(valid) / len(stock_codes) < .9:
+    quotes = {code: stock_features(code, latest, structure, trade_date) for code in stock_codes}
+    if not quotes or sum(q is not None for q in quotes.values()) / len(quotes) < .9:
         raise ValueError("mapped_quote_coverage_below_90pct")
-    market_median = median(valid)
-
-    detailed = [_theme_metrics(theme, groups, features, market_median)
-                for theme in catalog["themes"]]
-    for row in detailed:
-        row["evidence_group_type"] = "RESEARCH_THEME"
-    taxonomy = [
-        _theme_metrics(
-            {"theme_id": group["group_id"], "theme_name": group["group_name"],
-             "industries": group["industries"]}, groups, features, market_median)
-        for group in (catalog.get("base_industry_groups") or [])
-    ]
-    for row in taxonomy:
-        row["evidence_group_type"] = "SW_L2_TAXONOMY"
-    eligible = [x for x in detailed if x["channels"]]
-    taxonomy_eligible = [x for x in taxonomy if x["channels"]]
-    # Evidence review ordering only; NEVER a formal trend or new-position rank.
-    def candidate_key(t):
-        return (
-            "STRONG" not in t["channels"],
-            -(t["relative_strength_1d_vs_market_median_pct"] or 0),
-            -(t["breadth_1d"] or 0), t["theme_id"]
-        )
-    eligible.sort(key=candidate_key)
-    taxonomy_eligible.sort(key=candidate_key)
-    # Guarantee some taxonomy leads survive into the compact shortlist without
-    # suppressing the curated cross-industry/theme seeds. Avoid near-identical
-    # core stock sets getting two review slots.
-    taxonomy_reserve = min(max_research // 3, len(taxonomy_eligible))
-    chosen = []
-    def append_nonduplicate(items, capacity):
-        for item in items:
-            if len(chosen) >= capacity:
-                break
-            item_codes = set(item["core_industry_codes"])
-            is_duplicate = any(
-                len(item_codes & set(prior["core_industry_codes"])) /
-                len(item_codes | set(prior["core_industry_codes"])) >= .85
-                for prior in chosen
-            )
-            if not is_duplicate:
-                chosen.append(item)
-    append_nonduplicate(eligible, max_research - taxonomy_reserve)
-    curated_before_taxonomy = len(chosen)
-    append_nonduplicate(taxonomy_eligible, max_research)
-    append_nonduplicate(eligible, max_research)
-    candidates = chosen
-    def brief(t):
-        return {k: v for k, v in t.items() if k not in ("core_industries",)}
-    research = [brief(t) for t in candidates]
-    # Only this final list is handed to the model for supplemental cross-checking.
-    crosscheck = _crosscheck_shortlist(
-        sector_audit, groups, detailed, taxonomy, features,
-        market_median, sum(x > 0 for x in valid) / len(valid),
-        limit=crosscheck_limit, persistence_seats=persistence_seats)
-
-    # A strongly divergent SW3 gets its own evidence-review hint even when
-    # covered by a weak SW2 taxonomy group. These hints NEVER enter the
-    # grouped top-ten, change ranking, or decide formal D1/trend states.
-    sw3_independent_review_hints = []
-    if sector_audit is not None and taxonomy:
-        parent_by_code = {
-            industry["code"]: (group["group_name"], group["group_id"])
-            for group in (catalog.get("base_industry_groups") or [])
-            for industry in group["industries"]
-        }
-        taxonomy_by_id = {group["theme_id"]: group for group in taxonomy}
-        def channel_strength(channels):
-            return 2 if "STRONG" in channels else 1 if "EMERGING" in channels else 0
-        for row in sector_audit.get("sectors") or []:
-            if (row.get("kind") != "industry"
-                    or row.get("sample_quality") not in {"OK", "SMALL_SAMPLE"}
-                    or row.get("usable_count", row.get("member_count", 0)) < 3):
-                continue
-            code = str(row.get("id") or "").removeprefix("industry:")
-            parent_info = parent_by_code.get(code)
-            if parent_info is None:
-                continue
-            parent = taxonomy_by_id[parent_info[1]]
-            channels = row.get("channels") or []
-            if channel_strength(channels) <= channel_strength(parent["channels"]):
-                continue
-            sw3_independent_review_hints.append({
-                "industry_code": code, "industry_name": row["name"],
-                "parent_group_name": parent_info[0],
-                "parent_channels": parent["channels"], "channels": channels,
-                "member_count": row["member_count"],
-                "median_return_1d_pct": row.get("median_1d_pct"),
-                "median_return_3d_pct": row.get("median_3d_pct"),
-                "median_return_5d_pct": row.get("median_5d_pct"),
-                "advance_ratio": row.get("advance_ratio"),
-                "relative_1d_vs_market_median_pct":
-                    row.get("relative_1d_vs_market_median_pct"),
-                "sector_audit_reason": row.get("reason"),
-                "automatic_trend_admission": False,
-            })
-        sw3_independent_review_hints.sort(key=lambda row: row["industry_code"])
-
-    identity = {}
-    for theme in catalog["themes"]:
-        for n in [theme["theme_name"], *(theme.get("aliases") or [])]:
-            if n in identity and identity[n] != theme["theme_id"]:
-                raise ValueError("alias_collision:" + n)
-            identity[n] = theme["theme_id"]
-    # Keep alias collision validation, but do not load any prior trend registry.
-    # Every theme metric below depends solely on dated market inputs/catalog.
-
-    unmapped, total_unmapped = [], 0
-    # 'Unmapped' means not yet in a CURATED RESEARCH THEME, even though
-    # every SW-L3 sector has a stable baseline taxonomy group.
-    covered_sectors = {i["code"] for t in catalog["themes"] for i in t["industries"]}
-    if sector_audit:
-        rows = sorted(
-            (r for r in (sector_audit.get("sectors") or [])
-             if r.get("kind") == "industry" and r.get("channels")
-             and r.get("sample_quality") == "OK"
-             and str(r.get("id") or "").split(":")[-1] not in covered_sectors),
-            key=lambda r: (-r.get("score", 0), r.get("id", ""))
-        )
-        total_unmapped = len(rows)
-        unmapped = [
-            {"industry_code": r["id"].split(":", 1)[1], "industry_name": r["name"],
-             "channels": r["channels"], "member_count": r["member_count"],
-             "median_return_1d_pct": r["median_1d_pct"],
-             "advance_ratio": r["advance_ratio"],
-             "relative_strength_1d_vs_market_median_pct":
-                 r["relative_1d_vs_market_median_pct"],
-             "note": "Not yet linked to a curated research theme (SW L2 taxonomy is still covered); independent research is required; not an automatic trend signal."}
-            for r in rows[:max_unmapped]
-        ]
-    status = "RETROSPECTIVE_MAPPING_SMOKE" if is_retrospective else "COMPLETE"
+    dates, samples, market = _observations(daily_history, quotes, trade_date)
+    rows = _industry_rows(groups, samples, market)
+    shortlist, qualified = _shortlist(rows, names, groups, catalog, crosscheck_limit)
     return {
-        "schema_version": 1, "result_kind": "a_share_theme_evidence_snapshot",
+        "schema_version": 2, "result_kind": "a_share_theme_evidence_snapshot",
         "trade_date": trade_date, "generated_at": datetime.now(TZ).isoformat(),
-        "status": status, "no_trade_signal": True, "auxiliary_only": True,
+        "status": "RETROSPECTIVE_MAPPING_SMOKE" if is_retrospective else "COMPLETE",
+        "no_trade_signal": True, "auxiliary_only": True,
         "decision_authority": "independent_model_research_only",
         "catalog_version": catalog["catalog_version"],
         "catalog_as_of_date": catalog["catalog_as_of_date"],
-        "mapping_semantics": "curated_theme_plus_SW_L2_taxonomy;core_only_deduplicated_stocks;related_research_only",
-        "candidate_types": ["RESEARCH_THEME", "SW_L2_TAXONOMY"],
+        "mapping_semantics": "SW_L3_ONLY;SW_L2_AND_CORE_THEME_PEERS_DEDUPLICATED_EX_SELF",
+        "candidate_types": ["SW_L3"],
         "point_in_time_eligible": not is_retrospective,
         "scan_summary": {
-            "industry_universe_count": len(groups), "themes_evaluated": len(detailed),
-            "taxonomy_groups_evaluated": len(taxonomy),
-            "taxonomy_covered_level3_industries": len(groups) if taxonomy else 0,
-            "research_themes_with_eligible_quant_signals": len(eligible),
-            "taxonomy_groups_with_eligible_quant_signals": len(taxonomy_eligible),
-            "themes_with_eligible_quant_signals": len(eligible),
-            "research_candidates_returned": len(research),
-            "curated_candidates_returned": sum(x["evidence_group_type"] == "RESEARCH_THEME"
-                                                for x in research),
-            "taxonomy_candidates_returned": sum(x["evidence_group_type"] == "SW_L2_TAXONOMY"
-                                                 for x in research),
-            "research_candidates_deferred": len(eligible) + len(taxonomy_eligible) - len(research),
-            "unmapped_industry_alert_count": len(unmapped),
-            "unmapped_eligible_industry_count": total_unmapped,
-            "invalid_or_low_sample_themes": sum(t["sample_quality"] != "OK" for t in detailed),
+            "industry_universe_count": len(groups),
+            "themes_evaluated": len(catalog["themes"]),
+            "taxonomy_groups_evaluated": len({code[:5] for code in groups}),
+            "taxonomy_covered_level3_industries": len(groups),
             "sector_audit_status": "MATCHED" if sector_audit else "UNAVAILABLE",
-            "all_theme_detail_retention": "computed_in_memory_not_persisted",
-            "sw3_independent_review_hint_count": len(sw3_independent_review_hints),
-            "crosscheck_shortlist_count": len(crosscheck),
-            "crosscheck_limit": crosscheck_limit,
-            "crosscheck_scoring": "SW2_AND_VERIFIED_THEME_COMPOSITE_30_20_25_15_10"
+            "history_start": dates[0], "signal_dates": dates[-WINDOW:],
+            "sample_qualified_industries": len(rows),
+            "qualified_before_limit": qualified,
+            "crosscheck_shortlist_count": len(shortlist),
+            "crosscheck_limit": crosscheck_limit, "min_own_score": MIN_OWN_SCORE,
+            "crosscheck_scoring": "SW3_LAUNCH_OR_CONTINUATION_V1",
         },
-        "research_candidates": research,
-        "crosscheck_shortlist": crosscheck,
-        "sw3_independent_review_hints": sw3_independent_review_hints,
-        "unmapped_industry_alerts": unmapped,
-        "disclaimer": "Quantitative cross-check and gap detection only. No T0/T1/T2, trade signal, formal theme rank, or handoff."
+        "crosscheck_shortlist": shortlist,
     }
 
 
@@ -575,33 +388,32 @@ def main():
     p.add_argument("--latest", default="data/latest.json")
     p.add_argument("--industry-index", default="data/research/company_industry_index.json")
     p.add_argument("--shard-dir", default="data/shards")
+    p.add_argument("--history-dir", default="data/history_shards")
     p.add_argument("--catalog", default="research/theme_industry_catalog.json")
     p.add_argument("--sector-audit", default="data/research/sector_discovery_audit.json")
     p.add_argument("--output", default="data/research/theme_evidence_snapshot.json")
-    p.add_argument("--max-research", type=int, default=THEME_CROSSCHECK_LIMIT)
-    p.add_argument("--max-unmapped", type=int, default=8)
+    p.add_argument("--max-research", type=int, default=SW3_CROSSCHECK_LIMIT)
     p.add_argument("--allow-retrospective-smoke", action="store_true")
     args = p.parse_args()
     output = Path(args.output)
     if args.allow_retrospective_smoke and output.resolve() == Path(
             "data/research/theme_evidence_snapshot.json").resolve():
         p.error("retrospective smoke cannot overwrite the production evidence snapshot")
-    catalog = read_json(args.catalog)
+    latest, index = read_json(args.latest), read_json(args.industry_index)
+    trade_date = latest["trade_date"]
+    history = load_daily_history(
+        (c for c, item in index["companies"].items() if item.get("mapping_status") == "mapped"),
+        args.history_dir, trade_date)
     audit = read_json(args.sector_audit) if Path(args.sector_audit).exists() else None
-    snapshot = build(read_json(args.latest), read_json(args.industry_index),
-                     load_momentum_shards(read_json(args.latest)["trade_date"], args.shard_dir), catalog, audit,
-                     args.max_research, args.max_unmapped, args.allow_retrospective_smoke)
+    snapshot = build(latest, index, load_momentum_shards(trade_date, args.shard_dir),
+                     read_json(args.catalog), audit, daily_history=history,
+                     crosscheck_limit=args.max_research, retrospective=args.allow_retrospective_smoke)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n",
+    output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                       encoding="utf-8")
-    print(json.dumps({"trade_date": snapshot["trade_date"], "status": snapshot["status"],
-                      "evaluated": snapshot["scan_summary"]["themes_evaluated"],
-                      "candidates": len(snapshot["research_candidates"]),
-                      "unmapped": len(snapshot["unmapped_industry_alerts"]),
-                      "composite_top10": [
-                          {"name": x["name"], "score": x["score"],
-                           "source_id": x["source_id"]}
-                          for x in snapshot["crosscheck_shortlist"]]},
+    print(json.dumps({"trade_date": trade_date, "status": snapshot["status"],
+                      "scan": snapshot["scan_summary"],
+                      "sw3": [r["industry_code"] for r in snapshot["crosscheck_shortlist"]]},
                      ensure_ascii=False))
 
 

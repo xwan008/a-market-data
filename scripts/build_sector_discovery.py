@@ -18,8 +18,8 @@ from build_history import normalized_volume
 
 TZ = ZoneInfo("Asia/Shanghai")
 
-# Industry-level seed capacity stays at 3; theme-level cross-check is independent.
-THEME_CROSSCHECK_LIMIT = 10
+# Audit seeds are independent of the sole post-freeze SW3 shortlist.
+SW3_CROSSCHECK_LIMIT = 20
 DAILY_WINDOW = 5
 MEMBER_FILE = "sector_member_daily.jsonl"
 
@@ -468,12 +468,10 @@ def build(latest, industry_index, structure, review_cap=3,
         "theme_research_budget": {
             "scope": "supplemental_program_discovery_only",
             "does_not_limit_model_independent_research": True,
-            "optional_refill_uses_independent_industry_evidence": True,
-            "unit": "evidence_verified_theme_not_industry",
-            "max_new_theme_deep_research": THEME_CROSSCHECK_LIMIT,
-            "initial_seed_industry_count": len(selected),
-            "seed_industries_are_not_hard_theme_limit": True,
-            "refill_from_candidate_overview_after_merging": True,
+            "unit": "SW_L3",
+            "max_recommended_industries": SW3_CROSSCHECK_LIMIT,
+            "recommendation_source": "theme_evidence_snapshot.json#crosscheck_shortlist",
+            "refill_from_candidate_overview_after_merging": False,
             "existing_registry_theme_rechecks_excluded_from_budget": True,
             "cross_industry_driver_validation_required": True,
             "routable_codes_only_after_model_verification": True,
