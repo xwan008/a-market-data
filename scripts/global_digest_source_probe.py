@@ -14,8 +14,8 @@ from itertools import combinations, count
 from threading import Lock
 import global_digest_news as news
 import global_digest_calendar_backups as backups
-from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
-                                     jobs as calendar_jobs, local_dates, table)
+from global_digest_calendars import (BJ, NY, BLS_CORE, BLS_MIRROR, NBS_CORE, CALENDAR_PREFIXES,
+                                     calendar_error, flat, ical_events, jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from zoneinfo import ZoneInfo
@@ -125,7 +125,6 @@ ASIA_INDEX = {"hsi": ("HSI", ("恒生指数",)),
 EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 BLS_PRIMARY = "https://www.bls.gov"
 BLS_ICAL = BLS_PRIMARY + "/schedule/news_release/bls.ics"
-BLS_MIRROR = "https://blsmon1.bls.gov"
 
 def error_label(exc):
     if isinstance(exc, HTTPError):
@@ -476,28 +475,36 @@ def bls_ical(year, month, through, fetch):
     latest = dt.date.min
     recognized = False
     try:
-        for fields in ical_events(raw.decode("utf-8-sig", errors="replace")):
+        for fields in ical_events(raw.decode("utf-8-sig", errors="replace"), include_cancelled=True):
             title = fields.get("SUMMARY", ("", ""))[1].replace(r"\,", ",").strip()
             start = fields.get("DTSTART", ("", ""))[1]
+            cancelled = fields.get("STATUS", ("", ""))[1].strip().upper() == "CANCELLED"
             if re.fullmatch(r"\d{8}", start):
                 series = BLS_CORE.match(title)
                 if series and start.startswith(f"{year}{month:02d}"):
                     recognized = True
-                    result["coverage_error"] = "BLS_TIME_MISSING"
+                    if cancelled:
+                        result.setdefault("cancelled", []).append((series.lastgroup, start))
+                    else:
+                        result["coverage_error"] = "BLS_TIME_MISSING"
                 continue
             try:
                 local = bls_start(fields)
             except (KeyError, ValueError, OverflowError) as exc:
                 result["coverage_error"] = calendar_error(exc)
                 continue
-            latest = max(latest, local.date())
+            if not cancelled:
+                latest = max(latest, local.date())
             if (local.year, local.month) != (year, month):
                 continue
             if not title:
                 result["coverage_error"] = "BLS_TITLE_EMPTY"
                 continue
             recognized = True
-            if BLS_CORE.match(title):
+            series = BLS_CORE.match(title)
+            if series and cancelled:
+                result.setdefault("cancelled", []).append((series.lastgroup, local.astimezone(BJ).isoformat()))
+            elif series:
                 rows.append(bls_event(local, title, BLS_ICAL))
     except ValueError as exc:
         result["coverage_error"] = calendar_error(exc)
@@ -529,6 +536,7 @@ def bls_calendar(period, first, last, fetch):
     errors = []
     incomplete = None
     known = {}
+    cancelled = set()
     for label, load in (("primary", lambda: bls_month(BLS_PRIMARY, year, month, first)),
                         ("ical", lambda: bls_ical(year, month, through, fetch)),
                         ("mirror", lambda: bls_month(BLS_MIRROR, year, month, first))):
@@ -540,6 +548,15 @@ def bls_calendar(period, first, last, fetch):
         # Check the four series on the month before filtering to seven days.
         # Absence is a reason to recheck, never evidence of a release date.
         listed = {(BLS_CORE.match(r["title"]).lastgroup, r["beijing_at"]): r for r in data["events"]}
+        cancelled.update(data.pop("cancelled", ()))
+        # A stale schedule or mirror must not reinstate an explicitly cancelled time.
+        # A different, officially rescheduled time can still be used.
+        if cancelled:
+            for entries in (known, listed):
+                for code, when in list(entries):
+                    day = dt.datetime.fromisoformat(when).astimezone(ZoneInfo(NY)).strftime("%Y%m%d")
+                    if (code, when) in cancelled or (code, day) in cancelled:
+                        del entries[code, when]
         if {series for series, _ in listed} != BLS_CORE.groupindex.keys():
             data.setdefault("coverage_error", "BLS_SERIES_INCOMPLETE")
         if not data.get("coverage_error") and known.keys() <= listed.keys() and not bls_conflicts(listed):
@@ -551,8 +568,14 @@ def bls_calendar(period, first, last, fetch):
     if incomplete is None:
         return {"probe_errors": errors}
     conflicts = bls_conflicts(known)
+    unresolved = {code for code, _ in cancelled} - {code for code, _ in known}
     if conflicts:
         incomplete["coverage_error"] = "BLS_TIME_CONFLICT"
+    elif unresolved:
+        incomplete["coverage_error"] = "BLS_RELEASE_CANCELLED"
+    blocked = unresolved | {code for code, _ in conflicts}
+    if blocked:
+        incomplete["blocked_slots"] = sorted(f"{year}-{month:02d}/{code}" for code in blocked)
     return {**incomplete, "events": [row for key, row in known.items() if key not in conflicts]}
 
 

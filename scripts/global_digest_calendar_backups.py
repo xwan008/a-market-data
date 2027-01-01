@@ -21,6 +21,7 @@ JOLTS_MIRRORS = {"SignalStack": "https://www.signalstack.news/economic-calendar/
                  "EconomicData": "https://economicdata.io/releases/jolts/"}
 HOSTS = {"www.whitehouse.gov", "www.scotiabank.com", "fred.stlouisfed.org",
          "www.signalstack.news", "economicdata.io"}
+SOURCE_ERRORS = (OSError, HTTPException, ValueError, subprocess.SubprocessError, OverflowError)
 US = {
     "bls": ("jobs", "cpi", "ppi", "jolts"),
     "intl_bea": ("GDP", "PIO"),
@@ -179,15 +180,18 @@ def collect(results, at, get, *, check_all=False):
     def omb():
         index = get(OMB)[0]
         for year in sorted({m.year for m in periods}):
-            url = omb_url(index, year)
-            raw = get(url)[0]
-            if not raw.startswith(b"%PDF-"):
-                raise ValueError("OMB_FORMAT")
-            proc = subprocess.run(["pdftotext", "-layout", "-", "-"], input=raw,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=True)
-            for code, day in omb_dates(proc.stdout.decode("utf-8"), year):
-                if month_start(day) in periods:
-                    yield code, day, url
+            try:
+                url = omb_url(index, year)
+                raw = get(url)[0]
+                if not raw.startswith(b"%PDF-"):
+                    raise ValueError("OMB_FORMAT")
+                proc = subprocess.run(["pdftotext", "-layout", "-", "-"], input=raw,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=True)
+                for code, day in omb_dates(proc.stdout.decode("utf-8"), year):
+                    if month_start(day) in periods:
+                        yield code, day, url
+            except SOURCE_ERRORS as exc:
+                print("CALENDAR_BACKUP OMB", year, type(exc).__name__)
 
     def read(job):
         name, month = job
@@ -205,7 +209,7 @@ def collect(results, at, get, *, check_all=False):
             for code, when, url in records:
                 if code in missing:
                     rows.append([name, code, when.isoformat(), url])
-        except (OSError, HTTPException, ValueError, subprocess.SubprocessError, OverflowError) as exc:
+        except SOURCE_ERRORS as exc:
             print("CALENDAR_BACKUP", name, month, type(exc).__name__, len(rows))
         else:
             print("CALENDAR_BACKUP", name, month, len(rows))

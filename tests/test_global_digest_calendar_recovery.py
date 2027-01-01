@@ -78,6 +78,24 @@ def run(sources, extra=(), old=None, at=AT):
 
 
 class IndependentCalendars(unittest.TestCase):
+    def test_omb_missing_or_failed_first_year_does_not_skip_next_pdf(self):
+        older = PDF.replace("FY2027", "FY2026")
+        for prefix in ("", f'<a href="{older}">2026</a>'):
+            def get(url):
+                if url == backups.OMB:
+                    return (prefix + f'<a href="{PDF}">2027</a>').encode(), "text/html"
+                if url == PDF:
+                    return b"%PDF-fixture", "application/pdf"
+                raise TimeoutError()
+            with patch.object(backups.subprocess, "run") as reader:
+                reader.return_value.stdout = OMB_TEXT.encode()
+                failed = [dict(name="intl_bea_2027", status="PROBE_FAILED")]
+                at = "2026-12-30T19:40:00+08:00"
+                extra = backups.collect(failed, stamp(at), get)
+            self.assertCountEqual(extra, [["OMB", code, "2027-01-28", PDF] for code in ("GDP", "PIO")])
+            view, _ = run({"intl_bea": None, "intl_bea_2027": None}, extra, at=at)
+            self.assertEqual(set(view["calendar_errors"]), {"intl_bea"})
+
     def test_month_country_series_and_weekday(self):
         rows = dict(backups.bank_dates(BANK_HTML, JAN))
         self.assertEqual(set(rows), {"jobs", "retail", "GDP", "PIO", *cal.ISM_SERIES})
@@ -136,6 +154,76 @@ class IndependentCalendars(unittest.TestCase):
 
 
 class CalendarRecovery(unittest.TestCase):
+    def test_ism_contradictory_table_or_notice_cannot_be_filled_by_history_or_bank(self):
+        name = "intl_ism"
+        mfg, services = cal.ISM_SERIES
+        key = "2027-01/" + mfg
+        _, old = run({name: {"events": [primary(mfg), primary(services)]}})
+        annual = (b"<h3>2027 ISM</h3><table><tr><th>Month</th><th>Manufacturing PMI</th>"
+                  b"<th>Services PMI</th></tr><tr><td>January</td><td>5</td><td>7</td></tr>"
+                  b"<tr><td>January</td><td>4</td><td>7</td></tr></table>")
+        notice = (b"The next ISM Manufacturing PMI Report featuring December 2026 data "
+                  b"will be released at 10:00 a.m. ET on Tuesday, January 5, 2027.")
+        both = notice + b" " + notice.replace(b"Tuesday, January 5", b"Monday, January 4")
+        def collect(page, monthly):
+            def get(url):
+                if url == cal.SOURCES["ism"][2]:
+                    return page, "text/html"
+                if url.endswith("pmi/november/") and monthly:
+                    return monthly, "text/html"
+                raise TimeoutError()
+            return cal.collect_ism(get, JAN, JAN.replace(day=8), False)
+        blank = annual.replace(b">5<", b"><").replace(b">4<", b"><")
+        for data in (collect(annual, None), collect(blank, both)):
+            view, cache = run({name: data}, [standby(mfg)], old)
+            self.assertEqual([r[0] for r in view["calendar"]], [services])
+            self.assertEqual(view["calendar_recovery"][name]["conflicts"], [key])
+            self.assertEqual([r[1] for r in view["ism_monthly_rechecks"]], [mfg])
+            self.assertNotIn(key, cache)
+            resolved, fresh = run({name: collect(annual, notice)}, old=cache)
+            self.assertFalse(resolved["calendar_errors"])
+            self.assertIn(key, fresh)
+            self.assertNotIn("blocked/" + key, fresh)
+
+    def test_cancelled_bls_event_stays_out_until_issuer_reconfirms(self):
+        at = "2027-01-04T19:40:00+08:00"
+        key = "2027-01/jolts"
+        events = [primary(code) for code in backups.US["bls"]]
+        _, old = run({BLS: {"events": events}}, at=at)
+        cancelled = (b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270105T150000Z\n"
+                     b"STATUS:CANCELLED\nSUMMARY:JOLTS\nEND:VEVENT\nEND:VCALENDAR")
+        mirror = [{**e, "source_url": probe.bls_url(2027, 1, probe.BLS_MIRROR)} for e in events]
+        fred = [["FRED", "jolts", timed("jolts"), backups.fred_url(JAN)]]
+        for raw in (cancelled, cancelled.replace(b"DTSTART:20270105T150000Z", b"DTSTART;VALUE=DATE:20270105")):
+            with patch.object(probe, "bls_month", side_effect=[TimeoutError(), {"events": mirror}]):
+                data = probe.bls_calendar((2027, 1), JAN, JAN.replace(day=11), lambda url: (raw, "text/calendar"))
+            view, cache = run({BLS: data}, fred, old, at)
+            self.assertEqual(view["calendar_errors"][BLS], ["BLS_RELEASE_CANCELLED"])
+            self.assertEqual([r[0] for r in view["calendar"]], ["Employment Situation"])
+            self.assertNotIn(key, cache)
+            later = "2027-01-05T07:40:00+08:00"
+            for unavailable in (None, {"events": mirror}):
+                view, kept = run({BLS: unavailable}, fred, cache, later)
+                self.assertIn(BLS, view["calendar_rechecks"])
+                self.assertEqual([r[0] for r in view["calendar"]], ["Employment Situation"])
+                self.assertEqual(kept["blocked/" + key]["verified_at"], at)
+            revised = [*events[:-1], primary("jolts", 6)]
+            view, fresh = run({BLS: {"events": revised}}, fred, cache, later)
+            self.assertFalse(view["calendar_errors"])
+            self.assertEqual(view["calendar"][0][1], "2027-01-06T23:00:00+08:00")
+            self.assertNotIn("blocked/" + key, fresh)
+
+    def test_ical_explicit_replacement_survives_old_time_cancellation(self):
+        raw = (b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270105T150000Z\nSUMMARY:JOLTS\n"
+               b"STATUS:CANCELLED\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270106T150000Z\n"
+               b"SUMMARY:JOLTS\nEND:VEVENT\nEND:VCALENDAR")
+        for feed in (raw, raw.replace(b"DTSTART:20270105T150000Z", b"DTSTART;VALUE=DATE:20270105")):
+            with patch.object(probe, "bls_month", side_effect=TimeoutError):
+                data = probe.bls_calendar((2027, 1), JAN, JAN.replace(day=8), lambda url: (feed, "text/calendar"))
+            view, _ = run({BLS: data}, [standby(c) for c in ("jobs", "cpi", "ppi")])
+            self.assertFalse(view["calendar_errors"])
+            self.assertEqual([r[1] for r in view["calendar"]], ["2027-01-06T23:00:00+08:00"])
+
     def test_jolts_requires_two_matching_secondary_notices_in_absence_of_fred(self):
         def get(url):
             for name, link in backups.JOLTS_MIRRORS.items():

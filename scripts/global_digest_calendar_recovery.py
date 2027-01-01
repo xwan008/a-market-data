@@ -8,7 +8,7 @@ import re
 from zoneinfo import ZoneInfo
 
 from global_digest_calendar_backups import JOLTS_MIRRORS, US, TITLES, fred_url, scotia_url, months, month_start
-from global_digest_calendars import (BJ, NY, BEA_CORE, BLS_CORE, SOURCES, bea_coverage_error,
+from global_digest_calendars import (BJ, NY, BEA_CORE, BLS_CORE, BLS_MIRROR, SOURCES, bea_coverage_error,
                                      last_day, local_dates)
 
 TTL = dt.timedelta(hours=48)
@@ -156,13 +156,32 @@ def recover_us(row, fam, start, cutoff, slots, old, new):
             grouped.setdefault((month_start(last_day(item, NY)), code), []).append(item)
     # Withdrawal and confirmed rescheduling invalidate old entries, including empty months.
     gap = data.get("coverage_error", "")
-    blocked = "CONFLICT" in gap or any("CONFLICT" in error for error in row.get("errors", []))
+    blocked_slots = set(data.get("blocked_slots", []))
+    blocked = (not blocked_slots and "CONFLICT" in gap) or any("CONFLICT" in error for error in row.get("errors", []))
     added, audit, missing, conflicts = [], {}, [], []
+    official_review = False
     for month in periods:
         for code in US[fam]:
             slot = (month, code)
             key = f"{month:%Y-%m}/{code}"
             items = grouped.get(slot, [])
+            # Keep only a short-lived veto, never a disputed time. Fresh issuer
+            # confirmation clears it. Outages must not reset the veto's age.
+            veto = "blocked/" + key
+            marker = previous(old, veto, cutoff)
+            if key in blocked_slots:
+                marker = entry(veto, row["observed_at"], {"reason": gap})
+            elif marker and items and all(e["source_url"].startswith(BLS_MIRROR + "/") for e in items):
+                # A mirror may still carry the old table after an official cancellation.
+                primary = [event for event in primary if event not in items]
+                healthy = False
+            elif items or healthy:
+                marker = None
+            if marker:
+                new[veto] = marker
+                conflicts.append(key)
+                official_review = True
+                continue
             if items:
                 if not blocked:
                     payload = {"events": items}
@@ -200,7 +219,9 @@ def recover_us(row, fam, start, cutoff, slots, old, new):
     merged = {**data, "events": [*primary, *added]}
     for key in ("coverage_error", "parse_error", "bea_next_at"):
         merged.pop(key, None)
-    if missing or conflicts:
+    if official_review:
+        merged["coverage_error"] = gap if blocked_slots and gap else "CALENDAR_OFFICIAL_RECHECK"
+    elif missing or conflicts:
         merged["coverage_error"] = "CALENDAR_BACKUP_CONFLICT" if conflicts else "CALENDAR_PARTIAL_RECOVERY"
     row.update(status="PROBE_OK", data=merged, errors=[], recovery={
         "used": audit, "missing": missing, "conflicts": conflicts})
