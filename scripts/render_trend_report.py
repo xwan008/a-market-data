@@ -221,7 +221,7 @@ def research_input(registry, handoff, *, compact=False, industry=None):
 
 
 RUNTIME_SCRIPTS = ("render_trend_report.py", "industry_lifecycle.py", "trend_research_boundary.py",
-                   "trend_registry.py", "trend_health.py", "trend_priority.py",
+                   "trend_registry.py", "auxiliary_evidence.py", "trend_health.py", "trend_priority.py",
                    "validate_trend_publication_pair.py", "validate_trend_state_migrations.py")
 
 

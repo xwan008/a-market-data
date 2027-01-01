@@ -5,6 +5,7 @@ import re
 from datetime import datetime, timezone, timedelta
 
 try:
+    from scripts.auxiliary_evidence import audit_industries, valid_shortlist
     from scripts.trend_health import AUDIT_PATH
     from scripts.trend_priority import selection_error
     from scripts.industry_lifecycle import (
@@ -17,6 +18,7 @@ try:
         active_baseline, canonical_registry, THEME_MARKET_FIELDS, DECISION_FIELDS,
     )
 except ModuleNotFoundError:
+    from auxiliary_evidence import audit_industries, valid_shortlist
     from trend_health import AUDIT_PATH
     from trend_priority import selection_error
     from industry_lifecycle import (
@@ -516,9 +518,17 @@ def _migration_errors(previous, proposed, source_sha, snapshot, sector_audit):
         return ["schema_version_mismatch"]
     if sector_audit is not None and not _optional_sector_audit_valid(sector_audit, day):
         return ["sector_audit_invalid"]
-    if snapshot is not None and (snapshot.get("trade_date") != day or
-            snapshot.get("point_in_time_eligible") is not True or snapshot.get("auxiliary_only") is not True):
-        return ["snapshot_invalid"]
+    if snapshot is not None:
+        # Explicit snapshot validation only. Ordinary research does not depend on this file.
+        source = sector_audit
+        if source is None:
+            try:
+                with open(AUDIT_PATH, encoding="utf-8") as stream:
+                    source = json.load(stream)
+            except (OSError, ValueError):
+                return ["snapshot_invalid"]
+        if not valid_shortlist(snapshot, day, audit_industries(source, day)):
+            return ["snapshot_invalid"]
     if same:
         batch = _revision(previous, proposed, source_sha, errors)
         allowed = {"generated_at", "trends", "scan_audit", "priority_scores"}

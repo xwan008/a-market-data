@@ -12,6 +12,7 @@ from statistics import median
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
+from auxiliary_evidence import SNAPSHOT_VERSION
 from price_inputs import load_momentum_shards
 from discovery_coverage import build_coverage_review
 from build_history import normalized_volume
@@ -364,7 +365,7 @@ def build(latest, industry_index, structure, *, sw2_indices=None, price_anchors=
         "sectors": sorted(rows, key=lambda r: r["id"])
     }
     snapshot = {
-        "schema_version": 2, "result_kind": "sector_discovery_snapshot",
+        "schema_version": SNAPSHOT_VERSION, "result_kind": "sector_discovery_snapshot",
         "trade_date": trade_date, "generated_at": datetime.now(TZ).isoformat(),
         "status": "COMPLETE",
         "no_trade_signal": True,
@@ -385,6 +386,23 @@ def build(latest, industry_index, structure, *, sw2_indices=None, price_anchors=
     return snapshot, audit, members_daily
 
 
+def _add_external_coverage(snapshot, audit, sw2_path, anchors_path):
+    """A bad optional source must not prevent publication of the objective scan."""
+    sources = {}
+    for key, path in (("sw2", sw2_path), ("anchors", anchors_path)):
+        if not path.exists():
+            continue
+        try:
+            payload = read_json(path)
+            coverage = build_coverage_review(
+                audit["sectors"], audit["trade_date"], **sources, **{key: payload})
+        except (OSError, ValueError) as exc:
+            print(f"::warning::Ignoring invalid {key} source: {exc}")
+            continue
+        sources[key] = payload
+        snapshot["discovery_coverage_audit"] = audit["discovery_coverage_audit"] = coverage
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--latest", default="data/latest.json")
@@ -396,9 +414,6 @@ def main():
     parser.add_argument("--output", default="data/research/sector_discovery_snapshot.json")
     parser.add_argument("--audit", default="data/research/sector_discovery_audit.json")
     args = parser.parse_args()
-    sw2_path, anchors_path = Path(args.sw2_indices), Path(args.price_anchors)
-    sw2 = read_json(sw2_path) if sw2_path.exists() else None
-    anchors = read_json(anchors_path) if anchors_path.exists() else None
     latest, industry_index = read_json(args.latest), read_json(args.industry_index)
     trade_date = latest["trade_date"]
     history = load_daily_history(
@@ -407,15 +422,19 @@ def main():
         args.history_dir, trade_date)
     snapshot, audit, members = build(
         latest, industry_index, load_momentum_shards(trade_date, args.shard_dir),
-        sw2_indices=sw2, price_anchors=anchors, daily_history=history)
-    for path, payload in ((args.output, snapshot), (args.audit, audit)):
+        daily_history=history)
+    _add_external_coverage(snapshot, audit, Path(args.sw2_indices), Path(args.price_anchors))
+    # Publish the objective inputs before any optional summary write.
+    def write_json(path, payload):
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
-    # The objective view can still be built from the audit if this optional write fails.
+
+    write_json(args.audit, audit)
     member_path = Path(args.audit).with_name(MEMBER_FILE)
     write_member_daily(member_path, trade_date, members, industry_index["companies"])
+    write_json(args.output, snapshot)
     print(json.dumps({"date": snapshot["trade_date"], "status": snapshot["status"],
                       "industries": audit["industry_count"], "scan_scope": audit["scan_scope"]}, ensure_ascii=False))
 

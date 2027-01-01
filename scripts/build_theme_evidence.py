@@ -17,13 +17,12 @@ from statistics import median
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
+from auxiliary_evidence import MIN_OWN_SCORE, SNAPSHOT_VERSION, SW3_CROSSCHECK_LIMIT, audit_industries
 from build_history import normalized_volume
 from build_sector_discovery import load_daily_history, number, read_json, stock_features
 from price_inputs import load_momentum_shards
 
 TZ = ZoneInfo("Asia/Shanghai")
-SW3_CROSSCHECK_LIMIT = 20
-MIN_OWN_SCORE = 65.0
 WINDOW = 5
 VOLUME_LOOKBACK = 20
 CODE_RE = re.compile(r"^S\d{6}$")
@@ -241,7 +240,6 @@ def _industry_rows(groups, samples, market):
         r3, r5 = (median(s[k] for s in valid) for k in ("r3", "r5"))
         dd = median(s["drawdown"] for s in valid)
         rows[code] = {
-            "n": n, "r1": today, "r3": r3, "r5": r5,
             "rs": rs[-1], "delta": rs[-1] - (rs[-3] + rs[-2]) / 2,
             "width": breadth[-1], "volume": volume,
             "vfit": volume if today > 0 else 1 / max(volume, .1),
@@ -274,7 +272,7 @@ def _peers(rows, catalog):
     return peers
 
 
-def _shortlist(rows, names, groups, catalog, limit):
+def _shortlist(rows, names, catalog, limit):
     peers = _peers(rows, catalog)
     # Midrank percentiles use all sample-qualified industries, including those
     # without a launch or continuation. Ties share the same percentile.
@@ -307,22 +305,12 @@ def _shortlist(rows, names, groups, catalog, limit):
         agree = sum(rows[c]["peer_ok"] for c in peers[code])
         # Only a strict majority adds evidence. Shrink the bonus for small peer sets.
         bonus = 5 * max(0, (2 * agree - count) / (count + 2))
+        # Screening samples differ from the authoritative daily confirmation quotes.
         qualified.append({
             "industry_code": code, "industry_name": names[code],
             "route": route, "score": own + bonus,
             "own_score": round(own, 4), "cooling_penalty": penalty,
             "peer_count": count, "agreeing_peer_count": agree, "peer_bonus": round(bonus, 4),
-            "member_count": len(groups[code]), "usable_count": row["n"],
-            "median_return_1d_pct": round(row["r1"], 3),
-            "median_return_3d_pct": round(row["r3"], 3),
-            "median_return_5d_pct": round(row["r5"], 3),
-            "relative_1d_vs_market_median_pct": round(row["rs"], 3),
-            "relative_3d_vs_market_median_pct": round(row["rs3"], 3),
-            "relative_5d_vs_market_median_pct": round(row["rs5"], 3),
-            "advance_ratio": round(row["width"], 4),
-            "median_volume_ratio_vs_20d": round(row["volume"], 3),
-            "median_drawdown_5d_pct": round(row["dd"], 3),
-            "outperforming_days_5d": row["daysplus"],
             "automatic_trend_admission": False,
         })
     qualified.sort(key=lambda item: (-item["score"], item["industry_code"]))
@@ -342,10 +330,7 @@ def build(latest, industry_index, structure, catalog, sector_audit=None, *,
     groups, names = _industry_map(industry_index)
     catalog = _current_catalog(catalog, industry_index, names)
     is_retrospective = _validate_catalog(catalog, trade_date, names, retrospective)
-    if sector_audit is not None and (
-        sector_audit.get("trade_date") != trade_date or
-        sector_audit.get("industry_count", 0) != len(groups)
-    ):
+    if sector_audit is not None and audit_industries(sector_audit, trade_date) != names:
         raise ValueError("sector_audit_date_or_coverage_mismatch")
 
     stock_codes = set().union(*groups.values())
@@ -354,9 +339,9 @@ def build(latest, industry_index, structure, catalog, sector_audit=None, *,
         raise ValueError("mapped_quote_coverage_below_90pct")
     dates, samples, market = _observations(daily_history, quotes, trade_date)
     rows = _industry_rows(groups, samples, market)
-    shortlist, qualified = _shortlist(rows, names, groups, catalog, crosscheck_limit)
+    shortlist, qualified = _shortlist(rows, names, catalog, crosscheck_limit)
     return {
-        "schema_version": 2, "result_kind": "a_share_theme_evidence_snapshot",
+        "schema_version": SNAPSHOT_VERSION, "result_kind": "a_share_theme_evidence_snapshot",
         "trade_date": trade_date, "generated_at": datetime.now(TZ).isoformat(),
         "status": "RETROSPECTIVE_MAPPING_SMOKE" if is_retrospective else "COMPLETE",
         "no_trade_signal": True, "auxiliary_only": True,

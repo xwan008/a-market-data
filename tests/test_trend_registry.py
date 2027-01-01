@@ -28,6 +28,22 @@ def bank_pair():
 
 
 class TrendRegistryTests(unittest.TestCase):
+    def test_optional_program_snapshot_never_selects_or_changes_an_industry(self):
+        from test_theme_evidence import build_sectors, report, sample_data
+        before, draft = bank_pair()
+        latest, index, structure, catalog, _ = sample_data()
+        latest["trade_date"] = structure["reference_trade_date"] = draft["trade_date"]
+        _, audit, _ = build_sectors(latest, index, structure)
+        draft["scan_audit"].update(independent_discovery_by_direction={}, independent_discovery_count=0)
+        snap = report(latest, index, structure, catalog, audit)
+        original = copy.deepcopy(draft)
+        self.assertEqual(engine.validate(before, draft, SHA, sector_audit=audit), [])
+        self.assertEqual(engine.validate(before, draft, SHA, snapshot=snap, sector_audit=audit), [])
+        self.assertEqual(draft, original)
+        for bad in (dict(snap, schema_version=2), dict(snap, crosscheck_shortlist=[])):
+            self.assertEqual(engine.validate(before, draft, SHA, snapshot=bad, sector_audit=audit),
+                             ["snapshot_invalid"])
+
     def test_frozen_directions_count_once_and_do_not_change_selection(self):
         before, draft = bank_pair()
         scan = draft["scan_audit"]

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_sector_discovery import build as build_sectors
-from build_theme_evidence import build, _current_catalog, _peers, _shortlist
+from build_theme_evidence import build, _current_catalog, _observations, _peers, _shortlist
 
 
 def sample_data():
@@ -60,11 +60,17 @@ def report(*data, history=None, **options):
     return build(*data, daily_history=history, **options)
 
 
+def screening_samples(data, history):
+    latest = data[0]
+    _, samples, _ = _observations(history, latest["stocks"], latest["trade_date"])
+    return samples
+
+
 class ThemeEvidenceTests(unittest.TestCase):
     def test_single_sw3_source_no_extra_alerts_or_prior_decisions(self):
         data = sample_data()
         result = report(*data)
-        self.assertEqual(result["schema_version"], 2)
+        self.assertEqual(result["schema_version"], 3)
         self.assertEqual(result["candidate_types"], ["SW_L3"])
         self.assertEqual(result["decision_authority"], "independent_model_research_only")
         self.assertTrue(result["no_trade_signal"] and result["auxiliary_only"])
@@ -77,12 +83,15 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertEqual((lead["rank"], lead["industry_code"], lead["route"]),
                          (1, "S100101", "LAUNCH"))
         self.assertFalse(lead["automatic_trend_admission"])
-        self.assertNotIn("industry_codes", lead)
-        self.assertNotIn("members", lead)
+        self.assertEqual(set(lead), {
+            "industry_code", "industry_name", "rank", "route", "score", "own_score",
+            "cooling_penalty", "peer_count", "agreeing_peer_count", "peer_bonus",
+            "automatic_trend_admission",
+        })
         self.assertEqual(lead["own_score"], lead["score"])
-        # Only date and universe size are checked against the optional audit.
+        # Coverage information and input order have no effect on selection.
         data[-1]["sectors"].reverse()
-        data[-1]["discovery_coverage_audit"]["sw3_watch_hints"] = [{"industry_code": "S200101"}]
+        data[-1]["discovery_coverage_audit"]["price_anchor_hints"] = [{"research_sw3_codes": ["S200101"]}]
         self.assertEqual(report(*data)["crosscheck_shortlist"], [lead])
         self.assertEqual(report(*data[:-1])["crosscheck_shortlist"], [lead])
 
@@ -122,7 +131,8 @@ class ThemeEvidenceTests(unittest.TestCase):
         h = histories(data[0])
         h["000001"].pop(-3)
         lead, = report(*data, history=h)["crosscheck_shortlist"]
-        self.assertEqual(lead["usable_count"], 5)
+        self.assertEqual(lead["industry_code"], "S100101")
+        self.assertNotIn("000001", screening_samples(data, h))
         h["000002"].append(h["000002"][-1].copy())
         self.assertEqual(report(*data, history=h)["crosscheck_shortlist"], [])
         with self.assertRaisesRegex(ValueError, "history_window_unavailable"):
@@ -136,7 +146,7 @@ class ThemeEvidenceTests(unittest.TestCase):
         data = sample_data()
         for i in range(4, 7):
             del data[1]["companies"][f"{i:06d}"]
-        self.assertEqual(report(*data)["crosscheck_shortlist"][0]["usable_count"], 3)
+        self.assertEqual(report(*data)["crosscheck_shortlist"][0]["industry_code"], "S100101")
         del data[1]["companies"]["000003"]
         self.assertEqual(report(*data)["crosscheck_shortlist"], [])
 
@@ -147,7 +157,8 @@ class ThemeEvidenceTests(unittest.TestCase):
             for bar in h[stock][:5]:
                 bar["volume"] = 0
         lead, = report(*data, history=h)["crosscheck_shortlist"]
-        self.assertEqual(lead["median_volume_ratio_vs_20d"], 1.4)
+        self.assertEqual(lead["industry_code"], "S100101")
+        self.assertEqual(screening_samples(data, h)["000001"]["volume"], 1.4)
         for stock in list(h)[:6]:
             h[stock][5]["volume"] = 0
         self.assertEqual(report(*data, history=h)["crosscheck_shortlist"], [])
@@ -177,8 +188,9 @@ class ThemeEvidenceTests(unittest.TestCase):
         for c in list(h)[:6]:
             h[c][-2].update(open=110, high=110, prev_close=110)
         lead, = report(*data, history=h)["crosscheck_shortlist"]
-        self.assertLess(lead["median_return_3d_pct"], 0)
-        self.assertLess(lead["median_return_5d_pct"], 0)
+        for sample in list(screening_samples(data, h).values())[:6]:
+            self.assertLess(sample["r3"], 0)
+            self.assertLess(sample["r5"], 0)
         self.assertEqual(lead["route"], "LAUNCH")
 
     def test_continuation_can_qualify_without_a_fresh_launch(self):
@@ -191,7 +203,7 @@ class ThemeEvidenceTests(unittest.TestCase):
             data[0]["stocks"][c].update(price=100, change_pct=0)
         lead, = report(*data, history=h)["crosscheck_shortlist"]
         self.assertEqual(lead["route"], "CONTINUATION")
-        self.assertEqual(lead["advance_ratio"], 0)
+        self.assertTrue(all(s["moves"][-1] == 0 for s in list(screening_samples(data, h).values())[:6]))
 
     def test_peer_union_excludes_self_duplicates_and_related(self):
         a, b, c, d = "S100101", "S100102", "S200101", "S300101"
@@ -211,10 +223,9 @@ class ThemeEvidenceTests(unittest.TestCase):
         for i, c in enumerate(codes):
             rows[c] = dict.fromkeys("rs delta width volume vfit rs3 rs5 dd daysplus".split(), i)
             rows[c].update(launch=c == target, continuation=False, peer_ok=True,
-                           stale=False, n=5, r1=1, r3=1, r5=1)
+                           stale=False)
         names = {c: c for c in codes}
-        groups = {c: range(5) for c in codes}
-        args = (rows, names, groups, {"themes": []}, 20)
+        args = (rows, names, {"themes": []}, 20)
         self.assertEqual(_shortlist(*args), ([], 0))
         rows[target].update(rs=5, continuation=True)
         (lead,), n = _shortlist(*args)
@@ -269,6 +280,13 @@ class ThemeEvidenceTests(unittest.TestCase):
         data[4]["trade_date"] = "2026-10-08"
         with self.assertRaisesRegex(ValueError, "sector_audit_date_or_coverage_mismatch"):
             report(*data)
+
+    def test_same_count_does_not_mask_a_different_audit_universe(self):
+        for patch in ({"id": "industry:S999999"}, {"name": "Different industry"}):
+            data = sample_data()
+            data[-1]["sectors"][0].update(patch)
+            with self.assertRaisesRegex(ValueError, "sector_audit_date_or_coverage_mismatch"):
+                report(*data)
 
     def test_catalog_does_not_become_handoff_or_apply_alias_scores(self):
         data = list(sample_data())

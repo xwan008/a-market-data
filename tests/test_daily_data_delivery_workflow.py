@@ -7,6 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.auxiliary_evidence import audit_industries, check_daily, valid_shortlist
+from test_theme_evidence import build_sectors, report, sample_data
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/update-data.yml"
 
@@ -57,84 +60,111 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
         self.assertIn("git merge-base --is-ancestor HEAD origin/main", workflow)
         self.assertNotIn("git push --force", workflow)
 
-    def test_auxiliary_contracts_and_missing_files_fail_closed(self):
+
+class AuxiliaryDeliveryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.data = self.root / "data/research"
+        self.data.mkdir(parents=True)
+        self.sector = self.data / "sector_discovery_snapshot.json"
+        self.audit = self.data / "sector_discovery_audit.json"
+        self.theme = self.data / "theme_evidence_snapshot.json"
+        self.members = self.data / "sector_member_daily.jsonl"
+        self.inputs = sample_data()
+        latest, index, structure, _, audit = self.inputs
+        self.day = latest["trade_date"]
+        self.names = audit_industries(audit, self.day)
+        sector, _, _ = build_sectors(latest, index, structure)
+        self.snapshot = report(*self.inputs)
+        (self.root / "data/latest.json").write_text(json.dumps(latest))
+        self.sector.write_text(json.dumps(sector))
+        self.audit.write_text(json.dumps(audit))
+        self.members.write_text(json.dumps({"trade_date": self.day}) + "\n")
+        self.theme.write_text(json.dumps(self.snapshot))
+
+    def publish(self):
         block = next(x for x in embedded_python() if "AUXILIARY_STATUS" in x)
-        day = "2026-10-12"
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "data/research").mkdir(parents=True)
-            (root / "data/latest.json").write_text(json.dumps({"trade_date": day}))
-            sector = root / "data/research/sector_discovery_snapshot.json"
-            audit = root / "data/research/sector_discovery_audit.json"
-            members = root / "data/research/sector_member_daily.jsonl"
-            members.write_text(json.dumps({"trade_date": day}) + "\n")
-            theme = root / "data/research/theme_evidence_snapshot.json"
-            sector.write_text(json.dumps({
-                "schema_version": 2, "result_kind": "sector_discovery_snapshot",
-                "trade_date": day, "no_trade_signal": True, "status": "COMPLETE",
-                "scan_audit": {"scan_scope": "MAPPED_SW_LEVEL3_ONLY"}}))
-            audit.write_text(json.dumps({"schema_version": 1, "trade_date": day,
-                "scan_scope": "MAPPED_SW_LEVEL3_ONLY", "industry_count": 2,
-                "sectors": [{"id": "industry:S100101"}, {"id": "industry:S100102"}]}))
-            snapshot = {
-                "schema_version": 2, "result_kind": "a_share_theme_evidence_snapshot",
-                "trade_date": day, "status": "COMPLETE", "point_in_time_eligible": True,
-                "generated_at": day + "T17:00:00+08:00", "catalog_version": "test",
-                "mapping_semantics": "SW_L3_ONLY;SW_L2_AND_CORE_THEME_PEERS_DEDUPLICATED_EX_SELF",
-                "catalog_as_of_date": "2026-10-11", "no_trade_signal": True,
-                "auxiliary_only": True, "candidate_types": ["SW_L3"],
-                "decision_authority": "independent_model_research_only",
-                "scan_summary": {"crosscheck_limit": 20, "crosscheck_shortlist_count": 0},
-                "crosscheck_shortlist": []}
-            theme.write_text(json.dumps(snapshot))
-            env = os.environ.copy()
-            env["GITHUB_STEP_SUMMARY"] = str(root / "summary.md")
-            a = subprocess.run([sys.executable, "-c", block], cwd=root,
-                               env=env, capture_output=True, text=True)
-            self.assertEqual(a.returncode, 0, a.stderr)
-            self.assertIn("sector_discovery=COMPLETE", a.stdout)
-            self.assertIn("theme_evidence=COMPLETE", a.stdout)
-            self.assertTrue(sector.exists())
-            self.assertTrue(members.exists())
-            self.assertTrue(theme.exists())
+        env = dict(os.environ, PYTHONPATH=str(ROOT), GITHUB_STEP_SUMMARY=str(self.root / "summary"))
+        return subprocess.check_output([sys.executable, "-c", block], cwd=self.root, env=env, text=True)
 
-            def publish(payload):
-                theme.write_text(json.dumps(payload))
-                result = subprocess.run([sys.executable, "-c", block], cwd=root,
-                                        env=env, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertTrue(sector.exists())
-                return result.stdout
+    def test_fallback_and_publication_share_the_same_check(self):
+        fallback = next(x for x in embedded_python() if "derived_ready" in x)
+        self.assertIn("all(check_daily(today).values())", fallback)
+        self.assertTrue(all(check_daily(self.day, self.data).values()))
+        self.assertIn("theme_evidence=COMPLETE", self.publish())
+        self.assertTrue(self.theme.exists())
+        self.assertTrue(self.members.exists())
+        self.theme.write_text(json.dumps(dict(self.snapshot, schema_version=2)))
+        self.assertFalse(check_daily(self.day, self.data)["theme_evidence"])
+        self.assertTrue(self.theme.exists())
+        result = self.publish()
+        self.assertIn("theme_evidence=UNAVAILABLE", result)
+        self.assertIn("::warning", result)
+        self.assertFalse(self.theme.exists())
+        self.assertTrue(self.audit.exists() and self.members.exists())
 
-            def shortlist(codes):
-                rows = [{"rank": i, "industry_code": code, "automatic_trend_admission": False}
-                        for i, code in enumerate(codes, 1)]
-                return dict(snapshot, crosscheck_shortlist=rows, scan_summary={
-                    "crosscheck_limit": 20, "crosscheck_shortlist_count": len(rows)})
+    def test_empty_and_smaller_limits_are_valid(self):
+        ten = report(*self.inputs, crosscheck_limit=10)
+        self.assertTrue(valid_shortlist(ten, self.day, self.names))
+        for q in self.inputs[0]["stocks"].values():
+            q.update(price=100, change_pct=0)
+        empty = report(*self.inputs)
+        self.assertEqual(empty["crosscheck_shortlist"], [])
+        self.theme.write_text(json.dumps(empty))
+        self.assertTrue(all(check_daily(self.day, self.data).values()))
+        self.assertIn("theme_evidence=COMPLETE", self.publish())
 
-            self.assertIn("theme_evidence=COMPLETE", publish(shortlist(["S100101"])))
-            for invalid in (dict(snapshot, schema_version=1),
-                            dict(snapshot, extra_shortlist=[{}]),
-                            shortlist(["S1001"]),
-                            shortlist(["S100101", "S100101"]),
-                            shortlist([f"S{n:06d}" for n in range(21)])):
-                with self.subTest(invalid=invalid):
-                    self.assertIn("theme_evidence=UNAVAILABLE", publish(invalid))
-                    self.assertFalse(theme.exists())
+    def test_reject_foreign_and_malformed_shortlists(self):
+        s = self.snapshot
+        row, = s["crosscheck_shortlist"]
+        def leads(*rows):
+            return dict(s, crosscheck_shortlist=list(rows), scan_summary=dict(
+                s["scan_summary"], crosscheck_shortlist_count=len(rows), qualified_before_limit=len(rows)))
 
-            # Old or future-dated evidence is removed, not silently committed.
-            theme.write_text(json.dumps(dict(snapshot, catalog_as_of_date="2026-10-13")))
-            audit.write_text(json.dumps({"schema_version": 1, "trade_date": "2026-10-09"}))
-            b = subprocess.run([sys.executable, "-c", block], cwd=root,
-                               env=env, capture_output=True, text=True)
-            self.assertEqual(b.returncode, 0, b.stderr)
-            self.assertIn("sector_discovery=UNAVAILABLE", b.stdout)
-            self.assertIn("theme_evidence=UNAVAILABLE", b.stdout)
-            self.assertFalse(sector.exists())
-            self.assertFalse(audit.exists())
-            self.assertFalse(members.exists())
-            self.assertFalse(theme.exists())
-            self.assertIn("::warning", b.stdout)
+        for bad in (
+            None, [], dict(s, schema_version=1), dict(s, extra_shortlist=[{}]),
+            dict(s, catalog_as_of_date=None), dict(s, catalog_as_of_date="2026-10-13"),
+            dict(s, scan_summary=[]), dict(s, trade_date="2026-10-08"),
+            dict(s, scan_summary=dict(s["scan_summary"], crosscheck_limit=21)),
+            dict(s, crosscheck_shortlist=[]), leads(row, dict(row, rank=2)),
+            leads(dict(row, industry_code="S999999")), leads(dict(row, industry_code="S1001")),
+            leads(dict(row, industry_name="wrong")), leads(dict(row, rank=True)),
+            leads(dict(row, automatic_trend_admission=True)), leads(dict(row, score=float("nan"))),
+            leads(dict(row, relative_1d_vs_market_median_pct=1)),
+        ):
+            with self.subTest(bad=bad):
+                self.theme.write_text(json.dumps(bad))
+                self.assertFalse(check_daily(self.day, self.data)["theme_evidence"])
+                self.assertFalse(check_daily(self.day, self.data, prune=True)["theme_evidence"])
+                self.assertFalse(self.theme.exists())
+                self.assertTrue(self.audit.exists() and self.members.exists() and self.sector.exists())
+
+    def test_bad_summary_and_missing_recommendations_preserve_model_inputs(self):
+        from scripts.build_trend_model_input import write_model_input
+        original = [p.read_bytes() for p in (self.audit, self.members)]
+        self.sector.write_text("{")
+        states = check_daily(self.day, self.data, prune=True)
+        self.assertFalse(states["sector_discovery"])
+        self.assertTrue(states["theme_evidence"])
+        self.assertFalse(self.sector.exists())
+        self.theme.unlink()
+        result = self.publish()
+        self.assertIn("sector_discovery=UNAVAILABLE", result)
+        self.assertIn("theme_evidence=UNAVAILABLE", result)
+        self.assertEqual(original, [p.read_bytes() for p in (self.audit, self.members)])
+        header = write_model_input(self.audit, self.data / "sector_discovery_model_input.jsonl")
+        self.assertEqual(header["industry_count"], len(self.names))
+
+    def test_stale_objective_data_cannot_verify_a_recommendation(self):
+        self.audit.write_text(json.dumps(dict(self.inputs[-1], trade_date="2026-10-08")))
+        self.assertFalse(any(check_daily(self.day, self.data).values()))
+        results = self.publish()
+        self.assertIn("sector_discovery=UNAVAILABLE", results)
+        self.assertIn("theme_evidence=UNAVAILABLE", results)
+        for path in (self.sector, self.theme, self.audit, self.members):
+            self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":

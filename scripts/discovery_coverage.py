@@ -1,4 +1,4 @@
-"""Coverage hints only: no trend/routing authority and no invented external quotes."""
+"""SW2 classification and verified external source coverage only."""
 from collections import defaultdict
 from datetime import datetime, date
 from statistics import median
@@ -9,7 +9,7 @@ def _number(x):
     try:
         n = float(x)
         return n if not isinstance(x, bool) and math.isfinite(n) else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -44,7 +44,7 @@ def _feed(payload, trade_date, key):
 
 
 def build_coverage_review(rows, trade_date, *, sw2=None, anchors=None):
-    """Check all industries for evidence gaps without ranking or deciding trend state."""
+    """Keep classification, external observations and gaps separate from selection."""
     industries = {r["id"].split(":", 1)[1]: r for r in rows
                   if r.get("kind") == "industry" and r.get("id", "").startswith("industry:S")}
     groups = defaultdict(list)
@@ -84,27 +84,6 @@ def build_coverage_review(rows, trade_date, *, sw2=None, anchors=None):
             "index_quote_at": official.get("quote_at") if official else None,
             "index_vs_sw3_proxy_gap_pct": gap, "flag": "INDEX_L3_DIVERGENCE" if discrepancy else None,
         })
-    watch = []
-    for code, r in sorted(industries.items()):
-        if r.get("sample_quality") != "OK" or r.get("usable_count", 0) < 5:
-            continue
-        day, rel, d3, d5 = [_number(r.get(k)) for k in
-                            ("median_1d_pct", "relative_1d_vs_market_median_pct",
-                             "median_3d_pct", "median_5d_pct")]
-        b1, b3, b5, vol = [_number(r.get(k)) for k in
-                            ("advance_ratio", "breadth_3d", "breadth_5d",
-                             "median_volume_ratio_vs_20d")]
-        flags = []
-        if all(v is not None for v in (day, rel, d3, b1)) and (
-                rel >= 1.5 and day >= -.5 and b1 < .5 and d3 > 0):
-            flags.append("RELATIVE_BREADTH_DIVERGENCE")
-        if all(v is not None for v in (rel, d3, d5, b3, b5, vol)) and (
-                rel > 0 and d3 >= 2 and d5 >= 1 and b3 >= .6 and b5 >= .5 and vol >= 1.15):
-            flags.append("PERSISTENT_STRUCTURE")
-        if flags:
-            watch.append({"industry_code": code, "name": r["name"], "flags": flags,
-                          "source": "data/research/sector_discovery_audit.json#sectors",
-                          "sample_quality": r["sample_quality"], "market_state_authority": False})
     prices = []
     used = set()
     for r in price_rows:
@@ -112,8 +91,9 @@ def build_coverage_review(rows, trade_date, *, sw2=None, anchors=None):
             raise ValueError("anchors_invalid_row")
         aid, codes = r.get("anchor_id"), r.get("research_sw3_codes")
         if (not isinstance(aid, str) or not aid or aid in used
-                or not isinstance(codes, list) or not codes or len(set(codes)) != len(codes)
-                or any(c not in industries for c in codes)
+                or not isinstance(codes, list) or not codes
+                or any(not isinstance(c, str) or c not in industries for c in codes)
+                or len(set(codes)) != len(codes)
                 or not all(isinstance(r.get(k), str) and r[k].strip()
                            for k in ("instrument", "market", "price_basis", "unit", "source"))
                 or _number(r.get("price")) is None or _number(r.get("price")) <= 0
@@ -142,10 +122,9 @@ def build_coverage_review(rows, trade_date, *, sw2=None, anchors=None):
         "thresholds_not_state_gates": True, "changes_handoff": False,
         "sw2_feed_status": index_status, "price_feed_status": price_status,
         "sw2_classification_note": "SW3 taxonomy grouping is not an official SW2 index",
-        "sw2_parent_reviews": parents, "sw3_watch_hints": watch, "price_anchor_hints": prices,
+        "sw2_parent_reviews": parents, "price_anchor_hints": prices,
         "counts": {"sw2_groups": len(parents), "official_indices": len(indices),
                    "index_discrepancies": sum(x["flag"] is not None for x in parents),
-                   "sw3_extra_hints": len(watch),
                    "price_anchors": len(prices)},
         "data_gaps": gaps,
     }

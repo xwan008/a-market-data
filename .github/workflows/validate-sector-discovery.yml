@@ -10,6 +10,7 @@ on:
       - 'research/theme_industry_catalog.json'
       - 'scripts/build_history.py'
       - 'scripts/build_low_risk_working_sets.py'
+      - 'scripts/auxiliary_evidence.py'
       - 'scripts/build_sector_discovery.py'
       - 'scripts/build_trend_model_input.py'
       - 'tests/test_trend_model_input.py'
@@ -39,6 +40,7 @@ on:
       - 'research/theme_industry_catalog.json'
       - 'scripts/build_history.py'
       - 'scripts/build_low_risk_working_sets.py'
+      - 'scripts/auxiliary_evidence.py'
       - 'scripts/build_sector_discovery.py'
       - 'scripts/build_trend_model_input.py'
       - 'tests/test_trend_model_input.py'
@@ -194,7 +196,7 @@ jobs:
           assert 'concept_coverage_status' not in audit
           assert 'concept_count' not in audit
           assert len(audit['sectors']) >= 300
-          assert snapshot['schema_version'] == 2
+          assert snapshot['schema_version'] == 3
           assert not any(isinstance(value, list) for value in snapshot.values())
           assert len({row['id'] for row in audit['sectors']}) == audit['industry_count']
           assert snapshot['no_trade_signal'] is True
@@ -209,7 +211,8 @@ jobs:
           assert coverage['counts']['sw2_groups'] > 0
           assert coverage['sw2_feed_status']=='UNAVAILABLE_NO_VERIFIED_SOURCE'
           assert coverage['price_feed_status']=='UNAVAILABLE_NO_VERIFIED_SOURCE'
-          assert len(coverage['sw3_watch_hints'])==coverage['counts']['sw3_extra_hints']
+          assert {k for k,v in coverage.items() if isinstance(v,list)} == {
+              'sw2_parent_reviews','price_anchor_hints','data_gaps'}
           print('DISCOVERY_REAL_DATA_VALID', json.dumps({
               'date': snapshot['trade_date'], 'status': snapshot['status'],
               'industry_count': audit['industry_count'],
@@ -240,7 +243,10 @@ jobs:
           assert t['scan_summary']['themes_evaluated']==themes
           assert t['scan_summary']['taxonomy_groups_evaluated']==len({c[:5] for c in codes})
           assert t['scan_summary']['taxonomy_covered_level3_industries']==len(codes)
-          assert t['schema_version']==2 and t['candidate_types']==['SW_L3']
+          from scripts.auxiliary_evidence import audit_industries, valid_shortlist
+          day = latest['trade_date']
+          assert valid_shortlist(t, day, audit_industries(audit, day)) is (not historical_replay)
+          assert t['schema_version']==3 and t['candidate_types']==['SW_L3']
           assert {k for k, v in t.items() if isinstance(v, list)} == {'candidate_types', 'crosscheck_shortlist'}
           leads, scan=t['crosscheck_shortlist'], t['scan_summary']
           assert scan['signal_dates'][-1]==latest['trade_date']

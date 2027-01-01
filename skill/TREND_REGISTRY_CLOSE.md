@@ -29,9 +29,11 @@ review = member_review(header, industry, trade_date, industry_code, codes)
 
 ### 冻结后查漏
 
-按主协议第1.2节核查 `scripts/build_theme_evidence.py` 输出的同日有效 v2 `crosscheck_shortlist`，逐项按 `industry_code` 复核，不手算权重、覆盖或排名，不另补名额。二级行业与主题 core 同行去重并剔除自身后只作共振参考，related 只供研究。三级明细独立看各窗口及有效样本，个股强势与连续性由模型按原规则复核。
+按主协议第1.2节，程序查漏只读取同日有效的 v3 `crosscheck_shortlist`，按 `industry_code` 逐项复核。空清单不补位，缺失或校验不通过按辅助缺失披露。触发原因分为启动（LAUNCH）和延续（CONTINUATION）。二级行业与主题 core 同行去重并剔除自身后只作共振参考，related 只供研究。不手算权重、覆盖或排名。
 
-可补查 `discovery_coverage_audit`、真实二级指数、抗跌但广度不足的方向、商品、运价及供需分歧。三级聚合不能冒充指数。外部价格无可靠来源或截止时点则标未覆盖，区分缺资料、否决和容量延期。
+推荐分数仅用于查漏排序。行情、相对强度、广度及有效样本按本节的全量行业数据逐窗口核实，正式确认引用 `daily_structure.series`。个股强势与连续性由模型按原规则复核。
+
+`discovery_coverage_audit` 仅供核对二级分类、真实二级指数、商品及运价等外部价格和资料缺口，不生成或增补推荐名单。三级聚合不能冒充指数。外部价格无可靠来源或截止时点则标未覆盖，区分缺资料、否决和容量延期。
 
 ## 二、收盘草案
 

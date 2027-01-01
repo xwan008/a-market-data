@@ -77,23 +77,10 @@ jobs:
               derived_ready = False
               if latest_trade_date == today and low_risk_trade_date == today:
                   try:
+                      from scripts.auxiliary_evidence import check_daily
                       from scripts.price_inputs import load_momentum_shards
                       coverage = load_momentum_shards(today)
-                      sectors = json.loads(Path("data/research/sector_discovery_snapshot.json").read_text(encoding="utf-8"))
-                      audit = json.loads(Path("data/research/sector_discovery_audit.json").read_text(encoding="utf-8"))
-                      themes = json.loads(Path("data/research/theme_evidence_snapshot.json").read_text(encoding="utf-8"))
-                      derived_ready = (
-                          coverage["momentum_total"] >= 3000
-                          and sectors.get("schema_version") == 2
-                          and sectors.get("trade_date") == today
-                          and audit.get("trade_date") == today
-                          and themes.get("schema_version") == 2
-                          and themes.get("candidate_types") == ["SW_L3"]
-                          and isinstance(themes.get("crosscheck_shortlist"), list)
-                          and themes.get("trade_date") == today
-                          and themes.get("status") == "COMPLETE"
-                          and themes.get("point_in_time_eligible") is True
-                      )
+                      derived_ready = coverage["momentum_total"] >= 3000 and all(check_daily(today).values())
                   except (OSError, ValueError, KeyError) as exc:
                       print(f"derived_data_not_ready:{exc}")
               from scripts.valuation import fresh_enough
@@ -260,79 +247,16 @@ jobs:
           python - <<'PY'
           import json
           import os
-          import re
           from pathlib import Path
+          from scripts.auxiliary_evidence import check_daily
 
           day = json.loads(Path("data/latest.json").read_text(encoding="utf-8"))["trade_date"]
-          root = Path("data/research")
-          sector = root / "sector_discovery_snapshot.json"
-          audit = root / "sector_discovery_audit.json"
-          theme = root / "theme_evidence_snapshot.json"
-          statuses = []
-
-          def read(path):
-              try:
-                  return json.loads(path.read_text(encoding="utf-8"))
-              except (OSError, ValueError):
-                  return None
-
-          s, a = read(sector), read(audit)
-          sector_ok = bool(
-              isinstance(s, dict) and isinstance(a, dict)
-              and s.get("schema_version") == 2 and s.get("result_kind") == "sector_discovery_snapshot"
-              and s.get("trade_date") == day and s.get("no_trade_signal") is True
-              and s.get("status") == "COMPLETE"
-              and a.get("schema_version") == 1 and a.get("trade_date") == day
-              and a.get("scan_scope") == "MAPPED_SW_LEVEL3_ONLY"
-              and isinstance(a.get("industry_count"), int) and a["industry_count"] > 0
-              and isinstance(a.get("sectors"), list) and len(a["sectors"]) == a["industry_count"]
-              and (s.get("scan_audit") or {}).get("scan_scope") == "MAPPED_SW_LEVEL3_ONLY"
-          )
-          if not sector_ok:
-              sector.unlink(missing_ok=True)
-              audit.unlink(missing_ok=True)
-              (root / "sector_member_daily.jsonl").unlink(missing_ok=True)
-              statuses.append(("sector_discovery", "UNAVAILABLE"))
-          else:
-              statuses.append(("sector_discovery", s["status"]))
-
-          t = read(theme)
-          leads = t.get("crosscheck_shortlist") if isinstance(t, dict) else None
-          scan = t.get("scan_summary") if isinstance(t, dict) else None
-          theme_ok = bool(
-              isinstance(t, dict) and t.get("schema_version") == 2
-              and t.get("candidate_types") == ["SW_L3"]
-              and t.get("decision_authority") == "independent_model_research_only"
-              and set(t) == {
-                  "schema_version", "result_kind", "trade_date", "generated_at", "status",
-                  "no_trade_signal", "auxiliary_only", "decision_authority", "catalog_version",
-                  "catalog_as_of_date", "mapping_semantics", "candidate_types",
-                  "point_in_time_eligible", "scan_summary", "crosscheck_shortlist",
-              }
-              and isinstance(leads, list) and len(leads) <= 20
-              and isinstance(scan, dict) and scan.get("crosscheck_limit") == 20
-              and scan.get("crosscheck_shortlist_count") == len(leads)
-              and all(isinstance(r, dict) and isinstance(r.get("industry_code"), str)
-                      and re.fullmatch(r"S[0-9]{6}", r["industry_code"])
-                      and r.get("automatic_trend_admission") is False
-                      and r.get("rank") == i for i, r in enumerate(leads, 1))
-              and len({r["industry_code"] for r in leads}) == len(leads)
-              and t.get("result_kind") == "a_share_theme_evidence_snapshot"
-              and t.get("trade_date") == day and t.get("status") == "COMPLETE"
-              and t.get("point_in_time_eligible") is True
-              and t.get("no_trade_signal") is True and t.get("auxiliary_only") is True
-              and t.get("catalog_as_of_date", "9999") <= day
-          )
-          if not theme_ok:
-              theme.unlink(missing_ok=True)
-              statuses.append(("theme_evidence", "UNAVAILABLE"))
-          else:
-              statuses.append(("theme_evidence", "COMPLETE"))
-
+          checks = check_daily(day, prune=True)
           summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
           with summary.open("a", encoding="utf-8") as fh:
               fh.write(f"### Python auxiliary evidence for {day}\n\n")
-              for name, status in statuses:
+              for name, valid in checks.items():
+                  status = "COMPLETE" if valid else "UNAVAILABLE"
                   fh.write(f"- {name}: **{status}**\n")
                   print(f"AUXILIARY_STATUS {name}={status} day={day}")
                   if status == "UNAVAILABLE":

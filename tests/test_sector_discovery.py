@@ -2,11 +2,12 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_sector_discovery import MEMBER_FILE, build, write_member_daily
+from build_sector_discovery import MEMBER_FILE, _add_external_coverage, build, write_member_daily
 from build_trend_model_input import expected_objective, unpack, write_model_input
 
 
@@ -333,7 +334,7 @@ class SectorDiscoveryTests(unittest.TestCase):
 
     def test_scan_produces_only_objective_observations_and_coverage(self):
         snap, audit, _ = build(*inputs())
-        self.assertEqual(snap["schema_version"], 2)
+        self.assertEqual(snap["schema_version"], 3)
         self.assertEqual(set(snap), {
             "schema_version", "result_kind", "trade_date", "generated_at", "status",
             "no_trade_signal", "audit_path", "scan_audit", "discovery_role",
@@ -422,9 +423,9 @@ class SectorDiscoveryTests(unittest.TestCase):
         hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
         self.assertEqual(hot["sample_quality"], "LOW_SAMPLE")
         self.assertEqual(hot["member_count"], 1)
-        self.assertFalse(snap["discovery_coverage_audit"]["sw3_watch_hints"])
+        self.assertFalse(snap["discovery_role"]["may_determine_trend_state"])
 
-    def test_coverage_watch_is_diagnostic_only(self):
+    def test_coverage_keeps_sources_and_gaps_without_nominating_industries(self):
         latest, index, structure = inputs()
         for i in range(1, 7):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -.2
@@ -432,16 +433,35 @@ class SectorDiscoveryTests(unittest.TestCase):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -4
         snap, audit, _ = build(latest, index, structure)
         coverage = snap["discovery_coverage_audit"]
-        hints = coverage["sw3_watch_hints"]
-        self.assertEqual(len(hints), 1)
-        self.assertIn("RELATIVE_BREADTH_DIVERGENCE", hints[0]["flags"])
-        self.assertIn("PERSISTENT_STRUCTURE", hints[0]["flags"])
-        self.assertEqual(set(hints[0]), {"industry_code", "name", "flags", "source",
-                                         "sample_quality", "market_state_authority"})
-        self.assertFalse(hints[0]["market_state_authority"])
+        self.assertEqual({k for k,v in coverage.items() if isinstance(v, list)},
+                         {"sw2_parent_reviews", "price_anchor_hints", "data_gaps"})
+        self.assertEqual(set(coverage["counts"]), {"sw2_groups", "official_indices",
+                                                  "index_discrepancies", "price_anchors"})
+        self.assertEqual(len(coverage["sw2_parent_reviews"]), 2)
+        self.assertEqual(len(coverage["data_gaps"]), 2)
         self.assertEqual(coverage, audit["discovery_coverage_audit"])
         self.assertEqual(coverage["sw2_feed_status"], "UNAVAILABLE_NO_VERIFIED_SOURCE")
         self.assertEqual(coverage["price_feed_status"], "UNAVAILABLE_NO_VERIFIED_SOURCE")
+
+    def test_bad_optional_feed_does_not_remove_objective_data_or_other_feed(self):
+        snapshot, audit, _ = build(*inputs())
+        before = expected_objective(audit)
+        with tempfile.TemporaryDirectory() as tmp:
+            indices, prices = Path(tmp) / "sw2.json", Path(tmp) / "prices.json"
+            indices.write_text(json.dumps({
+                "schema_version": 1, "source": "test", "as_of_trade_date": audit["trade_date"],
+                "indices": [{"sw_level2_code": "100100", "source": "test",
+                             "quote_at": "2026-10-09T16:00:00+08:00", "return_1d_pct": 1.0}]}))
+            prices.write_text("{")
+            with patch("builtins.print") as warning:
+                _add_external_coverage(snapshot, audit, indices, prices)
+            self.assertIn("Ignoring invalid anchors", warning.call_args.args[0])
+        self.assertEqual(before, expected_objective(audit))
+        coverage = audit["discovery_coverage_audit"]
+        self.assertEqual(snapshot["discovery_coverage_audit"], coverage)
+        self.assertEqual(coverage["counts"]["official_indices"], 1)
+        self.assertEqual(coverage["price_anchor_hints"], [])
+        self.assertTrue(coverage["data_gaps"])
 
     def test_external_coverage_quotes_have_strict_cutoff(self):
         latest, index, structure = inputs()
