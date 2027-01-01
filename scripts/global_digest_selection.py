@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from global_digest_research_material import normalized
 
-LIMITS = {"ithome_rss": 35, "cns_finance_rss": 15, "wallstreetcn_rss": 10,
+LIMITS = {"huxiu_rss": 20, "ithome_rss": 35, "cns_finance_rss": 15, "wallstreetcn_rss": 10,
           "ifeng_news": 10, "zaobao_realtime": 20}
 
 # Each signal fires at most once. Prefer concrete changes over product promotions.
@@ -32,7 +32,7 @@ def grams(text):
 
 def information_value(row):
     title = unicodedata.normalize("NFKC", row["title"])
-    text = (row.get("research_material") or {}).get("text", "")[:180]
+    text = (row.get("research_material") or {}).get("text", "")
     evidence = title + " " + text
     risk = bool(RISK.search(title))
 
@@ -61,7 +61,7 @@ def fingerprint(row):
                    if not k.lower().startswith("utm_") and k.lower() not in {"spm", "fbclid"})
     key = (url.netloc.lower(), url.path.rstrip("/"), urlencode(query))
     title = unicodedata.normalize("NFKC", row["title"]).casefold()
-    text = unicodedata.normalize("NFKC", (row.get("research_material") or {}).get("text", ""))[:180]
+    text = unicodedata.normalize("NFKC", (row.get("research_material") or {}).get("text", ""))
     words, abstract = normalized(title), normalized(text)
     facts = {}
     for value, unit in MEASURE.findall(title + " " + text):

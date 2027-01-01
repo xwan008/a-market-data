@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from global_digest_research_material import BOUNDARY
+from global_digest_research_material import BOUNDARY, MAX_CHARS
 
 HARD_LIMIT = 80_000
 TARGET_VIEW = 65_000
 MAX_VIEW = 70_000
-MAX_DESCRIPTION = 180
+MAX_DESCRIPTION = MAX_CHARS
 RECEIPT_RESERVE = 1_000
 BATCH_MAX_CHARS = 5_000
 BATCH_MAX_ROWS = 20
@@ -63,21 +63,26 @@ def group_rows(rows):
     return groups, counts
 
 
-def batch_manifest(groups):
-    result = {}
+def pack_batches(groups):
+    """Keep group labels inside each ready-to-read batch, including at splits."""
+    batches, manifest = [], []
+    batch, count = {}, 0
+
+    def flush():
+        if batch:
+            batches.append(batch)
+            manifest.append([count, len(compact_json(batch))])
+
     for key, rows in groups.items():
-        ranges = []
-        start = 0
-        while start < len(rows):
-            end = start + 1
-            while end < len(rows) and end-start < BATCH_MAX_ROWS:
-                if len(compact_json(rows[start:end+1])) > BATCH_MAX_CHARS:
-                    break
-                end += 1
-            ranges.append([start, end, len(compact_json(rows[start:end]))])
-            start = end
-        result[key] = ranges
-    return result
+        for row in rows:
+            candidate = {**batch, key: [*batch.get(key, ()), row]}
+            if count and (count == BATCH_MAX_ROWS or len(compact_json(candidate)) > BATCH_MAX_CHARS):
+                flush()
+                candidate, count = {key: [row]}, 0
+            batch = candidate
+            count += 1
+    flush()
+    return batches, {"feed": manifest}
 
 
 def calendar_row(row):
@@ -144,30 +149,31 @@ def make_view(snapshot):
             if extra:
                 row.append(extra)
             return row
-        f = {key: [feed_row(x) for x in rows] for key, rows in feed.items()}
-        return {**common, "description_limit": limit, "feed": f,
-                "batch_manifest": {"feed": batch_manifest(f)}}
+        batches, manifest = pack_batches({key: map(feed_row, rows) for key, rows in feed.items()})
+        return {**common, "description_limit": limit, "feed": batches, "batch_manifest": manifest}
 
     # Find the largest cap that fits the target. Never delete a title to fit.
     baseline = pack(0)
     baseline_chars = len(compact_json(baseline))
-    stats = {"version": 1, "hard_limit": HARD_LIMIT, "target_view": TARGET_VIEW,
+    stats = {"version": 2, "hard_limit": HARD_LIMIT, "target_view": TARGET_VIEW,
              "max_view": MAX_VIEW, "receipt_reserve": RECEIPT_RESERVE,
              "feed_raw": feed_total, "feed_unique": unique_feed,
              "title_only_chars": baseline_chars}
     if baseline_chars > MAX_VIEW:
         return None, {**stats, "status": "TITLE_BUDGET_EXCEEDED", "view_chars": 0,
                       "reference_budget": 0, "description_limit": 0}
-    view = baseline
-    lo, hi = 1, MAX_DESCRIPTION
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        candidate = pack(mid)
-        if len(compact_json(candidate)) <= TARGET_VIEW:
-            view = candidate
-            lo = mid + 1
-        else:
-            hi = mid - 1
+    view = pack(MAX_DESCRIPTION)
+    if len(compact_json(view)) > TARGET_VIEW:
+        view = baseline
+        lo, hi = 1, MAX_DESCRIPTION - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            candidate = pack(mid)
+            if len(compact_json(candidate)) <= TARGET_VIEW:
+                view = candidate
+                lo = mid + 1
+            else:
+                hi = mid - 1
     # Sentence-aware shortening is not strictly monotone at boundaries; the
     # final measured size is authoritative even if another cap might fit.
     size = len(compact_json(view))

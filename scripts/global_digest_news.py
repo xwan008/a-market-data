@@ -1,4 +1,4 @@
-"""Additional sources. Read only a site's public feed or article metadata."""
+"""Bounded public news metadata and official statistical releases."""
 from __future__ import annotations
 
 import datetime as dt
@@ -10,12 +10,14 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from global_digest_research_material import clean, normalized, plain_title, prefix
+from global_digest_research_material import clean, normalized, plain_title, prefix, without_headline
 
 WALLSTREET = "https://dedicated.wallstreetcn.com/rss.xml"
+NBS_RELEASES = "nbs_release_candidates"
 PAGES = {
     "ifeng_news": ("https://news.ifeng.com/", r"/c/[a-zA-Z0-9]+", "society_cn"),
     "zaobao_realtime": ("https://www.zaobao.com.sg/realtime", r"/[\w/-]+/story\d+-\d+", "society_intl"),
+    NBS_RELEASES: ("https://www.stats.gov.cn/sj/zxfb/", r"/sj/zxfb/\d{6}/t\d{8}_\d+\.html", "macro_cn"),
 }
 LOCAL = dt.timezone(dt.timedelta(hours=8))
 PAGE_LIMIT = 60
@@ -108,7 +110,7 @@ def links(source, raw):
 
 
 def published(value):
-    # Both site-local clocks are UTC+8. Never infer from URL, update or fetch time.
+    # Site-local clocks are UTC+8. Never infer from URL, update or fetch time.
     if not value or not re.match(r"^\d{4}-\d\d-\d\d[T ]\d\d:\d\d", value):
         return None
     try:
@@ -134,12 +136,62 @@ def article(url, raw):
     if not stamp:
         raise ValueError("TIME")
     for field in ("og:description", "description"):
-        text, truncated = prefix(clean(meta.get(field)))
+        text, truncated = prefix(without_headline(title, clean(meta.get(field))))
         if distinct_summary(title, text):
             return {"url": url, "title": title, "provider_date_raw": date, "published_at": stamp,
                     "research_material": {"kind": "META_EXCERPT" if truncated else "META_DESCRIPTION",
                                           "text": text, "field": field, "truncated": truncated}}
     raise ValueError("SUMMARY")
+
+
+def nbs_release(url, raw):
+    """Require the release's own clock. Only retain a short official lead."""
+    from lxml import etree, html
+
+    try:
+        doc = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True))
+    except etree.ParserError as exc:
+        raise ValueError("NBS_HTML") from exc
+    meta = {(m.get("name") or m.get("property") or "").lower(): m.get("content").strip()
+            for m in doc.xpath("//head/meta[@content]")}
+    title = plain_title(meta.get("articletitle") or meta.get("og:title") or doc.findtext(".//title") or "")
+    title = re.sub(r"\s*[-_]\s*国家统计局$", "", title).strip()
+    if not title or title == "国家统计局":
+        raise ValueError("NBS_TITLE")
+
+    clocks = [meta.get(k) for k in ("pubdate", "article:published_time", "publishdate")]
+    # The visible publication line may be the only field with minute precision.
+    header = doc.xpath('//*[contains(@class,"time") or contains(@class,"date") or @id="pubtime"]')
+    for el in header:
+        value = " ".join(el.text_content().split())
+        if "更新" not in value and "修改" not in value:
+            match = re.fullmatch(r"(?:发布时间[：:]\s*)?(\d{4}[-/]\d\d[-/]\d\d \d\d:\d\d(?::\d\d)?)", value)
+            if match:
+                clocks.append(match[1])
+    stamps = [dt.datetime.fromisoformat(stamp).astimezone(LOCAL)
+              for v in clocks if v and (stamp := published(v.replace("/", "-")))]
+    if len({t.replace(second=0, microsecond=0) for t in stamps}) != 1:
+        raise ValueError("NBS_TIME")
+
+    fields = [(k, clean(meta.get(k))) for k in ("og:description", "description")]
+    # Avoid navigation, related headlines, notes and numeric table cells.
+    for p in doc.xpath('//article//p | //div[contains(@class,"TRS_") or contains(@class,"trs_editor")'
+                       ' or @id="zoom"]//p'):
+        if p.xpath("ancestor::table | .//a"):
+            continue
+        lead = " ".join(p.text_content().split())
+        if distinct_summary(title, lead):
+            fields.append(("official_lead", lead))
+            break
+    for field, value in fields:
+        text, truncated = prefix(without_headline(title, value))
+        if distinct_summary(title, text):
+            official = field == "official_lead"
+            return {"url": url, "title": title, "published_at": stamps[0].isoformat(),
+                    "research_material": {"kind": "OFFICIAL_EXCERPT" if official else
+                                          "META_EXCERPT" if truncated else "META_DESCRIPTION",
+                                          "text": text, "field": field, "truncated": truncated or official}}
+    raise ValueError("NBS_SUMMARY")
 
 
 def failure_code(exc):
@@ -183,11 +235,13 @@ def page_feed(source):
                 break
             continue
         try:
-            items.append(article(url, raw))
-        except ValueError:
+            items.append(nbs_release(url, raw) if source == NBS_RELEASES else article(url, raw))
+        except ValueError as exc:
             counts["incomplete"] += 1
+            if source == NBS_RELEASES:
+                error = str(exc) if str(exc) in {"NBS_TIME", "NBS_SUMMARY", "NBS_TITLE"} else "NBS_HTML"
     counts["complete"] = len(items)
-    # Only interruptions within the planned sample indicate partial collection.
+    # Missing official release metadata is also a coverage gap.
     counts["limited"] = bool(error)
     if not items and not error:
         error = "NO_VALID_METADATA"

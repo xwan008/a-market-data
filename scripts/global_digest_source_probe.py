@@ -718,7 +718,7 @@ def parse_rss_candidates(raw,url):
     if url == news.WALLSTREET:
         result["coverage"] = {"links": len(entries), "complete": len(items),
                               "incomplete": len(entries)-len(items), "limited": False}
-    elif url not in (ITHOME, CNS_FINANCE):
+    elif url not in (ITHOME, CNS_FINANCE, NEWS_FEEDS["huxiu_rss"][0]):
         result["items"] = items[:100]
     return result
 
@@ -921,20 +921,6 @@ def fed_calendar(year, fetch):
     if len(events)!=8: raise ValueError("FED_REGULAR_MEETING_COUNT:"+str(len(events)))
     return {"year":year,"events":events,"count":len(events),"source_url":FED_CAL,"schedule_kind":"official_meeting_calendar"}
 
-def nbs_release_candidates():
-    url="https://www.stats.gov.cn/sj/zxfb/"
-    raw,kind=get(url)
-    if kind!="text/html": raise ValueError("EXPECTED_HTML")
-    parser=Links(); parser.feed(raw.decode("utf-8",errors="replace"))
-    items=[]; seen=set()
-    for href,title in parser.links:
-        u=urlsplit(urljoin(url,href))
-        if u.hostname!="www.stats.gov.cn" or not re.search(r"/t\d{8}_\d+\.html$",u.path) or len(title)<8 or u.geturl() in seen: continue
-        seen.add(u.geturl());items.append({"title":title[:400],"url":u.geturl(),"published_at":None})
-    if not items: raise ValueError("NO_RELEASE_LINKS")
-    return {"source_url":url,"count":len(items),"items":items[:100]}
-
-
 # Sina spot-linked reference quotes and LME three-month daily reference.
 PUBLIC_COMMODITIES={
     "gold":("https://finance.sina.com.cn/futures/quotes/XAU.shtml","XAU/USD"),
@@ -1133,7 +1119,6 @@ def main():
     started = now()
     jobs = [(name, partial(news.page_feed, name), spec[0]) for name, spec in news.PAGES.items()]
     jobs += [*schedule_jobs(dt.datetime.fromisoformat(started)),
-            ("nbs_release_candidates",nbs_release_candidates,"https://www.stats.gov.cn/sj/zxfb/"),
             ("fed_press_rss",fed_press,FED_PRESS_FEED),
             ("google_trends_us_rss",lambda:rss_probe("https://trends.google.com/trending/rss?geo=US"),"https://trends.google.com/trending/rss?geo=US"),
             ("ithome_rss",lambda:rss_probe(ITHOME),ITHOME),

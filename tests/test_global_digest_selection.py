@@ -1,4 +1,4 @@
-"""Offline production-path regressions for the five capped news sources."""
+"""Offline production-path regressions for capped news sources."""
 from datetime import timedelta
 from pathlib import Path
 import sys
@@ -30,7 +30,7 @@ def row(name, key, title=None, when=NOW, summary=SUMMARY):
 
 def check_live_sources(snapshot, handoff):
     """PR-only validation. Index health is independent of a quiet news window."""
-    added = {"wallstreetcn_rss", "ifeng_news", "zaobao_realtime"}
+    added = {"wallstreetcn_rss", *news.PAGES}
     sources = {r["name"]: r for r in handoff["discovery_sources"] if r["name"] in added}
     cutoff = stamp(snapshot["cutoff_at"])
     for name in sorted(added):
@@ -56,13 +56,13 @@ class Ingestion(unittest.TestCase):
 
     def test_live_checks_distinguish_quiet_windows_from_failures(self):
         sources, records = [], []
-        for name in ("wallstreetcn_rss", "ifeng_news", "zaobao_realtime"):
+        for name in ("wallstreetcn_rss", *news.PAGES):
             sources.append(dict(name=name, status="PROBE_OK", coverage={"complete": 1}))
             records.append(dict(row(name, 0, when="2026-12-25T20:00:00+08:00"),
                                 within_window_candidate=False, observed_at=NOW))
         snapshot = dict(cutoff_at=NOW, rss_candidates=records)
         handoff = dict(discovery_sources=sources)
-        self.assertEqual(len(check_live_sources(snapshot, handoff)), 3)
+        self.assertEqual(len(check_live_sources(snapshot, handoff)), 4)
         for source in sources:
             source["status"] = "PROBE_FAILED"
             with self.assertRaises(AssertionError):
@@ -97,6 +97,47 @@ class Ingestion(unittest.TestCase):
         with self.assertRaises(ValueError):
             news.article(url, (page+unrelated).encode())
         self.assertEqual(stamp(news.article(url, (page+unrelated+current).encode())["published_at"]), stamp(EARLY))
+
+    @patch("global_digest_news.time.sleep")
+    def test_nbs_release_clock_and_summary_reach_only_the_correct_window(self, sleep):
+        root = news.PAGES[news.NBS_RELEASES][0]
+        paths = [f"./202612/t20261225_{i}.html" for i in range(4)]
+        index = ''.join(f'<a href="{p}">公告</a>' for p in paths + [
+            paths[0]+"?ref=other", "https://example.org/sj/zxfb/202612/t20261225_9.html",
+            "http://www.stats.gov.cn/sj/zxfb/202612/t20261225_9.html", "/other/news.html"])
+        page = ('<head><title>月度数据 - 国家统计局</title>'
+                '<meta name="PubDate" content="2026-12-26 09:30:00"></head>'
+                '<div class="TRS_Editor"><p>统计局</p><p>' + SUMMARY + '</p>'
+                '<p>BODY_SENTINEL</p></div>')
+        pages = [page, page.replace("09:30:00","07:40:00"), page.replace("09:30:00","19:40:01"),
+                 page.replace("PubDate","LastModified")]
+        with patch.object(news, "fetch", side_effect=[index.encode(), *(p.encode() for p in pages)]) as fetch:
+            result = probe.run_one(news.NBS_RELEASES, lambda: news.page_feed(news.NBS_RELEASES), root)
+        self.assertEqual(fetch.call_count, 5)
+        out = self.handoff(result)
+        r, = out["current_window_feed_candidates"]
+        self.assertEqual(r["published_at"], "2026-12-26T09:30:00+08:00")
+        self.assertEqual(r["url"], root + paths[0][2:])
+        self.assertEqual(r["title"], "月度数据")
+        self.assertEqual(r["research_material"]["text"], SUMMARY)
+        self.assertNotIn("BODY_SENTINEL", str(out))
+        self.assertEqual(out["research_view"]["source_errors"], {news.NBS_RELEASES:"NBS_TIME"})
+        source = next(s for s in out["discovery_sources"] if s["name"] == news.NBS_RELEASES)
+        self.assertEqual(source["status"], "PARTIAL")
+        self.assertEqual(source["window"]["eligible"]["first"], r["published_at"])
+        self.assertEqual(source["window"]["retained"]["count"], 1)
+
+    def test_nbs_visible_time_metadata_conflict_and_no_update_fallback(self):
+        url = news.PAGES[news.NBS_RELEASES][0] + "202612/t20261226_123.html"
+        page = ('<meta name="ArticleTitle" content="统计公告">'
+                '<meta name="description" content="' + SUMMARY + '">'
+                '<span class="time">2026/12/26 09:30</span>')
+        self.assertEqual(news.nbs_release(url, page.encode())["published_at"], "2026-12-26T09:30:00+08:00")
+        for html in (page.replace("2026/", "更新时间：2026/"), page.replace(" 09:30",""),
+                     '<meta name="PubDate" content="2026-12-26 10:00">' + page,
+                     page.replace(SUMMARY, "统计公告")):
+            with self.assertRaises(ValueError):
+                news.nbs_release(url, html.encode())
 
     @patch("global_digest_news.time.sleep")
     def test_normal_sampling_is_complete_even_when_index_is_larger(self, sleep):
@@ -136,7 +177,7 @@ class Ingestion(unittest.TestCase):
             self.assertEqual(d['research_view']['source_errors'], {name: 'REQUEST_FAILED'})
             self.assertEqual(d['source_selection'][name]['retained'], 1)
             self.assertEqual(d['current_window_feed_candidates'][0]['research_material']['kind'], 'META_DESCRIPTION')
-            self.assertIn(news.PAGES[name][2] + '/' + name, d['research_view']['feed'])
+            self.assertIn(news.PAGES[name][2] + '/' + name, d['research_view']['feed'][0])
 
     def test_block_stops_requests(self):
         error = HTTPError("url", 429, "limited", {}, None)
@@ -171,11 +212,23 @@ class Ingestion(unittest.TestCase):
         self.assertEqual(d['coverage']['complete'], 101)
         self.assertEqual(d['coverage']['incomplete'], 4)
         self.assertNotIn('discussion_url', d['items'][0])
-        for src in (news.WALLSTREET, probe.ITHOME, probe.CNS_FINANCE):
+        for src in (news.WALLSTREET, probe.ITHOME, probe.CNS_FINANCE, probe.NEWS_FEEDS['huxiu_rss'][0]):
             self.assertTrue(probe.parse_rss_candidates(raw, src)['items'][-1]['url'].endswith('/100'))
 
 
 class Selection(unittest.TestCase):
+    def test_huxiu_earlier_evidence_competes_with_recent_articles(self):
+        source = "huxiu_rss"
+        early = row(source, "policy", "国务院公布新规，扩大就业支持范围", EARLY)
+        latest = [row(source, i) for i in range(30)]
+        duplicate = row("cns_society_rss", "copy", latest[0]["title"])
+        selected, counts = select_candidates([duplicate, early, *latest])
+        self.assertIn(early, selected)
+        self.assertEqual(counts[source], dict(limit=20, eligible=31, retained=20,
+                                               duplicates=1, excluded_by_limit=10))
+        self.assertEqual(duplicate["title"], selected[0]["title"])
+        self.assertEqual(selected[0]["also_reported"][0]["url"], latest[0]["url"])
+
     def test_full_source_does_not_discard_a_story_with_another_source(self):
         title = "本地行业调查进展"
         better = row("ifeng_news", 100, title, summary="行业研究院公告公布本地调查详情和实施日期。")

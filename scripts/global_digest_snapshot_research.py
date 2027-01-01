@@ -316,7 +316,7 @@ def normalize(probe, cutoff, expected_dates=None):
                                     "adjustments_verified":False})
     feeds=[]
     feed_scopes={"techmeme_rss":"tech_intl","hacker_news_rss":"tech_intl",
-                 "nbs_release_candidates":"macro_cn","fed_press_rss":"macro_intl",
+                 "fed_press_rss":"macro_intl",
                  "google_trends_us_rss":"society_intl","ithome_rss":"tech_cn",
                  **{name:scope for name,(_,scope) in NEWS_FEEDS.items()},
                  **{name:spec[2] for name,spec in PAGES.items()}}

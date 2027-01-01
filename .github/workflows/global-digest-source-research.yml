@@ -273,6 +273,10 @@ jobs:
           from test_global_digest_selection import check_live_sources
           from global_digest_selection import LIMITS
           from global_digest_research_budget import compact_json, references
+          windows={r['name']:r['window'] for r in d['discovery_sources']}
+          print('SOURCE_WINDOWS',json.dumps({k:windows[k] for k in (*LIMITS,'nbs_release_candidates')}))
+          nbs=next(r for r in d['discovery_sources'] if r['name']=='nbs_release_candidates')
+          print('NBS_RELEASES',nbs['status'], nbs.get('coverage'), nbs.get('error'))
           coverage=check_live_sources(s,d)
           print('NEWS_COVERAGE',d['cutoff_at'],coverage)
           eligible=[r for r in s['rss_candidates'] if r['within_window_candidate']]
@@ -282,19 +286,21 @@ jobs:
               return (r['source_id'],r['url'],r['title'],r['published_at'],
                       (r.get('research_material') or {}).get('text',''))
           assert not Counter(map(identity,rows))-Counter(map(identity,eligible))
+          for name, window in windows.items():
+              assert window['eligible']['count']==inputs[name]
+              assert window['retained']['count']==counts[name]
           for name, cap in LIMITS.items():
               stat=d['source_selection'][name]
               assert inputs[name]==stat['eligible'] and stat['limit']==cap
               assert counts[name]==stat['retained']==min(cap,inputs[name]-stat['duplicates'])
               assert inputs[name]==counts[name]+stat['duplicates']+stat['excluded_by_limit']
-          assert counts['huxiu_rss']==min(20,inputs['huxiu_rss'])
-          for name in inputs.keys()-LIMITS.keys()-{'huxiu_rss'}:
+          for name in inputs.keys()-LIMITS.keys():
               assert inputs[name]==counts[name]
           print('SOURCE_SELECTION',json.dumps(d['source_selection'],sort_keys=True))
           assert d['schema_version']==3
           assert d['cutoff_at']==s['cutoff_at']
           assert all(len(r['research_material']['text'])<=300 for r in rows)
-          assert all(r['research_material']['field'] in ('description', 'og:description', None) for r in rows)
+          assert all(r['research_material']['field'] in ('description', 'og:description', 'official_lead', None) for r in rows)
           assert all(not (set(r)&{'description','content_encoded','body','full_text'}) for r in rows)
           assert d['material_coverage']['with_text']==sum(bool(r['research_material']['text']) for r in rows)
           assert d['material_coverage']['candidate_count']==len(rows)
@@ -305,21 +311,22 @@ jobs:
           assert set(view['batch_manifest']) == {'feed'}
           assert not {'hot', 'discussion'} & view.keys()
           assert not {'domestic_topic_candidates', 'discussion'} & d.keys()
-          feed=[r for group in view['feed'].values() for r in group]
+          assert budget['version']==2 and view['description_limit']<=300
+          feed=[r for batch in view['feed'] for group in batch.values() for r in group]
+          assert len(feed)==budget['feed_unique'] and len(rows)==budget['feed_raw']
           assert sorted(i for r in feed for i in r[0])==sorted(f'F{i}' for i in range(1,len(rows)+1))
-          assert all(len(r[2][1:])<=180 for r in feed)
+          assert all(len(r[2][1:])<=view['description_limit'] for r in feed)
           assert all(r[1]==rows[int(i[1:])-1]['title'] for r in feed for i in r[0])
-          batches=0
+          batches=len(view['feed'])
           ids=[]
-          for key,group in view['feed'].items():
-              start=0
-              for a,z,n in view['batch_manifest']['feed'][key]:
-                  assert start==a<z<=len(group) and z-a<=20
-                  assert len(compact_json(group[a:z]))==n and (n<=5000 or z-a==1)
-                  start=z
-                  batches+=1
-              assert start==len(group)
-              ids.append(group[0][0][0])
+          for batch,(count,chars) in zip(view['feed'],view['batch_manifest']['feed'],strict=True):
+              assert 0<count==sum(map(len,batch.values()))<=20
+              assert len(compact_json(batch))==chars and (chars<=5000 or count==1)
+              for group,items in batch.items():
+                  for item in items:
+                      src=rows[int(item[0][0][1:])-1]
+                      assert group==src['discovery_scope']+'/'+src['source_id']
+              ids.append(next(iter(batch.values()))[0][0][0])
           refs=references(d,ids)
           assert all(refs[i][1:]==[rows[int(i[1:])-1][k] for k in ('url','published_at')] for i in ids)
           print('REHEARSAL',{'batches':batches,'unique':len(feed),'references_checked':len(refs),

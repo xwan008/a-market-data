@@ -65,8 +65,24 @@ def prefix(value):
     return cut.rstrip(), True
 
 
+def without_headline(title, text):
+    """Only remove an exact, delimited lead. Keep bylines, revisions and qualifiers."""
+    for separator in ("\n", " — ", " | ", "。"):
+        if text.startswith(title + separator):
+            return text[len(title + separator):].strip()
+    # Techmeme repeats the headline after the byline, before the actual excerpt.
+    byline, newline, story = text.partition("\n")
+    if newline and byline.endswith(":"):
+        lead, sep, rest = story.partition(" — ")
+        if sep and lead and (title == lead or
+                            (title.startswith(lead + " (") and title.endswith(")") and
+                             normalized(title[len(lead):]) == normalized(byline))):
+            return byline + "\n" + rest.strip() if rest.strip() else ""
+    return text
+
+
 def material(item, title):
-    text = clean(item.findtext("description"))
+    text = without_headline(title, clean(item.findtext("description")))
     field = "description"
     # Do not fall back to content:encoded or fetch article pages.
     if not normalized(text) or normalized(text) == normalized(clean(title)) or text.casefold() in PLACEHOLDERS:
@@ -123,7 +139,8 @@ def compact_candidate(item):
     if not isinstance(text, str) or len(text) > MAX_CHARS:
         raise ValueError("INVALID_RESEARCH_MATERIAL_LENGTH")
     kind = m.get("kind", "TITLE_ONLY")
-    if kind not in {"RSS_EXCERPT", "RSS_DESCRIPTION", "META_DESCRIPTION", "META_EXCERPT", "TITLE_ONLY"}:
+    if kind not in {"RSS_EXCERPT", "RSS_DESCRIPTION", "META_DESCRIPTION", "META_EXCERPT",
+                    "OFFICIAL_EXCERPT", "TITLE_ONLY"}:
         raise ValueError("INVALID_RESEARCH_MATERIAL_KIND")
     if (kind == "TITLE_ONLY") != (not text):
         raise ValueError("INCONSISTENT_RESEARCH_MATERIAL")

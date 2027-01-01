@@ -13,23 +13,20 @@ from global_digest_research_material import compact_candidate, metadata_candidat
 from global_digest_research_budget import attach_view
 from global_digest_selection import select_news
 
-HUXIU_MAX_PER_EDITION = 20
-
-
-def limit_huxiu(eligible):
-    """Keep the latest eligible Huxiu rows, without changing other sources."""
-    huxiu = [(i, row) for i, row in enumerate(eligible) if row.get('source_id') == 'huxiu_rss']
-    ranked = sorted(huxiu, key=lambda pair: (-stamp(pair[1]['published_at']).timestamp(), pair[0]))
-    keep = {i for i, _ in ranked[:HUXIU_MAX_PER_EDITION]}
-    selected = [row for i, row in enumerate(eligible) if row.get('source_id') != 'huxiu_rss' or i in keep]
-    return selected, {'eligible': len(huxiu), 'retained': len(keep),
-                      'excluded_by_limit': len(huxiu) - len(keep), 'limit': HUXIU_MAX_PER_EDITION}
-
-
 def select_candidates(feeds):
-    eligible, huxiu = limit_huxiu([r for r in feeds if r.get("within_window_candidate")])
-    selected, stats = select_news(eligible)
-    return selected, {"huxiu_rss": huxiu, **stats}
+    return select_news([r for r in feeds if r.get("within_window_candidate")])
+
+
+def news_windows(sources, feeds, selected):
+    """Observed article spans before and after selection, not a completeness guarantee."""
+    def span(rows, name):
+        times = [stamp(r["published_at"]) for r in rows if r.get("source_id") == name
+                 and r.get("within_window_candidate") and r.get("published_at")]
+        return {"count": len(times), "first": min(times).isoformat() if times else None,
+                "last": max(times).isoformat() if times else None}
+
+    return [dict(s, window={"eligible": span(feeds, s["name"]), "retained": span(selected, s["name"])})
+            for s in sources]
 
 
 def build(snapshot):
@@ -93,7 +90,7 @@ def build(snapshot):
             "current_window_feed_candidates":published,
             "unverified_feed_clues":[metadata_candidate(x) for x in clues],
             "calendar_candidates":schedule,"calendar_source_status":{x["name"]:x["status"] for x in snapshot.get("calendar_sources",[])},
-            "discovery_sources":snapshot.get("discovery_source_status",[]),
+            "discovery_sources":news_windows(snapshot.get("discovery_source_status", []), feeds, published),
             "source_selection":selection}
     counts=Counter(x["research_material"]["kind"] for x in published)
     # Construct official recheck URLs locally. Never follow URLs from a response.
