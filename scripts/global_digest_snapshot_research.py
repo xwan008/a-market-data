@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from global_digest_news import PAGES
 from global_digest_calendars import CALENDAR_PREFIXES, bea_coverage_error, calendar_error
+from global_digest_calendar_recovery import load_cache, reconcile
 from global_digest_source_probe import CN, YAHOO, positive, contract_identity, PUBLIC_COMMODITIES, SINA_SPOT_URL, NEWS_FEEDS, ASIA_INDEX, eastmoney_url
 from global_digest_source_probe import ASIA_PROVIDERS, NAVER_INDEX, naver_url, copper_year_url, METALSMARKET_URL, METALSMARKET_QUOTE
 
@@ -22,7 +23,7 @@ def stamp(x):
         raise ValueError("NAIVE_TIME")
     return v
 
-def normalize(probe, cutoff, expected_dates=None):
+def normalize(probe, cutoff, expected_dates=None, *, calendar_cache=None, cache_out=None):
     if probe.get("schema_version")!=3:
         raise ValueError("PROBE_IDENTITY")
     started,finished=stamp(probe["started_at"]),stamp(probe["finished_at"])
@@ -232,6 +233,10 @@ def normalize(probe, cutoff, expected_dates=None):
                        "data":v.get("data"),"errors":v.get("errors",[])}
                       for k,v in rows.items() if k.startswith(CALENDAR_PREFIXES)]
 
+    if calendar_cache is not None or probe.get("calendar_backups"):
+        updated = reconcile(calendar_sources, probe.get("calendar_backups", []), started, cutoff, calendar_cache or {})
+        if cache_out is not None:
+            cache_out.update(updated)
     upcoming=[]
     dated_only=[]
     schedule_errors=[]
@@ -251,7 +256,7 @@ def normalize(probe, cutoff, expected_dates=None):
                 row["errors"] = [coverage_error]
             if row["name"].startswith(("intl_", "bls_")):
                 for event in data["events"]:
-                    item = {**event, "observed_at": row["observed_at"]}
+                    item = {**event, "observed_at": event.get("calendar_verified_at", row["observed_at"])}
                     if event.get("beijing_at"):
                         stamp(event["beijing_at"])
                         upcoming.append(item)
@@ -433,6 +438,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--probe",type=Path)
     p.add_argument("--output",type=Path,default=Path("global_digest_snapshot_research.json"))
+    p.add_argument("--calendar-cache-in", type=Path)
+    p.add_argument("--calendar-cache-out", type=Path)
     p.add_argument("--self-test",action="store_true")
     a=p.parse_args()
     if a.self_test:
@@ -451,11 +458,17 @@ def main():
             sessions[key]=session_reference(key,cutoff)
             expected[key]=sessions[key]["expected_trade_date"]
         except (ValueError,KeyError,TypeError,ImportError): expected[key]=None
-    snapshot=normalize(raw,cutoff,expected)
+    updated = {}
+    snapshot=normalize(raw, cutoff, expected, calendar_cache=load_cache(a.calendar_cache_in), cache_out=updated)
+    if a.calendar_cache_out:
+        a.calendar_cache_out.write_text(json.dumps(updated, ensure_ascii=False, sort_keys=True,
+                                                  separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    print("CALENDAR_HISTORY", len(updated["entries"]),
+          {r["name"]: len(r["recovery"]["used"]) for r in snapshot["calendar_sources"] if r.get("recovery")})
     snapshot["market_sessions"]=sessions
     # Only dates and bounded diagnostics, never titles, response bodies or prices.
     print("BLS_CALENDARS", json.dumps({
-        r["name"]: [urlsplit(r["data"]["source_url"]).hostname, r["data"].get("last_modified"),
+        r["name"]: [urlsplit(r["data"].get("source_url", "")).hostname, r["data"].get("last_modified"),
                     len(r["data"]["events"])]
         for r in snapshot["calendar_sources"] if r["name"].startswith("bls_") and r["status"] == "PROBE_OK"
     }))

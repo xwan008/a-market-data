@@ -14,6 +14,7 @@ from global_digest_research_material import clean
 
 BJ = ZoneInfo("Asia/Shanghai")
 NY = "America/New_York"
+BLS_MIRROR = "https://blsmon1.bls.gov"
 UK = "Europe/London"
 ISM_REPORTS = "https://www.ismworld.org/supply-management-news-and-reports/reports/"
 ISM_NEWSROOM = "https://www.prnewswire.com/news/institute-for-supply-management/"
@@ -212,7 +213,7 @@ def annual_tables(html):
             yield int(found[1]) if found else year, block
 
 
-def ism_releases(html):
+def ism_releases(html, conflicts=None):
     releases = {}
     for year, block in annual_tables(html):
         columns = False
@@ -243,9 +244,11 @@ def ism_releases(html):
                 slot = year, month, title
                 if releases.setdefault(slot, day) != day:
                     releases[slot] = None  # Conflicting dates need official review.
-    for (_, _, title), day in releases.items():
+    for (year, month, title), day in releases.items():
         if day:
             yield event("ism", title, day, dt.time(10))
+        elif conflicts is not None:
+            conflicts.add((dt.date(year, month, 1), title))
 
 
 def boj_meetings(html):
@@ -288,7 +291,7 @@ def boe_meetings(html):
             yield event("boe", "Bank of England MPC decision", date(f"{day} {year}", "%d %B %Y"))
 
 
-def ical_events(raw):
+def ical_events(raw, *, include_cancelled=False):
     # Yield only closed events. A valid prefix must not mask a broken tail.
     text = re.sub(r"\r?\n[ \t]", "", raw).strip()
     if not text.startswith("BEGIN:VCALENDAR"):
@@ -302,7 +305,7 @@ def ical_events(raw):
         elif line == "END:VEVENT":
             if fields is None:
                 raise ValueError("BLS_ICAL_INCOMPLETE")
-            if fields.get("STATUS", ("", ""))[1] != "CANCELLED":
+            if include_cancelled or fields.get("STATUS", ("", ""))[1].strip().upper() != "CANCELLED":
                 yield fields
             fields = None
         elif fields is not None:
@@ -386,15 +389,17 @@ def ism_notice(raw, month, title, url):
     return {**event("ism", title, days.pop(), dt.time(10)), "source_url": url}
 
 
-def ism_monthly_events(get, gaps):
+def ism_monthly_events(get, gaps, conflicts):
     unavailable = []
     for month, title, report in gaps:
         try:
             notice = ism_notice(get(report)[0], month, title, report)
         except (OSError, HTTPException):
             notice = None
-        except ValueError:
+        except ValueError as exc:
             # A contradictory notice needs review, even if a copy is available.
+            if str(exc) in ("ISM_NOTICE_CONFLICT", "ISM_WEEKDAY_MISMATCH"):
+                conflicts.add((month, title))
             continue
         if notice:
             yield notice
@@ -413,7 +418,9 @@ def ism_monthly_events(get, gaps):
         try:
             report = ism_newsroom_url(index, month, title)
             notice = ism_notice(get(report)[0], month, title, report)
-        except (OSError, HTTPException, ValueError):
+        except (OSError, HTTPException, ValueError) as exc:
+            if str(exc) in ("ISM_NOTICE_CONFLICT", "ISM_WEEKDAY_MISMATCH"):
+                conflicts.add((month, title))
             continue
         if notice:
             yield notice
@@ -421,19 +428,26 @@ def ism_monthly_events(get, gaps):
 
 def collect_ism(get, first, last, retry):
     url = SOURCES["ism"][2]
+    conflicts = set()
     try:
         raw, _ = get(url.rstrip("/") if retry else url)
-        events = parse("ism", raw, first)
+        events = list(ism_releases(raw.decode("utf-8-sig", errors="replace"), conflicts))
+        if not events and not conflicts:
+            raise ValueError("UNRECOGNIZED_CALENDAR")
     except (OSError, HTTPException, ValueError):
         if not retry:
             raise
-        events = list(ism_monthly_events(get, ism_gaps(first, last, [])))
-        if not events:
+        events = list(ism_monthly_events(get, ism_gaps(first, last, []), conflicts))
+        if not events and not conflicts:
             raise
     else:
-        events.extend(ism_monthly_events(get, ism_gaps(first, last, events)))
+        events.extend(ism_monthly_events(get, ism_gaps(first, last, events), conflicts))
     result = {"events": events}
-    missing = {month.strftime("%Y_%m") for month, _, _ in ism_gaps(first, last, events)}
+    gaps = {(month, title) for month, title, _ in ism_gaps(first, last, events)}
+    # An unambiguous issuer notice can resolve a disagreement in the annual table.
+    if gaps & conflicts:
+        result["blocked_slots"] = sorted(f"{m:%Y-%m}/{title}" for m, title in gaps & conflicts)
+    missing = {month.strftime("%Y_%m") for month, _ in gaps}
     if missing:
         result["coverage_error"] = "ISM_INCOMPLETE_" + "_".join(sorted(missing))
     return result

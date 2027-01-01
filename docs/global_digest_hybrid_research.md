@@ -8,6 +8,9 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | --- | --- |
 | global_digest_source_probe.py | 采集并记录来源、时间和错误 |
 | global_digest_calendars.py | 美国 BEA、Census 零售和 ISM 核心数据，欧日英议息日历。与 source_probe 中的中美来源共用七天窗口 |
+| global_digest_calendar_backups.py | 对美国日程缺口按月合并查询丰业银行、FRED 和 OMB。JOLTS 另查 SignalStack 与 EconomicData 并交叉核验。 |
+| global_digest_calendar_tools.sh | 实采时按需安装 Poppler 的 pdftotext，安装失败只跳过 OMB。 |
+| global_digest_calendar_recovery.py | 按指标月份或日历恢复缺口、处理冲突，生成独立的 48 小时缓存。 |
 | global_digest_snapshot_research.py | 规范化行情、资讯、日程 |
 | global_digest_session_review.py | 仅选择最近完成的交易日 |
 | global_digest_news.py | 华尔街见闻 RSS、凤凰新闻和联合早报公开元数据、统计局公告发布时刻和摘要。固定入口，同站链接，限制请求数量和时间 |
@@ -18,6 +21,8 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | .github/workflows/global-digest-source-research.yml | 组织采集，覆盖最新JSON |
 
 每期从当次采集结果生成 `research/global_digest_latest.json`（schema_version=3）。发布后读回比对此次写入的文件。上期文件缺失、损坏或超出预算均不影响本期采集。信源和备用路径见[采集程序](../scripts/global_digest_source_probe.py)与[日程模块](../scripts/global_digest_calendars.py)，当期实际覆盖以快照为准。采集和研究覆盖独立于最终展示数量。
+
+生产只从 `research/global_digest_calendar_cache.json` 获取未过期日程证据，缺失或无法校验时从空缓存启动。与当期快照同时提交并回读。明细只包含日程，按原核验时间过期，模型无须读取缓存文件。核验范围、来源优先级和复核顺序见采集执行契约。
 
 ## 验证
 
