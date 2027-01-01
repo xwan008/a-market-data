@@ -43,8 +43,8 @@ def _feed(payload, trade_date, key):
     return "DATED_SOURCE_DECLARED_NOT_INDEPENDENTLY_VERIFIED", payload[key]
 
 
-def build_coverage_review(rows, trade_date, selected_ids, sw2=None, anchors=None):
-    """Supplementary hints unbounded by top three. Thresholds are NOT state gates."""
+def build_coverage_review(rows, trade_date, *, sw2=None, anchors=None):
+    """Check all industries for evidence gaps without ranking or deciding trend state."""
     industries = {r["id"].split(":", 1)[1]: r for r in rows
                   if r.get("kind") == "industry" and r.get("id", "").startswith("industry:S")}
     groups = defaultdict(list)
@@ -103,8 +103,6 @@ def build_coverage_review(rows, trade_date, selected_ids, sw2=None, anchors=None
             flags.append("PERSISTENT_STRUCTURE")
         if flags:
             watch.append({"industry_code": code, "name": r["name"], "flags": flags,
-                          "selected_in_top3": r["id"] in selected_ids,
-                          "program_channels": r.get("channels", []),
                           "source": "data/research/sector_discovery_audit.json#sectors",
                           "sample_quality": r["sample_quality"], "market_state_authority": False})
     prices = []
@@ -148,7 +146,6 @@ def build_coverage_review(rows, trade_date, selected_ids, sw2=None, anchors=None
         "counts": {"sw2_groups": len(parents), "official_indices": len(indices),
                    "index_discrepancies": sum(x["flag"] is not None for x in parents),
                    "sw3_extra_hints": len(watch),
-                   "not_in_top3": sum(not x["selected_in_top3"] for x in watch),
                    "price_anchors": len(prices)},
         "data_gaps": gaps,
     }

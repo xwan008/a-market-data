@@ -71,8 +71,8 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertEqual(result["scan_summary"]["industry_universe_count"], 3)
         self.assertEqual(result["scan_summary"]["crosscheck_shortlist_count"], 1)
         self.assertEqual(result["scan_summary"]["crosscheck_limit"], 20)
-        self.assertFalse({"research_candidates", "sw3_independent_review_hints",
-                          "unmapped_industry_alerts", "tracked_theme_alerts", "trends"} & result.keys())
+        self.assertEqual({k for k, value in result.items() if isinstance(value, list)},
+                         {"candidate_types", "crosscheck_shortlist"})
         lead, = result["crosscheck_shortlist"]
         self.assertEqual((lead["rank"], lead["industry_code"], lead["route"]),
                          (1, "S100101", "LAUNCH"))
@@ -80,10 +80,9 @@ class ThemeEvidenceTests(unittest.TestCase):
         self.assertNotIn("industry_codes", lead)
         self.assertNotIn("members", lead)
         self.assertEqual(lead["own_score"], lead["score"])
-        # The discovery seed queue and any order, signals or labels in it have no vote.
+        # Only date and universe size are checked against the optional audit.
         data[-1]["sectors"].reverse()
-        for sector in data[-1]["sectors"]:
-            sector.update(score=999, channels=["STRONG"], reason="obsolete")
+        data[-1]["discovery_coverage_audit"]["sw3_watch_hints"] = [{"industry_code": "S200101"}]
         self.assertEqual(report(*data)["crosscheck_shortlist"], [lead])
         self.assertEqual(report(*data[:-1])["crosscheck_shortlist"], [lead])
 
@@ -350,7 +349,7 @@ class ThemeEvidenceTests(unittest.TestCase):
     def test_assisted_discovery_requires_same_independent_evidence_review(self):
         protocol = (Path(__file__).resolve().parents[1] /
                     "skill/TREND_REGISTRY_PROTOCOL.md").read_text(encoding="utf-8")
-        self.assertNotIn("sw3_independent_review_hints", protocol)
+        self.assertIn("唯一程序推荐，按申万三级行业去重，最多20个，可为空", protocol)
         self.assertIn("辅助线索与独立发现采用同一研究标准", protocol)
         self.assertIn("candidate_disposition_audit", protocol)
         self.assertIn("不得因其来自辅助发现", protocol)

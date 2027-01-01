@@ -18,11 +18,11 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from build_history import normalized_volume
-from build_sector_discovery import (SW3_CROSSCHECK_LIMIT, load_daily_history, number,
-                                    read_json, stock_features)
+from build_sector_discovery import load_daily_history, number, read_json, stock_features
 from price_inputs import load_momentum_shards
 
 TZ = ZoneInfo("Asia/Shanghai")
+SW3_CROSSCHECK_LIMIT = 20
 MIN_OWN_SCORE = 65.0
 WINDOW = 5
 VOLUME_LOOKBACK = 20
@@ -392,7 +392,7 @@ def main():
     p.add_argument("--catalog", default="research/theme_industry_catalog.json")
     p.add_argument("--sector-audit", default="data/research/sector_discovery_audit.json")
     p.add_argument("--output", default="data/research/theme_evidence_snapshot.json")
-    p.add_argument("--max-research", type=int, default=SW3_CROSSCHECK_LIMIT)
+    p.add_argument("--crosscheck-limit", type=int, default=SW3_CROSSCHECK_LIMIT)
     p.add_argument("--allow-retrospective-smoke", action="store_true")
     args = p.parse_args()
     output = Path(args.output)
@@ -407,7 +407,7 @@ def main():
     audit = read_json(args.sector_audit) if Path(args.sector_audit).exists() else None
     snapshot = build(latest, index, load_momentum_shards(trade_date, args.shard_dir),
                      read_json(args.catalog), audit, daily_history=history,
-                     crosscheck_limit=args.max_research, retrospective=args.allow_retrospective_smoke)
+                     crosscheck_limit=args.crosscheck_limit, retrospective=args.allow_retrospective_smoke)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                       encoding="utf-8")

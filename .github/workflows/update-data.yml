@@ -84,9 +84,12 @@ jobs:
                       themes = json.loads(Path("data/research/theme_evidence_snapshot.json").read_text(encoding="utf-8"))
                       derived_ready = (
                           coverage["momentum_total"] >= 3000
+                          and sectors.get("schema_version") == 2
                           and sectors.get("trade_date") == today
                           and audit.get("trade_date") == today
                           and themes.get("schema_version") == 2
+                          and themes.get("candidate_types") == ["SW_L3"]
+                          and isinstance(themes.get("crosscheck_shortlist"), list)
                           and themes.get("trade_date") == today
                           and themes.get("status") == "COMPLETE"
                           and themes.get("point_in_time_eligible") is True
@@ -238,7 +241,7 @@ jobs:
           rm -f data/research/sector_discovery_model_input.jsonl
           rm -f data/research/theme_evidence_snapshot.json
 
-      - name: Run industry-first sector discovery (auxiliary evidence only)
+      - name: Build full SW3 observations and coverage diagnostics
         if: steps.gate.outputs.persist == 'true'
         continue-on-error: true
         run: |
@@ -276,7 +279,7 @@ jobs:
           s, a = read(sector), read(audit)
           sector_ok = bool(
               isinstance(s, dict) and isinstance(a, dict)
-              and s.get("schema_version") == 1 and s.get("result_kind") == "sector_discovery_snapshot"
+              and s.get("schema_version") == 2 and s.get("result_kind") == "sector_discovery_snapshot"
               and s.get("trade_date") == day and s.get("no_trade_signal") is True
               and s.get("status") == "COMPLETE"
               and a.get("schema_version") == 1 and a.get("trade_date") == day
@@ -300,7 +303,12 @@ jobs:
               isinstance(t, dict) and t.get("schema_version") == 2
               and t.get("candidate_types") == ["SW_L3"]
               and t.get("decision_authority") == "independent_model_research_only"
-              and not {"research_candidates", "sw3_independent_review_hints", "unmapped_industry_alerts"} & t.keys()
+              and set(t) == {
+                  "schema_version", "result_kind", "trade_date", "generated_at", "status",
+                  "no_trade_signal", "auxiliary_only", "decision_authority", "catalog_version",
+                  "catalog_as_of_date", "mapping_semantics", "candidate_types",
+                  "point_in_time_eligible", "scan_summary", "crosscheck_shortlist",
+              }
               and isinstance(leads, list) and len(leads) <= 20
               and isinstance(scan, dict) and scan.get("crosscheck_limit") == 20
               and scan.get("crosscheck_shortlist_count") == len(leads)

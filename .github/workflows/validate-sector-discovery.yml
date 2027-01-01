@@ -194,14 +194,13 @@ jobs:
           assert 'concept_coverage_status' not in audit
           assert 'concept_count' not in audit
           assert len(audit['sectors']) >= 300
-          assert audit['selected_count'] <= 3
-          assert audit['selected_count'] + audit['deferred_count'] == audit['eligible_count']
+          assert snapshot['schema_version'] == 2
+          assert not any(isinstance(value, list) for value in snapshot.values())
+          assert len({row['id'] for row in audit['sectors']}) == audit['industry_count']
           assert snapshot['no_trade_signal'] is True
           assert snapshot['discovery_role']['mode'] == 'AUXILIARY_EVIDENCE_ONLY'
           assert snapshot['discovery_role']['may_set_new_position_priority'] is False
           assert snapshot['discovery_role']['missing_discovery_blocks_primary_research'] is False
-          assert snapshot['theme_research_budget']['scope'] == 'supplemental_program_discovery_only'
-          assert len(snapshot['candidate_overview']) == audit['eligible_count']
           coverage=snapshot['discovery_coverage_audit']
           assert coverage==audit['discovery_coverage_audit']
           assert coverage['role']=='AUXILIARY_ONLY_NO_FORMAL_DECISIONS'
@@ -211,23 +210,10 @@ jobs:
           assert coverage['sw2_feed_status']=='UNAVAILABLE_NO_VERIFIED_SOURCE'
           assert coverage['price_feed_status']=='UNAVAILABLE_NO_VERIFIED_SOURCE'
           assert len(coverage['sw3_watch_hints'])==coverage['counts']['sw3_extra_hints']
-          assert snapshot['theme_research_budget']['max_recommended_industries'] == 20
-          assert snapshot['theme_research_budget']['unit'] == 'SW_L3'
-          assert not snapshot['theme_research_budget']['refill_from_candidate_overview_after_merging']
-          assert len(snapshot['classification_peer_hints']) <= 3
           print('DISCOVERY_REAL_DATA_VALID', json.dumps({
               'date': snapshot['trade_date'], 'status': snapshot['status'],
               'industry_count': audit['industry_count'],
-              'candidate_count': audit['eligible_count']}, ensure_ascii=False))
-          for row in audit['sectors']:
-              if row['kind'] == 'industry' and any(x in row['name'] for x in ('种子', '粮食种植', '粮油加工')):
-                  print('AGRICULTURE_INDUSTRY_AUDIT', json.dumps({
-                      'sector': row['name'], 'n': row['member_count'],
-                      'median_1d_pct': row['median_1d_pct'],
-                      'breadth': row['advance_ratio'], 'relative_strength':
-                      row['relative_1d_vs_market_median_pct'],
-                      'channels': row['channels'], 'reason': row['reason']},
-                      ensure_ascii=False))
+              'coverage_counts': coverage['counts']}, ensure_ascii=False))
           PY
       - name: Verify SW3-only shortlist with frozen market data
         run: |
@@ -255,7 +241,7 @@ jobs:
           assert t['scan_summary']['taxonomy_groups_evaluated']==len({c[:5] for c in codes})
           assert t['scan_summary']['taxonomy_covered_level3_industries']==len(codes)
           assert t['schema_version']==2 and t['candidate_types']==['SW_L3']
-          assert not {'research_candidates','sw3_independent_review_hints','unmapped_industry_alerts'} & t.keys()
+          assert {k for k, v in t.items() if isinstance(v, list)} == {'candidate_types', 'crosscheck_shortlist'}
           leads, scan=t['crosscheck_shortlist'], t['scan_summary']
           assert scan['signal_dates'][-1]==latest['trade_date']
           assert scan['crosscheck_limit']==20 and scan['min_own_score']==65
@@ -270,12 +256,7 @@ jobs:
           assert [r['score'] for r in leads]==sorted((r['score'] for r in leads), reverse=True)
           assert t['no_trade_signal'] and t['auxiliary_only']
           assert t['decision_authority']=='independent_model_research_only'
-          assert 'tracked_theme_alerts' not in t
-          assert 'registry_baseline_trade_date' not in t['scan_summary']
-          assert 'unknown_tracked_themes' not in t['scan_summary']
-          assert 'all_theme_metrics' not in t
-          assert 'trends' not in t
-          print('AUXILIARY_THEME_SMOKE_VALID', json.dumps(t['scan_summary'], ensure_ascii=False))
+          print('AUXILIARY_SW3_SMOKE_VALID', json.dumps(scan, ensure_ascii=False))
           PY
       - name: Verify paired trend publication and date-aligned confirmed industry routes
         run: |

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_sector_discovery import MEMBER_FILE, build, write_member_daily
-from build_trend_model_input import unpack, write_model_input
+from build_trend_model_input import expected_objective, unpack, write_model_input
 
 
 def inputs():
@@ -144,16 +144,16 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIsNone(stocks["000006"][-1].close)
         self.assertIsNone(stocks["000006"][-1].drawdown_pct)
 
-    def test_dynamic_series_exposes_turnaround_without_changing_ranking(self):
+    def test_dynamic_series_exposes_turnaround_without_changing_summary(self):
         latest, industry, structure, history, days = self.dynamic_fixture()
         old_snap, old_audit, _ = build(latest, industry, structure)
         snap, audit, _ = build(latest, industry, structure, daily_history=history)
         hot = next(r for r in audit["sectors"] if r["id"] == "industry:S100101")
         before = next(r for r in old_audit["sectors"] if r["id"] == hot["id"])
         self.assertEqual(hot["median_5d_pct"], -4)
-        self.assertEqual(hot["score"], before["score"])
-        self.assertEqual(hot["channels"], before["channels"])
-        self.assertEqual(snap["candidate_overview"], old_snap["candidate_overview"])
+        self.assertEqual({k: v for k, v in hot.items() if k != "daily_structure"},
+                         {k: v for k, v in before.items() if k != "daily_structure"})
+        self.assertEqual(snap["scan_audit"], old_snap["scan_audit"])
         evidence = hot["daily_structure"]
         self.assertEqual(evidence["status"], "COMPLETE")
         self.assertEqual(evidence["role"], "OBJECTIVE_EVIDENCE_ONLY")
@@ -214,7 +214,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertIsNone(hot["breadth_3d"])
         self.assertIsNone(hot["breadth_5d"])
 
-    def test_sw3_only_scan_reports_complete_with_no_legacy_inputs(self):
+    def test_sw3_scan_reports_complete_objective_coverage(self):
         snap, audit, _ = build(*inputs())
         self.assertEqual(snap["status"], "COMPLETE")
         self.assertEqual(audit["industry_count"], 2)
@@ -234,9 +234,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertEqual(hot["breadth_5d"], 1.0)
         self.assertEqual(hot["usable_3d_count"], 6)
         self.assertEqual(hot["usable_5d_count"], 6)
-        self.assertEqual(len(snap["model_research_candidates"]), 1)
-        self.assertEqual(snap["model_research_candidates"][0]["name"], "Sample hot")
-        self.assertEqual(snap["model_research_candidates"][0]["channels"], ["STRONG", "EMERGING"])
+        self.assertEqual(hot["name"], "Sample hot")
         self.assertTrue(snap["no_trade_signal"])
         self.assertEqual(snap["discovery_role"]["mode"], "AUXILIARY_EVIDENCE_ONLY")
         self.assertEqual(snap["discovery_role"]["primary_research"],
@@ -245,9 +243,6 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertFalse(snap["discovery_role"]["may_determine_trend_state"])
         self.assertFalse(snap["discovery_role"]["may_override_independent_existing_trend"])
         self.assertFalse(snap["discovery_role"]["missing_discovery_blocks_primary_research"])
-        self.assertTrue(snap["theme_research_budget"]["does_not_limit_model_independent_research"])
-        self.assertEqual(snap["theme_research_budget"]["scope"],
-                         "supplemental_program_discovery_only")
 
     def test_protocol_separates_model_selection_and_program_ranking(self):
         protocol = (Path(__file__).resolve().parents[1]
@@ -336,58 +331,38 @@ class SectorDiscoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mapped_quote_coverage_below_90pct"):
             build(latest, index, structure)
 
-    def test_bounded_model_research_keeps_deferred_audit(self):
-        latest, index, structure = inputs()
-        # Two separate industries compete for the limited research queue.
-        for i in range(13, 25):
-            code = f"{i:06d}"
-            hot = i < 19
-            latest["stocks"][code] = {"change_pct": 4 if hot else -1, "confidence": "high"}
-            index["companies"][code] = {
-                "mapping_status": "mapped", "industry_code": "S300101" if hot else "S400101",
-                "sw_level3_name": "Second hot" if hot else "Second weak"}
-            structure["companies"][code] = {
-                "data_status": "verified", "data_date": latest["trade_date"],
-                "phase_evidence": {"return_3d_pct": 5 if hot else -2,
-                                   "return_5d_pct": 2 if hot else -3,
-                                   "volume_ratio_1d": 2 if hot else .8}}
-        snap, audit, _ = build(latest, index, structure, review_cap=1)
-        self.assertEqual(audit["eligible_count"], 2)
-        self.assertEqual(audit["overlap_deduplicated_count"], 0)
-        self.assertEqual(len(snap["model_research_candidates"]), 1)
-        self.assertEqual(len(snap["deferred_candidates"]), 1)
-        self.assertEqual(sum(r["reason"] == "CAPACITY_DEFERRED" for r in audit["sectors"]), 1)
-
-    def test_full_audit_queue_does_not_refill_the_independent_sw3_shortlist(self):
-        latest, index, structure = inputs()
-        for i in range(13, 25):
-            code = f"{i:06d}"
-            hot = i < 19
-            latest["stocks"][code] = {"change_pct": 4 if hot else -1, "confidence": "high"}
-            index["companies"][code] = {
-                "mapping_status": "mapped",
-                "industry_code": "S300101" if hot else "S400101",
-                "sw_level3_name": "Second hot" if hot else "Second weak"}
-            structure["companies"][code] = {
-                "data_status": "verified", "data_date": latest["trade_date"],
-                "phase_evidence": {"return_3d_pct": 5 if hot else -2,
-                                   "return_5d_pct": 2 if hot else -3,
-                                   "volume_ratio_1d": 2 if hot else .8}}
-        snap, audit, _ = build(latest, index, structure, review_cap=1)
-        queue = snap["candidate_overview"]
-        self.assertEqual(len(queue), audit["eligible_count"])
-        self.assertEqual({row["industry_code"] for row in queue},
-                         {"S100101", "S300101"})
-        self.assertEqual(len(snap["model_research_candidates"]), 1)
-        self.assertEqual(len(snap["deferred_candidates"]), 1)
-        budget = snap["theme_research_budget"]
-        self.assertEqual(budget["unit"], "SW_L3")
-        self.assertEqual(budget["max_recommended_industries"], 20)
-        self.assertFalse(budget["refill_from_candidate_overview_after_merging"])
+    def test_scan_produces_only_objective_observations_and_coverage(self):
+        snap, audit, _ = build(*inputs())
+        self.assertEqual(snap["schema_version"], 2)
+        self.assertEqual(set(snap), {
+            "schema_version", "result_kind", "trade_date", "generated_at", "status",
+            "no_trade_signal", "audit_path", "scan_audit", "discovery_role",
+            "discovery_coverage_audit", "all_industry_metrics", "handoff_routing_reference",
+        })
         self.assertEqual(snap["all_industry_metrics"],
                          "data/research/sector_discovery_audit.json#sectors")
+        self.assertEqual(expected_objective(audit),
+                         dict(snap["scan_audit"], sectors=audit["sectors"]))
+        self.assertEqual(audit, dict(snap["scan_audit"], sectors=audit["sectors"],
+                                    discovery_coverage_audit=snap["discovery_coverage_audit"]))
 
-    def test_classification_peers_are_only_research_hints(self):
+    def test_full_scan_keeps_all_industries_independent_of_shortlist_limit(self):
+        latest, index, structure = inputs()
+        for i in range(25):
+            for j in range(6):
+                code = f"{100000 + 6 * i + j:06d}"
+                latest["stocks"][code] = {"change_pct": 5 if i % 2 else -2, "confidence": "high"}
+                index["companies"][code] = {
+                    "mapping_status": "mapped", "industry_code": f"S{3000 + i:04d}01",
+                    "sw_level3_name": f"Industry {i}"}
+        snap, audit, _ = build(latest, index, structure)
+        ids = [row["id"] for row in audit["sectors"]]
+        expected = {"industry:" + x["industry_code"] for x in index["companies"].values()}
+        self.assertEqual(len(ids), 27)
+        self.assertEqual(ids, sorted(expected))
+        self.assertEqual(snap["scan_audit"]["industry_count"], len(ids))
+
+    def test_sw2_classification_includes_all_siblings_regardless_of_strength(self):
         latest, index, structure = inputs()
         for i in range(13, 18):
             code = f"{i:06d}"
@@ -399,14 +374,11 @@ class SectorDiscoveryTests(unittest.TestCase):
                 "phase_evidence": {"return_3d_pct": -1, "return_5d_pct": -2,
                                    "volume_ratio_1d": .7}}
         snap, audit, _ = build(latest, index, structure)
-        seed = next(x for x in snap["classification_peer_hints"]
-                    if x["anchor_industry_code"] == "S100101")
-        self.assertTrue(seed["classification_only"])
-        self.assertIn("S100102", [x["code"] for x in seed["nearby_industries"]])
-        self.assertNotIn("S100102", [x["industry_code"]
-                                    for x in snap["candidate_overview"]])
-        self.assertEqual(next(x for x in audit["sectors"]
-                              if x["id"] == "industry:S100102")["channels"], [])
+        parents = snap["discovery_coverage_audit"]["sw2_parent_reviews"]
+        siblings = next(x for x in parents if x["sw_level2_code"] == "100100")
+        self.assertTrue(siblings["classification_only"])
+        self.assertEqual(siblings["sw3_codes"], ["S100101", "S100102"])
+        self.assertEqual(audit["industry_count"], 3)
 
     def test_snapshot_must_match_completed_trade_date(self):
         latest, index, structure = inputs()
@@ -418,7 +390,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "completed_market_session"):
             build(latest, index, structure)
 
-    def test_three_or_four_stock_industries_can_trigger_auxiliary_signals(self):
+    def test_three_or_four_stock_industries_remain_visible_as_small_samples(self):
         for remaining in (3, 4):
             latest, index, structure = inputs()
             for code in ("000004", "000005", "000006")[:6 - remaining]:
@@ -427,8 +399,8 @@ class SectorDiscoveryTests(unittest.TestCase):
             hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
             self.assertEqual(hot["member_count"], remaining)
             self.assertEqual(hot["sample_quality"], "SMALL_SAMPLE")
-            self.assertIn("STRONG", hot["channels"])
-            self.assertIn(hot["id"], [r["id"] for r in snap["model_research_candidates"]])
+            self.assertEqual(hot["usable_count"], remaining)
+            self.assertEqual(hot["median_1d_pct"], 3)
             self.assertFalse(snap["discovery_role"]["may_determine_trend_state"])
 
     def test_small_sample_still_requires_quote_coverage(self):
@@ -439,7 +411,7 @@ class SectorDiscoveryTests(unittest.TestCase):
         _, audit, _ = build(latest, index, structure)
         hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
         self.assertEqual(hot["sample_quality"], "INSUFFICIENT")
-        self.assertEqual(hot["channels"], [])
+        self.assertEqual(hot["coverage"], .75)
 
     def test_low_sample_does_not_create_false_confirmed_sector(self):
         latest, index, structure = inputs()
@@ -449,24 +421,23 @@ class SectorDiscoveryTests(unittest.TestCase):
         snap, audit, _ = build(latest, index, structure)
         hot = next(r for r in audit["sectors"] if r["name"] == "Sample hot")
         self.assertEqual(hot["sample_quality"], "LOW_SAMPLE")
-        self.assertEqual(hot["channels"], [])
-        self.assertEqual(hot["reason"], "LOW_SAMPLE_OBSERVE")
+        self.assertEqual(hot["member_count"], 1)
+        self.assertFalse(snap["discovery_coverage_audit"]["sw3_watch_hints"])
 
-    def test_coverage_watch_is_not_a_trend_or_capacity_gate(self):
+    def test_coverage_watch_is_diagnostic_only(self):
         latest, index, structure = inputs()
         for i in range(1, 7):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -.2
         for i in range(7, 13):
             latest["stocks"][f"{i:06d}"]["change_pct"] = -4
-        snap, audit, _ = build(latest, index, structure, review_cap=1)
+        snap, audit, _ = build(latest, index, structure)
         coverage = snap["discovery_coverage_audit"]
         hints = coverage["sw3_watch_hints"]
-        self.assertEqual(len(snap["model_research_candidates"]), 0)
-        self.assertEqual(audit["eligible_count"], 0)
         self.assertEqual(len(hints), 1)
         self.assertIn("RELATIVE_BREADTH_DIVERGENCE", hints[0]["flags"])
         self.assertIn("PERSISTENT_STRUCTURE", hints[0]["flags"])
-        self.assertFalse(hints[0]["selected_in_top3"])
+        self.assertEqual(set(hints[0]), {"industry_code", "name", "flags", "source",
+                                         "sample_quality", "market_state_authority"})
         self.assertFalse(hints[0]["market_state_authority"])
         self.assertEqual(coverage, audit["discovery_coverage_audit"])
         self.assertEqual(coverage["sw2_feed_status"], "UNAVAILABLE_NO_VERIFIED_SOURCE")
@@ -484,8 +455,7 @@ class SectorDiscoveryTests(unittest.TestCase):
                         "price_basis": "close", "quote_at": "2026-10-09T15:00:00+08:00",
                         "price": 100, "unit": "test unit", "change_5d_pct": 3,
                         "research_sw3_codes": ["S200101"], "source": "test source"}]}
-        snap, _, _ = build(latest, index, structure, review_cap=3,
-                  sw2_indices=sw2, price_anchors=anchors)
+        snap, _, _ = build(latest, index, structure, sw2_indices=sw2, price_anchors=anchors)
         result = snap["discovery_coverage_audit"]
         self.assertEqual(result["counts"]["official_indices"], 1)
         self.assertEqual(result["counts"]["price_anchors"], 1)
@@ -493,13 +463,11 @@ class SectorDiscoveryTests(unittest.TestCase):
         self.assertFalse(result["price_anchor_hints"][0]["beneficiary_verified"])
         sw2["indices"][0]["quote_at"] = "2026-10-09T19:00:00+08:00"
         with self.assertRaisesRegex(ValueError, "indices_invalid"):
-            build(latest, index, structure, review_cap=3,
-                  sw2_indices=sw2, price_anchors=anchors)
+            build(latest, index, structure, sw2_indices=sw2, price_anchors=anchors)
         sw2["indices"][0]["quote_at"] = "2026-10-09T15:00:00+08:00"
         anchors["as_of_trade_date"] = "2026-10-10"
         with self.assertRaisesRegex(ValueError, "future_data"):
-            build(latest, index, structure, review_cap=3,
-                  sw2_indices=sw2, price_anchors=anchors)
+            build(latest, index, structure, sw2_indices=sw2, price_anchors=anchors)
 
 
 if __name__ == "__main__":

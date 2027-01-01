@@ -29,7 +29,7 @@ review = member_review(header, industry, trade_date, industry_code, codes)
 
 ### 冻结后查漏
 
-按主协议第1.2节核查 `scripts/build_theme_evidence.py` 输出的 v2 `crosscheck_shortlist`，逐项按 `industry_code` 复核，不手算权重、覆盖或排名，不另补名额。二级行业与主题 core 同行去重并剔除自身后只作共振参考，related 只供研究。三级明细独立看各窗口及有效样本，个股强势与连续性由模型按原规则复核。旧版按辅助缺失处理。
+按主协议第1.2节核查 `scripts/build_theme_evidence.py` 输出的同日有效 v2 `crosscheck_shortlist`，逐项按 `industry_code` 复核，不手算权重、覆盖或排名，不另补名额。二级行业与主题 core 同行去重并剔除自身后只作共振参考，related 只供研究。三级明细独立看各窗口及有效样本，个股强势与连续性由模型按原规则复核。
 
 可补查 `discovery_coverage_audit`、真实二级指数、抗跌但广度不足的方向、商品、运价及供需分歧。三级聚合不能冒充指数。外部价格无可靠来源或截止时点则标未覆盖，区分缺资料、否决和容量延期。
 

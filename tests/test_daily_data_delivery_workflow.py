@@ -70,7 +70,7 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             members.write_text(json.dumps({"trade_date": day}) + "\n")
             theme = root / "data/research/theme_evidence_snapshot.json"
             sector.write_text(json.dumps({
-                "schema_version": 1, "result_kind": "sector_discovery_snapshot",
+                "schema_version": 2, "result_kind": "sector_discovery_snapshot",
                 "trade_date": day, "no_trade_signal": True, "status": "COMPLETE",
                 "scan_audit": {"scan_scope": "MAPPED_SW_LEVEL3_ONLY"}}))
             audit.write_text(json.dumps({"schema_version": 1, "trade_date": day,
@@ -79,6 +79,8 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
             snapshot = {
                 "schema_version": 2, "result_kind": "a_share_theme_evidence_snapshot",
                 "trade_date": day, "status": "COMPLETE", "point_in_time_eligible": True,
+                "generated_at": day + "T17:00:00+08:00", "catalog_version": "test",
+                "mapping_semantics": "SW_L3_ONLY;SW_L2_AND_CORE_THEME_PEERS_DEDUPLICATED_EX_SELF",
                 "catalog_as_of_date": "2026-10-11", "no_trade_signal": True,
                 "auxiliary_only": True, "candidate_types": ["SW_L3"],
                 "decision_authority": "independent_model_research_only",
@@ -112,7 +114,7 @@ class DailyEvidenceWorkflowTests(unittest.TestCase):
 
             self.assertIn("theme_evidence=COMPLETE", publish(shortlist(["S100101"])))
             for invalid in (dict(snapshot, schema_version=1),
-                            dict(snapshot, sw3_independent_review_hints=[{}]),
+                            dict(snapshot, extra_shortlist=[{}]),
                             shortlist(["S1001"]),
                             shortlist(["S100101", "S100101"]),
                             shortlist([f"S{n:06d}" for n in range(21)])):
