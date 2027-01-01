@@ -96,6 +96,8 @@ def build(snapshot):
     counts=Counter(x["research_material"]["kind"] for x in published)
     # Construct official recheck URLs locally. Never follow URLs from a response.
     out["calendar_rechecks"] = {}
+    out["calendar_recovery"] = {s["name"]: s["recovery"] for s in snapshot.get("calendar_sources", [])
+                                if s.get("recovery")}
     for source in snapshot.get("calendar_sources", []):
         if source["status"] == "PROBE_OK":
             continue

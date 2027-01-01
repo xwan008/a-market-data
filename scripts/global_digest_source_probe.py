@@ -13,6 +13,7 @@ from html.parser import HTMLParser
 from itertools import combinations, count
 from threading import Lock
 import global_digest_news as news
+import global_digest_calendar_backups as backups
 from global_digest_calendars import (BJ, NY, BLS_CORE, NBS_CORE, CALENDAR_PREFIXES, calendar_error, flat, ical_events,
                                      jobs as calendar_jobs, local_dates, table)
 from urllib.error import HTTPError, URLError
@@ -41,6 +42,8 @@ def get(url, referer=None):
         headers["Referer"] = referer
     request = Request(url, headers=headers)
     with urlopen(request, timeout=10) as response:
+        if host in backups.HOSTS and response.geturl() != url:
+            raise URLError("Unexpected calendar redirect")
         if host == "api.stock.naver.com" and response.geturl() != url:
             raise ValueError("NAVER_INDEX_REDIRECT")
         if host == "www.bea.gov" and not response.geturl().startswith(("https://www.bea.gov/", "https://bea.gov/")):
@@ -1114,6 +1117,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test", action="store_true")
     p.add_argument("--output", type=Path, default=Path("global_digest_probe.json"))
+    p.add_argument("--check-calendar-backups", action="store_true", help="Exercise standby parsers in PR checks")
     a = p.parse_args()
     if a.self_test:
         self_test()
@@ -1141,7 +1145,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run_one, *job) for job in jobs]
         results = [f.result() for f in futures]
-    report = {"schema_version": 3, "started_at": started, "finished_at": now(),
+    extra = backups.collect(results, dt.datetime.fromisoformat(started), get, check_all=a.check_calendar_backups)
+    report = {"schema_version": 3, "started_at": started, "finished_at": now(), "calendar_backups": extra,
               "results": results, "probe_ok": sum(r["status"]=="PROBE_OK" for r in results),
               "probe_total": len(results)}
     a.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
