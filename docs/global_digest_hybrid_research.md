@@ -8,7 +8,8 @@ Cloudflare → Actions → Python采集及规范化 → 单个本期JSON → 模
 | --- | --- |
 | global_digest_source_probe.py | 采集并记录来源、时间和错误 |
 | global_digest_calendars.py | 美国 BEA、Census 零售和 ISM 核心数据，欧日英议息日历。与 source_probe 中的中美来源共用七天窗口 |
-| global_digest_calendar_backups.py | 对美国日程缺口按月合并查询丰业银行、FRED 和 OMB。OMB 的 PDF 使用 pdftotext 读取，工具不可用时跳过此渠道。 |
+| global_digest_calendar_backups.py | 对美国日程缺口按月合并查询丰业银行、FRED 和 OMB。JOLTS 另查 SignalStack 与 EconomicData 并交叉核验。 |
+| global_digest_calendar_tools.sh | 实采时按需安装 Poppler 的 pdftotext，安装失败只跳过 OMB。 |
 | global_digest_calendar_recovery.py | 按指标月份或日历恢复缺口、处理冲突，生成独立的 48 小时缓存。 |
 | global_digest_snapshot_research.py | 规范化行情、资讯、日程 |
 | global_digest_session_review.py | 仅选择最近完成的交易日 |

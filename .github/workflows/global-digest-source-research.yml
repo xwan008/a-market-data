@@ -19,6 +19,7 @@ on:
       - 'tests/test_global_digest_selection.py'
       - 'scripts/global_digest_calendars.py'
       - 'scripts/global_digest_calendar_backups.py'
+      - 'scripts/global_digest_calendar_tools.sh'
       - 'scripts/global_digest_calendar_recovery.py'
       - 'tests/test_global_digest_calendar_recovery.py'
       - 'tests/test_global_digest_sources.py'
@@ -173,7 +174,9 @@ jobs:
         run: python tests/test_global_digest_sessions.py
       - name: Collect live source data
         if: github.event_name == 'workflow_dispatch'
-        run: python scripts/global_digest_source_probe.py --output global_digest_probe.json
+        run: |
+          bash scripts/global_digest_calendar_tools.sh
+          python scripts/global_digest_source_probe.py --output global_digest_probe.json
       - name: Normalize collected data
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -274,6 +277,7 @@ jobs:
         run: python -m pip install -r requirements.txt exchange-calendars==4.13.1 pandas-market-calendars==5.7.0
       - name: Read live sources and run the production handoff locally
         run: |
+          bash scripts/global_digest_calendar_tools.sh
           python scripts/global_digest_source_probe.py --check-calendar-backups --output "$RUNNER_TEMP/global_digest_probe.json"
           python scripts/global_digest_snapshot_research.py --probe "$RUNNER_TEMP/global_digest_probe.json" \
             --output "$RUNNER_TEMP/global_digest_snapshot.json" --calendar-cache-out "$RUNNER_TEMP/calendar-test.json"

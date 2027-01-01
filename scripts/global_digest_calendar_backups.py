@@ -17,7 +17,10 @@ OMB = "https://www.whitehouse.gov/omb/information-resources/guidance/us-principa
 SCOTIA = ("https://www.scotiabank.com/ca/en/about/economics/economics-publications/"
           "post.other-publications.calendar-of-economic-release-dates.calendar-of-economic-release-dates--")
 FRED = "https://fred.stlouisfed.org/releases/calendar"
-HOSTS = {"www.whitehouse.gov", "www.scotiabank.com", "fred.stlouisfed.org"}
+JOLTS_MIRRORS = {"SignalStack": "https://www.signalstack.news/economic-calendar/jolts/",
+                 "EconomicData": "https://economicdata.io/releases/jolts/"}
+HOSTS = {"www.whitehouse.gov", "www.scotiabank.com", "fred.stlouisfed.org",
+         "www.signalstack.news", "economicdata.io"}
 US = {
     "bls": ("jobs", "cpi", "ppi", "jolts"),
     "intl_bea": ("GDP", "PIO"),
@@ -133,6 +136,31 @@ def fred_jolts(raw, month):
                 yield "jolts", instant
 
 
+def jolts_notices(provider, raw, periods, at):
+    """Only explicit ET notices. Do not collapse two different JOLTS issues in a month."""
+    html = raw.decode("utf-8-sig", errors="replace")
+    if provider == "SignalStack":
+        if "Job Openings and Labor Turnover Survey" not in flat(html):
+            return
+        candidates = (" ".join(cells[:2]) for cells in table(html)
+                      if len(cells) == 3 and re.fullmatch(r"[A-Za-z]+ 20\d\d", cells[2]))
+        fmt = "%a, %b %d, %Y %I:%M %p"
+    else:
+        candidates = re.findall(r"\bNext JOLTS report:\s*([A-Za-z]+, [A-Za-z]+ \d{1,2}, 20\d\d, "
+                                r"\d{1,2}:\d\d [ap]\.?m\.? ET)\b", flat(html), re.I)
+        fmt = "%A, %B %d, %Y, %I:%M %p"
+    for value in candidates:
+        if not value.upper().endswith(" ET"):
+            continue
+        try:
+            local = dt.datetime.strptime(value[:-3].replace(".", ""), fmt).replace(tzinfo=ZoneInfo(NY))
+        except ValueError:
+            continue
+        if (local.strftime(fmt[:2]).lower() == value.split(",")[0].lower()
+                and local > at and month_start(local.date()) in periods):
+            yield "jolts", local
+
+
 def collect(results, at, get, *, check_all=False):
     """One bounded pass after primary retries, sharing each monthly or annual page."""
     missing = set()
@@ -167,6 +195,9 @@ def collect(results, at, get, *, check_all=False):
         try:
             if name == "OMB":
                 records = omb()
+            elif name in JOLTS_MIRRORS:
+                url = JOLTS_MIRRORS[name]
+                records = ((code, when, url) for code, when in jolts_notices(name, get(url)[0], periods, at))
             else:
                 url = scotia_url(month) if name == "Scotia" else fred_url(month)
                 parser = bank_dates if name == "Scotia" else fred_jolts
@@ -183,6 +214,7 @@ def collect(results, at, get, *, check_all=False):
     jobs = [("Scotia", m) for m in periods]
     if "jolts" in missing:
         jobs.extend(("FRED", m) for m in periods)
+        jobs.extend((name, None) for name in JOLTS_MIRRORS)
     if missing.intersection(OMB_LABELS.values()):
         jobs.append(("OMB", None))
     with ThreadPoolExecutor(max_workers=4) as pool:

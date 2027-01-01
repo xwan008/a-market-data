@@ -1,5 +1,7 @@
 """Offline calendar recovery across the probe, cache, snapshot and model handoff."""
+from contextlib import redirect_stdout
 import datetime as dt
+import io
 import json
 from pathlib import Path
 import sys
@@ -13,7 +15,7 @@ import global_digest_calendars as cal
 import global_digest_source_probe as probe
 from global_digest_calendar_recovery import load_cache
 from global_digest_model_handoff import build
-from global_digest_snapshot_research import normalize, stamp
+from global_digest_snapshot_research import main as snapshot_main, normalize, stamp
 
 AT = "2027-01-01T19:42:09+08:00"
 JAN = dt.date(2027, 1, 1)
@@ -38,6 +40,11 @@ BANK_HTML = b"""<h3>TUESDAY, JANUARY 5, 2027</h3><strong>U.S.</strong><br>ISM Ma
 FRED_HTML = b"""<table><tr><th>Tuesday January 05, 2027</th></tr>
 <tr><td>9:00 am</td><td><a>Job Openings and Labor Turnover Survey</a></td></tr></table>
 All times are US Central Time."""
+MIRRORS = {
+    "SignalStack": (b"Job Openings and Labor Turnover Survey<table><tr><td>Tue, Jan 5, 2027</td>"
+                    b"<td>10:00 a.m. ET</td><td>November 2026</td></tr></table>"),
+    "EconomicData": b"Next JOLTS report: Tuesday, January 5, 2027, 10:00 am ET",
+}
 
 
 def timed(code, day=None, hour=None):
@@ -95,6 +102,7 @@ class IndependentCalendars(unittest.TestCase):
     def test_request_once_per_gap_not_per_item(self):
         pages = {BANK: BANK_HTML, backups.OMB: f'<a href="{PDF}">'.encode(),
                  PDF: b"%PDF-fixture", backups.fred_url(JAN): FRED_HTML}
+        pages.update({url: MIRRORS[name] for name, url in backups.JOLTS_MIRRORS.items()})
         calls = []
         def get(url):
             calls.append(url)
@@ -107,7 +115,7 @@ class IndependentCalendars(unittest.TestCase):
             reader.return_value.stdout = OMB_TEXT.encode()
             extra = backups.collect(failed, stamp(AT), get)
         self.assertCountEqual(calls, pages.keys())
-        self.assertEqual({v[0] for v in extra}, {"FRED", "OMB", "Scotia"})
+        self.assertEqual({v[0] for v in extra}, {"FRED", "OMB", "Scotia", *MIRRORS})
         view, _ = run({"intl_ism": None, "intl_bea": None}, extra)
         self.assertFalse(view["calendar_errors"])
         self.assertEqual([r[0] for r in view["calendar"]], list(cal.ISM_SERIES))
@@ -128,6 +136,56 @@ class IndependentCalendars(unittest.TestCase):
 
 
 class CalendarRecovery(unittest.TestCase):
+    def test_jolts_requires_two_matching_secondary_notices_in_absence_of_fred(self):
+        def get(url):
+            for name, link in backups.JOLTS_MIRRORS.items():
+                if url == link:
+                    return MIRRORS[name], "text/html"
+            raise TimeoutError()
+        extra = backups.collect([dict(name=BLS, status="PROBE_FAILED")], stamp(AT), get)
+        self.assertEqual(len(extra), 2)
+        other = [standby(code) for code in ("jobs", "cpi", "ppi")]
+        view, old = run({BLS: None}, other + extra)
+        self.assertEqual(view["calendar_status"][BLS], "PROBE_OK")
+        self.assertEqual(view["calendar"][0][1], "2027-01-05T23:00:00+08:00")
+        self.assertEqual(old["2027-01/jolts"]["data"]["expires"], view["calendar"][0][1])
+        view, _ = run({BLS: None}, other + extra[:1])
+        self.assertEqual(view["calendar_status"][BLS], "COVERAGE_LIMITED")
+        self.assertFalse(view["calendar"])
+        extra[1][2] = timed("jolts", 6)
+        view, _ = run({BLS: None}, other + extra)
+        self.assertEqual(view["calendar_errors"][BLS], ["CALENDAR_BACKUP_CONFLICT"])
+        self.assertFalse(view["calendar"])
+
+    def test_jolts_mirrors_reject_weekday_mismatch_and_expiry(self):
+        for provider, raw in MIRRORS.items():
+            wrong_day = raw.replace(b"Tuesday,", b"Wednesday,").replace(b"Tue,", b"Wed,")
+            for other in (wrong_day, raw.replace(b" ET", b" PT"), raw.replace(b"10:00", b"25:00")):
+                self.assertFalse(list(backups.jolts_notices(provider, other, [JAN], stamp(AT))))
+            self.assertFalse(list(backups.jolts_notices(provider, raw, [JAN], stamp(timed("jolts")))))
+
+    def test_cli_uses_only_the_previous_calendar_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            probe_path, snapshot, cache = (Path(folder) / name for name in ("probe", "snapshot", "cache"))
+            argv = ["snapshot", "--probe", str(probe_path), "--output", str(snapshot),
+                    "--calendar-cache-in", str(cache), "--calendar-cache-out", str(cache)]
+            for at, status in [(AT, "PROBE_OK"), ("2027-01-02T07:40:00+08:00", "PROBE_FAILED")]:
+                row = dict(name="intl_ism", source="fixture", finished_at=at, started_at=at,
+                           status=status, errors=["HTTP_403"], data=None)
+                if status == "PROBE_OK":
+                    row.update(errors=[], data={"events": [primary(code) for code in cal.ISM_SERIES]})
+                probe_path.write_text(json.dumps(dict(schema_version=3, results=[row], started_at=at,
+                                                      finished_at=at, calendar_backups=[])))
+                with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()), \
+                        patch("global_digest_session_review.session_reference", side_effect=ValueError):
+                    snapshot_main()
+                view = build(json.loads(snapshot.read_text()))["research_view"]
+                snapshot.unlink()
+                self.assertEqual(len(view["calendar"]), 2)
+                self.assertEqual(len(load_cache(cache)), 2)
+            self.assertEqual(view["calendar_recovery"]["intl_ism"]["used"]["2027-01/ISM Services PMI"],
+                             ["cache", AT])
+
     def test_cold_start_recovers_only_verified_slots(self):
         view, _ = run({BLS: None}, [standby("jobs"), standby("cpi"), standby("ppi")])
         self.assertEqual(view["calendar_status"][BLS], "COVERAGE_LIMITED")

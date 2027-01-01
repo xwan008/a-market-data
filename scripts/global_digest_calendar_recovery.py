@@ -7,7 +7,7 @@ import json
 import re
 from zoneinfo import ZoneInfo
 
-from global_digest_calendar_backups import US, TITLES, fred_url, scotia_url, months, month_start
+from global_digest_calendar_backups import JOLTS_MIRRORS, US, TITLES, fred_url, scotia_url, months, month_start
 from global_digest_calendars import (BJ, NY, BEA_CORE, BLS_CORE, SOURCES, bea_coverage_error,
                                      last_day, local_dates)
 
@@ -86,6 +86,7 @@ def by_slot(rows):
                 day = instant.astimezone(ZoneInfo(NY)).date()
                 month = month_start(day)
                 if not ((provider == "Scotia" and url == scotia_url(month)) or
+                        (provider in JOLTS_MIRRORS and code == "jolts" and url == JOLTS_MIRRORS[provider]) or
                         (provider == "FRED" and code == "jolts" and url == fred_url(month))):
                     continue
                 when = instant.astimezone(BJ).isoformat()
@@ -109,7 +110,15 @@ def choose(slot, evidence, prior, cutoff):
                 (clocks and {e["beijing_at"] for e in cached} != clocks)):
             return "conflict", []
     if clocks:
-        provider, _, when, url = next(r for r in evidence if r[2])
+        providers = {r[0] for r in evidence if r[2]}
+        if code == "jolts" and "FRED" not in providers and not JOLTS_MIRRORS.keys() <= providers:
+            return ("cache", cached) if cached else (None, [])
+        preferred = ("FRED" if "FRED" in providers else "SignalStack") if code == "jolts" else "Scotia"
+        provider, _, when, url = next(r for r in evidence if r[0] == preferred)
+        if provider in JOLTS_MIRRORS:
+            if dt.datetime.fromisoformat(when) <= cutoff:
+                return None, []
+            provider = "SignalStack+EconomicData"
         event = dict(title=TITLES[code], region="US", beijing_at=when, source_url=url,
                      schedule_kind="independent_calendar")
         return provider, [event]
@@ -180,7 +189,9 @@ def recover_us(row, fam, start, cutoff, slots, old, new):
                 verified = prior["verified_at"] if method == "cache" else cutoff.isoformat()
                 audit[key] = [method, verified]
                 added.extend({**item, "calendar_verified_at": verified} for item in events)
-                if events and (method == "FRED" or (method == "Scotia" and any(r[0] == "OMB" for r in slots[slot]))):
+                if method == "SignalStack+EconomicData":
+                    new[key] = entry(key, verified, {"events": events, "expires": events[0]["beijing_at"]})
+                elif events and (method == "FRED" or (method == "Scotia" and any(r[0] == "OMB" for r in slots[slot]))):
                     new[key] = entry(key, verified, {"events": events})
                 elif prior:
                     new[key] = prior  # A cache hit never renews the original verification.

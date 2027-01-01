@@ -57,8 +57,8 @@
 
 ### 独立日历和历史核验
 
-- 每期先取发布机构的最新安排。美国日程缺项时，另查[白宫 OMB 的年度发布表](https://www.whitehouse.gov/omb/information-resources/guidance/us-principal-federal-economic-indicators/)、丰业银行当月经济日历的美国部分和 [FRED 发布日历](https://fred.stlouisfed.org/releases/calendar)。只补上表规定的指标。OMB 用于 GDP、个人收入与支出、就业、CPI、PPI 和零售日期核对，没有时刻，只有美东整天在窗口外时才能单独排除。丰业银行按年月、星期、美国分区及明确的美东时刻识别，含两类 ISM。FRED 仅核对 JOLTS，按美国中部时间转换。空表、缺行、过期预告均不能证明没有发布。
-- 历史缓存覆盖上表全部来源。美国指标按纽约发布月和指标分开保存，中国年度表和 FOMC 按年份保存，其他央行保留会议范围和原有时间精度。保存窗口过滤前的记录，逐期重算七天窗口。只保存官方已核实日程、FRED 明确的发布时间，或经 OMB 核对日期的丰业银行记录。按原核验时间起 48 小时有效，命中不续期。单次发布预告到期即失效。缓存缺失、损坏、时间超前、过期或覆盖不足时继续本期采集。
+- 每期先取发布机构的最新安排。美国日程缺项时，另查[白宫 OMB 的年度发布表](https://www.whitehouse.gov/omb/information-resources/guidance/us-principal-federal-economic-indicators/)、丰业银行当月经济日历的美国部分和 [FRED 发布日历](https://fred.stlouisfed.org/releases/calendar)。只补上表规定的指标。OMB 用于 GDP、个人收入与支出、就业、CPI、PPI 和零售日期核对，没有时刻，只有美东整天在窗口外时才能单独排除。丰业银行按年月、星期、美国分区及明确的美东时刻识别，含两类 ISM。FRED 仅核对 JOLTS，按美国中部时间转换。FRED 不可用时，[SignalStack](https://www.signalstack.news/economic-calendar/jolts/) 和 [EconomicData](https://economicdata.io/releases/jolts/) 须同时明确同一未来发布日期、星期和美东时刻才可补充 JOLTS。空表、缺行、过期预告均不能证明没有发布。
+- 历史缓存覆盖上表全部来源。美国指标按纽约发布月和指标分开保存，中国年度表和 FOMC 按年份保存，其他央行保留会议范围和原有时间精度。保存窗口过滤前的记录，逐期重算七天窗口。只保存官方已核实日程、FRED 明确的发布时间、双站一致的 JOLTS 预告或经 OMB 核对日期的丰业银行记录。按原核验时间起 48 小时有效，命中不续期。单次发布预告到期即失效。缓存缺失、损坏、时间超前、过期或覆盖不足时继续本期采集。
 - 当期有效官方结果优先，改期或撤回后不拼接旧数据。只补缺项，保留其他已确认项目。官方时间冲突不可用缓存掩盖。独立来源相互冲突或与有效缓存不符时，不采信争议项，不写回争议日期，进入复核。相同时间不同指标均保留。
 - `research_view.calendar_recovery` 仅在用到补充证据或出现冲突时提供。每个来源的 `used` 按指标月份或日历列出渠道与核验时间，`missing` 和 `conflicts` 分别为仍缺失与冲突项。事件链接保留原出处，缓存时间不可当作本轮官网核验时间。恢复完整或已确认窗口为空时不告警，仅提示最后仍影响本期的缺口。
 
