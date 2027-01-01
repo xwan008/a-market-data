@@ -43,6 +43,8 @@ def get(url, referer=None):
     with urlopen(request, timeout=10) as response:
         if host == "api.stock.naver.com" and response.geturl() != url:
             raise ValueError("NAVER_INDEX_REDIRECT")
+        if host == "www.bea.gov" and not response.geturl().startswith(("https://www.bea.gov/", "https://bea.gov/")):
+            raise URLError("BEA cross-site redirect")
         if host in {"www.ismworld.org", "www.prnewswire.com"} and not response.geturl().startswith(f"https://{host}/"):
             raise URLError("ISM cross-site redirect")
         raw = response.read(LIMIT + 1)

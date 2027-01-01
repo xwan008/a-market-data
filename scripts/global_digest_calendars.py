@@ -9,6 +9,7 @@ from itertools import count
 from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
+from global_digest_news import Page
 from global_digest_research_material import clean
 
 BJ = ZoneInfo("Asia/Shanghai")
@@ -25,6 +26,11 @@ SOURCES = {
     "boe": ("UK", UK, "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates/"),
 }
 BEA_NEXT = "https://www.bea.gov/news/schedule/next-year"
+BEA_CURRENT = "https://www.bea.gov/news/current-releases"
+BEA_SERIES = {
+    "GDP": (r"(?:gdp|gross-domestic-product)-(?:advance|second|third)-estimate", "GDP"),
+    "PIO": ("personal-income-and-outlays", "Personal Income and Outlays"),
+}
 MONTH = {n[:3].lower(): i for i, n in enumerate(calendar.month_name) if n}
 ISM_SERIES = {"ISM Manufacturing PMI": "pmi", "ISM Services PMI": "services"}
 CALENDAR_PREFIXES = ("intl_", "bls_", "nbs_annual_", "customs_annual_", "fed_meeting_")
@@ -85,8 +91,8 @@ BLS_CORE = re.compile(
     r"^(?:The )?(?:(?P<jobs>Employment Situation)|(?P<cpi>Consumer Price Index|CPI)|"
     r"(?P<ppi>Producer Price Index|PPI)|(?P<jolts>Job Openings and Labor Turnover Survey|JOLTS))\b", re.I)
 BEA_CORE = re.compile(
-    r"^(?:(?:U\.S\. )?(?:Gross Domestic Product|GDP)(?!\s+by\b|\s+and Personal Income by\b)"
-    r"|Personal Income and Outlays|PCE Price Index)\b", re.I)
+    r"^(?:(?P<GDP>(?:U\.S\. )?(?:Gross Domestic Product|GDP)(?!\s+by\b|\s+and Personal Income by\b))"
+    r"|(?P<PIO>Personal Income and Outlays)|PCE Price Index)\b", re.I)
 NBS_CORE = ("国民经济运行情况", "采购经理指数", "居民消费价格指数", "工业生产者价格指数",
             "规模以上工业生产", "固定资产投资", "社会消费品零售总额", "工业经济效益", "规模以上工业企业利润")
 
@@ -117,6 +123,61 @@ def bea_releases(html, expected_year, url):
         day = date(f"{when[1]} {expected_year}", "%B %d %Y")
         clock = dt.datetime.strptime(when[3].replace(" ", ""), "%I:%M%p").time()
         yield {**event("bea", cells[release], day, clock), "source_url": url}
+
+
+def bea_notice(get, links, series):
+    """Use the latest national release only. Its URL year is not the next release year."""
+    slug, title = BEA_SERIES[series]
+    path = re.compile(rf"(?:https://(?:www\.)?bea\.gov)?(/news/20\d\d/{slug}(?:-[a-z0-9-]+)?)/?")
+    paths = {m[1] for link in links if (m := path.fullmatch(link))}
+    if len(paths) != 1:
+        return None
+    url = "https://www.bea.gov" + paths.pop()
+    text = flat(get(url)[0].decode("utf-8-sig", errors="replace"))
+    parts = re.split(r"\bNext release\s*:\s*", text, flags=re.I)
+    if len(parts) != 2:
+        return None
+    match = re.match(
+        r"([A-Za-z]+ \d{1,2}, 20\d\d),? at (\d{1,2}:\d\d)\s*([ap])\.?m\.? "
+        r"(E[SD]?T)\b\s*(.*)", parts[1], re.I)
+    if not match:
+        return None
+    day, clock, half, zone, description = match.groups()
+    identity = BEA_CORE.match(description)
+    if not identity or identity.lastgroup != series:
+        return None
+    when = dt.datetime.strptime(f"{day} {clock} {half}M", "%B %d, %Y %I:%M %p").replace(tzinfo=ZoneInfo(NY))
+    if zone.upper() not in ("ET", when.tzname()):
+        return None
+    return when, {**event("bea", title, when.date(), when.time()), "source_url": url}
+
+
+def bea_year_fallback(get, as_of, year, last):
+    """A later next release can establish an empty window, even across New Year."""
+    failed = {"parse_error": "WRONG_BEA_YEAR"}
+    try:
+        links = Page(get(BEA_CURRENT)[0]).links
+    except (OSError, HTTPException, ValueError):
+        return failed
+    events, missing = [], []
+    for series in BEA_SERIES:
+        try:
+            notice = bea_notice(get, links, series)
+        except (OSError, HTTPException, ValueError):
+            notice = None
+        if not notice:
+            missing.append(series)
+            continue
+        when, item = notice
+        if when <= as_of or not year <= when.year <= last.year:
+            missing.append(series)
+        elif when.year == year:
+            events.append(item)
+    if len(missing) == len(BEA_SERIES):
+        return failed
+    if missing:
+        return {"events": events, "coverage_error": f"WRONG_BEA_YEAR_{missing[0]}_UNCONFIRMED"}
+    return {"events": events}
 
 
 def retail_releases(html):
@@ -371,13 +432,16 @@ def collect_ism(get, first, last, retry):
     return result
 
 
-def collect_page(key, url, get, first, last, year, *, retry=False):
+def collect_page(key, url, get, first, last, year, *, retry=False, as_of=None):
     if key == "ism":
         return collect_ism(get, first, last, retry)
     raw, _ = get(url)
     try:
         events = parse(key, raw, first, bea_year=year, url=url)
     except (ValueError, KeyError, OverflowError) as exc:
+        if key == "bea" and retry and str(exc) == "WRONG_BEA_YEAR":
+            start = as_of or dt.datetime.combine(first, dt.time(), tzinfo=ZoneInfo(NY))
+            return bea_year_fallback(get, start, year, last)
         return {"parse_error": calendar_error(exc)}
     result = {"events": events}
     if key != "bea":
@@ -405,5 +469,5 @@ def jobs(today, get, *, as_of=None):
                 page = BEA_NEXT
 
             def collect(key=key, page=page, first=first, last=last, year=year, attempts=count()):
-                return collect_page(key, page, get, first, last, year, retry=next(attempts) > 0)
+                return collect_page(key, page, get, first, last, year, retry=next(attempts) > 0, as_of=as_of)
             yield name, collect, page
